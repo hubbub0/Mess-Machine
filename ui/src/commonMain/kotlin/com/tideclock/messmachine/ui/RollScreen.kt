@@ -63,8 +63,9 @@ fun RollScreen(state: AppState) {
             Select(chordName(state.chordMode), chordOptions(P.scale, P.root), { state.pickChordMode(it) }, tag = "pick-chord")
             Btn(if (P.fold) "Unfold" else "Fold to scale", { state.edit { fold = !fold } }, on = P.fold, small = true)
             // two octaves on screen at a time, anywhere from C1 to C6 (build 84: chords no longer fold into C3 to C5)
-            Btn("Oct▲", { state.rollLo = (state.rollLo + 12).coerceAtMost(Theory.ROLL_HI - 24) }, small = true, tight = true, enabled = state.rollLo + 24 < Theory.ROLL_HI, tag = "roll-octup")
-            Btn("Oct▼", { state.rollLo = (state.rollLo - 12).coerceAtLeast(Theory.ROLL_LO) }, small = true, tight = true, enabled = state.rollLo > Theory.ROLL_LO, tag = "roll-octdown")
+            // Nov 29: the same Oct− / Oct+ pair as the Padiano and the keyboard, lower first
+            Btn("Oct−", { state.rollLo = (state.rollLo - 12).coerceAtLeast(Theory.ROLL_LO) }, small = true, tight = true, enabled = state.rollLo > Theory.ROLL_LO, tag = "roll-octdown")
+            Btn("Oct+", { state.rollLo = (state.rollLo + 12).coerceAtMost(Theory.ROLL_HI - 24) }, small = true, tight = true, enabled = state.rollLo + 24 < Theory.ROLL_HI, tag = "roll-octup")
             Btn("Clear this sound's notes", { state.clearNotes() }, small = true, tier = Tier.Danger, enabled = k.isNotEmpty() && pat.notes(k).isNotEmpty(), tag = "roll-clear")
         }
         Wrap(Modifier.padding(bottom = 12.dp).tagged("notelen-chips")) {
@@ -80,7 +81,7 @@ fun RollScreen(state: AppState) {
             val lo = state.rollLo
             val above = pat.notes(k).count { it.p > lo + 24 }
             val below = pat.notes(k).count { it.p < lo }
-            Note("${Theory.noteName(lo)} to ${Theory.noteName(lo + 24)}" + (if (above > 0) " · $above notes higher up (Oct▲)" else "") + if (below > 0) " · $below notes lower down (Oct▼)" else "",
+            Note("${Theory.noteName(lo)} to ${Theory.noteName(lo + 24)}" + (if (above > 0) " · $above notes higher up (Oct+)" else "") + if (below > 0) " · $below notes lower down (Oct▼)" else "",
                 color = if (above + below > 0) C.Yellow else C.Dim, modifier = Modifier.padding(top = 6.dp).tagged("roll-range"))
             Help(
                 "Tap a square to drop a note, tap it again to pull it. With chords on, one tap drops the whole chord. Tap a note name to hear it.",

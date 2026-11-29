@@ -123,15 +123,23 @@ fun SynthScreen(state: AppState) {
             }
         }
         val keys = @Composable { if (!state.synthKeysHidden) PianoKeyboard(state, pad, close = false) }
+        // Nov 29 (Tyler: "packed too loosely"): one flow of fixed-width knobs, each section's name a small cell inline,
+        // so a wide screen fills its rows instead of spreading four knobs across it
         if (state.synthView == "full") {
-            for (g in sp.kind.params.map { it.group }.distinct()) {
-                val ps = sp.kind.params.filter { it.group == g && it.id != "mode" && it.id != "model" }
-                if (ps.isEmpty()) continue
-                T(g.uppercase(), size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
-                KnobRows(state, pad, sp, ps, "knobs-${g.lowercase().replace(' ', '-')}-chips")
+            Wrap(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp), gap = 4.dp) {
+                for (g in sp.kind.params.map { it.group }.distinct()) {
+                    val ps = sp.kind.params.filter { it.group == g && it.id != "mode" && it.id != "model" }
+                    if (ps.isEmpty()) continue
+                    androidx.compose.foundation.layout.Box(Modifier.width(40.dp).height(76.dp).tagged("knobs-${g.lowercase().replace(' ', '-')}-chips"),
+                        contentAlignment = Alignment.CenterStart) {
+                        T(g.uppercase(), size = 10.sp, color = C.Yellow, spacing = .08.em, lines = 3)
+                    }
+                    for (pm in ps) KnobCell(state, pad, sp, pm)
+                }
             }
-            Spacer(Modifier.height(10.dp))
-        } else KnobRows(state, pad, sp, sp.kind.params.filter { it.simple && it.id != "mode" && it.id != "model" }, "knobs-simple-chips")
+        } else Wrap(Modifier.fillMaxWidth().tagged("knobs-simple-chips"), gap = 4.dp) {
+            for (pm in sp.kind.params.filter { it.simple && it.id != "mode" && it.id != "model" }) KnobCell(state, pad, sp, pm)
+        }
         keys()
         T(" ", size = 30.sp)
     }
@@ -187,21 +195,22 @@ fun kindShort(k: Synth.Kind): String = when (k.name.lowercase()) { "wavetable" -
 
 /** Knobs four to a row; choice knobs show as a knob too, stepping through their choices. */
 @Composable
-private fun KnobRows(state: AppState, pad: Int, sp: Synth.Patch, ps: List<Synth.Param>, tag: String) {
-    Column(Modifier.fillMaxWidth().tagged(tag)) {
-        for (row in ps.chunked(4)) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-                for (pm in row) {
-                    // the MIDI map is up: touching a knob aims the next controller knob at it, and it shows what it has
-                    val here = com.tideclock.messmachine.MidiTarget("knob", pad, 0, pm.id)
-                    val badge = if (!state.midiMapOn) "" else if (state.midiCursor == here) "turn a knob" else state.midiMappedTo(here)
-                    Knob(pm, sp.get(pm.id), { x, c -> state.midiAim(here); state.setSynth(pad, pm.id, x, c) }, Modifier.weight(1f), "knob-${pm.id}",
-                        onTap = { state.midiAim(here) }, badge = badge)
-                }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-            }
+private fun KnobCell(state: AppState, pad: Int, sp: Synth.Patch, pm: Synth.Param) {
+    // Nov 29: the octave is a step, not a dial: the same Oct− / Oct+ pair as everywhere else
+    if (pm.id == "oct") {
+        val v = sp.get("oct").toInt()
+        Column(Modifier.width(68.dp).height(76.dp).tagged("synth-oct-$pad"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
+            Btn("Oct+", { state.setSynth(pad, "oct", (v + 1).toDouble(), true) }, small = true, tight = true, enabled = v < pm.max.toInt(), tag = "synth-oct-up-$pad")
+            T(if (v > 0) "+$v" else "$v", size = 12.sp, color = C.Cream, family = Mono)
+            Btn("Oct−", { state.setSynth(pad, "oct", (v - 1).toDouble(), true) }, small = true, tight = true, enabled = v > pm.min.toInt(), tag = "synth-oct-down-$pad")
         }
+        return
     }
+    // the MIDI map is up: touching a knob aims the next controller knob at it, and it shows what it has
+    val here = com.tideclock.messmachine.MidiTarget("knob", pad, 0, pm.id)
+    val badge = if (!state.midiMapOn) "" else if (state.midiCursor == here) "turn a knob" else state.midiMappedTo(here)
+    Knob(pm, sp.get(pm.id), { x, c -> state.midiAim(here); state.setSynth(pad, pm.id, x, c) }, Modifier.width(68.dp), "knob-${pm.id}",
+        onTap = { state.midiAim(here) }, badge = badge)
 }
 
 /**

@@ -3312,6 +3312,14 @@ class AppState(
         say("Locked. Playing still works. Hold the lock for a second to unlock.")
     }
 
+    /** Nov 29 (Tyler's review): hold the open lock to jump to the pads first, then lock there. */
+    fun lockToPads() {
+        if (mixerOn) mixerOn = false
+        tab = Tab.Pads
+        lock()
+        say("Locked on the pads. Hold the lock for a second to unlock.")
+    }
+
     fun unlock() { locked = false; notes.trail("unlock") }
     fun switchLockPin(v: Boolean) { lockPin = v; prefs.edit().putBoolean("lockPin", v).apply() }
 

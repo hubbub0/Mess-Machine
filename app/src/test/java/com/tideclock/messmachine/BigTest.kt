@@ -1239,6 +1239,21 @@ class BigTest {
         rule.onNodeWithTag("dock-lock").performTouchInput { up() }
         settle()
         assertFalse("holding the lock unlocks", state.locked)
+        // Nov 29: holding the open lock jumps to the pads and locks there
+        rule.onNodeWithTag("dock-lock").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(900); settle()
+        rule.onNodeWithTag("dock-lock").performTouchInput { up() }
+        settle()
+        assertTrue("hold locks", state.locked)
+        assertEquals("hold locks on the pads", com.tideclock.messmachine.Tab.Pads, state.tab)
+        rule.onNodeWithTag("dock-lock").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(1200); settle()
+        rule.onNodeWithTag("dock-lock").performTouchInput { up() }
+        settle()
+        assertFalse(state.locked)
+        rule.runOnUiThread { state.tab = com.tideclock.messmachine.Tab.Roll; state.lockToPads() }; settle()
+        assertEquals("Lock to pads leaves the Roll for the pads", com.tideclock.messmachine.Tab.Pads, state.tab)
+        rule.runOnUiThread { state.unlock() }; settle()
         // fold the dock away and back
         at("dock-fold").performClick()
         settle()

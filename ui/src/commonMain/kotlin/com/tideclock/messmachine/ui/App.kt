@@ -342,6 +342,9 @@ fun Transport(state: AppState) {
         ) {
             T(if (state.countNow > 0) "COUNT ${state.countNow}" else if (state.pendingSlot >= 0) "→ " + com.tideclock.messmachine.engine.Project.LETTERS[state.pendingSlot] else position(state), size = if (state.look == "panel") 12.sp else 10.sp, color = if (state.look == "panel") Hw.Amber else C.Yellow, lines = 1, family = if (state.look == "panel") Lcd else Mono, weight = FontWeight.Bold, modifier = Modifier.tagged("position"))
         }
+        // Nov 29 (Tyler's review): Play song / Play loop out of the Loop page, beside the loop chip, once there is a song
+        if (P.songLen() > 0) BarBtn(state, if (P.songMode) "SONG" else "LOOP", "Song", { state.setSongMode(!P.songMode) }, on = P.songMode, onColor = C.Yellow,
+            enabled = free, tag = "play-what", word = if (P.songMode) "Song" else "Loop", modifier = Modifier.weight(if (state.look == "panel") 1f else .6f))
         // Nov 24 (Tyler's video: "the click and count-in should just be right there in all the screens"): on a wide screen
         // they sit in the top bar on every page; a narrow phone keeps them on the Play page and in Tempo
         if (topClick()) {

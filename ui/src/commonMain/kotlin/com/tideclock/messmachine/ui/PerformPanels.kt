@@ -317,7 +317,7 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
 @Composable
 fun PadianoExtras(state: AppState, pad: Int) {
     val o = state.project.opt(pad)
-    Btn("Glide", { state.setPadOpt(pad) { glide = !glide } }, on = o.glide, onColor = C.Teal, small = true, tag = "glide-$pad")
+    Btn("Glide", { state.setPadOpt(pad) { glide = !glide } }, on = o.glide, onColor = C.Teal, small = true, icon = "Glide", tag = "glide-$pad")
 }
 
 /** Nov 18: Glide's tap only switches it; its time and Legato live in the settings tray (Menu, then tap Glide). */

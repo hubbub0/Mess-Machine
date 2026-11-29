@@ -337,7 +337,7 @@ private fun DockItem(state: AppState, t: String) {
     }
 }
 
-/** Lock: tap to lock the page; hold for a second to unlock, with a ring that fills. */
+/** Lock: tap to lock the page, hold to lock on the pads; when locked, hold for a second to unlock, with a ring that fills. */
 @Composable
 private fun LockButton(state: AppState) {
     val fill = remember { Animatable(0f) }
@@ -353,7 +353,10 @@ private fun LockButton(state: AppState) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false).consume()
                     if (!locked) {
-                        if (waitForUpOrCancellation() != null) state.lock()
+                        // tap: lock this page; hold (Nov 29): jump to the pads, then lock there
+                        var held = true
+                        val up = withTimeoutOrNull(600) { waitForUpOrCancellation().also { held = false } }
+                        if (up != null) state.lock() else if (held) { state.lockToPads(); waitForUpOrCancellation() }
                     } else {
                         scope.launch { fill.snapTo(0f); fill.animateTo(1f, tween(1000, easing = LinearEasing)) }
                         val up = withTimeoutOrNull(1000) { waitForUpOrCancellation() }

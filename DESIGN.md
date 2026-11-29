@@ -128,6 +128,13 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-11-29 Nov 29 review (Tyler's answers to the fix proposal): the Sample sheet is three tabs, Play, Chop and Shape;
+  no FX tab (a sample sits on a pad that has an FX strip), Trim and Tools folded in, Lazy chop folded into Tap. Swipe
+  right opens the FX strip alone, without the keys. The bottom bar drops Edit and Pack for MIDI, Mixer and Re-pitch
+  (Classic keeps Menu and Pack). The bank fader and the pad faders are separate values (`banks` in the mess). 27 new
+  drawn icons are live and wait on Tyler's review page. The MIDI map folds to one row, has presets instead of pages A
+  to D, docks right on wide screens, and maps an MPK Mini by itself. Synth dials flow packed; every octave control is
+  Oct− / Oct+. A SONG / LOOP key joins the top bar once a song exists. Holding the open lock locks on the pads.
 - 2026-11-22 Loops and the cut (Tyler's video and his answers to the cut/look review): the loop strip under the top
   bar is the one place for loops: pad-sized A to H (hold for the loop menu), Wait bar/Now, Click, Count (with Rec on,
   Play from a stop counts in off/1/2 bars), - + 2x (any 1 to 8 bars; + adds an empty bar), the loop's bars, Copy to,
