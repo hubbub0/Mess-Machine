@@ -54,8 +54,9 @@ class MidiIn(private val ctx: Context, private val state: AppState) {
             val port = dev.openOutputPort(0) ?: run { dev.close(); return@openDevice }
             port.connect(Parser())
             open[info.id] = dev to port
-            state.say(
-                if (state.midiNotes.isEmpty() && state.midiKnobs.isEmpty()) "MIDI: ${name(info)} plugged in. Notes 36 to 51 hit pads 1 to 16; the rest play the selected pad as keys. MIDI map, in the menu, teaches it your own layout."
+            val auto = state.midiDeviceConnected(name(info))
+            if (auto != null) state.say(auto) else state.say(
+                if (state.midiNotes.isEmpty() && state.midiKnobs.isEmpty()) "MIDI: ${name(info)} plugged in. Notes 36 to 51 hit pads 1 to 16; the rest play the selected pad as keys. MIDI on the bottom bar teaches it your own layout."
                 else "MIDI: ${name(info)} plugged in, playing your MIDI map."
             )
         }, main)

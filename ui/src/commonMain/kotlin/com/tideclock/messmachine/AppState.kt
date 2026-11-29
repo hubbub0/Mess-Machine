@@ -1354,11 +1354,75 @@ class AppState(
             .apply()
     }
 
+    /*
+     * Nov 29 (Tyler's review: "these pages I think are different setups ... I think it should just be like presets"):
+     * a whole map saved under a name, loaded with one tap. Kept on the phone (prefs "midiPresets": name to the same
+     * note and knob codes the live map saves).
+     */
+    var midiPresetName by mutableStateOf(prefs.getString("midiPresetName", "") ?: "")
+        private set
+    /** Folded down to one row (Nov 29: "go down but still be active so I can press buttons that it's hiding"). */
+    var midiMapTucked by mutableStateOf(false)
+    private fun midiPresetsRaw(): MutableMap<String, Any?> = try {
+        LinkedHashMap(Json.map(Json.parse(prefs.getString("midiPresets", "") ?: "")))
+    } catch (_: Exception) { LinkedHashMap() }
+    fun midiPresetNames(): List<String> = midiPresetsRaw().keys.toList()
+    private fun midiCodes(): Map<String, Any?> = mapOf(
+        "notes" to midiNotes.entries.joinToString(";") { "${it.key}=${it.value.code()}" },
+        "knobs" to midiKnobs.entries.joinToString(";") { "${it.key}=${it.value.code()}" })
+    /** Saves the map as it is under a new name (Setup 1, 2...; a controller's name when the app knows it). */
+    fun saveMidiPreset(base: String = "") {
+        val all = midiPresetsRaw()
+        val stem = base.ifEmpty { "Setup" }
+        var n = 1; while ("$stem $n" in all) n++
+        val name = "$stem $n"
+        all[name] = midiCodes()
+        prefs.edit().putString("midiPresets", Json.write(all)).putString("midiPresetName", name).apply()
+        midiPresetName = name
+        midiLast = "Saved as $name."
+        notes.trail("midi preset save")
+    }
+    fun loadMidiPreset(name: String) {
+        val p = midiPresetsRaw()[name] as? Map<*, *> ?: return
+        midiNotes.clear(); midiKnobs.clear()
+        for (part in (p["notes"] as? String ?: "").split(";")) { val kv = part.split("="); if (kv.size == 2) { val n = kv[0].toIntOrNull(); val t = MidiTarget.parse(kv[1]); if (n != null && t != null) midiNotes[n] = t } }
+        for (part in (p["knobs"] as? String ?: "").split(";")) { val kv = part.split("="); if (kv.size == 2) { val n = kv[0].toIntOrNull(); val t = MidiTarget.parse(kv[1]); if (n != null && t != null) midiKnobs[n] = t } }
+        saveMidiMap()
+        midiPresetName = name
+        prefs.edit().putString("midiPresetName", name).apply()
+        midiLast = "$name: ${midiNotes.size} keys and ${midiKnobs.size} knobs."
+        notes.trail("midi preset load")
+    }
+    fun deleteMidiPreset(name: String) {
+        val all = midiPresetsRaw(); all.remove(name)
+        prefs.edit().putString("midiPresets", Json.write(all)).apply()
+        if (midiPresetName == name) { midiPresetName = ""; prefs.edit().putString("midiPresetName", "").apply() }
+        midiLast = "$name deleted."
+    }
+
+    /**
+     * Nov 29 (Tyler: "if you can auto map as much as possible ... the Akai MPK Mini"): a controller the app knows gets
+     * a ready map the first time it plugs in, while nothing is mapped yet. The MPK Mini's pads already hit pads 1 to 8
+     * (notes 36 to 43, the app's default); its eight knobs (CC 70 to 77 on the mk3) become pads 1 to 8's volumes.
+     * Saved as a preset named after it. Returns what to tell the player, or null for a controller it does not know.
+     */
+    fun midiDeviceConnected(name: String): String? {
+        val n = name.lowercase()
+        if (!(n.contains("mpk") && n.contains("mini"))) return null
+        if (midiNotes.isNotEmpty() || midiKnobs.isNotEmpty()) return null
+        for (i in 0 until 8) midiKnobs[70 + i] = MidiTarget("vol", i)
+        saveMidiMap()
+        saveMidiPreset("MPK Mini")
+        notes.trail("midi auto-map mpk mini")
+        return "MPK Mini found: its pads play pads 1 to 8 and its knobs are their volumes. Change it in the MIDI map."
+    }
+
     fun switchMidiMap(v: Boolean = !midiMapOn) {
         midiMapOn = v
         midiLastCc = -1
         notes.trail("midi map ${if (v) "on" else "off"}")
         if (v) {
+            midiMapTucked = false
             // starts on the first pad, so sixteen keys in a row map the whole bank; touch anything else to start there
             midiCursor = MidiTarget("pad", 0)
             midiLast = "Each key lands on the next pad: right, then down. Touch anything to start there."

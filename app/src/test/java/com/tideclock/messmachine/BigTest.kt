@@ -2204,6 +2204,20 @@ class BigTest {
         assertEquals(com.tideclock.messmachine.MidiTarget("wheel", 0), state.midiKnobs[20])
         at("midimap-acts").assertExists()
         shot("70-midi-map-round-two")
+        // Nov 29: presets and the tuck
+        at("midimap-save").performClick(); settle()
+        val saved = state.midiPresetName
+        assertTrue("saving names a preset", saved.startsWith("Setup"))
+        val keys = state.midiNotes.size
+        state.midiClearAll(); settle()
+        state.loadMidiPreset(saved); settle()
+        assertEquals("loading a preset brings the map back", keys, state.midiNotes.size)
+        at("midimap-fold").performClick(); settle()
+        assertTrue("the map folds to one row", state.midiMapTucked)
+        at("midimap-run").assertDoesNotExist()
+        shot("70b-midi-map-tucked")
+        at("midimap-fold").performClick(); settle()
+        at("midimap-run").assertExists()
         state.switchMidiMap(false); settle()
         // played: Play, Shift + key, the knob, the controller's own pitch bend
         state.midiDown(90); state.midiUp(90); settle()

@@ -1,20 +1,24 @@
 {
-  "title": "The Sample sheet in three tabs",
+  "title": "Three-tab Sample sheet, and a MIDI map you can fold",
   "thisBuild": [
     "Mixer: the bank fader and the pad faders are separate now. Moving the bank leaves every pad where it is, and moving a pad leaves the bank alone.",
     "Sample sheet: three tabs, Play, Chop and Shape. The FX tab is gone (the pad's FX strip does it), and Trim and Tools are folded in. Hear, Loop, Zoom, Snap, Keep, Share and Reset sit under the wave as drawn keys.",
     "New drawn icons all over the sheet: pizzas for slices, a cleaver for Auto chop, sausage links for By note, a tuning fork for Re-pitch and more. They are up for your review.",
     "Bottom bar: Edit and Pack are gone (the swipes do them). MIDI, Mixer and Re-pitch took their places.",
+    "MIDI map: tap its title to fold it to one row; it keeps listening. Pages A to D are now Presets: save a whole map, load it in one tap. On a tablet or PC it docks to the right.",
+    "Plug in an MPK Mini with nothing mapped and it maps itself: pads play pads 1 to 8, the knobs are their volumes. It is saved as the preset MPK Mini 1.",
     "Swipe right now opens the FX strip alone, without the keys, so it is not the same as swipe down."
   ],
   "watch": [
     "Open a sound's Sample sheet: do the three tabs and the keys under the wave make sense at a glance?",
     "In the Mixer, move the bank fader, then a pad fader: does each stay put when you move the other?",
-    "Look at the new icons: which ones read, which ones do not?"
+    "Look at the new icons: which ones read, which ones do not?",
+    "Plug in the MPK Mini: do the knobs move pads 1 to 8's volume? If a knob does nothing, tell me which one."
   ],
   "limits": [
     "Lazy chop is gone; Tap the wave does the same job.",
     "A sound that already had its own FX keeps them; Shape has a Clear its FX key for those.",
-    "Classic layout keeps Menu and Pack on its bar."
+    "Classic layout keeps Menu and Pack on its bar.",
+    "The MPK Mini knob numbers (CC 70 to 77) are the factory setting of the mk3. An older one or a changed program may send others; teach those by hand."
   ]
 }

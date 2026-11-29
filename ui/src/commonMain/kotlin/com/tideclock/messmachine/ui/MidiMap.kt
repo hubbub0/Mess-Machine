@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -29,40 +32,55 @@ import com.tideclock.messmachine.AppState
 @Composable
 fun MidiMapPanel(state: AppState, modifier: Modifier = Modifier) {
     val c = state.midiCursor
-    // kept short (three thin rows) so it covers the page's header and not the first row of pads
-    Column(modifier.fillMaxWidth().sticker(C.Ink, shadow = 5.dp, borderColor = C.Yellow).tagged("midimap").padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = 8.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            T("MIDI MAP", size = 12.sp, color = C.Yellow, spacing = .1.em, lines = 1, modifier = Modifier.weight(1f))
-            Btn("Skip", { state.midiSkip() }, small = true, enabled = c != null, tag = "midimap-skip")
-            Btn("Clear", { state.midiClearAll() }, small = true, tier = Tier.Danger, enabled = state.midiNotes.isNotEmpty() || state.midiKnobs.isNotEmpty(), tag = "midimap-clear")
+    val next = if (c == null) "Touch what to teach" else "Next: ${state.midiLabel(c)}"
+    Column(modifier.fillMaxWidth().sticker(C.Ink, shadow = 5.dp, borderColor = C.Yellow).tagged("midimap").padding(start = 10.dp, end = 8.dp, top = 6.dp, bottom = if (state.midiMapTucked) 6.dp else 8.dp)) {
+        // Nov 29 (Tyler's review): one row tall when tucked, still listening, so it never hides what you are teaching.
+        // Tap the title row (or drag it down) to tuck, up to open.
+        Row(
+            Modifier.fillMaxWidth()
+                .pointerInput(state.midiMapTucked) {
+                    detectVerticalDragGestures { _, dy -> if (dy > 6) state.midiMapTucked = true else if (dy < -6) state.midiMapTucked = false }
+                },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            T(if (state.midiMapTucked) "MIDI · $next" else "MIDI MAP", size = 12.sp, color = C.Yellow, spacing = .06.em, lines = 1,
+                modifier = Modifier.weight(1f).clickable { state.midiMapTucked = !state.midiMapTucked }.tagged("midimap-tuck"))
+            if (state.midiShift) T("⇧", size = 13.sp, color = C.Pink, family = Mono)
+            Btn("Skip", { state.midiSkip() }, small = true, tight = true, enabled = c != null, tag = "midimap-skip")
+            Btn(if (state.midiMapTucked) "▴" else "▾", { state.midiMapTucked = !state.midiMapTucked }, small = true, tight = true, tag = "midimap-fold")
             CloseScrew({ state.switchMidiMap(false) }, tag = "midimap-done")
         }
-        T(
-            if (c == null) "Tap a pad, a Padiano key or chord box, or touch a knob, fader, the pitch wheel or the tempo. Buttons maps Play, Rec and more."
-            else if (c.kind in listOf("knob", "fx", "wheel", "dock", "lfo", "tempo")) "Next: ${state.midiLabel(c)}. Turn a knob or slider."
-            else "Next: ${state.midiLabel(c)}. Press a key or button.",
-            size = 13.sp, color = C.Cream, lines = 2, modifier = Modifier.padding(top = 4.dp),
-        )
-        T(state.midiLast.ifEmpty { "${state.midiNotes.size} keys and ${state.midiKnobs.size} knobs mapped." }, size = 11.sp, color = C.Dim, lines = 2,
-            weight = androidx.compose.ui.text.font.FontWeight.Normal, family = Mono, modifier = Modifier.padding(top = 2.dp))
-        var list by remember { mutableStateOf(false) }
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            // note #19: Run moves on by itself after each key; One at a time waits for the next tap
-            Btn("Run", { state.switchMidiRun(true) }, on = state.midiRun, onColor = C.Teal, small = true, tight = true, tag = "midimap-run")
-            Btn("One at a time", { state.switchMidiRun(false) }, on = !state.midiRun, onColor = C.Teal, small = true, tight = true, tag = "midimap-one")
-            Btn(if (list) "List ▴" else "List ▾", { list = !list }, on = list, small = true, tight = true, enabled = state.midiNotes.isNotEmpty() || state.midiKnobs.isNotEmpty(), tag = "midimap-list")
+        if (!state.midiMapTucked) {
+            T(
+                if (c == null) "Tap a pad, a Padiano key or chord box, or touch a knob, fader, the pitch wheel or the tempo."
+                else if (c.kind in listOf("knob", "fx", "wheel", "dock", "lfo", "tempo", "vol")) "$next. Turn a knob or slider."
+                else "$next. Press a key or button.",
+                size = 13.sp, color = C.Cream, lines = 2, modifier = Modifier.padding(top = 4.dp),
+            )
+            T(state.midiLast.ifEmpty { "${state.midiNotes.size} keys and ${state.midiKnobs.size} knobs mapped." }, size = 11.sp, color = C.Dim, lines = 2,
+                weight = androidx.compose.ui.text.font.FontWeight.Normal, family = Mono, modifier = Modifier.padding(top = 2.dp))
+            var list by remember { mutableStateOf(false) }
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                // note #19: Run moves on by itself after each key; One at a time waits for the next tap
+                PickSlider(listOf("Run" to null, "One by one" to null), if (state.midiRun) 0 else 1, { state.switchMidiRun(it == 0) },
+                    Modifier.weight(1f), tags = listOf("midimap-run", "midimap-one"), onColor = C.Teal)
+                Btn(if (list) "List ▴" else "List ▾", { list = !list }, on = list, small = true, tight = true, enabled = state.midiNotes.isNotEmpty() || state.midiKnobs.isNotEmpty(), tag = "midimap-list")
+                Btn("Clear", { state.midiClearAll() }, small = true, tight = true, tier = Tier.Danger, enabled = state.midiNotes.isNotEmpty() || state.midiKnobs.isNotEmpty(), tag = "midimap-clear")
+            }
+            // Nov 29: presets instead of pages A to D: a whole map under a name, one tap to load
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                val names = state.midiPresetNames()
+                Select(state.midiPresetName.ifEmpty { "Presets" }, names.map { it to it }, { state.loadMidiPreset(it) }, tag = "midimap-presets")
+                Btn("Save", { state.saveMidiPreset() }, small = true, tight = true, enabled = state.midiNotes.isNotEmpty() || state.midiKnobs.isNotEmpty(), tag = "midimap-save")
+                if (state.midiPresetName.isNotEmpty() && state.midiPresetName in names)
+                    Btn("Delete", { state.deleteMidiPreset(state.midiPresetName) }, small = true, tight = true, tier = Tier.Danger, tag = "midimap-delete")
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                Select("Buttons", state.midiActs, { state.midiAimAct(it) }, tag = "midimap-acts")
+                // a knob on the picked pad's volume (Nov 18)
+                Btn("Pad vol", { state.midiAim(com.tideclock.messmachine.MidiTarget("vol", state.project.sel)) }, small = true, tight = true, tag = "midimap-vol")
+            }
+            if (list) MidiMapList(state)
         }
-        // round two: pages A to D (the same controller does other things on each), Shift's layer, and buttons
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            T("PAGE", size = 11.sp, color = C.Dim, spacing = .1.em)
-            for (p in 0 until 4) Btn("ABCD"[p].toString(), { state.midiPageTo(p) }, on = state.midiPage == p, onColor = C.Yellow, small = true, tag = "midimap-page-$p")
-            if (state.midiShift) T("⇧ SHIFT", size = 11.sp, color = C.Pink, family = Mono)
-            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-            Select("Buttons ▾", state.midiActs, { state.midiAimAct(it) }, tag = "midimap-acts")
-            // a knob on the picked pad's volume (Nov 18)
-            Btn("Pad volume", { state.midiAim(com.tideclock.messmachine.MidiTarget("vol", state.project.sel)) }, small = true, tight = true, tag = "midimap-vol")
-        }
-        if (list) MidiMapList(state)
     }
 }
 
