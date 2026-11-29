@@ -46,6 +46,18 @@ package com.tideclock.messmachine.platform
 @JsFun("() => window.mm.sha") external fun jsSha(): String
 // the sound out: the page's AudioWorklet plays blocks this side renders
 @JsFun("(rate) => window.mm.audioOpen(rate)") external fun jsAudioOpen(rate: Int): Int
+// the sound on its own thread (Nov 29, WebAudioOut): a worker plays the engine, the page's engine relays to it
+@JsFun("(rate, zero, lead, steady, on) => window.mm.engStart(rate, zero, lead, steady, on)") external fun jsEngStart(rate: Int, zero: Double, lead: Int, steady: Boolean, on: (String, String) -> Unit): Boolean
+@JsFun("(k, t, n) => window.mm.engPost(k, t, n)") external fun jsEngPost(k: String, t: String, n: Double)
+@JsFun("() => window.mm.engStop()") external fun jsEngStop()
+@JsFun("() => performance.timeOrigin + performance.now()") external fun jsAbsNow(): Double
+@JsFun("() => window.mm.onThread ? 1 : 0") external fun jsOwnThreadWanted(): Int
+@JsFun("(t) => console.log(t)") external fun jsLog(t: String)
+@JsFun("(cb) => window.mm.clipRead(cb)") external fun jsClipRead(cb: (String) -> Unit)
+@JsFun("() => window.mm.linkIn()") external fun jsLinkIn(): String
+@JsFun("(on) => window.mm.bgPlay(on)") external fun jsBgPlay(on: Boolean): Boolean
+@JsFun("(f) => window.mm.onMediaStop(f)") external fun jsOnMediaStop(f: () -> Unit)
+@JsFun("() => document.hidden") external fun jsHidden(): Boolean
 @JsFun("() => window.mm.audioClose()") external fun jsAudioClose()
 @JsFun("() => window.mm.audioFrames()") external fun jsAudioFrames(): Double
 @JsFun("(n) => window.mm.blockStart(n)") external fun jsBlockStart(n: Int)

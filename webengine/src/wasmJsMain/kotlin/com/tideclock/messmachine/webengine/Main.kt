@@ -1,0 +1,133 @@
+package com.tideclock.messmachine.webengine
+
+import com.tideclock.messmachine.engine.Engine
+import com.tideclock.messmachine.engine.Sample
+import com.tideclock.messmachine.engine.Synth
+import com.tideclock.messmachine.engine.Wire
+import com.tideclock.messmachine.engine.nanoTime
+
+/*
+ * The web build's sound, on its own thread (Nov 29): this runs in a browser worker, plays the engine, and sends each
+ * block straight to the page's AudioWorklet. The page's engine only relays (core Wire.kt), so a slow screen frame can
+ * no longer cause a gap, and the sound runs only a little ahead of the speaker. The worker's side of the page is in
+ * ui/src/wasmJsMain/resources/index.html (WORKER).
+ */
+
+@JsFun("(f) => { self.mmIn = f; self.mmReady && self.mmReady(); }") private external fun onMessage(f: (String, String, Double) -> Unit)
+@JsFun("(k, t) => self.postMessage({ k: k, t: t })") private external fun post(k: String, t: String)
+@JsFun("(f, ms) => setInterval(f, ms)") private external fun every(f: () -> Unit, ms: Int): Int
+@JsFun("() => performance.now()") private external fun now(): Double
+@JsFun("() => performance.timeOrigin + performance.now()") private external fun absNow(): Double
+@JsFun("() => self.mmHeard()") private external fun heard(): Double
+@JsFun("() => self.mmUnder") private external fun underruns(): Int
+@JsFun("(n) => { self.mmBlk = new Float32Array(n * 2); }") private external fun blockStart(n: Int)
+@JsFun("(i, v) => { self.mmBlk[i] = v; }") private external fun blockSet(i: Int, v: Float)
+@JsFun("() => self.mmSend()") private external fun blockSend()
+
+private var engine: Engine? = null
+private var rate = 48000
+private var shift = 0L
+private val sounds = HashMap<Int, Sample>()
+private val block = 128
+private val buf = FloatArray(block * 2)
+private var made = 0.0
+// the lead: how far ahead of the speaker the sound is made. Tight starts at 20 ms and may grow to 80; Steady buffer
+// doubles both. A gap adds 10 ms (at most every quarter second, none in the first 2 s); 3 s without one gives 5 back.
+private var steady = false
+private var startMs = 20
+private val minMs get() = if (steady) startMs * 2 else startMs
+private val maxMs get() = if (steady) 160 else 80
+private var aheadMs = 20
+private var outMs = 0.0
+private var lastUnder = 0
+private var startedAt = 0.0
+private var lastGapAt = 0.0
+private var lastGrowAt = 0.0
+private var grown = 0
+private var shrunk = 0
+private var lastMirror = 0.0
+private val slow = ArrayList<Double>()
+
+fun main() {
+    try { Synth.warm() } catch (_: Throwable) {}
+    onMessage { k, t, n ->
+        try { take(k, t, n) } catch (e: Throwable) { post("e", k + ": " + (e.message ?: e.toString())) }
+    }
+}
+
+private fun take(k: String, t: String, n: Double) {
+    when (k) {
+        "init" -> {
+            val f = t.split(',')
+            rate = f[0].toInt()
+            // the page's engine stamps its commands with its own clock: move them to this one's
+            val mainZero = f[1].toDouble()
+            val myZero = absNow() - nanoTime() / 1e6
+            shift = ((mainZero - myZero) * 1e6).toLong()
+            startMs = f.getOrNull(2)?.toIntOrNull()?.takeIf { it > 0 } ?: 20
+            steady = f.getOrNull(3) == "1"
+            aheadMs = minMs
+            engine = Engine(rate)
+            startedAt = now(); lastGapAt = startedAt; lastUnder = underruns()
+            every({ pump() }, 2)
+            post("ok", "")
+        }
+        "c" -> {
+            val c = Wire.command(t, { sounds[it] }, { Wire.snapshot(it) { id -> sounds[id] } })
+            for (i in c.indices) { val v = c[i]; if (v is Long) c[i] = v + shift }
+            engine?.enqueue(c)
+        }
+        "s" -> engine?.setSnapshot(Wire.snapshot(t) { sounds[it] })
+        "z" -> engine?.setSnapshot(null)
+        "a" -> {
+            // id, key, rate, tempo, beats, the samples
+            val f = t.split('\u0001', limit = 6)
+            val s = Sample(f[1], Wire.samples(f[5]), f[2].toInt())
+            s.bpm = f[3].toDouble(); s.beats = f[4].toInt()
+            sounds[f[0].toInt()] = s
+        }
+        "k" -> {
+            val f = t.split('\u0001', limit = 4)
+            val s = sounds[f[0].toInt()] ?: return
+            val n2 = f[1].toInt()
+            val b = s.baked ?: arrayOfNulls<FloatArray>(n2)
+            if (b.size != n2) return
+            b[f[2].toInt()] = Wire.samples(f[3])
+            s.baked = b
+        }
+        "m" -> { val f = t.split(','); sounds[f[0].toInt()]?.let { it.bpm = f[1].toDouble(); it.beats = f[2].toInt() } }
+        "x" -> for (id in t.split(',')) id.toIntOrNull()?.let { sounds.remove(it) }
+        "g" -> { steady = n > 3; aheadMs = minMs }
+        "out" -> outMs = n
+    }
+}
+
+private fun pump() {
+    val e = engine ?: return
+    val t = now()
+    val u = underruns()
+    if (u > lastUnder) {
+        if (t - startedAt > 2000 && t - lastGrowAt > 250 && aheadMs < maxMs) { aheadMs = minOf(maxMs, aheadMs + 10); grown++; lastGrowAt = t }
+        lastUnder = u; lastGapAt = t
+    } else if (t - lastGapAt > 3000 && aheadMs > minMs) { aheadMs = maxOf(minMs, aheadMs - 5); shrunk++; lastGapAt = t }
+    val h = heard()
+    if (made < h) made = h // fell behind (the worker was held up): skip ahead, never catch up with old sound
+    val want = h + aheadMs * rate / 1000.0
+    while (made < want) {
+        val t0 = now()
+        e.render(buf, block)
+        blockStart(block)
+        for (i in 0 until block * 2) blockSet(i, buf[i])
+        blockSend()
+        made += block
+        val ms = now() - t0
+        if (ms > block * 1000.0 / rate) { slow += ms; if (slow.size > 30) slow.removeAt(0) }
+    }
+    while (true) { val r = e.pollRec() ?: break; post("r", Wire.rec(r)) }
+    if (t - lastMirror >= 15) {
+        lastMirror = t
+        val lat = ((aheadMs + outMs) * rate / 1000).toInt()
+        post("m", e.mirrorOut(shift, lat).joinToString(","))
+        post("u", "$aheadMs,$u,$grown,$shrunk," + slow.takeLast(6).joinToString(";") { ((it * 10).toInt() / 10.0).toString() })
+    }
+}

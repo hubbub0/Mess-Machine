@@ -51,6 +51,15 @@ class Engine(private val rate: Int) {
         /** Repeat's pattern, one letter per repeat: x plays, . rests ("xx." is hit, hit, skip). Empty plays every one. */
         @JvmField var nrPat = ""
         fun copy(): Live { val l = Live(); l.click = click; l.rec = rec; l.nr = nr; l.nrRate = nrRate; l.arp = arp; l.nrStyle = nrStyle; l.nrPat = nrPat; l.recExact = recExact; return l }
+        /** Web (Nov 29): the toggles as text for the copy that plays (Wire.kt). Keep in step with copy(). */
+        fun wire(): String = listOf(click, rec, nr, recExact, nrRate, arp, nrStyle, nrPat).joinToString("\u0003")
+        companion object {
+            @JvmStatic fun fromWire(t: String): Live {
+                val f = t.split('\u0003'); val l = Live()
+                if (f.size >= 8) { l.click = f[0] == "true"; l.rec = f[1] == "true"; l.nr = f[2] == "true"; l.recExact = f[3] == "true"; l.nrRate = f[4].toDoubleOrNull() ?: 1.0; l.arp = f[5]; l.nrStyle = f[6]; l.nrPat = f[7] }
+                return l
+            }
+        }
         /** Does repeat number i (counted from 0) play, by the pattern? */
         fun patOn(i: Long): Boolean {
             val p: String? = nrPat
@@ -101,6 +110,16 @@ class Engine(private val rate: Int) {
          * A snapshot armed with setSnapshotAtWrap goes in only while its seq equals the playing snapshot's seq.
          */
         @JvmField var seq = 0
+        /** Web (Nov 29): the mess this was built from, so a relay can send it to the copy that plays (Wire.kt). */
+        @JvmField var from: Project? = null
+        /** Every sound this snapshot plays (pads and granular sources), by key, for a relay. */
+        fun sounds(): Map<String, Sample> {
+            val m = LinkedHashMap<String, Sample>()
+            for (ps in pads) if (ps != null) { m[ps.key] = ps.sample; val g = ps.grainSrc; val sp = ps.synth; if (g != null && sp != null) m[sp.src] = g }
+            return m
+        }
+        /** The transport toggles this snapshot plays with. */
+        fun live(): Live = live
 
         companion object {
             @JvmStatic
@@ -178,6 +197,7 @@ class Engine(private val rate: Int) {
                 val sn = Snapshot(p.bpm, p.swing, p.cur, sl, p.songMode && sl > 0, p.song.copyOf(), pads, pats.requireNoNulls(), if (live == null) Live() else live.copy())
                 sn.squash = p.squash.toFloat(); sn.level = p.level.toFloat()
                 sn.banks = FloatArray(4) { p.bankVol[it].toFloat() }
+                sn.from = p
                 return sn
             }
         }
@@ -359,9 +379,55 @@ class Engine(private val rate: Int) {
 
     fun rate(): Int = rate
 
+    /* ================= Web (Nov 29): one copy relays, another plays (Wire.kt) ================= */
+
+    /**
+     * Where commands and snapshots go when this engine only relays for a copy that plays on another thread: the web
+     * build, whose screen thread cannot also keep the sound fed. null everywhere else, so nothing changes there.
+     * The playing copy takes the commands with [enqueue]; its readings come back through [mirrorIn].
+     */
+    interface Relay { fun command(c: Array<Any?>); fun snapshot(s: Snapshot?) }
+    @JvmField var relay: Relay? = null
+    private fun send(c: Array<Any?>) { val r = relay; if (r != null) r.command(c) else cmds.add(c) }
+    /** The playing copy: a command that came from the relaying one, as if this engine's own method had been called. */
+    fun enqueue(c: Array<Any?>) { cmds.add(c) }
+    /** The snapshot playing (or about to), for a relay that starts late. */
+    fun snapshotNow(): Snapshot? = snap.load()
+    private var mGrain = 0
+
+    /**
+     * The readings the screens use (the playhead, the count-in, the loop swap, hit and voice counts), for the relaying
+     * copy. shift moves this engine's clock (nanoTime) to the relaying copy's; latency is how far behind the render
+     * the speaker is, in frames. New readings the screens use go in here and in [mirrorIn], in the same order.
+     */
+    fun mirrorOut(shift: Long, latency: Int): DoubleArray {
+        val n = hFrame.size
+        val o = DoubleArray(13 + n * 4 + Project.SLOTS)
+        o[0] = uiFrame.toDouble(); o[1] = (uiNanos - shift).toDouble(); o[2] = if (uiPlaying) 1.0 else 0.0; o[3] = latency.toDouble()
+        o[4] = hHead.toDouble(); o[5] = countUi.toDouble(); o[6] = swapToken.toDouble(); o[7] = triggers.toDouble(); o[8] = hits.toDouble()
+        o[9] = lastHitWaitNanos.toDouble(); o[10] = stolen.toDouble(); o[11] = grainVoices().toDouble(); o[12] = bakedPlays.toDouble()
+        for (k in 0 until n) { o[13 + k] = hFrame[k].toDouble(); o[13 + n + k] = hPat[k].toDouble(); o[13 + 2 * n + k] = hStep[k].toDouble(); o[13 + 3 * n + k] = hSong[k].toDouble() }
+        for (k in 0 until Project.SLOTS) o[13 + 4 * n + k] = if (grainUsed[k]) 1.0 else 0.0
+        return o
+    }
+
+    /** The relaying copy takes the playing copy's readings ([mirrorOut]). */
+    fun mirrorIn(o: DoubleArray) {
+        val n = hFrame.size
+        if (o.size < 13 + n * 4 + Project.SLOTS) return
+        for (k in 0 until n) { hFrame[k] = o[13 + k].toLong(); hPat[k] = o[13 + n + k].toInt(); hStep[k] = o[13 + 2 * n + k].toInt(); hSong[k] = o[13 + 3 * n + k].toInt() }
+        for (k in 0 until Project.SLOTS) if (o[13 + 4 * n + k] > 0) grainUsed[k] = true
+        uiFrame = o[0].toLong(); uiNanos = o[1].toLong(); uiPlaying = o[2] > 0; latencyFrames = o[3].toInt()
+        hHead = o[4].toInt(); countUi = o[5].toInt(); swapToken = o[6].toInt(); triggers = o[7].toInt(); hits = o[8].toInt()
+        lastHitWaitNanos = o[9].toLong(); stolen = o[10].toInt(); mGrain = o[11].toInt(); bakedPlays = o[12].toInt()
+    }
+
+    /** The relaying copy: a hit the playing copy recorded, for pollRec. */
+    fun pushRec(e: RecEvent) { recs.add(e) }
+
     /* ================= talking to the engine (any thread) ================= */
 
-    fun setSnapshot(s: Snapshot?) { snap.store(s) }
+    fun setSnapshot(s: Snapshot?) { snap.store(s); relay?.snapshot(s) }
     /**
      * Accounts (Nov 24), the next-loop hook: s is held until the playing loop's step counter next comes back to 0 (a
      * loop pass ends, a song slot ends, or a shorter loop sends the playhead back to the top), then it goes in on the
@@ -370,46 +436,46 @@ class Engine(private val rate: Int) {
      * again at the next top. When it goes in, swapToken becomes token and nothing is armed any more. A later call
      * replaces the one waiting, null cancels, and Stop and Pause cancel it too.
      */
-    fun setSnapshotAtWrap(s: Snapshot?, token: Int) { cmds.add(arrayOf<Any?>("arm", s, token)) }
+    fun setSnapshotAtWrap(s: Snapshot?, token: Int) { send(arrayOf<Any?>("arm", s, token)) }
     fun setLatencyFrames(f: Int) { latencyFrames = f }
 
-    fun play() { cmds.add(arrayOf<Any?>("play")) }
+    fun play() { send(arrayOf<Any?>("play")) }
     /** Nov 22 (Tyler: a count-in): from a stop, this many steps of click come first, then the loop starts at its top. */
-    fun play(countSteps: Int) { cmds.add(arrayOf<Any?>("play", countSteps)) }
-    fun pause() { cmds.add(arrayOf<Any?>("pause")) }
-    fun stop() { cmds.add(arrayOf<Any?>("stop")) }
-    fun panic() { cmds.add(arrayOf<Any?>("panic")) }
+    fun play(countSteps: Int) { send(arrayOf<Any?>("play", countSteps)) }
+    fun pause() { send(arrayOf<Any?>("pause")) }
+    fun stop() { send(arrayOf<Any?>("stop")) }
+    fun panic() { send(arrayOf<Any?>("panic")) }
 
     /** A pad or key went down. mel = keys or the strip (pitched, may hold), pitches in semitones. */
     fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean) { down(id, pad, pitches, mel, false) }
     /** latch = keep sounding (and repeating) after the finger lifts, until unlatch(id). */
     fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean, latch: Boolean) { down(id, pad, pitches, mel, latch, -1f) }
     /** Build 108: vel 0..1 is how hard it was hit (a MIDI key, a 16 Levels pad); below 0 = a plain tap, played as before. */
-    fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean, latch: Boolean, vel: Float) { cmds.add(arrayOf<Any?>("down", id, pad, pitches, mel, nanoTime(), latch, vel)) }
+    fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean, latch: Boolean, vel: Float) { send(arrayOf<Any?>("down", id, pad, pitches, mel, nanoTime(), latch, vel)) }
 
-    fun unlatch(id: Int) { cmds.add(arrayOf<Any?>("unlatch", id)) }
-    fun up(id: Int) { cmds.add(arrayOf<Any?>("up", id, nanoTime())) }
+    fun unlatch(id: Int) { send(arrayOf<Any?>("unlatch", id)) }
+    fun up(id: Int) { send(arrayOf<Any?>("up", id, nanoTime())) }
     /** Nov 22 (Tyler: a swipe cancels its own hit): the press under this id fades out at once and its recorded hit goes. */
-    fun cancel(id: Int) { cmds.add(arrayOf<Any?>("cancel", id)) }
+    fun cancel(id: Int) { send(arrayOf<Any?>("cancel", id)) }
 
     /** Hear a sound with its doctor settings, outside the mess (browsing, editing, toggling a step). */
     fun preview(s: Sample?, e: SoundEdit?, semis: Int) { preview(s, e, semis, false) }
     /** hold = keep looping the trim until stopPreviews(), for the doctor's loop preview. */
-    fun preview(s: Sample?, e: SoundEdit?, semis: Int, hold: Boolean) { if (s != null) cmds.add(arrayOf<Any?>("preview", s, if (e == null) SoundEdit.DEFAULT else e.copy(), semis, hold, nanoTime())) }
+    fun preview(s: Sample?, e: SoundEdit?, semis: Int, hold: Boolean) { if (s != null) send(arrayOf<Any?>("preview", s, if (e == null) SoundEdit.DEFAULT else e.copy(), semis, hold, nanoTime())) }
 
     /* ---------- perform FX, held from the UI ---------- */
-    fun fx(name: String, on: Boolean) { cmds.add(arrayOf<Any?>("fx", name, on)) }
+    fun fx(name: String, on: Boolean) { send(arrayOf<Any?>("fx", name, on)) }
     /** The stutter's loop length in sixteenths: 8, 4, 2, 1, or .5 for 32nd notes. 2 until set. */
-    fun stutterLength(steps: Float) { cmds.add(arrayOf<Any?>("stutl", steps)) }
+    fun stutterLength(steps: Float) { send(arrayOf<Any?>("stutl", steps)) }
     /** The filter pad: x 0..1 is cutoff, y 0..1 is resonance (top = more). on = finger down. */
-    fun xy(x: Float, y: Float, on: Boolean) { cmds.add(arrayOf<Any?>("xy", x, y, on)) }
-    fun xyHighPass(hp: Boolean) { cmds.add(arrayOf<Any?>("xyhp", hp)) }
+    fun xy(x: Float, y: Float, on: Boolean) { send(arrayOf<Any?>("xy", x, y, on)) }
+    fun xyHighPass(hp: Boolean) { send(arrayOf<Any?>("xyhp", hp)) }
     /**
      * A live filter on one pad only (every voice of that pad, held notes, repeats, the steps).
      * cut 0..1 is cutoff (1 = open), res 0..1 is resonance. on = false glides it open again.
      */
-    fun padFilter(pad: Int, cut: Float, res: Float, on: Boolean) { cmds.add(arrayOf<Any?>("pf", pad, cut, res, on)) }
-    fun stopPreviews() { cmds.add(arrayOf<Any?>("stopprev")) }
+    fun padFilter(pad: Int, cut: Float, res: Float, on: Boolean) { send(arrayOf<Any?>("pf", pad, cut, res, on)) }
+    fun stopPreviews() { send(arrayOf<Any?>("stopprev")) }
 
 
     fun pollRec(): RecEvent? = recs.poll()
@@ -1630,18 +1696,18 @@ class Engine(private val rate: Int) {
     @JvmField val grainUsed = BooleanArray(Project.SLOTS)
 
     /** Move one thing on one pad: semitones for pitch, -1..1 for volume and pan, seconds for attack, release and glide, 0..1 for the rest. */
-    fun mod(pad: Int, what: Int, value: Float) { cmds.add(arrayOf<Any?>("mod", pad, what, value)) }
+    fun mod(pad: Int, what: Int, value: Float) { send(arrayOf<Any?>("mod", pad, what, value)) }
     /** A hand lets go of a control: it goes back to its lane or where it rests (build 106). */
-    fun release(pad: Int, what: Int) { cmds.add(arrayOf<Any?>("rel", pad, what)) }
+    fun release(pad: Int, what: Int) { send(arrayOf<Any?>("rel", pad, what)) }
     /** Where a control rests (an FX strip fader): saved in the mess by the app. */
-    fun home(pad: Int, what: Int, value: Float) { cmds.add(arrayOf<Any?>("home", pad, what, value)) }
+    fun home(pad: Int, what: Int, value: Float) { send(arrayOf<Any?>("home", pad, what, value)) }
     /** A perform effect on one pad (0..63) or one bus (65..68 = buses 1..4); amount 0 turns it off. */
-    fun fxTo(name: String, target: Int, amount: Float) { cmds.add(arrayOf<Any?>("fxt", name, target, amount)) }
+    fun fxTo(name: String, target: Int, amount: Float) { send(arrayOf<Any?>("fxt", name, target, amount)) }
     /** Bend and level for one held note only (a circle drawn on a Padiano key). */
-    fun noteMod(id: Int, semis: Float, vol: Float) { cmds.add(arrayOf<Any?>("nmod", id, semis, vol)) }
+    fun noteMod(id: Int, semis: Float, vol: Float) { send(arrayOf<Any?>("nmod", id, semis, vol)) }
     /** How much a mix effect does when held, 0..1, and the gate's length in steps. */
-    fun fxAmount(name: String, amount: Float) { cmds.add(arrayOf<Any?>("famt", name, amount)) }
-    fun gateLength(steps: Int) { cmds.add(arrayOf<Any?>("gatelen", steps)) }
+    fun fxAmount(name: String, amount: Float) { send(arrayOf<Any?>("famt", name, amount)) }
+    fun gateLength(steps: Int) { send(arrayOf<Any?>("gatelen", steps)) }
 
     private val modTouch: Array<LongArray> = Array(Project.SLOTS) { LongArray(NT) }
     /** Which controls a recorded lane is driving right now, and the step serial each lane was last heard on (build 105). */
@@ -1880,7 +1946,7 @@ class Engine(private val rate: Int) {
     fun activeVoices(): Int { var n = 0; for (v in pool) if (v.active) n++; return n }
 
     /** Voices running live grain right now: each costs about three plain voices. */
-    fun grainVoices(): Int { var n = 0; for (v in pool) if (v.active && v.grain) n++; return n }
+    fun grainVoices(): Int { if (relay != null) return mGrain; var n = 0; for (v in pool) if (v.active && v.grain) n++; return n }
 
     init {
         clickHi = tone("click-hi", 1760.0)

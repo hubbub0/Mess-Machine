@@ -23,3 +23,5 @@ if (!providers.gradleProperty("mm.coreOnly").isPresent) {
 }
 // the engine in common Kotlin, shared with iOS and the web (docs/KOTLIN-ENGINE.md)
 include(":core")
+// the web build's sound engine on its own thread (docs/WEB-CMP.md, "Sound off the screen thread"): -Pmm.web
+if (providers.gradleProperty("mm.web").isPresent) include(":webengine")

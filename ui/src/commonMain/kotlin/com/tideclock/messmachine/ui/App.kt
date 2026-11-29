@@ -84,7 +84,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
         WindowEffects(C.skin.light, state.smoothScreen, state.locked, state.lockPin)
         if (ticker) LaunchedEffect(Unit) {
             while (true) {
-                val t = withFrameNanos { it }
+                val t = if (UiFlags.tickMs > 0) { delay(UiFlags.tickMs.toLong()); state.nowMs() * 1_000_000L } else withFrameNanos { it }
                 state.tick(t)
             }
         }

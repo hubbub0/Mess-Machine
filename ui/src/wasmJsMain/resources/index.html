@@ -148,6 +148,19 @@ window.mm = (() => {
   mm.speechStop = () => { if (talk) talk.stop(); };
   mm.speechCancel = () => { if (talk) talk.cancel(); };
   mm.shareText = t => { try { navigator.clipboard.writeText(t); } catch (e) {} };
+  // playing with the tab hidden (Nov 29): the lock screen's media controls, with Stop
+  let mediaStop = null;
+  mm.onMediaStop = f => { mediaStop = f; };
+  mm.bgPlay = on => { try { const ms = navigator.mediaSession; if (!ms) return false;
+    if (on) { ms.metadata = new MediaMetadata({ title: 'Mess Machine', artist: 'playing' });
+      const stop = () => { if (mediaStop) mediaStop(); ms.playbackState = 'none'; };
+      try { ms.setActionHandler('pause', stop); ms.setActionHandler('stop', stop); } catch (e) {} }
+    ms.playbackState = on ? 'playing' : 'none'; return true; } catch (e) { return false; } };
+  // Paste link (Nov 29): the browser may ask first; a frame that may not read the clipboard gives ''
+  mm.clipRead = cb => { try { navigator.clipboard.readText().then(t => cb(t || ''), () => cb('')); } catch (e) { cb(''); } };
+  // a share or invite link opened this page (?m=<token> or ?join=<token>): the address, once, then taken off it
+  mm.linkIn = () => { try { const q = new URLSearchParams(location.search); if (!q.get('m') && !q.get('join')) return '';
+    const h = location.href; try { history.replaceState(null, '', location.pathname); } catch (e) {} return h; } catch (e) { return ''; } };
   mm.info = () => 'Web ' + mm.build + ' on ' + navigator.userAgent;
   // the network, for notes to GitHub: done(status, text); status 0 means no connection (or the page may not reach it)
   mm.http = (method, url, auth, body, done) => { const h = { Accept: 'application/vnd.github+json' }; if (auth) h.Authorization = 'Bearer ' + auth; if (body) h['Content-Type'] = 'application/json';
@@ -174,8 +187,13 @@ window.mm = (() => {
   mm.wsClose = id => { const ws = socks.get(id); if (ws) { try { ws.close(1000); } catch (e) {} } };
   // the sound out (blocks rendered by the engine) and the mic in (blocks for the engine), one AudioWorklet module
   const WORKLET = `class MMOut extends AudioWorkletProcessor {
-    constructor() { super(); this.q = []; this.at = 0; this.under = 0; this.told = -1e9; this.on = false; this.port.onmessage = e => { this.on = true; this.q.push(e.data); let n = 0; for (const b of this.q) n += b.length / 2; while (n > sampleRate / 2 && this.q.length > 1) { n -= this.q.shift().length / 2; this.at = 0; } }; }
+    constructor() { super(); this.q = []; this.at = 0; this.under = 0; this.told = -1e9; this.on = false; this.w = null; this.k = 0;
+      const take = b => { this.on = true; this.q.push(b); let n = 0; for (const x of this.q) n += x.length / 2; while (n > sampleRate / 2 && this.q.length > 1) { n -= this.q.shift().length / 2; this.at = 0; } };
+      // blocks come from the page, or (Nov 29) straight from the sound thread through a port the page hands over
+      this.port.onmessage = e => { const d = e.data; if (d && d.port) { this.w = d.port; this.w.onmessage = m => take(m.data); } else take(d); }; }
     process(_, outs) { const L = outs[0][0], R = outs[0][1] || outs[0][0]; let i = 0;
+      // the sound thread hears where the speaker is (and the gap count) every 4 quanta, about 11 ms
+      if (this.w && (this.k++ & 3) === 0) this.w.postMessage({ f: currentFrame, u: this.under });
       while (i < L.length) { const b = this.q[0]; if (!b) { if (i === 0 && this.on) { this.under++; if (currentFrame - this.told > sampleRate / 20) { this.told = currentFrame; this.port.postMessage(this.under); } } for (; i < L.length; i++) { L[i] = 0; R[i] = 0; } break; }
         while (i < L.length && this.at < b.length) { L[i] = b[this.at]; R[i] = b[this.at + 1]; this.at += 2; i++; }
         if (this.at >= b.length) { this.q.shift(); this.at = 0; } }
@@ -206,6 +224,43 @@ window.mm = (() => {
   mm.audioInfo = () => ctx ? 'AudioWorklet ' + ctx.sampleRate + ' Hz, ' + Math.round(mm.outMs()) + ' ms in the browser, ' + ctx.state : 'no sound yet';
   mm.blockStart = n => { mm.blk = new Float32Array(n * 2); };
   mm.blockSend = () => { const b = mm.blk; if (node) node.port.postMessage(b, [b.buffer]); else { waiting.push(b); if (waiting.length > 40) waiting.shift(); } };
+  // The sound on its own thread (Nov 29): a worker runs the engine (mmengine.js, built from core/ by webengine/) and
+  // sends its blocks straight to the worklet, so the screen can never hold the sound up. The page's engine only
+  // relays to it. The worker comes from a blob, which a locked frame (Hubbub) allows where a file would not; it loads
+  // the engine from this page's folder, through the same packed-wasm parts the page itself uses. ?thread=0 turns it off.
+  try { mm.onThread = new URLSearchParams(location.search).get('thread') !== '0'; } catch (e) { mm.onThread = true; }
+  const WORKER = `let port = null, lastF = 0, lastT = 0, rate = 48000, ready = false; const q = [];
+    self.mmUnder = 0;
+    self.mmHeard = () => lastT ? lastF + Math.min(performance.now() - lastT, 40) * rate / 1000 : 0;
+    self.mmSend = () => { const b = self.mmBlk; if (port) port.postMessage(b, [b.buffer]); };
+    self.mmReady = () => { ready = true; for (const m of q) self.mmIn(m.k, m.t, m.n); q.length = 0; };
+    self.onmessage = async e => { const d = e.data;
+      if (d.k === 'boot') { rate = d.rate; port = d.port; port.onmessage = m => { lastF = m.data.f; lastT = performance.now(); self.mmUnder = m.data.u; };
+        const real = self.fetch.bind(self), packed = d.packed || {};
+        self.fetch = async (u, o) => { const s = String(u && u.url || u), n = s.split('/').pop().split('?')[0];
+          if (packed[n]) { const ps = await Promise.all([...Array(packed[n]).keys()].map(async k => (await real(d.base + 'wasm/' + n + '.' + k + '.json')).json()));
+            const t = atob(ps.join('')), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i);
+            return new Response(b, { headers: { 'Content-Type': 'application/wasm' } }); }
+          return real(u, o); };
+        try { await import(d.url); } catch (x) { self.postMessage({ k: 'e', t: 'could not load the engine: ' + x }); }
+        return; }
+      if (ready) self.mmIn(d.k, d.t || '', d.n || 0); else q.push({ k: d.k, t: d.t || '', n: d.n || 0 }); };`;
+  let eng = null;
+  mm.engStart = (rate, zero, lead, steady, on) => {
+    if (eng) return true;
+    if (!mm.onThread || !window.Worker || !window.MessageChannel || !ready) return false;
+    try { eng = new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })), { type: 'module' }); } catch (e) { eng = null; return false; }
+    eng.onmessage = e => on(e.data.k, e.data.t);
+    eng.onerror = e => on('e', 'worker: ' + (e.message || 'failed'));
+    const ch = new MessageChannel();
+    ready.then(() => node.port.postMessage({ port: ch.port1 }, [ch.port1]));
+    const base = new URL('.', location.href).href;
+    eng.postMessage({ k: 'boot', rate: ctx.sampleRate, port: ch.port2, packed: window.mmPacked || {}, base, url: base + 'mmengine.js' }, [ch.port2]);
+    eng.postMessage({ k: 'init', t: rate + ',' + zero + ',' + lead + ',' + (steady ? 1 : 0) });
+    return true;
+  };
+  mm.engPost = (k, t, n) => { if (eng) eng.postMessage({ k, t, n }); };
+  mm.engStop = () => { if (eng) { eng.terminate(); eng = null; } };
   // the mic, for sampling: mono at the sound out's rate; the app pulls what came in since the last pull
   let mic = null, micQ = [];
   mm.askMic = cb => { if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return cb(false); navigator.mediaDevices.getUserMedia({ audio: true }).then(s => { s.getTracks().forEach(t => t.stop()); mm.micOk = true; cb(true); }, () => { mm.micBlocked = true; cb(false); }); };

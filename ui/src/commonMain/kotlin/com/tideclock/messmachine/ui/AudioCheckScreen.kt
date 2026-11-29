@@ -83,9 +83,10 @@ fun AudioCheckScreen(state: AppState) {
                     size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
             }
         }
+        TapAlongCard(state)
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
             Column {
-                T("2. SPEAKER TEST", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                T("3. SPEAKER TEST", size = 12.sp, color = C.Yellow, spacing = .1.em)
                 Btn("Run the speaker test", {
                     if (mic.granted) state.runSpeakerTest()
                     else mic.ask()
@@ -98,7 +99,7 @@ fun AudioCheckScreen(state: AppState) {
         }
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp).tagged("check-light")) {
             Column {
-                T("3. KEEP IT LIGHT", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                T("4. KEEP IT LIGHT", size = 12.sp, color = C.Yellow, spacing = .1.em)
                 val toBake = state.grainPadsToBake()
                 val baked = state.project.kit.filter { it.isNotEmpty() }.toSet().count { state.project.edit(it).bake }
                 T("Live grain voices now: ${state.engine.grainVoices()}. Sounds baked: $baked" + if (state.baking.isNotEmpty()) " (baking ${state.baking.size})" else "",
@@ -115,5 +116,57 @@ fun AudioCheckScreen(state: AppState) {
             state.overlay = Overlay.Notes
         }, tag = "check-save")
         T(" ", size = 30.sp)
+    }
+}
+
+/**
+ * Tap along (Nov 29): eight clicks, one every 0.6 s; tap with each one as you hear it. Each tap is matched to the click
+ * it follows, the first two are left out (finding the beat), and the middle of the rest is how long a tap takes to be
+ * heard. Needs no mic, so it works where the speaker test cannot (the web build in a locked frame).
+ */
+@Composable
+private fun TapAlongCard(state: AppState) {
+    var run by remember { mutableIntStateOf(0) }
+    var running by remember { mutableStateOf(false) }
+    var beat by remember { mutableIntStateOf(-1) }
+    val sent = remember { ArrayList<Long>() }
+    val lags = remember { ArrayList<Long>() }
+    LaunchedEffect(run) {
+        if (run == 0) return@LaunchedEffect
+        running = true; sent.clear(); lags.clear()
+        for (k in 0 until 8) {
+            sent += state.nowMs()
+            state.checkClick()
+            beat = k
+            delay(600)
+        }
+        delay(400)
+        running = false; beat = -1
+        val use = lags.drop(2).sorted()
+        state.tapAlongMs = if (use.size >= 3) use[use.size / 2].toInt() else -1
+        state.say(if (use.size >= 3) "Tap along: about ${state.tapAlongMs} ms from tap to sound." else "Tap along: tap with at least five of the eight clicks, then try again.")
+    }
+    Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+        Column {
+            T("2. TAP ALONG", size = 12.sp, color = C.Yellow, spacing = .1.em)
+            T("Eight clicks. Tap the box with each one, as you hear it.", size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+            Box(
+                Modifier.fillMaxWidth().height(90.dp).sticker(if (running) C.Card2 else C.Card).tagged("check-along")
+                    .pointerInput(Unit) {
+                        awaitEachGesture {
+                            val d = awaitFirstDown(requireUnconsumed = false)
+                            d.consume()
+                            if (!running) { run++; return@awaitEachGesture }
+                            val now = state.nowMs()
+                            // the click this tap follows: the last one sent before it, if it was within half a second
+                            val last = sent.lastOrNull { it <= now }
+                            if (last != null && now - last < 500) lags += now - last
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) { T(if (running) "TAP  ${beat + 1} / 8" else if (state.tapAlongMs >= 0) "AGAIN" else "START", size = 20.sp, color = C.Cream) }
+            if (state.tapAlongMs >= 0) T("Tap to sound: about ${state.tapAlongMs} ms. Under 50 feels instant; over 100 feels late.",
+                size = 13.sp, color = C.Teal, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
+        }
     }
 }

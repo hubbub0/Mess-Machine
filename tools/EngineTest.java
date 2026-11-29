@@ -1113,6 +1113,7 @@ public class EngineTest {
     check(zi > 0 && (hat.data[zi - 1] <= 0) != (hat.data[zi] <= 0), "snap lands on a zero crossing");
     wrapTests(rate, p, lib);
     timingTest(p, lib);
+    relayTest(rate, p, lib);
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
     mouthTests();
@@ -1487,5 +1488,54 @@ public class EngineTest {
       avg / 1000, p99 / 1000, s[blocks - 1] / 1000.0, n, budget / 1000, avg / budget * 100));
     check(avg < budget * .05, "engine: the average block takes under 5% of its time (" + Math.round(avg / budget * 100) + "%)");
     check(p99 < budget * .25, "engine: 99 blocks in 100 take under 25% of their time (" + Math.round(p99 / budget * 100) + "%)");
+  }
+
+  // Nov 29, the web build's sound thread (core Wire.kt): an engine that only relays, as text, to a copy that plays
+  // sounds like an engine played directly, records the same hit, and reads back the same playhead
+  static void relayTest(int rate, Project p, Engine.SampleSource lib) {
+    Wire.Sounds ids = new Wire.Sounds();
+    java.util.Map<Integer, Sample> there = new java.util.HashMap<>();
+    Engine play = new Engine(rate), relay = new Engine(rate), direct = new Engine(rate);
+    int[] sent = {0};
+    kotlin.jvm.functions.Function1<Sample, Integer> give = s -> {
+      if (!ids.known(s)) { int id = ids.id(s); Sample c = new Sample(s.key, Wire.INSTANCE.samples(Wire.INSTANCE.samples(s.data, 0, s.data.length)), s.rate); c.bpm = s.bpm; c.beats = s.beats; there.put(id, c); sent[0]++; }
+      return ids.id(s);
+    };
+    kotlin.jvm.functions.Function1<Integer, Sample> get = there::get;
+    relay.relay = new Engine.Relay() {
+      public void command(Object[] c) {
+        String t = Wire.INSTANCE.command(c, 0L, give, sn -> Wire.INSTANCE.snapshot(sn, give));
+        play.enqueue(Wire.INSTANCE.command(t, get, x -> Wire.INSTANCE.snapshot(x, get)));
+      }
+      public void snapshot(Engine.Snapshot sn) { play.setSnapshot(sn == null ? null : Wire.INSTANCE.snapshot(Wire.INSTANCE.snapshot(sn, give), get)); }
+    };
+    Engine.Live live = new Engine.Live(); live.rec = true;
+    relay.setSnapshot(Engine.Snapshot.build(p, lib, live));
+    direct.setSnapshot(Engine.Snapshot.build(p, lib, live));
+    check(sent[0] > 0, "relay: the snapshot's sounds went over (" + sent[0] + ")");
+    float[] a = new float[512], b = new float[512];
+    double diff = 0, energy = 0;
+    relay.play(); direct.play();
+    for (int i = 0; i < 300; i++) {
+      if (i == 40) { relay.down(1, 1, new int[]{0}, false); direct.down(1, 1, new int[]{0}, false); }
+      if (i == 42) { relay.up(1); direct.up(1); }
+      play.render(a, 256); direct.render(b, 256);
+      for (int k = 0; k < 512; k++) { diff += Math.abs(a[k] - b[k]); energy += Math.abs(b[k]); }
+    }
+    check(energy > 1 && diff / energy < 1e-3, "relay: the playing copy sounds like the engine played directly (difference " + String.format("%.2g", diff / Math.max(1e-9, energy)) + ")");
+    Engine.RecEvent ev = play.pollRec(), dv = direct.pollRec();
+    Engine.RecEvent back = ev == null ? null : Wire.INSTANCE.rec(Wire.INSTANCE.rec(ev));
+    check(back != null && dv != null && back.type == dv.type && back.step == dv.step && back.key.equals(dv.key) && back.hit == dv.hit,
+      "relay: the recorded hit comes back the same" + (back == null ? "" : " (step " + back.step + ")"));
+    relay.mirrorIn(play.mirrorOut(0L, 0));
+    Engine.Position hp = relay.heard(), pp = play.heard();
+    check(hp.playing && hp.pat == pp.pat && Math.abs(hp.step - pp.step) <= 1, "relay: the playhead reads the same (" + hp.step + " vs " + pp.step + ")");
+    check(relay.triggers == play.triggers && relay.hits == play.hits, "relay: hit counts read the same (" + relay.triggers + ")");
+    Sample s0 = lib.get(p.kit[1]);
+    float[] d2 = Wire.INSTANCE.samples(Wire.INSTANCE.samples(s0.data, 0, s0.data.length));
+    check(java.util.Arrays.equals(d2, s0.data), "relay: a sound crosses as text bit for bit");
+    Engine.Live lv = new Engine.Live(); lv.nr = true; lv.nrRate = 2.0 / 3; lv.arp = "updown"; lv.nrPat = "xx.";
+    Engine.Live lb = Engine.Live.fromWire(lv.wire());
+    check(lb.nr && lb.nrRate == lv.nrRate && lb.arp.equals("updown") && lb.nrPat.equals("xx.") && !lb.rec, "relay: the transport toggles cross");
   }
 }
