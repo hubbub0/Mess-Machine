@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Column
@@ -60,6 +61,17 @@ import com.tideclock.messmachine.engine.Theory
 @Composable
 fun PadsScreen(state: AppState) {
     val P = state.project
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+    // Nov 29 (Tyler's review, "more room under the keys"): with Pad size on Fit the pads shrink so the four rows and
+    // whatever is open under them fit the screen, down to two thirds of their full size; Medium and Big stay fixed
+    val full = minOf(maxWidth - 38.dp, 560.rdp)
+    val packs = if (state.keysMode || state.stepMode) 0 else state.keyboards.count { it / Project.BANK == state.bank }
+    val padW = when (state.padSize) {
+        "big" -> full
+        "medium" -> maxOf(full * .82f, minOf(full, Floor.PAD.rdp * 4 + 30.dp))
+        // never under the 64 real dp floor for a drum pad (Nov 22)
+        else -> (maxHeight - 84.dp - 190.dp * packs).coerceIn(minOf(full, maxOf(full * (2f / 3f), Floor.PAD.rdp * 4 + 30.dp)), full)
+    }
     ScrollPane {
         PlayViews(state)
         // the bank numbers and the picked pad's sound. Its menu, Hold and chords are on the bottom dock, which stays on
@@ -75,9 +87,9 @@ fun PadsScreen(state: AppState) {
         // Nov 22 sizing: the pads no longer shrink a second time with View size (the density already scales them);
         // they fill the width, up to 560 real dp, so a drum pad stays well over 64 real dp on any phone
         Box(Modifier.fillMaxWidth().widthIn(max = 560.rdp).align(Alignment.CenterHorizontally)) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (r in 0 until 4) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = padW).fillMaxWidth().tagged("pad-row-$r"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         for (c in 0 until 4) if (state.stepMode) StepPad(state, r * 4 + c, Modifier.weight(1f)) else Pad(state, r * 4 + c, Modifier.weight(1f))
                     }
                     // an open FannyPack drops right here, under its pad's row (one per row)
@@ -94,6 +106,34 @@ fun PadsScreen(state: AppState) {
                     "The key, by the bank numbers, sets the scale and chords. Repeat rolls whatever you hold, and with Rec on while playing, every hit lands in the loop.",
                 modifier = Modifier.padding(top = 14.dp),
             )
+        }
+    }
+    }
+}
+
+/**
+ * Nov 29 (Tyler's review: banks slimmer): a slim chip, about half a key tall, its number on the left and a dot for
+ * each loaded pad row under it. Picked: yellow. A muted bank goes dark with its number struck.
+ */
+@Composable
+private fun BankChip(state: AppState, b: Int, modifier: Modifier) {
+    val on = state.bank == b && !state.keysMode
+    val muted = state.bankMuted(b)
+    val loaded = (0 until 4).map { r -> (0 until 4).any { c -> state.project.kit.getOrElse(b * Project.BANK + r * 4 + c) { "" }.isNotEmpty() } }
+    Box(
+        modifier.height(32.dp)
+            .background(if (on) C.Yellow else if (muted) C.Black else C.Well, androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+            .border(2.dp, if (on) C.Yellow else C.Card2, androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+            .clickable(enabled = !state.keysMode && !LocalLocked.current) { state.bank = b }
+            .tagged("bank-$b"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            T("${b + 1}", size = 13.sp, color = if (on) C.Ink else if (muted) C.Dim else C.Cream, family = Mono, weight = FontWeight.Bold,
+                modifier = if (muted) Modifier.drawWithContent { drawContent(); drawLine(C.Riot, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 2.dp.toPx()) } else Modifier)
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                for (l in loaded) Box(Modifier.size(4.dp).background(if (l) (if (on) C.Ink else C.Teal) else (if (on) C.Ink.copy(alpha = .25f) else C.Card2), androidx.compose.foundation.shape.CircleShape))
+            }
         }
     }
 }
@@ -148,7 +188,7 @@ private fun RowScope.BankButtons(state: AppState) {
     T("BANK", size = 11.sp, color = C.Dim, spacing = .1.em)
     for (b in 0 until 4) {
         // hold a bank number: the whole bank muted, or back in (Nov 21)
-        Btn("${b + 1}", modifier = Modifier.weight(1f).holdFor(b) { state.toggleBankMute(b) }, onClick = { state.bank = b }, on = state.bank == b && !state.keysMode, small = true, enabled = !state.keysMode, tag = "bank-$b")
+        BankChip(state, b, Modifier.weight(1f).holdFor(b) { state.toggleBankMute(b) })
     }
     // Nov 22 (Tyler: "click and count should be just on the main screen"): in the room the Sample key left
     // Nov 24: on a wide screen they moved up to the top bar, on every page
@@ -294,16 +334,28 @@ fun KeysPanel(state: AppState) {
             T("THE KEY", size = 11.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
             CloseScrew({ state.switchKeysBar(false) }, tag = "keys-close", label = "Close the key")
         }
-        Wrap(Modifier.padding(bottom = 4.dp)) {
-            Select(Theory.NN[P.root], Theory.NN.mapIndexed { i, n -> i to n }, { state.setRoot(it) }, tag = "pick-root")
-            Select(P.scale, Theory.SCALES.keys.map { it to it }, { state.setScale(it) }, tag = "pick-scale")
-            Select(chordName(state.chordMode), chordOptions(P.scale, P.root), { state.pickChordMode(it) }, tag = "pick-chord")
-            if (state.chordMode != "off") {
-                Btn("Play chord", { state.switchChordPlay(true) }, on = state.chordPlay, small = true, onColor = C.Teal, tag = "chord-play")
-                Btn("Show chord", { state.switchChordPlay(false) }, on = !state.chordPlay, small = true, onColor = C.Pink, tag = "chord-show")
-                // Nov 22: Smooth (the default) picks the inversion closest to the last chord; Root plays every chord from its root
-                Btn(if (state.chordSmooth) "Smooth moves" else "From the root", { state.switchChordSmooth(!state.chordSmooth) }, on = state.chordSmooth, small = true, onColor = C.Teal, tag = "chord-smooth")
+        // Nov 29 (Tyler's review: the chords panel looked like plain text buttons): the key as a big readout you step
+        // with ‹ ›, the scale and chord set beside it, and Play / Show and Smooth as drawn switches
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Btn("‹", { state.setRoot((P.root + 11) % 12) }, small = true, tight = true, tag = "root-down")
+            Box(Modifier.width(58.dp).height(42.dp).then(if (UiLook.panel) Modifier.lcd() else Modifier.background(C.Well).border(2.dp, C.Yellow)).tagged("pick-root-readout"),
+                contentAlignment = Alignment.Center) {
+                T(Theory.NN[P.root], size = 22.sp, color = if (UiLook.panel) Hw.Amber else C.Yellow, family = if (UiLook.panel) Lcd else Mono, weight = FontWeight.Bold)
             }
+            Btn("›", { state.setRoot((P.root + 1) % 12) }, small = true, tight = true, tag = "root-up")
+            Select(Theory.NN[P.root], Theory.NN.mapIndexed { i, n -> i to n }, { state.setRoot(it) }, tag = "pick-root")
+            Select(P.scale, Theory.SCALES.keys.map { it to it }, { state.setScale(it) }, tag = "pick-scale", modifier = Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            T("CHORDS", size = 11.sp, color = C.Dim, spacing = .1.em)
+            Select(chordName(state.chordMode), chordOptions(P.scale, P.root), { state.pickChordMode(it) }, tag = "pick-chord", modifier = Modifier.weight(1f))
+        }
+        if (state.chordMode != "off") Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            PickSlider(listOf("Play" to "Chords", "Show" to "Keys"), if (state.chordPlay) 0 else 1, { state.switchChordPlay(it == 0) },
+                Modifier.weight(1f), tags = listOf("chord-play", "chord-show"), onColor = C.Teal)
+            // Nov 22: Smooth (the default) picks the inversion closest to the last chord; Root plays every chord from its root
+            Btn(if (state.chordSmooth) "Smooth" else "From root", { state.switchChordSmooth(!state.chordSmooth) }, on = state.chordSmooth, small = true, tight = true,
+                onColor = C.Teal, icon = "Glide", tag = "chord-smooth")
         }
         HoldBar(state)
         val readout = if (state.lastChord.isNotEmpty()) state.lastChord else "${Theory.NN[P.root]} ${P.scale.lowercase()}" +

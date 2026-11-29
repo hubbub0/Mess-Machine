@@ -206,6 +206,14 @@ private fun KnobCell(state: AppState, pad: Int, sp: Synth.Patch, pm: Synth.Param
         }
         return
     }
+    // Nov 29: Glide gets the same drawn switch as the keys' Glide (on at a short slide, off at none), beside its dial
+    if (pm.id == "glide") {
+        val on = sp.get("glide") > pm.min * 2
+        Column(Modifier.width(68.dp).height(76.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Btn("Glide", { state.setSynth(pad, "glide", if (on) pm.min else .06, true) }, on = on, onColor = C.Teal, small = true, tight = true,
+                icon = "Glide", tag = "synth-glide-$pad")
+        }
+    }
     // the MIDI map is up: touching a knob aims the next controller knob at it, and it shows what it has
     val here = com.tideclock.messmachine.MidiTarget("knob", pad, 0, pm.id)
     val badge = if (!state.midiMapOn) "" else if (state.midiCursor == here) "turn a knob" else state.midiMappedTo(here)

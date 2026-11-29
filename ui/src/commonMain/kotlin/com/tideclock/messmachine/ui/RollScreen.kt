@@ -48,32 +48,35 @@ fun RollScreen(state: AppState) {
             T("  PAD ${P.sel + 1} · ${state.lib.titleOf(k).uppercase()}", size = 13.sp, color = C.Yellow, lines = 1, spacing = .04.em)
             Box { PadMenu(state, P.sel) }
         }
-        Wrap(Modifier.padding(bottom = 10.dp)) {
+        // Nov 29 (Tyler's review: the Roll's keys in the panel look): pad and sound, then key, scale and chords, then
+        // drawn keys for Fold, the octave pair and Clear, then the note length as drawn note values
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Select(
                 if (k.isEmpty()) "Pick a pad" else "Pad ${P.sel + 1} · ${state.lib.titleOf(k)}",
                 loaded.map { it to "Pad ${it + 1} · ${state.lib.titleOf(P.kit[it])}" },
                 { state.selectPad(it, true); state.bank = it / Project.BANK },
-                color = C.Teal,
+                color = C.Teal, modifier = Modifier.weight(1f), tag = "roll-pad",
             )
-            Btn("✂", { state.overlay = com.tideclock.messmachine.Overlay.Doctor(k) }, small = true, enabled = k.isNotEmpty())
+            Btn("Sample", { state.overlay = com.tideclock.messmachine.Overlay.Doctor(k) }, small = true, tight = true, icon = "Sample", enabled = k.isNotEmpty(), tag = "roll-sample")
+        }
+        Wrap(Modifier.padding(bottom = 8.dp)) {
             Select(Theory.NN[P.root], Theory.NN.mapIndexed { i, n -> i to n }, { state.setRoot(it) }, tag = "pick-root")
             Select(P.scale, Theory.SCALES.keys.map { it to it }, { state.setScale(it) }, tag = "pick-scale")
-        }
-        Wrap(Modifier.padding(bottom = 10.dp)) {
             Select(chordName(state.chordMode), chordOptions(P.scale, P.root), { state.pickChordMode(it) }, tag = "pick-chord")
-            Btn(if (P.fold) "Unfold" else "Fold to scale", { state.edit { fold = !fold } }, on = P.fold, small = true)
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Btn(if (P.fold) "Unfold" else "Fold", { state.edit { fold = !fold } }, on = P.fold, small = true, tight = true, icon = "Key and scale", tag = "roll-fold")
             // two octaves on screen at a time, anywhere from C1 to C6 (build 84: chords no longer fold into C3 to C5)
             // Nov 29: the same Oct− / Oct+ pair as the Padiano and the keyboard, lower first
-            Btn("Oct−", { state.rollLo = (state.rollLo - 12).coerceAtLeast(Theory.ROLL_LO) }, small = true, tight = true, enabled = state.rollLo > Theory.ROLL_LO, tag = "roll-octdown")
-            Btn("Oct+", { state.rollLo = (state.rollLo + 12).coerceAtMost(Theory.ROLL_HI - 24) }, small = true, tight = true, enabled = state.rollLo + 24 < Theory.ROLL_HI, tag = "roll-octup")
-            Btn("Clear this sound's notes", { state.clearNotes() }, small = true, tier = Tier.Danger, enabled = k.isNotEmpty() && pat.notes(k).isNotEmpty(), tag = "roll-clear")
+            Btn("Oct−", { state.rollLo = (state.rollLo - 12).coerceAtLeast(Theory.ROLL_LO) }, small = true, tight = true, icon = "Octave down", enabled = state.rollLo > Theory.ROLL_LO, tag = "roll-octdown")
+            Btn("Oct+", { state.rollLo = (state.rollLo + 12).coerceAtMost(Theory.ROLL_HI - 24) }, small = true, tight = true, icon = "Octave up", enabled = state.rollLo + 24 < Theory.ROLL_HI, tag = "roll-octup")
+            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            Btn("Clear", { state.clearNotes() }, small = true, tight = true, icon = "Clear", tier = Tier.Danger, enabled = k.isNotEmpty() && pat.notes(k).isNotEmpty(), tag = "roll-clear")
         }
-        Wrap(Modifier.padding(bottom = 12.dp).tagged("notelen-chips")) {
-            T("NOTE", size = 12.sp, color = C.Dim, spacing = .1.em)
-            for ((l, name) in listOf(1 to "1 step", 2 to "2 steps", 4 to "1 beat", 8 to "Half a bar", 16 to "Whole bar")) {
-                Btn(name, { state.noteLen = l }, on = state.noteLen == l, onColor = C.Teal, small = true)
-            }
-        }
+        val lens = listOf(1 to "Note 16th", 2 to "Note 8th", 4 to "Note quarter", 8 to "Note half", 16 to "Note whole")
+        PickSlider(listOf("1 step" to "Note 16th", "2 steps" to "Note 8th", "Beat" to "Note quarter", "Half bar" to "Note half", "Bar" to "Note whole"),
+            lens.indexOfFirst { it.first == state.noteLen }.coerceAtLeast(0), { state.noteLen = lens[it].first },
+            Modifier.padding(bottom = 12.dp), tags = lens.map { "notelen-${it.first}" }, tag = "notelen-chips", onColor = C.Teal)
         if (k.isEmpty()) {
             Note("Pick a pad with a sound.", color = C.Yellow)
         } else {
@@ -81,7 +84,7 @@ fun RollScreen(state: AppState) {
             val lo = state.rollLo
             val above = pat.notes(k).count { it.p > lo + 24 }
             val below = pat.notes(k).count { it.p < lo }
-            Note("${Theory.noteName(lo)} to ${Theory.noteName(lo + 24)}" + (if (above > 0) " · $above notes higher up (Oct+)" else "") + if (below > 0) " · $below notes lower down (Oct▼)" else "",
+            Note("${Theory.noteName(lo)} to ${Theory.noteName(lo + 24)}" + (if (above > 0) " · $above notes higher up (Oct+)" else "") + if (below > 0) " · $below notes lower down (Oct−)" else "",
                 color = if (above + below > 0) C.Yellow else C.Dim, modifier = Modifier.padding(top = 6.dp).tagged("roll-range"))
             Help(
                 "Tap a square to drop a note, tap it again to pull it. With chords on, one tap drops the whole chord. Tap a note name to hear it.",

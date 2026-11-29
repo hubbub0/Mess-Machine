@@ -24,11 +24,14 @@ def register(I, icon):
             im, d = new()
             ell(d, [40, 40, 472, 472], YD)                       # the crust
             ell(d, [84, 84, 428, 428], (255, 214, 92), w=0)      # the cheese
-            for (x, y, r) in [(170, 180, 34), (320, 160, 30), (300, 320, 36), (180, 330, 28), (250, 250, 24)]:
-                ell(d, [x - r, y - r, x + r, y + r], R, w=12)    # pepperoni
+            # Nov 29 (Tyler): the 16 cuts read as grey lines at 32 px; they stay thick, stop short of the middle,
+            # and the pepperoni sits on top so it still reads as a pizza
+            r0 = 0 if n < 16 else 40
             for i in range(n):
                 a = math.radians(-90 + 360 * i / n)
-                line(d, [(256, 256), (256 + 216 * math.cos(a), 256 + 216 * math.sin(a))], K, 22 if n < 16 else 14)
+                line(d, [(256 + r0 * math.cos(a), 256 + r0 * math.sin(a)), (256 + 216 * math.cos(a), 256 + 216 * math.sin(a))], K, 22 if n < 16 else 20)
+            for (x, y, r) in [(170, 180, 38), (330, 170, 34), (310, 330, 40), (180, 330, 34)]:
+                ell(d, [x - r, y - r, x + r, y + r], R, w=12)    # pepperoni, over the cuts
             ell(d, [40, 40, 472, 472], None)
             return im
         return f
@@ -51,14 +54,15 @@ def register(I, icon):
 
     @add('tool', 'Sausage')
     def _():
-        # By note: sausage links, each link a note head
+        # By note: three links on a string, each its own note (Nov 29, Tyler: no note behind another note)
         im, d = new()
-        for i, (x, y) in enumerate([(110, 330), (256, 230), (402, 330)]):
-            ell(d, [x - 90, y - 70, x + 90, y + 70], P)
-            shade(d, [x - 90, y - 70, x + 90, y + 70], PD, 20, 160)
-            ell(d, [x - 90, y - 70, x + 90, y + 70], None)
-            line(d, [(x + 60, y - 40), (x + 60, y - 200)], K, 26)    # the note's stem
-        line(d, [(190, 300), (180, 270)], CR, 18); line(d, [(330, 270), (330, 300)], CR, 18)   # the twists
+        links = [(92, 360), (256, 360), (420, 360)]
+        for x0 in (158, 322): line(d, [(x0, 360), (x0 + 32, 360)], K, 22)   # the twists between, nothing overlaps
+        for (x, y) in links:
+            ell(d, [x - 70, y - 50, x + 70, y + 50], R)
+            shade(d, [x - 70, y - 50, x + 70, y + 50], RD, 20, 160)
+            ell(d, [x - 70, y - 50, x + 70, y + 50], None)
+            line(d, [(x + 54, y - 24), (x + 54, y - 200)], K, 26)    # each link's stem
         return im
 
     @add('tool', 'Finger')
@@ -157,23 +161,28 @@ def register(I, icon):
 
     @add('tool', 'Coffin')
     def _():
-        # Fit to bars: a coffin stretched to size
+        # Fit to bars (Nov 29, Tyler: the coffin did not feel right): a tape measure pulled out to a bar line
         im, d = new()
-        poly(d, [(150, 40), (362, 40), (420, 160), (362, 472), (150, 472), (92, 160)], YD)
-        line(d, [(256, 120), (256, 300)], CR, 26); line(d, [(196, 180), (316, 180)], CR, 26)
-        line(d, [(20, 256), (70, 256)], P, 18); line(d, [(442, 256), (492, 256)], P, 18)    # the stretch arrows
-        poly(d, [(20, 256), (60, 220), (60, 292)], P, w=0); poly(d, [(492, 256), (452, 220), (452, 292)], P, w=0)
+        rect(d, [30, 170, 230, 370], Y, r=60)                      # the case
+        ell(d, [90, 230, 170, 310], CR, w=18)
+        rect(d, [200, 230, 470, 300], CR, w=20)                    # the tape
+        for i, x in enumerate(range(240, 460, 36)): line(d, [(x, 232), (x, 262 if i % 2 else 280)], K, 12)
+        line(d, [(470, 150), (470, 420)], P, 34)                   # the bar line it reaches
+        rect(d, [455, 220, 495, 310], K, w=0)                      # the hook
         return im
 
     @add('tool', 'Steamroller')
     def _():
-        # Normalize: flattens everything to one height
+        # Normalize: a steamroller up top, the ground under it, and arrows pushing everything up to it (Nov 29, Tyler)
         im, d = new()
-        rect(d, [200, 140, 440, 320], Y, r=24)
-        ell(d, [40, 220, 250, 430], G)
-        ell(d, [330, 300, 470, 440], G)
-        line(d, [(20, 470), (492, 470)], K, 30)
-        rect(d, [280, 170, 400, 240], CR, w=16, r=12)
+        rect(d, [210, 40, 450, 200], Y, r=24)
+        rect(d, [290, 66, 400, 130], CR, w=16, r=12)
+        ell(d, [30, 90, 230, 290], G)                              # the roller
+        ell(d, [340, 160, 470, 290], G)
+        line(d, [(20, 300), (492, 300)], K, 30)                    # the ground it rolls flat
+        for x in (110, 256, 400):
+            line(d, [(x, 480), (x, 360)], T, 34)
+            poly(d, [(x - 44, 380), (x + 44, 380), (x, 326)], T, w=0)
         return im
 
     @add('tool', 'Cork')
@@ -218,13 +227,15 @@ def register(I, icon):
 
     @add('tool', 'Ear')
     def _():
-        # Hear it: a big ear, an eyeball where the hole is
+        # Hear it (Nov 29, Tyler: shape the ear like an ear): the outer curl, the inner fold, a small eye in the hole
         im, d = new()
-        ell(d, [90, 30, 430, 480], (240, 180, 160))
-        shade(d, [90, 30, 430, 480], (200, 130, 120), 20, 160)
-        ell(d, [90, 30, 430, 480], None)
-        d.arc([150, 90, 380, 400], 160, 380, fill=(190, 110, 100), width=34)
-        eye(d, 270, 260, 80)
+        skin, fold = (240, 180, 160), (200, 130, 120)
+        outer = [(150, 120), (200, 50), (300, 30), (390, 70), (430, 160), (420, 260), (370, 330), (330, 380),
+                 (320, 440), (270, 485), (210, 470), (200, 410), (240, 360), (250, 310), (190, 270), (140, 200)]
+        poly(d, outer, skin)
+        line(d, [(200, 110), (280, 80), (360, 110), (385, 180), (360, 250), (310, 290)], fold, 34)   # the inner fold
+        line(d, [(300, 330), (270, 380), (250, 420)], fold, 26)                                      # the lobe crease
+        eye(d, 260, 200, 52)
         return im
 
     @add('tool', 'Magnifier')
@@ -271,9 +282,32 @@ def register(I, icon):
 
     @add('tool', 'Clay')
     def _():
-        # the Shape tab: a lump of clay with a thumbprint
+        # the Shape tab (Nov 29, Tyler: the clay lump did not feel right): a vase being shaped on a potter's wheel
         im, d = new()
-        poly(d, [(60, 400), (90, 220), (190, 120), (330, 110), (430, 200), (460, 400), (350, 460), (170, 460)], (230, 130, 90))
-        for r in (40, 70, 100):
-            d.arc([256 - r, 260 - r, 256 + r, 260 + r], 200, 340, fill=(150, 80, 50), width=12)
+        clay, dk = (230, 130, 90), (170, 86, 56)
+        rect(d, [40, 410, 472, 470], G, r=24)                      # the wheel
+        vase = [(180, 410), (130, 330), (140, 250), (200, 190), (210, 120), (170, 70), (342, 70), (302, 120),
+                (312, 190), (372, 250), (382, 330), (332, 410)]
+        poly(d, vase, clay)
+        for y in (250, 300, 350): line(d, [(160, y), (352, y)], dk, 12)   # the throwing rings
+        line(d, [(420, 170), (330, 250)], K, 40); line(d, [(420, 170), (330, 250)], CR, 20)   # a shaping tool
         return im
+
+    # ---------- note values for the Roll's note length (Nov 29, Tyler's review: drawn note values) ----------
+    def note(flags, hollow=False, stem=True):
+        def f():
+            im, d = new()
+            if not stem: ell(d, [60, 170, 452, 342], CR, w=56)       # a whole note: a wide open oval
+            else: ell(d, [110, 330, 300, 470], CR if hollow else K, w=40 if hollow else LW)   # the head
+            if stem:
+                line(d, [(288, 400), (288, 60)], K, 34)                 # the stem
+                for i in range(flags):
+                    y = 60 + i * 90
+                    line(d, [(288, y), (420, y + 110), (400, y + 200)], K, 34)   # each flag
+            return im
+        return f
+    add('tool', 'Note 16th')(note(2))
+    add('tool', 'Note 8th')(note(1))
+    add('tool', 'Note quarter')(note(0))
+    add('tool', 'Note half')(note(0, hollow=True))
+    add('tool', 'Note whole')(note(0, hollow=True, stem=False))

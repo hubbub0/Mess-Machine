@@ -1,31 +1,28 @@
 {
-  "title": "Sample sheet in three tabs, MIDI map you can fold, packed synth",
+  "title": "Pads that fit, slim banks, a new Roll and key panel",
   "thisBuild": [
-    "Mixer: the bank fader and the pad faders are separate now. Moving the bank leaves every pad where it is, and moving a pad leaves the bank alone.",
-    "Sample sheet: three tabs, Play, Chop and Shape. The FX tab is gone (the pad's FX strip does it), and Trim and Tools are folded in. Hear, Loop, Zoom, Snap, Keep, Share and Reset sit under the wave as drawn keys.",
-    "New drawn icons all over the sheet: pizzas for slices, a cleaver for Auto chop, sausage links for By note, a tuning fork for Re-pitch and more. They are up for your review.",
-    "Bottom bar: Edit and Pack are gone (the swipes do them). MIDI, Mixer and Re-pitch took their places.",
+    "Pads shrink to fit: open a Padiano or a FannyPack and the pads get smaller so the keys fit under them. Settings, Look, Pad size picks Fit, Medium or Big.",
+    "Banks are slim chips now, with a dot for each pad row that has a sound.",
+    "The key panel: the key is a big readout you step with ‹ and ›. Play or Show chord is a slider, Smooth is a switch.",
+    "Roll: drawn keys for Fold, Oct− / Oct+ and Clear, and the note length is a slider of drawn notes.",
+    "Six icons redrawn from your notes: Pizza 16, Sausage, Fit to bars (now a tape measure), Shape (now a vase on a wheel), Normalize (arrows up) and the ear.",
+    "Synth Glide has the same drawn switch as the keys' Glide, beside its dial.",
     "MIDI map: tap its title to fold it to one row; it keeps listening. Pages A to D are now Presets: save a whole map, load it in one tap. On a tablet or PC it docks to the right.",
     "Plug in an MPK Mini with nothing mapped and it maps itself: pads play pads 1 to 8, the knobs are their volumes. It is saved as the preset MPK Mini 1.",
-    "Swipe right now opens the FX strip alone, without the keys, so it is not the same as swipe down.",
     "Synth: the dials flow in one packed block with each section's name inline, so the Fold fills its rows. The Octave dial is now Oct+ and Oct− like the keys.",
-    "Roll: Oct▲ and Oct▼ are now Oct− and Oct+, the same pair as everywhere else.",
     "Top bar: once you have painted a song, a SONG / LOOP key sits next to the loop chip. Tap it to pick what Play plays.",
     "Lock: tap locks the page as before. Hold it to jump to the pads and lock there."
   ],
   "watch": [
-    "Open a sound's Sample sheet: do the three tabs and the keys under the wave make sense at a glance?",
-    "In the Mixer, move the bank fader, then a pad fader: does each stay put when you move the other?",
+    "Open the Padiano on the Fold: do all four rows of pads and the keys fit without scrolling?",
+    "Do the slim banks still feel easy to hit?",
+    "Look at the six redrawn icons on the review page: keep or redo?",
     "Open the synth in Full on the Fold open: are the dials packed tight now?",
-    "Hold the open lock on the Mixer: does it land you on the pads, locked?",
-    "Look at the new icons: which ones read, which ones do not?",
     "Plug in the MPK Mini: do the knobs move pads 1 to 8's volume? If a knob does nothing, tell me which one."
   ],
   "limits": [
-    "Lazy chop is gone; Tap the wave does the same job.",
-    "A sound that already had its own FX keeps them; Shape has a Clear its FX key for those.",
-    "Classic layout keeps Menu and Pack on its bar.",
-    "The MPK Mini knob numbers (CC 70 to 77) are the factory setting of the mk3. An older one or a changed program may send others; teach those by hand.",
-    "Not in this build yet: pads that shrink to fit, slimmer banks, the Roll and chords panel restyle."
+    "The pad shrink guesses how tall an open FannyPack is (about 190 dp); tell me if it still pushes the keys off screen.",
+    "Fit never makes a pad smaller than 64 real dp, so a short screen may still scroll.",
+    "The MPK Mini knob numbers (CC 70 to 77) are the factory setting of the mk3. An older one or a changed program may send others; teach those by hand."
   ]
 }

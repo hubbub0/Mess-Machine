@@ -135,6 +135,10 @@ object Icons {
         "Side eye" to (Res.drawable.ic_side_eye to "sound"), "Ear" to (Res.drawable.ic_ear to "tool"),
         "Magnifier" to (Res.drawable.ic_magnifier to "tool"), "Magnet" to (Res.drawable.ic_magnet to "tool"),
         "Toss" to (Res.drawable.ic_toss to "tool"), "Skull" to (Res.drawable.ic_skull to "tool"), "Clay" to (Res.drawable.ic_clay to "tool"),
+        // Nov 29: note values for the Roll's note length
+        "Note 16th" to (Res.drawable.ic_note_16th to "tool"), "Note 8th" to (Res.drawable.ic_note_8th to "tool"),
+        "Note quarter" to (Res.drawable.ic_note_quarter to "tool"), "Note half" to (Res.drawable.ic_note_half to "tool"),
+        "Note whole" to (Res.drawable.ic_note_whole to "tool"),
         "Sound" to (Res.drawable.ic_sound to "edit"),
         "More" to (Res.drawable.ic_more to "edit"),
     )

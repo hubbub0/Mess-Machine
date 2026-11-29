@@ -231,6 +231,10 @@ fun LookSettings(state: AppState) {
                 Btn("${(z * 100).toInt()}%", { state.setViewSize(z) }, on = kotlin.math.abs(state.uiScale - z) < .01f, small = true, tight = true, tag = "zoom-${(z * 100).toInt()}")
             }
         }
+        // Nov 29: Fit shrinks the pads to leave room for the keys and packs open under them
+        SetLabel("PAD SIZE")
+        PickSlider(listOf("Fit" to null, "Medium" to null, "Big" to null), listOf("fit", "medium", "big").indexOf(state.padSize).coerceAtLeast(0),
+            { state.setPadSize(listOf("fit", "medium", "big")[it]) }, tags = listOf("padsize-fit", "padsize-medium", "padsize-big"), tag = "padsize-chips")
         // build 5 of the overhaul: colour skins. The Look below is the button skin; any skin goes with any Look
         SetLabel("SKIN")
         Wrap(Modifier.tagged("skin-chips"), gap = 6.dp) {
