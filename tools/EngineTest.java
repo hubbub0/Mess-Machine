@@ -156,6 +156,24 @@ public class EngineTest {
     double spb2 = rate * 60.0 / 120 / 4;
     check(w2.length / 2 >= (32 + 32 + 16) * spb2, "song bounce covers A A B: " + w2.length / 2 + " vs " + (int)((32+32+16)*spb2));
     try (OutputStream o = new FileOutputStream(a[1] + "/site_song_bounce.wav")) { o.write(Wav.writeStereo16(w2, rate)); }
+    // Nov 29 (Tyler: bank volume and pad volumes should not be interconnected): the bank's own volume scales its pads
+    // in the mix without touching any pad's level, and it survives a save and load
+    {
+        Project bp = Project.fromJson(L.project.toJson(), null).project;
+        bp.level = 1; bp.squash = 0;
+        float[] loud = Engine.bounce(bp, lib, rate, false, 1);
+        double[] pv = new double[16]; for (int i = 0; i < 16; i++) pv[i] = bp.kit[i].isEmpty() ? 0 : bp.edit(bp.kit[i]).vol;
+        bp.bankVol[0] = .5;
+        float[] soft = Engine.bounce(bp, lib, rate, false, 1);
+        double eL = 0, eS = 0; for (float x : loud) eL += x * (double) x; for (float x : soft) eS += x * (double) x;
+        double ratio = Math.sqrt(eS / Math.max(1e-12, eL));
+        check(ratio > .4 && ratio < .6, "bank volume: bank 1 at 50% plays the bank at about half (" + String.format("%.2f", ratio) + ")");
+        boolean same = true; for (int i = 0; i < 16; i++) if (!bp.kit[i].isEmpty() && bp.edit(bp.kit[i]).vol != pv[i]) same = false;
+        check(same, "bank volume: no pad's own level moved");
+        Project rt = Project.fromJson(bp.toJson(), null).project;
+        check(rt.bankVol[0] == .5 && rt.bankVol[1] == 1, "bank volume: saved with the mess (" + rt.bankVol[0] + ")");
+        check(!L.project.toJson().contains("\"banks\""), "bank volume: not written while every bank is at 100%");
+    }
     // realtime: live pad with rec on while playing should produce a STEP event
     Engine e = new Engine(rate);
     Engine.Live live = new Engine.Live(); live.rec = true;

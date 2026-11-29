@@ -39,7 +39,7 @@ The working copy of this check lives in `shared/fixtures/`: `example.mess.json`,
 {
   "name", "bpm", "v", "kit", "sel", "steps",
   "pats": [ 8 loops, A to H: { "len", "steps", "notes", "motion"?, "offs"?, "acc"?, "chance"?, "locks"? } ],
-  "song", "swing", "squash"?, "level"?, "mutes", "solos", "scale", "root", "fold",
+  "song", "swing", "squash"?, "level"?, "banks"?, "mutes", "solos", "scale", "root", "fold",
   "edits", "synths"?, "padOpts"?, "at", "app", "mode", "cur"
 }
 ```
@@ -63,6 +63,7 @@ The order below is the order the Android writer uses.
 | `swing` | number | Swing amount, percent. | Always, whole number. | 0 | Clamped 0..100, cut to a whole number. |
 | `squash` | number | Master bus squash. 0 off, 0.5 the old fixed amount, 1 hard. | Only when not 0.5. | 0.5 | Clamped 0..1. |
 | `level` | number | Master level after the squash. 1 = unchanged. | Only when not 1. | 1 | Clamped 0..1.6. |
+| `banks` | array of 4 numbers | Nov 29: each bank's own volume (the Mixer's bank fader), multiplied with every pad's `vol` in that bank. 1 = unchanged. Synced as mess fields `bank1` to `bank4`. | Only when one is not 1. | [1,1,1,1] | Each clamped 0..2; missing entries are 1. |
 | `mutes` | array of strings | Sound keys that are muted. | Always. | Empty. | Non-strings are skipped. Keys not on a pad are kept but do nothing. |
 | `solos` | array of strings | Sound keys that are soloed. Any solo means only soloed sounds play. | Always. | Empty. | Same as `mutes`. |
 | `scale` | string | Scale name. One of: `Chromatic`, `Major`, `Minor`, `Harmonic minor`, `Dorian`, `Phrygian`, `Mixolydian`, `Major pentatonic`, `Minor pentatonic`, `Blues`. | Always. | `"Chromatic"` | An unknown name becomes `Chromatic`. New messes start in `Minor`, but a file with no scale loads as `Chromatic`. |

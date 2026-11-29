@@ -45,7 +45,7 @@ object Ops {
         "held", "beatN", "pitch", "bake", "fx.rvb", "fx.rvbSize", "fx.echo", "fx.echoT", "fx.dirt", "fx.crush", "fx.chorus", "fx.wob", "fx.wobRate", "ap", "apKind")
     @JvmField val OPT_FIELDS: Array<String> = arrayOf("glide", "glideT", "legato", "route", "ftype", "xy", "pack",
         "lfo.on", "lfo.wave", "lfo.rate", "lfo.target", "lfo.depth", "lfo.retrig")
-    @JvmField val MESS_FIELDS: Array<String> = arrayOf("bpm", "swing", "squash", "level", "scale", "root", "fold", "name")
+    @JvmField val MESS_FIELDS: Array<String> = arrayOf("bpm", "swing", "squash", "level", "scale", "root", "fold", "name", "bank1", "bank2", "bank3", "bank4")
 
     /* ================= small readers and makers ================= */
 
@@ -553,6 +553,7 @@ object Ops {
         "swing" -> clampI(p.swing, 0, 100).toDouble()
         "squash" -> messSquash(p.squash)
         "level" -> messLevel(p.level)
+        "bank1", "bank2", "bank3", "bank4" -> cl(p.bankVol[f[4] - '1'], 0.0, 2.0)
         "scale" -> messScale(p.scale)
         "root" -> clampI(p.root, 0, 11).toDouble()
         "fold" -> p.fold
@@ -566,6 +567,7 @@ object Ops {
             "swing" -> if (v is Number) p.swing = cl(v.toDouble(), 0.0, 100.0).toInt()
             "squash" -> if (v is Number) p.squash = messSquash(v.toDouble())
             "level" -> if (v is Number) p.level = messLevel(v.toDouble())
+            "bank1", "bank2", "bank3", "bank4" -> if (v is Number) p.bankVol[f[4] - '1'] = cl(v.toDouble(), 0.0, 2.0)
             "scale" -> if (v is String) p.scale = messScale(v)
             "root" -> if (v is Number) p.root = cl(v.toDouble(), 0.0, 11.0).toInt()
             "fold" -> if (v is Boolean) p.fold = v

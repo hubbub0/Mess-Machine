@@ -92,15 +92,13 @@ fun MixerScreen(state: AppState) {
 private fun MixerFaders(state: AppState, pads: List<Int>) {
     val P = state.project
     Column {
-        // the bank fader: everything in the bank up or down together
-        var start by remember(state.bank) { mutableStateOf<Map<Int, Double>?>(null) }
-        var bankLvl by remember(state.bank, state.version) { mutableStateOf(pads.map { P.edit(P.kit[it]).vol }.average().toFloat()) }
+        // the bank fader (Nov 29, Tyler: "two separate things ... they shouldn't be interconnected"): the bank's own
+        // volume on top of the pads' levels; moving it leaves every pad fader where it is, and the other way round
+        var bankLvl by remember(state.bank, state.version) { mutableStateOf(P.bankVol[state.bank].toFloat()) }
         androidx.compose.foundation.layout.Box(Modifier.tagged("mixer-bank")) { SliderRow("Bank ${state.bank + 1}", bankLvl, 0f..2f, { "${(it * 100).roundToInt()}%" }, { nv ->
-            val from = start ?: pads.associateWith { P.edit(P.kit[it]).vol }.also { start = it }
-            val avg = from.values.average().coerceAtLeast(.01)
             bankLvl = nv
-            for ((pd, was) in from) { val k = P.kit[pd]; val e = P.edit(k).copy(); e.vol = (was * nv / avg).coerceIn(0.0, 2.0); state.setEdit(k, e, false) }
-        }, { start = null; state.edit { } }, accent = C.Yellow) }
+            state.setBankVol(state.bank, nv.toDouble(), false)
+        }, { state.setBankVol(state.bank, bankLvl.toDouble()) }, accent = C.Yellow) }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp).tagged("mixer-pads"), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (pd in pads) {
                 val k = P.kit[pd]

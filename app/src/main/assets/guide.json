@@ -1,16 +1,20 @@
 {
-  "title": "Join with a code",
+  "title": "The Sample sheet in three tabs",
   "thisBuild": [
-    "Invite to edit now also shows a 10 letter code, big, under the button. On the other screen go to Settings, Account, type the code in the box and tap Join. No copying links.",
-    "The same box takes a pasted link, so nothing depends on what is on the clipboard any more. The web version could never read the clipboard; now it does not have to.",
-    "Still new: By note under Chop to pads, Join the slices, and Re-pitch for short sounds."
+    "Mixer: the bank fader and the pad faders are separate now. Moving the bank leaves every pad where it is, and moving a pad leaves the bank alone.",
+    "Sample sheet: three tabs, Play, Chop and Shape. The FX tab is gone (the pad's FX strip does it), and Trim and Tools are folded in. Hear, Loop, Zoom, Snap, Keep, Share and Reset sit under the wave as drawn keys.",
+    "New drawn icons all over the sheet: pizzas for slices, a cleaver for Auto chop, sausage links for By note, a tuning fork for Re-pitch and more. They are up for your review.",
+    "Bottom bar: Edit and Pack are gone (the swipes do them). MIDI, Mixer and Re-pitch took their places.",
+    "Swipe right now opens the FX strip alone, without the keys, so it is not the same as swipe down."
   ],
   "watch": [
-    "Make an invite on the phone and type its code on the computer. Does Join open the same mess on both?",
-    "Tap pads on one screen: does the other one change?"
+    "Open a sound's Sample sheet: do the three tabs and the keys under the wave make sense at a glance?",
+    "In the Mixer, move the bank fader, then a pad fader: does each stay put when you move the other?",
+    "Look at the new icons: which ones read, which ones do not?"
   ],
   "limits": [
-    "A code works once, for 7 days, like the link. Make a new one for each person.",
-    "Invites made before this build have no code; make a fresh one."
+    "Lazy chop is gone; Tap the wave does the same job.",
+    "A sound that already had its own FX keeps them; Shape has a Clear its FX key for those.",
+    "Classic layout keeps Menu and Pack on its bar."
   ]
 }

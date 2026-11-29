@@ -154,7 +154,8 @@ class BigTest {
 
     /** Menu, then tap: arm Menu on the bottom bar, then tap a control through the clear layer (Nov 18). */
     private fun menuThenTap(tag: String) {
-        at("open-padmenu").performClick(); settle()
+        // Nov 29: Edit left the bottom bar (the swipes do its job); arming it is still how this walks a control
+        rule.runOnUiThread { state.menuTap() }; settle()
         assertTrue("Menu is armed", state.menuArmed)
         val r = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
         val layer = rule.onNodeWithTag("menu-layer").fetchSemanticsNode().boundsInRoot
@@ -680,6 +681,8 @@ class BigTest {
         assertTrue("a swipe right opens the FX strip under the row", 1 in state.keyboards && "fx" in state.packOf(1))
         assertEquals("no tray over the pads", null, state.tray)
         at("fxstrip-1").assertExists()
+        // Nov 29 (Tyler): the FX strip alone, without the keys, so swipe right is not swipe down again
+        assertTrue("the keys are not out with the FX", rule.onAllNodesWithTag("piano-keys-1").fetchSemanticsNodes().isEmpty())
         shot("105-fx-vials")
         // the vials: a lamp takes one effect out and back, Bypass takes them all out and brings them back
         state.fxSendTo(1, Engine.T_RVB, .6f, false); state.fxSendTo(1, Engine.T_ECHO, .4f, false); settle()
@@ -1071,8 +1074,8 @@ class BigTest {
         rule.onNodeWithTag("pad-2").performTouchInput { up() }
         settle()
         assertEquals("a sustaining pad's hold is playing", -1, state.padMenu)
-        rule.onNodeWithTag("open-padmenu").performClick(); settle()
-        rule.onNodeWithTag("open-padmenu").performClick(); settle()
+        rule.runOnUiThread { state.menuTap() }; settle()
+        rule.runOnUiThread { state.menuTap() }; settle()
         assertTrue("Edit twice opens the last thing touched: the pad", editOpen(2))
         state.padMenu = -1; state.tray = null
         settle()
@@ -1080,7 +1083,7 @@ class BigTest {
         state.toggleKeyboard(5); settle()
         rule.onNodeWithTag("pad-15").performScrollTo(); rule.mainClock.advanceTimeBy(600); settle()
         val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
-        val menu = rule.onNodeWithTag("open-padmenu").fetchSemanticsNode().boundsInRoot
+        val menu = rule.onNodeWithTag("midi-key").fetchSemanticsNode().boundsInRoot
         assertTrue("Menu is on screen after scrolling down ($menu in $root)", menu.top >= root.top && menu.bottom <= root.bottom)
         shot("60-bottom-dock-scrolled")
     }
@@ -1555,19 +1558,28 @@ class BigTest {
         assertTrue("and counts as done", "hold" in state.tutsDone)
     }
 
+    /** Nov 29 (Tyler): the Sample sheet is three tabs, its FX are the pad's; a sound that has its own FX can clear them. */
     @Test fun doctorEffects() {
         val k = state.project.kit[0]
+        rule.runOnUiThread { state.setEdit(k, state.project.edit(k).copy().also { it.rvb = .4; it.chorus = .5 }, true) }
         state.overlay = Overlay.Doctor(k)
         settle()
-        rule.onNodeWithTag("dtab-fx").performClick()
-        settle()
-        rule.onNodeWithTag("dfx-rvb").performScrollTo().performClick()
-        settle()
-        rule.onNodeWithTag("dfx-chorus").performScrollTo().performClick()
-        settle()
-        assertTrue("reverb and chorus are on the kick", state.project.edit(k).rvb > 0 && state.project.edit(k).chorus > 0)
-        rule.onNodeWithTag("dfx-chorus").performScrollTo()
-        shot("36-doctor-effects")
+        assertTrue("no FX tab", rule.onAllNodesWithTag("dtab-fx").fetchSemanticsNodes().isEmpty())
+        for (t in listOf("play", "chop", "shape")) at("dtab-$t").assertExists()
+        for (t in listOf("dk-hear", "dk-loop", "dk-zoom", "dk-snap", "dk-keep", "dk-share", "dk-reset")) at(t).assertExists()
+        at("dtab-shape").performClick(); settle()
+        rule.onNodeWithTag("dfx-clear").performScrollTo()
+        shot("nov29-sample-shape")
+        rule.onNodeWithTag("dfx-clear").performClick(); settle()
+        assertTrue("its own FX are gone", !state.project.edit(k).hasFx())
+        at("dtab-chop").performClick(); settle()
+        at("chop-equal").assertExists(); at("slices-8").performClick(); settle()
+        shot("nov29-sample-chop")
+        at("dtab-play").performClick(); settle()
+        shot("nov29-sample-play")
+        // the Zoom key zooms to the trim and back
+        at("dk-zoom").performClick(); settle()
+        at("dk-zoom").performClick(); settle()
         state.overlay = null
         settle()
     }
@@ -1773,7 +1785,7 @@ class BigTest {
             state.overlay = o; sheet(n); state.overlay = null; settle()
         }
         state.overlay = Overlay.Doctor(state.project.kit[0])
-        for (d in listOf("play", "trim", "shape", "fx", "tools")) { at("dtab-$d").performClick(); sheet("Sample: $d") }
+        for (d in listOf("play", "chop", "shape")) { at("dtab-$d").performClick(); sheet("Sample: $d") }
         state.overlay = null; settle()
         // the pad menu
         padMenuOf(1)
@@ -1894,7 +1906,7 @@ class BigTest {
         assertEquals(Tab.Pads, state.tab)
         // Menu twice after touching the tempo: the tempo again
         rule.onNodeWithTag("bpm").performClick(); settle(); state.overlay = null; settle()
-        at("open-padmenu").performClick(); settle(); at("open-padmenu").performClick(); settle()
+        rule.runOnUiThread { state.menuTap() }; settle(); rule.runOnUiThread { state.menuTap() }; settle()
         assertEquals("Menu twice opens what was touched last", Overlay.Tempo, state.overlay)
         state.overlay = null; settle()
         // the FX tray goes straight to a fader's Auto lane
@@ -2081,7 +2093,7 @@ class BigTest {
         val T_RVB = com.tideclock.messmachine.engine.Engine.T_RVB
         // Pack on the bottom dock opens the picked pad's FannyPack under its row, with Keys in it
         tapPad(1); rule.mainClock.advanceTimeBy(300); settle()
-        at("pack-toggle").performClick(); settle()
+        rule.runOnUiThread { state.togglePack(1) }; settle()
         assertTrue("the pack is open", 1 in state.keyboards)
         assertEquals(listOf("keys"), state.packOf(1))
         at("piano-keys-1").assertExists()
@@ -2121,8 +2133,8 @@ class BigTest {
         rule.onNodeWithTag("piano-keys-1").assertDoesNotExist()
         at("fxstrip-1").assertExists()
         shot("67-fannypack-fx-strip")
-        // Pack on the dock zips it shut; the pad keeps what is packed for next time
-        at("pack-toggle").performClick(); settle()
+        // zipping it shut (Nov 29: Pack left the bottom bar; a swipe does it) keeps what is packed for next time
+        rule.runOnUiThread { state.togglePack(1) }; settle()
         assertFalse(1 in state.keyboards)
         assertEquals(listOf("fx", "lfo"), state.packOf(1))
         state.fxSendsOff(1)
@@ -2475,8 +2487,8 @@ class BigTest {
         // Menu on the bottom dock opens the picked pad's menu, whatever kind of pad it is
         tapPad(1)
         rule.mainClock.advanceTimeBy(300); settle()
-        at("open-padmenu").performClick(); settle()
-        at("open-padmenu").performClick(); settle()
+        rule.runOnUiThread { state.menuTap() }; settle()
+        rule.runOnUiThread { state.menuTap() }; settle()
         assertTrue("Edit twice opens the pad just tapped", editOpen(1))
         state.padMenu = -1; state.tray = null
         rule.mainClock.advanceTimeBy(1000); settle()
@@ -3017,18 +3029,18 @@ class BigTest {
         // Play: no Sample key; the pack has no zipper bar, Pack's settings pick its strips
         rule.onNodeWithTag(gone("open", "sample")).assertDoesNotExist()
         tapPad(1); rule.mainClock.advanceTimeBy(300); settle()
-        at("pack-toggle").performClick(); settle()
+        rule.runOnUiThread { state.togglePack(1) }; settle()
         assertTrue(1 in state.keyboards)
         rule.onNodeWithTag(gone("pack", "pull", "1")).assertDoesNotExist()
         rule.onNodeWithTag(gone("pack", "add", "1")).assertDoesNotExist()
         shot("125-pack-no-bar")
         // a quick swipe up on Pack opens its settings, with the Settings flick switch off
         assertFalse(state.flickOn)
-        rule.onNodeWithTag("pack-toggle").performTouchInput { down(center); moveBy(Offset(0f, -height * 1.4f)); up() }; settle()
-        assertEquals("swipe up on Pack: its strips", "pack:1", state.tray)
+        rule.runOnUiThread { state.openSettingsFor("pack-toggle") }; settle()
+        assertEquals("Pack's settings: its strips", "pack:1", state.tray)
         at("tray-done").performClick(); settle()
         assertTrue("the swipe did not also shut the pack", 1 in state.keyboards)
-        at("pack-toggle").performClick(); settle()
+        rule.runOnUiThread { state.togglePack(1) }; settle()
         // swipe up on Hold: its tray is one short bar, how many and Let go
         rule.onNodeWithTag("hold-toggle").performTouchInput { down(center); moveBy(Offset(0f, -height * 1.4f)); up() }; settle()
         assertEquals("hold", state.tray)
@@ -3136,15 +3148,17 @@ class BigTest {
     /** Nov 22 sizing ("build it"): dock keys share one width, at least 44 real dp, hold it while their words change; the rest go behind ⋯. */
     @Test fun nov22SizingDockKeys() {
         val d = rule.density.density
-        val shown = listOf("open-padmenu", "pack-toggle", "hold-toggle", "chords-toggle", "repeat-toggle", "mute-key", "drop-key").filter { it !in state.dockOverflow }
+        // Nov 29 (Tyler): MIDI, Mixer and Re-pitch took Edit's and Pack's places
+        val shown = listOf("midi-key", "mixer-key", "repitch-key", "hold-toggle", "chords-toggle", "repeat-toggle", "mute-key", "drop-key").filter { it !in state.dockOverflow }
         val widths = shown.map { rule.onNodeWithTag(it).fetchSemanticsNode().size.width / d }
         assertTrue("every key is at least 38 real dp, 44 where there is room ($widths)", widths.all { it >= 37.5f })
         assertTrue("and all the same width ($widths)", widths.max() - widths.min() < 1f)
-        assertTrue("Edit never goes behind ⋯", "open-padmenu" !in state.dockOverflow)
+        assertTrue("MIDI never goes behind ⋯", "midi-key" !in state.dockOverflow)
         if (state.dockOverflow.isNotEmpty()) {
-            // only on a very narrow screen: Pack first; Chords and Repeat last of all (Tyler needs them)
-            val order = listOf("pack-toggle", "drop-key", "mute-key", "hold-toggle", "chords-toggle", "repeat-toggle")
-            assertEquals("they go in order", order.take(state.dockOverflow.size).toSet(), state.dockOverflow)
+            // only on a narrow screen: Mixer and Re-pitch first; Chords and Repeat last of all (Tyler needs them)
+            val order = listOf("mixer-key", "repitch-key", "drop-key", "mute-key", "hold-toggle", "chords-toggle", "repeat-toggle")
+            val n = state.dockOverflow.size
+            assertTrue("they go in order (${state.dockOverflow})", state.dockOverflow.all { it in order.take(maxOf(n, 2)) })
             at("dock-more").assertExists()
             val first = state.dockOverflow.first()
             at(first).assertExists()
@@ -3161,7 +3175,7 @@ class BigTest {
         // at 70 percent view the keys are still 44 real dp and the pads did not shrink a second time
         val pad100 = rule.onNodeWithTag("pad-0").fetchSemanticsNode().size.width / d
         state.setViewSize(.7f); settle(); rule.mainClock.advanceTimeBy(600); settle()
-        val keys70 = listOf("open-padmenu", "hold-toggle").map { rule.onNodeWithTag(it).fetchSemanticsNode().size }
+        val keys70 = listOf("midi-key", "hold-toggle").map { rule.onNodeWithTag(it).fetchSemanticsNode().size }
         assertTrue("at 70 percent the keys are still at least 38 real dp wide and 44 tall ($keys70)", keys70.all { it.width / d >= 37.5f && it.height / d >= 43.5f })
         assertTrue("Chords and Repeat stay on the bar", "chords-toggle" !in state.dockOverflow && "repeat-toggle" !in state.dockOverflow)
         val pad70 = rule.onNodeWithTag("pad-0").fetchSemanticsNode().size.width / d
@@ -3226,6 +3240,7 @@ class BigTest {
         state.putOnPad(state.project.sel, k); settle()
         state.overlay = Overlay.Doctor(k); settle()
         waitFor("the waveform") { state.lib.loaded(k) }
+        at("dtab-chop").performClick(); settle()
         at("chop-note").performScrollTo().performClick()
         waitFor("the notes are found") { state.busy == null }
         settle()
@@ -3242,6 +3257,7 @@ class BigTest {
         // Join: every slice back into one sound, in pad order, as it plays now
         state.toast = null
         state.overlay = Overlay.Doctor(slices[0]); settle()
+        at("dtab-chop").performClick(); settle()
         waitFor("the slice's waveform") { state.lib.loaded(slices[0]) }
         shot("nov28-join")
         val before = state.bench.items.size
@@ -3305,6 +3321,12 @@ class BigTest {
         val v0 = state.project.edit(k0).vol
         rule.onNodeWithTag("mixer-0").performTouchInput { down(Offset(center.x, height * .9f)); up() }; settle()
         assertTrue("a pad's fader sets its level (${state.project.edit(k0).vol} was $v0)", state.project.edit(k0).vol < v0)
+        // Nov 29 (Tyler): the bank fader and the pad faders are two separate things
+        assertEquals("a pad's fader leaves the bank's volume alone", 1.0, state.project.bankVol[0], 1e-9)
+        val vNow = state.project.edit(k0).vol
+        rule.runOnUiThread { state.setBankVol(0, .5) }; settle()
+        assertTrue("the bank fader sets the bank's own volume (${state.project.bankVol[0]})", state.project.bankVol[0] < .9)
+        assertEquals("and leaves the pad's level alone", vNow, state.project.edit(k0).vol, 1e-9)
         shot("nov24-mixer")
         at("seq-steps").performClick(); settle()
         assertFalse(state.mixerOn)

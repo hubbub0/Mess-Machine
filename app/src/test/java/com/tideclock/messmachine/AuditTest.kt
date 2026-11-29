@@ -202,7 +202,7 @@ class AuditTest {
         )
         for ((name, o) in sheets) { state.overlay = o; settle(); audit(width, "Sheet $name", "sheet"); state.overlay = null; settle() }
         state.overlay = Overlay.Doctor(state.project.kit[0]); settle()
-        for (dt in listOf("play", "trim", "shape", "fx", "tools")) { go("dtab-$dt"); audit(width, "Sheet Sample $dt", "sheet") }
+        for (dt in listOf("play", "chop", "shape")) { go("dtab-$dt"); audit(width, "Sheet Sample $dt", "sheet") }
         state.overlay = null; settle()
         // the top menu
         rule.onNodeWithTag("menu").performClick(); settle(); audit(width, "Top menu", "topmenu")
@@ -234,7 +234,7 @@ class AuditTest {
     }
 
     private var mustFit = true
-    private val barKeys = setOf("open-padmenu", "pack-toggle", "hold-toggle", "chords-toggle", "repeat-toggle", "fx-toggle", "mute-key", "drop-key", "dock-more",
+    private val barKeys = setOf("open-padmenu", "pack-toggle", "midi-key", "mixer-key", "repitch-key", "hold-toggle", "chords-toggle", "repeat-toggle", "fx-toggle", "mute-key", "drop-key", "dock-more",
         "loop-when", "loop-click", "loop-countin", "loop-minus", "loop-plus", "loop-double")
     private val barProblems = ArrayList<String>()
 

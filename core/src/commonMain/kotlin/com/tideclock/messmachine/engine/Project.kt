@@ -31,7 +31,7 @@ class Project {
         /** The format version this app writes; a file with a higher "v" loads with Loaded.newer set. */
         const val V = 3
         @JvmField val TOP_KEYS: Set<String> = LinkedHashSet(listOf(
-            "name", "bpm", "v", "kit", "sel", "steps", "pats", "song", "swing", "squash", "level", "mutes", "solos", "scale",
+            "name", "bpm", "v", "kit", "sel", "steps", "pats", "song", "swing", "squash", "level", "banks", "mutes", "solos", "scale",
             "root", "fold", "edits", "synths", "padOpts", "at", "app", "mode", "cur"))
         @JvmField val PAT_KEYS: Set<String> = LinkedHashSet(listOf(
             "len", "steps", "notes", "inst", "motion", "offs", "acc", "chance", "locks"))
@@ -156,6 +156,7 @@ class Project {
             p.swing = SoundEdit.clamp(Json.num(q["swing"], 0.0), 0.0, 100.0).toInt()
             p.squash = SoundEdit.clamp(Json.num(q["squash"], .5), 0.0, 1.0)
             p.level = SoundEdit.clamp(Json.num(q["level"], 1.0), 0.0, 1.6)
+            Json.list(q["banks"]).forEachIndexed { i, b -> if (i < 4 && b is Number) p.bankVol[i] = SoundEdit.clamp(b.toDouble(), 0.0, 2.0) }
             for (m in Json.list(q["mutes"])) if (m is String) p.mutes.add(m)
             for (m in Json.list(q["solos"])) if (m is String) p.solos.add(m)
             val sc = Json.str(q["scale"], "Chromatic")
@@ -533,6 +534,8 @@ class Project {
     @JvmField val song: IntArray = IntArray(MAXSONG)
     @JvmField var bpm = 112
     @JvmField var swing = 0
+    /** Nov 29: each bank's volume, apart from its pads' own levels (1 = unchanged, 0 to 2). */
+    @JvmField val bankVol = doubleArrayOf(1.0, 1.0, 1.0, 1.0)
     @JvmField var sel = 7
     @JvmField var root = 0
     @JvmField var cur = 0
@@ -703,6 +706,7 @@ class Project {
         o["swing"] = swing.toDouble()
         if (abs(squash - .5) > 1e-6) o["squash"] = squash
         if (abs(level - 1) > 1e-6) o["level"] = level
+        if (bankVol.any { abs(it - 1) > 1e-6 }) o["banks"] = bankVol.toList()
         o["mutes"] = ArrayList<Any?>(mutes)
         o["solos"] = ArrayList<Any?>(solos)
         o["scale"] = scale

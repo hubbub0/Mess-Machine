@@ -179,21 +179,40 @@ fun BottomDock(state: AppState) {
         // Nov 22 sizing (Tyler: "build it"): every key in the bar is the same width, 44 real dp sized for its widest word
         // where there is room. On a narrow screen (his folded phone) they go down to 38 real dp rather than leave the bar:
         // he needs Chords and Repeat there. Only on a screen narrower still does a key go behind More (Pack first).
-        val ed = if (state.layout == "classic") "Menu" else "Edit"
         val keys = ArrayList<DockKey>()
-        keys.add(DockKey("open-padmenu", 0, listOf(ed)) { m ->
-            // Edit (Menu before build 107), then tap anything: its settings. Edit twice: what you touched last (Nov 18)
-            Box(m, contentAlignment = Alignment.Center) {
-                BarBtn(state, if (state.menuArmed) "$ed ●" else ed, ed, { state.menuTap() }, on = state.menuArmed || state.padMenu >= 0 || state.tray != null, onColor = C.Yellow,
-                    enabled = !state.locked, tag = "open-padmenu", word = ed, modifier = Modifier.fillMaxWidth())
-                if (state.padMenu >= 0) PadMenu(state, state.padMenu)
-            }
-        })
-        // the picked pad's FannyPack: one tap zips it open under its row, or shut
-        if (state.tab != com.tideclock.messmachine.Tab.Synth) keys.add(DockKey("pack-toggle", 6, listOf("Pack")) { m ->
-            BarBtn(state, "Pack", "Pack", { state.togglePack(state.project.sel) }, on = state.project.sel in state.keyboards, onColor = C.Teal,
-                enabled = !state.locked && !state.keysMode && state.project.kit.getOrNull(state.project.sel).orEmpty().isNotEmpty(), tag = "pack-toggle", word = "Pack", modifier = m)
-        })
+        if (state.layout == "classic") {
+            keys.add(DockKey("open-padmenu", 0, listOf("Menu")) { m ->
+                // Menu, then tap anything: its settings. Menu twice: what you touched last (Nov 18)
+                Box(m, contentAlignment = Alignment.Center) {
+                    BarBtn(state, if (state.menuArmed) "Menu ●" else "Menu", "Menu", { state.menuTap() }, on = state.menuArmed || state.padMenu >= 0 || state.tray != null, onColor = C.Yellow,
+                        enabled = !state.locked, tag = "open-padmenu", word = "Menu", modifier = Modifier.fillMaxWidth())
+                    if (state.padMenu >= 0) PadMenu(state, state.padMenu)
+                }
+            })
+            // the picked pad's FannyPack: one tap zips it open under its row, or shut
+            if (state.tab != com.tideclock.messmachine.Tab.Synth) keys.add(DockKey("pack-toggle", 6, listOf("Pack")) { m ->
+                BarBtn(state, "Pack", "Pack", { state.togglePack(state.project.sel) }, on = state.project.sel in state.keyboards, onColor = C.Teal,
+                    enabled = !state.locked && !state.keysMode && state.project.kit.getOrNull(state.project.sel).orEmpty().isNotEmpty(), tag = "pack-toggle", word = "Pack", modifier = m)
+            })
+        } else {
+            // Nov 29 (Tyler's review: "edit doesn't particularly need to exist anymore ... fanny pack doesn't really need to
+            // exist anymore", the swipes do both): their places go to MIDI, Mixer and Re-pitch. The pad menu still opens
+            // from a pad (hold), anchored on the MIDI key.
+            keys.add(DockKey("midi-key", 0, listOf("MIDI")) { m ->
+                Box(m, contentAlignment = Alignment.Center) {
+                    BarBtn(state, "MIDI", "MIDI map", { state.switchMidiMap() }, on = state.midiMapOn, onColor = C.Yellow, enabled = !state.locked, tag = "midi-key", word = "MIDI", modifier = Modifier.fillMaxWidth())
+                    if (state.padMenu >= 0) PadMenu(state, state.padMenu)
+                }
+            })
+            keys.add(DockKey("mixer-key", 6, listOf("Mixer")) { m ->
+                BarBtn(state, "Mixer", "Desk", { state.switchMixerView() }, on = state.mixerOn && state.tab == com.tideclock.messmachine.Tab.Steps, onColor = C.Teal,
+                    enabled = !state.locked, tag = "mixer-key", word = "Mixer", modifier = m)
+            })
+            if (state.tab != com.tideclock.messmachine.Tab.Synth) keys.add(DockKey("repitch-key", 6, listOf("Re-pitch")) { m ->
+                BarBtn(state, "Re-pitch", "Tuning fork", { state.repitchPicked() }, onColor = C.Pink,
+                    enabled = !state.locked && state.project.kit.getOrNull(state.project.sel).orEmpty().isNotEmpty(), tag = "repitch-key", word = "Re-pitch", modifier = m)
+            })
+        }
         keys.add(DockKey("hold-toggle", 3, listOf("Hold", "Last", "8/8")) { m ->
             BarBtn(state, if (!state.holdOn) "○ Hold" else if (state.holdCount == 0) "● Last" else "● ${state.latched.size}/${state.holdCount}", "Hold", { state.switchHold() },
                 on = state.holdOn, onColor = C.Yellow, tag = "hold-toggle", word = if (!state.holdOn) "Hold" else if (state.holdCount == 0) "Last" else "${state.latched.size}/${state.holdCount}", modifier = m)

@@ -230,7 +230,6 @@ fun FxSettingsCard(state: AppState, pad: Int, t: Int, name: String) {
         }
         Wrap(Modifier.padding(top = 6.dp), gap = 6.dp) {
             Btn("Auto lane", { state.openLaneHere(pad, t) }, on = state.laneHere == pad && state.moveLane == "$pad:$t", onColor = C.Teal, small = true, tag = "fx-settings-lane")
-            if (k.isNotEmpty() && !com.tideclock.messmachine.engine.Project.isSynth(k)) Btn("The sound's own FX", { state.fxEdit = null; state.closeEdit(); state.doctorTab = "fx"; state.overlay = com.tideclock.messmachine.Overlay.Doctor(k) }, small = true, tag = "fx-settings-sound")
         }
     }
 }

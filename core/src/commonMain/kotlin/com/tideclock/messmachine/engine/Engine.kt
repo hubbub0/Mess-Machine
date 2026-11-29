@@ -94,6 +94,8 @@ class Engine(private val rate: Int) {
         /** the master bus: how hard the mix is squashed (0 to 1) and its level after */
         @JvmField internal var squash = .5f
         @JvmField internal var level = 1f
+        /** Nov 29: each bank's own volume (the Mixer's bank fader), on top of every pad's level. */
+        @JvmField internal var banks = floatArrayOf(1f, 1f, 1f, 1f)
         /**
          * Accounts (Nov 24): the host's count of local rebuilds when this snapshot was built, 0 where nobody counts.
          * A snapshot armed with setSnapshotAtWrap goes in only while its seq equals the playing snapshot's seq.
@@ -175,6 +177,7 @@ class Engine(private val rate: Int) {
                 val sl = p.songLen()
                 val sn = Snapshot(p.bpm, p.swing, p.cur, sl, p.songMode && sl > 0, p.song.copyOf(), pads, pats.requireNoNulls(), if (live == null) Live() else live.copy())
                 sn.squash = p.squash.toFloat(); sn.level = p.level.toFloat()
+                sn.banks = FloatArray(4) { p.bankVol[it].toFloat() }
                 return sn
             }
         }
@@ -1078,6 +1081,12 @@ class Engine(private val rate: Int) {
 
     /* ---------- starting one voice, voiceEd() from the site ---------- */
 
+    /** The bank volume for a pad (Nov 29): the Mixer's bank fader, apart from the pads' own levels. */
+    private fun bankGain(pad: Int): Double {
+        val b = snap.load()?.banks ?: return 1.0
+        return if (pad < 0) 1.0 else b.getOrElse(pad / 16) { 1f }.toDouble()
+    }
+
     private fun trigger(ps: PadSlot, rateMul: Double, durSec: Double, gate: Boolean, gain: Float, delay: Long, hold: Boolean): Voice? {
         val flip = fxRev || (ps.index >= 0 && ps.index < Project.SLOTS && padRev[ps.index])
         return trigger(ps, rateMul, durSec, gate, gain, delay, hold, flip)
@@ -1100,7 +1109,7 @@ class Engine(private val rate: Int) {
         // Re-pitch by key keeps the length in auto mode, so a re-pitched loop stays the length it was
         val tapeR = if ("key" == e.apKind) 2.0.pow((e.tune + e.fine / 100.0) / 12.0) else tuneR
         var r = maxOf(.05, rateMul * tuneR)
-        val lvl = gain * e.vol * (if (e.norm) minOf(10.0, .95 / s.regionPeak(e.st, e.en)) else 1.0)
+        val lvl = gain * e.vol * bankGain(ps.index) * (if (e.norm) minOf(10.0, .95 / s.regionPeak(e.st, e.en)) else 1.0)
         // SE-1: Stretch (tape) moves time at the pitch's speed; Grain keeps time at 1; auto keeps the length of notes
         // played as keys, chords and roll notes, and lets the Doctor's own Tune stay tape. Tape stop is always tape.
         val sustain = hold && ("sustain" == e.held || sustainNow)
@@ -1212,7 +1221,7 @@ class Engine(private val rate: Int) {
         v.synOff = if (gateSec < 0) -1 else jRound(gateSec * rate)
         v.playLen = if (gateSec < 0) 600L * rate else v.synOff + jRound(v.sv.releaseSec() * rate)
         v.attF = 0; v.fadeF = maxOf(1L, jRound(.003 * rate))
-        v.lvl = e.vol.toFloat()
+        v.lvl = (e.vol * bankGain(ps.index)).toFloat()
         lastVoice = v
         v.delay = delay; v.t = 0
         val x = (e.pan + 1) / 2

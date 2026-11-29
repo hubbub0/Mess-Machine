@@ -11,7 +11,9 @@ label: [picker: pick-root] | Roll places notes by the root; the bottom dock's ke
 label: [picker: pick-scale] | Roll places notes by the scale; the bottom dock's key panel is the home
 label: [picker: pick-chord] | Roll draws chords on the grid; the bottom dock's key panel is the home
 label: DONE | Closes the sheet it sits on; every sheet needs its own
-screen: Sample: tools | 13 | Three tools share the tab (fit to tempo, chop to pads, keep it); a fourth tab level would be deeper, not simpler
+screen: Sample: play | 22 | Nov 29 (Tyler's review): three tabs instead of five, so the sheet's own keys (hear, loop, zoom, snap, keep, share, toss, reset) sit under the wave on every tab, and Play holds re-pitch, pitch, fit and when it is held
+screen: Sample: chop | 18 | Nov 29: the sheet's own keys under the wave, plus the chop modes, slices and Chop to pads
+screen: Sample: shape | 22 | Nov 29: the sheet's own keys under the wave, plus the sound's shape sliders and choke
 label: ○ HOLD | Hold's settings sit by the keys on the Play tab and on the Synth tab (note #11): Hold plays the same on both
 label: LET GO | Lets go of what Hold keeps, next to Hold's settings on the Play tab and the Synth tab (note #11)
 label: [picker: keysbar-open] | The key button on the bottom dock (Play, My Desk and Synth) opens the same key panel everywhere (Tyler, 2026-11-17)
@@ -20,3 +22,7 @@ label: Close | The screw in the corner of every sheet (Tyler asked for something
 label: ROLL | The Steps or Roll switch at the top of the Seq tab sits on both of its views (Nov 21: Steps and Roll are one tab)
 label: STEPS | The Steps or Roll switch at the top of the Seq tab sits on both of its views (Nov 21: Steps and Roll are one tab)
 label: CLICK | The metronome on the Play page (Tyler, 2026-11-22: "just on the main screen") and on the Tempo sheet beside the tempo it clicks
+label: Share | Nov 29: the Sample sheet's own key shares this sound; the edit tray's shares the pad's (Tyler's review)
+label: SHARE | Nov 29: the Sample sheet's own key shares this sound; the edit tray's shares the pad's (Tyler's review)
+label: Reverse | Nov 29: the sound's own Reverse (Sample sheet) and the Reverse throw are different things
+label: REVERSE | Nov 29: the sound's own Reverse (Sample sheet) and the Reverse throw are different things

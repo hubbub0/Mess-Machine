@@ -55,10 +55,12 @@ object Tutorials {
     private fun toSample(s: AppState): String? = when {
         s.overlay is Overlay.Doctor -> null
         s.tray?.startsWith("edit:") == true -> "menu-doctor"
-        s.menuArmed -> "pad-${s.project.sel % com.tideclock.messmachine.engine.Project.BANK}"
+        s.menuArmed || s.layout != "classic" -> "pad-${s.project.sel % com.tideclock.messmachine.engine.Project.BANK}"
         else -> "open-padmenu"
     }
-    private val openSample = TutStep("Tap Edit, then the pad, then Sample in its tray. That is the pad's Sample sheet.", { s -> toSample(s) }) { s, _ -> s.overlay is Overlay.Doctor }
+    /** Nov 29: Edit left the bottom bar (Classic keeps Menu); a flick up off a pad opens its Edit tray. */
+    private fun editKey(s: AppState, pad: String = "pad-0"): String = if (s.layout == "classic" && !s.menuArmed) "open-padmenu" else pad
+    private val openSample = TutStep("Flick up off the pad to open its Edit tray, then tap Sample in it. That is the pad's Sample sheet.", { s -> toSample(s) }) { s, _ -> s.overlay is Overlay.Doctor }
     private val closeSheet = TutStep("Take the sheet off: tap the screw in its corner.", t("done")) { s, _ -> s.overlay == null }
 
     val all: List<Tutorial> = listOf(
@@ -66,7 +68,7 @@ object Tutorials {
             TutStep("Tap a few pads.", t("pad-0")) { s, c -> played(s, c, 3) },
             TutStep("Tap 2 under BANK: a second set of 16 pads.", t("bank-1")) { s, _ -> s.bank == 1 },
             TutStep("Back to bank 1.", t("bank-0")) { s, _ -> s.bank == 0 },
-            TutStep("Tap Edit on the bar at the bottom, then tap a pad: its Edit tray opens instead of it playing. Edit, then tap works on strips and perform row buttons too. A flick up off a pad does the same.", { s -> if (s.menuArmed) "pad-0" else "open-padmenu" }) { s, _ -> editOpen(s) },
+            TutStep("Flick up off a pad: its Edit tray opens instead of it playing. A flick up works on strips and perform row buttons too.", { s -> editKey(s) }) { s, _ -> editOpen(s) },
             TutStep("Close it: the screw in its corner, or Back.", { s -> if (s.tray != null) "tray-done" else null }) { s, _ -> !editOpen(s) },
         )),
         Tutorial("hold", "Playing", "Hold", "Latch pads so they keep playing while your hands do something else.", listOf(
@@ -93,9 +95,9 @@ object Tutorials {
             TutStep("Tap the rate, pick Cut, then turn Repeat off.", { st -> if (st.live.nrStyle == "cut") dock("dock-repeat")(st) else dock("dock-rate")(st) }) { s, _ -> s.live.nrStyle == "cut" && !s.live.nr },
         )),
         Tutorial("padiano", "Playing", "Padiano", "Any pad's sound as a keyboard, dropped right under its row.", listOf(
-            TutStep("Tap the first pad, then Pack on the bar at the bottom: its FannyPack opens with the Padiano in it.", { s -> if (s.project.sel == 0) "pack-toggle" else "pad-0" }) { s, _ -> s.keyboards.isNotEmpty() },
+            TutStep("Swipe down on the first pad: its FannyPack opens with the Padiano in it.", t("pad-0")) { s, _ -> s.keyboards.isNotEmpty() },
             TutStep("Play some keys. In key only keeps every key in the mess's key.", { s -> s.keyboards.firstOrNull()?.let { "piano-keys-$it" } }) { s, c -> played(s, c, 4) },
-            TutStep("Tap Pack on the bottom bar to zip the pack shut.", t("pack-toggle")) { s, _ -> s.keyboards.isEmpty() },
+            TutStep("Swipe down on the pad again to zip the pack shut.", t("pad-0")) { s, _ -> s.keyboards.isEmpty() },
         )),
         Tutorial("sphere", "Playing", "XY sphere", "Draw a circle on a pad and it becomes a ball you push around to bend the sound.", listOf(
             TutStep("Press a pad and, without lifting, draw a small circle on it.", t("pad-0")) { s, c -> if (s.sphere != null) c.seen.add("sphere"); "sphere" in c.seen },
@@ -105,11 +107,11 @@ object Tutorials {
             openSample,
             TutStep("Under PITCH, pick Stretch: higher notes play faster and shorter, like tape.", t("pitch-stretch")) { s, _ -> selEdit(s).pitch == "stretch" },
             closeSheet,
-            TutStep("Tap Pack on the bottom bar: the sound's Padiano opens under its row.", t("pack-toggle")) { s, _ -> s.project.sel in s.keyboards },
+            TutStep("Swipe down on the pad: the sound's Padiano opens under its row.", { s -> "pad-${s.project.sel % com.tideclock.messmachine.engine.Project.BANK}" }) { s, _ -> s.project.sel in s.keyboards },
             TutStep("Play a low key and a high one: the high one is shorter.", { s -> "piano-keys-${s.project.sel}" }) { s, c -> played(s, c, 2) },
             TutStep("Open Sample again and pick Grain.", { s -> if (s.overlay == null) toSample(s) else "pitch-grain" }) { s, _ -> selEdit(s).pitch == "grain" },
             TutStep("Close it and play low and high again: same length now.", { s -> if (s.overlay != null) "done" else "piano-keys-${s.project.sel}" }) { s, c -> s.overlay == null && played(s, c, 2) },
-            TutStep("Tap Pack to zip it shut.", t("pack-toggle")) { s, _ -> s.project.sel !in s.keyboards },
+            TutStep("Swipe down on the pad again to zip it shut.", { s -> "pad-${s.project.sel % com.tideclock.messmachine.engine.Project.BANK}" }) { s, _ -> s.project.sel !in s.keyboards },
         )),
         Tutorial("sustain", "Samples", "Sustain", "Any short sound held like a pad for as long as your finger stays down.", listOf(
             openSample,
@@ -169,12 +171,12 @@ object Tutorials {
             TutStep("Unlock it the same way.", dock("dock-lock")) { s, _ -> !s.locked },
         )),
         Tutorial("chords", "Playing", "Chords and key", "Pick the mess's key and scale, and play chords from one finger.", listOf(
-            TutStep("Tap Pack on the bottom bar: the sound's Padiano opens under its row.", t("pack-toggle")) { s, _ -> s.project.sel in s.keyboards },
+            TutStep("Swipe down on the pad: the sound's Padiano opens under its row.", { s -> "pad-${s.project.sel % com.tideclock.messmachine.engine.Project.BANK}" }) { s, _ -> s.project.sel in s.keyboards },
             TutStep("Tap the key button on the bar at the bottom, then pick a different scale.", { s -> if (s.keysBarOpen) "pick-scale" else "keysbar-open" }) { s, _ -> s.project.scale != "Minor" },
             TutStep("Pick a different root note.", { s -> if (s.keysBarOpen) "pick-root" else "keysbar-open" }) { s, _ -> s.project.root != 0 },
             TutStep("Tap Chords on the bottom bar: each key now plays a chord in the key. The key button picks which chords.", t("chords-toggle")) { s, _ -> s.chordMode != "off" },
             TutStep("Play a few keys.", { s -> "piano-keys-${s.project.sel}" }) { s, c -> played(s, c, 3) },
-            TutStep("Tap Pack to zip it shut.", t("pack-toggle")) { s, _ -> s.project.sel !in s.keyboards },
+            TutStep("Swipe down on the pad again to zip it shut.", { s -> "pad-${s.project.sel % com.tideclock.messmachine.engine.Project.BANK}" }) { s, _ -> s.project.sel !in s.keyboards },
         )),
         Tutorial("live", "Writing", "Record live", "Play pads while the loop runs and they land on the steps.", listOf(
             TutStep("Tap the record button at the top so it lights up.", t("rec")) { s, _ -> s.live.rec },
@@ -201,15 +203,15 @@ object Tutorials {
             TutStep("Make a sound, then tap the pad again to stop.", t("pad-0")) { s, c -> !s.micOn && s.project.kit.count { it.isNotEmpty() } > c.kit0 },
             TutStep("Play your new sound.", t("pad-0")) { s, c -> played(s, c, 1) },
         )),
-        Tutorial("sheet", "Samples", "The Sample sheet", "Trim a sound, shape it, add effects, and the tools that chop and fit it.", listOf(
+        Tutorial("sheet", "Samples", "The Sample sheet", "Trim a sound, shape it, and chop it onto pads.", listOf(
             openSample,
-            TutStep("Tap Trim. Drag the yellow lines to cut the start or the end.", t("dtab-trim")) { s, _ -> selEdit(s).st > 0.001 || selEdit(s).en < .999 },
-            TutStep("Tap Effects and turn one up (reverb, echo, dirt...).", t("dtab-fx")) { s, _ -> selEdit(s).hasFx() },
-            TutStep("Tap Tools: fit to tempo, chop to pads, keep it as a new sound. Have a look, then tap Skip step.", t("dtab-tools")) { _, _ -> false },
+            TutStep("Drag the yellow line on the wave to cut the start of the sound.", t("doc-keys")) { s, _ -> selEdit(s).st > 0.001 || selEdit(s).en < .999 },
+            TutStep("Tap Shape and turn the Tone down to make it darker.", t("dtab-shape")) { s, _ -> selEdit(s).tone < -.05 },
+            TutStep("Tap Chop: slice it onto pads by pizza, by note or by hits. Have a look, then tap Skip step.", t("dtab-chop")) { _, _ -> false },
             closeSheet,
         )),
         Tutorial("xy", "Playing", "XY setup", "Choose what a pad's XY sphere does when you push it around.", listOf(
-            TutStep("Tap Edit at the bottom, then the first pad, then XY setup.", { s -> if (s.padMenu >= 0) "menu-xy" else if (s.menuArmed) "pad-0" else "open-padmenu" }) { s, c -> (s.overlay is Overlay.Xy).also { if (it) c.xy0 = s.xyOf(s.project.sel).name } },
+            TutStep("Flick up off the first pad, then tap XY in its tray.", { s -> if (s.padMenu >= 0 || s.tray?.startsWith("edit:") == true) "menu-xy" else editKey(s) }) { s, c -> (s.overlay is Overlay.Xy).also { if (it) c.xy0 = s.xyOf(s.project.sel).name } },
             TutStep("Pick a different preset.", t("xy-editor")) { s, c -> s.xyOf(s.project.sel).name != c.xy0 },
             closeSheet,
             TutStep("Draw a circle on that pad and push the ball around: hear the new setup.", t("pad-0")) { s, c -> if (s.sphere != null) c.seen.add("sphere"); "sphere" in c.seen && s.sphere == null },
@@ -235,7 +237,7 @@ object Tutorials {
             TutStep("Press Stop.", t("stop")) { s, _ -> !s.playing },
         )),
         Tutorial("favorites", "Sounds", "Starred sounds", "Star the sounds you love and find them in one place.", listOf(
-            TutStep("Tap Edit at the bottom, then a pad, then Star.", { s -> if (s.padMenu >= 0) "menu-star" else if (s.menuArmed) "pad-0" else "open-padmenu" }) { s, c -> s.favs.size > c.fav0 },
+            TutStep("Flick up off a pad, then tap Star in its tray.", { s -> if (s.padMenu >= 0 || s.tray?.startsWith("edit:") == true) "menu-star" else editKey(s) }) { s, c -> s.favs.size > c.fav0 },
             TutStep("Tap SOUNDS.", t("tab-Sounds")) { s, _ -> s.tab == Tab.Sounds },
             TutStep("Tap Starred: your starred sounds. (Unstar from the same pad menu if you like; stars aren't part of the practice mess.)", t("mode-fav")) { s, _ -> s.soundsMode == "fav" },
         )),

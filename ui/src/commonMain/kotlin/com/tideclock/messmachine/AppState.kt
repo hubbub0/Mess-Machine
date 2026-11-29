@@ -1607,6 +1607,13 @@ class AppState(
         edit(commit) { if (squash != null) this.squash = squash.coerceIn(0.0, 1.0); if (level != null) this.level = level.coerceIn(0.0, 1.6) }
     }
 
+    /** Nov 29 (Tyler): a bank's own volume on the Mixer, apart from its pads' levels (moving one never moves the other). */
+    fun setBankVol(b: Int, v: Double, commit: Boolean = true) {
+        if (b !in 0..3) return
+        edit(commit) { bankVol[b] = v.coerceIn(0.0, 2.0) }
+        if (commit) notes.trail("bank ${b + 1} volume ${(v * 100).toInt()}")
+    }
+
     fun paintStep(key: String, j: Int, on: Boolean, commit: Boolean) {
         val P = project.pat()
         if (j < 0 || j >= P.len) return
@@ -2486,8 +2493,14 @@ class AppState(
                 // off the Synth page's tile there is no row to open under: the tray, as before
                 if (tag == null) { if (tray == "edit:$pad" && editTab == "fx") tray = null else { pickEditTab("fx"); openTray("edit:$pad") }; return }
                 tray = null
-                if (packShows("fx")) toggleKeyboard(pad)
-                else { if ("fx" !in packOf(pad)) togglePackStrip(pad, "fx"); packHidden[pad] = (packHidden[pad] ?: emptySet()) - "fx"; if (pad !in keyboards) toggleKeyboard(pad) }
+                // Nov 29 (Tyler): swipe right is the FX strip alone, without the keys, so it is not the same as swipe down
+                // (the Padiano); swipe down brings the keys back
+                if (packShows("fx") && PACK_STRIPS.none { it.first != "fx" && packShows(it.first) }) toggleKeyboard(pad)
+                else {
+                    if ("fx" !in packOf(pad)) togglePackStrip(pad, "fx")
+                    packHidden[pad] = PACK_STRIPS.map { it.first }.filter { it != "fx" }.toSet()
+                    if (pad !in keyboards) toggleKeyboard(pad)
+                }
             }
         }
     }
@@ -3830,6 +3843,18 @@ class AppState(
     fun pitchHeard(key: String): String? = if (!pitchFound.containsKey(key)) null else pitchFound[key]?.label() ?: "no clear note or key"
 
     fun repitch(key: String, done: () -> Unit = {}) = listenPitch(key, false, done)
+    /** Nov 29 (Tyler): Re-pitch on the bottom bar, for the picked pad's sound. */
+    fun repitchPicked() {
+        val k = project.kit.getOrNull(project.sel).orEmpty()
+        if (k.isEmpty() || Project.isSynth(k)) { say("Pick a pad with a sound to re-pitch."); return }
+        repitch(k)
+    }
+    /** Nov 29 (Tyler): Mixer on the bottom bar: opens the Mixer view, or goes back to the pads from it. */
+    fun switchMixerView() {
+        if (mixerOn && tab == Tab.Steps) { mixerOn = false; tab = Tab.Pads }
+        else { mixerOn = true; tab = Tab.Steps }
+        notes.trail("mixer ${mixerOn}")
+    }
     fun unpitch(key: String) {
         val e = project.edit(key).copy(); e.ap = 0.0; e.apKind = ""
         setEdit(key, e, true)

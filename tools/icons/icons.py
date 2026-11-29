@@ -532,3 +532,7 @@ def _():
         d.text((x, y), word, font=f, fill=CR, stroke_width=20, stroke_fill=K)
     line(d, [(110, 495), (402, 495)], P, 22)   # the floor it drops to
     return im
+
+# Nov 29: the Sample sheet pack (icons_nov29.py)
+import icons_nov29 as _n29
+_n29.register(I, icon)

@@ -8,7 +8,7 @@ object Icons {
     fun forLabel(text: String): org.jetbrains.compose.resources.DrawableResource? {
         val w = text.replace(Regex("[^A-Za-z ]"), " ").trim().replace(Regex("\\s+"), " ")
         if (w.isEmpty()) return null
-        all[w]?.let { return it.first }
+        (all[w] ?: alias[w]?.let { all[it] })?.let { return it.first }
         return all.entries.firstOrNull { it.key.equals(w, ignoreCase = true) }?.value?.first
     }
 
@@ -121,6 +121,20 @@ object Icons {
         "Loop A" to (Res.drawable.ic_loop_a to "loop"), "Loop B" to (Res.drawable.ic_loop_b to "loop"), "Loop C" to (Res.drawable.ic_loop_c to "loop"),
         "Loop D" to (Res.drawable.ic_loop_d to "loop"), "Loop E" to (Res.drawable.ic_loop_e to "loop"), "Loop F" to (Res.drawable.ic_loop_f to "loop"),
         "Loop G" to (Res.drawable.ic_loop_g to "loop"), "Loop H" to (Res.drawable.ic_loop_h to "loop"), "Rest" to (Res.drawable.ic_rest to "loop"),
+        // Nov 29 (Tyler's review: the Sample sheet "feels undone ... please build a pack"): its own icons, on review
+        "Pizza 2" to (Res.drawable.ic_pizza_2 to "tool"), "Pizza 4" to (Res.drawable.ic_pizza_4 to "tool"),
+        "Pizza 8" to (Res.drawable.ic_pizza_8 to "tool"), "Pizza 16" to (Res.drawable.ic_pizza_16 to "tool"),
+        "Cleaver" to (Res.drawable.ic_cleaver to "tool"), "Sausage" to (Res.drawable.ic_sausage to "tool"),
+        "Finger" to (Res.drawable.ic_finger to "tool"), "Chop to pads" to (Res.drawable.ic_chop_to_pads to "perform"),
+        "Join" to (Res.drawable.ic_join to "perform"), "Tuning fork" to (Res.drawable.ic_tuning_fork to "sound"),
+        "Taffy" to (Res.drawable.ic_taffy to "sound"), "Snake" to (Res.drawable.ic_snake to "tool"),
+        "Rat tail" to (Res.drawable.ic_rat_tail to "tool"), "Match" to (Res.drawable.ic_match to "tool"),
+        "Ghost" to (Res.drawable.ic_ghost to "tool"), "Coffin" to (Res.drawable.ic_coffin to "tool"),
+        "Steamroller" to (Res.drawable.ic_steamroller to "tool"), "Cork" to (Res.drawable.ic_cork to "tool"),
+        "Fang" to (Res.drawable.ic_fang to "sound"), "Balloon" to (Res.drawable.ic_balloon to "sound"),
+        "Side eye" to (Res.drawable.ic_side_eye to "sound"), "Ear" to (Res.drawable.ic_ear to "tool"),
+        "Magnifier" to (Res.drawable.ic_magnifier to "tool"), "Magnet" to (Res.drawable.ic_magnet to "tool"),
+        "Toss" to (Res.drawable.ic_toss to "tool"), "Skull" to (Res.drawable.ic_skull to "tool"), "Clay" to (Res.drawable.ic_clay to "tool"),
         "Sound" to (Res.drawable.ic_sound to "edit"),
         "More" to (Res.drawable.ic_more to "edit"),
     )
