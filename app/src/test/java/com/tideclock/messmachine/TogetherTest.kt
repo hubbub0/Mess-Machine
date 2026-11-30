@@ -284,7 +284,8 @@ class TogetherTest {
         tap("share-invite"); pump()
         link = p1.inviteLink
         assertTrue("the share sheet got the link and the code", p1.lastShared.startsWith(link) && p1.lastShared.contains(p1.inviteCode))
-        assertTrue("an invite link went to the phone's share sheet: $link", link.startsWith("messmachine://j/") && link.length > 30)
+        // Nov 29: with no site of our own, links open the web play page (?join=), which the app also reads when pasted
+        assertTrue("an invite link went to the phone's share sheet: $link", (link.startsWith("messmachine://j/") || link.startsWith(p1.playPage + "?join=")) && link.length > 30)
         assertEquals("the sheet shows the link once", link, p1.inviteLink)
         assertTrue("an unused invite is listed, with Cancel", tagsStarting("inv-revoke-").isNotEmpty())
         if (shots) { shot("together-02-invite-made"); faqCovers("the Share sheet with an invite") }
@@ -641,7 +642,7 @@ class TogetherTest {
         faqCovers("the Share sheet with a link")
         tap("share-link-send")
         val viewLink = p1.lastShared
-        assertTrue("a share link went to the phone's share sheet: $viewLink", viewLink.startsWith("messmachine://m/"))
+        assertTrue("a share link went to the phone's share sheet: $viewLink", viewLink.startsWith("messmachine://m/") || viewLink.startsWith(p1.playPage + "?m="))
         // Mia, signed out, opens it: she can listen, not copy
         show(p2)
         assertTrue(p2.cloudLink(viewLink)); pump()
