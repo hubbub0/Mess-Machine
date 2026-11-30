@@ -29,6 +29,43 @@ open class MessApp : Application() {  // open: the big test runs TestMessApp (ap
             } catch (_: Throwable) {}
             prev?.uncaughtException(t, e)
         }
+        crashSend = sendCrashNow()
+    }
+
+    /** The crash being sent at start, if any; the first screen waits for it (up to 9 s) so a crash at start cannot cut it off. */
+    var crashSend: Thread? = null
+
+    /**
+     * Nov 29 (build 246 crashed on Tyler's phone before any screen drew, so the crash note could never be sent): when
+     * the last run crashed, the crash goes to GitHub as a bug note right here, before the AppState or any screen, with
+     * the notes key if one is saved. The file stays, so the Notes page still shows it if the app does open. Sent once.
+     */
+    private fun sendCrashNow(): Thread? {
+        val f = java.io.File(filesDir, "last_crash.txt")
+        if (!f.exists()) return null
+        val trace = try { f.readText() } catch (_: Throwable) { return null }
+        val sentPrefs = getSharedPreferences("crash-sent", MODE_PRIVATE)
+        val sig = trace.hashCode().toString()
+        if (sentPrefs.getString("sig", "") == sig) return null
+        val key = getSharedPreferences("notes-key", MODE_PRIVATE).getString("key", "").orEmpty()
+        if (key.isEmpty()) return null
+        val build = try { packageManager.getPackageInfo(packageName, 0).longVersionCode.toString() } catch (_: Throwable) { "?" }
+        return Thread({
+            try {
+                val c = java.net.URL("https://api.github.com/repos/$REPO/issues").openConnection() as java.net.HttpURLConnection
+                c.requestMethod = "POST"; c.doOutput = true
+                c.setRequestProperty("Accept", "application/vnd.github+json")
+                c.setRequestProperty("Authorization", "Bearer $key")
+                c.setRequestProperty("User-Agent", "MessMachine-Android")
+                c.setRequestProperty("Content-Type", "application/json")
+                c.connectTimeout = 10000; c.readTimeout = 20000
+                val first = trace.lineSequence().firstOrNull().orEmpty().take(80)
+                val body = "Sent by itself at start: the last run crashed (build $build, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}).\n\n```\n${trace.take(12000)}\n```\n"
+                c.outputStream.use { it.write(com.tideclock.messmachine.engine.Json.write(mapOf("title" to "[Bug] Crash at start, build $build: $first", "body" to body, "labels" to listOf("from-app", "bug"))).toByteArray()) }
+                if (c.responseCode in 200..299) sentPrefs.edit().putString("sig", sig).commit()
+                c.disconnect()
+            } catch (_: Throwable) {}
+        }, "crash-send").also { it.start() }
     }
 }
 
@@ -42,10 +79,26 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        // Nov 29: the last run crashed and its note is going out: wait for it before anything touches the AppState
+        val sending = (application as MessApp).crashSend
+        if (sending != null && sending.isAlive && !Move.needed(this)) {
+            moving = true
+            setContent { MovingScreen("Sending the last crash to Claude…") }
+            Thread({
+                try { sending.join(9000) } catch (_: Throwable) {}
+                runOnUiThread {
+                    moving = false
+                    setContent { MessMachineApp(state) }
+                    startSound()
+                    if (savedInstanceState == null) handle(intent)
+                }
+            }, "crash-wait").start()
+            return
+        }
         // the new app ID's first launch: take the old app's messes before anything reads the settings (Nov 24)
         if (Move.needed(this)) {
             moving = true
-            setContent { MovingScreen() }
+            setContent { MovingScreen("Moving your messes over from the old app…") }
             Thread({
                 val said = Move.run(this)
                 runOnUiThread {
@@ -121,11 +174,11 @@ class MainActivity : ComponentActivity() {
 
 /** Shown for the few seconds the old app's files take to move over. */
 @androidx.compose.runtime.Composable
-private fun MovingScreen() {
+private fun MovingScreen(text: String) {
     androidx.compose.foundation.layout.Box(
         androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF1E1B20)),
         contentAlignment = androidx.compose.ui.Alignment.Center,
     ) {
-        androidx.compose.material3.Text("Moving your messes over from the old app…", color = androidx.compose.ui.graphics.Color(0xFFFCF8EE))
+        androidx.compose.material3.Text(text, color = androidx.compose.ui.graphics.Color(0xFFFCF8EE))
     }
 }

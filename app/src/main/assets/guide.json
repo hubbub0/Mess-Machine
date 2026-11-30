@@ -1,6 +1,7 @@
 {
-  "title": "Pads that fit, slim banks, a new Roll and key panel",
+  "title": "Crash fix round: the app sends its own crash",
   "thisBuild": [
+    "If the app crashed last time, it now sends the crash to Claude by itself before the screen opens (you will see \"Sending the last crash to Claude\" for a few seconds).",
     "Pads shrink to fit: open a Padiano or a FannyPack and the pads get smaller so the keys fit under them. Settings, Look, Pad size picks Fit, Medium or Big.",
     "Banks are slim chips now, with a dot for each pad row that has a sound.",
     "The key panel: the key is a big readout you step with ‹ and ›. Play or Show chord is a slider, Smooth is a switch.",
