@@ -2702,7 +2702,7 @@ class AppState(
     /** Nov 29 (Tyler's review): pads shrink to fit what is open under them ("fit"), or stay fixed ("medium", "big"). */
     var padSize by mutableStateOf(prefs.getString("padSize", "fit") ?: "fit")
         private set
-    fun setPadSize(v: String) { padSize = v; prefs.edit().putString("padSize", v).apply(); notes.trail("pad size $v") }
+    fun pickPadSize(v: String) { padSize = v; prefs.edit().putString("padSize", v).apply(); notes.trail("pad size $v") }
 
     fun setViewSize(v: Float) {
         uiScale = v.coerceIn(.6f, 1.3f)
