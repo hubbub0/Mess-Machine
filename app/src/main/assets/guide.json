@@ -1,7 +1,7 @@
 {
-  "title": "Crash screen: send the crash in one tap",
+  "title": "Fixed: the crash at start",
   "thisBuild": [
-    "If the app crashed last time, a plain crash screen shows first: Send on GitHub (opens the page with the crash filled in, you tap Submit), Copy, or Open the app.",
+    "Fixed the crash at start from builds 246 to 248: the new Pad size setting used the same saved name as the Padiano's size, so a phone that had ever changed the Padiano's size could not open. The crash screen stays, in case anything else ever crashes at start.",
     "Pads shrink to fit: open a Padiano or a FannyPack and the pads get smaller so the keys fit under them. Settings, Look, Pad size picks Fit, Medium or Big.",
     "Banks are slim chips now, with a dot for each pad row that has a sound.",
     "The key panel: the key is a big readout you step with ‹ and ›. Play or Show chord is a slider, Smooth is a switch.",

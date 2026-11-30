@@ -99,5 +99,18 @@ if grep -rnE "val [A-Za-z]+ = (com\.tideclock\.messmachine\.engine\.)?(Engine|Pr
   echo "PRECHECK a Java class assigned to a val (no companion object): name its members directly"; fail=1
 fi
 
+# Nov 29 (build 246 crashed at start on Tyler's phone): "padSize" was read as a String for Pad size while the Padiano
+# size kept an Int under the same key. One settings key, one type.
+python3 - <<'EOF' || fail=1
+import re, glob, collections, sys
+types = collections.defaultdict(set)
+for f in glob.glob('ui/src/**/*.kt', recursive=True) + glob.glob('app/src/main/**/*.kt', recursive=True):
+    for m in re.finditer(r'\b(?:get|put)(String|Int|Boolean|Float|Long)\(\s*"([^"]+)"', open(f).read()):
+        types[m.group(2)].add(m.group(1))
+bad = {k: sorted(v) for k, v in types.items() if len(v) > 1}
+for k, v in bad.items(): print(f'PRECHECK settings key "{k}" is stored as {" and ".join(v)}: reading the other type crashes')
+sys.exit(1 if bad else 0)
+EOF
+
 [ $fail = 0 ] && echo "precheck: all clear" || echo "precheck: fix the lines above before pushing"
 exit $fail
