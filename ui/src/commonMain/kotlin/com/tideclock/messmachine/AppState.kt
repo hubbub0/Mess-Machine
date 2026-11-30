@@ -2269,6 +2269,12 @@ class AppState(
     /** Result of the speaker test in ms (median of the clicks heard), or -1. */
     var speakerMs by mutableStateOf(-1.0)
     var speakerNote by mutableStateOf("")
+    /**
+     * Tap along (Nov 29, the web build's latency test, on every platform): the middle of how late taps land after the
+     * clicks they follow, in ms, or -1 before a run. No mic needed: a tap lands when the click is heard, plus the touch.
+     */
+    var tapAlongMs by mutableStateOf(-1)
+    fun nowMs(): Long = device.uptimeMillis()
 
     /** A pad or the check's tap pad was touched: how long the touch took to reach the app. */
     fun noteTouch(eventUptimeMs: Long) {
@@ -2288,8 +2294,9 @@ class AppState(
         val wait = if (engine.hits > 0) "${fmt(engine.lastHitWaitNanos / 1e6, 1)} ms" else "no hits yet"
         val touch = touchMs().let { if (it >= 0) "$it ms (${minOf(touchN, 32)} taps)" else "no taps yet" }
         val spk = if (speakerMs >= 0) "${fmt(speakerMs, 0)} ms" else "not run"
+        val along = if (tapAlongMs >= 0) "$tapAlongMs ms" else "not run"
         val buf = fmt(audio.ms(audio.bufferFrames), 1)
-        return "output $out by Android's clock, buffer $buf ms, last hit waited $wait for a block, touch to app $touch, speaker test $spk, buffer grown ${audio.grown} and given back ${audio.shrunk}" + (if (audio.grown > 0) " (up to ${audio.growVoices} voices sounding at a growth)" else "") + ", voices cut at the limit ${engine.stolen}, steady CPU ${audio.cpuHint}, out through ${audio.path}, fast path ${audio.fastPath}, screen ${if (smoothScreen) "smooth" else "60"}"
+        return "output $out by Android's clock, buffer $buf ms, last hit waited $wait for a block, touch to app $touch, speaker test $spk, tap along $along, buffer grown ${audio.grown} and given back ${audio.shrunk}" + (if (audio.grown > 0) " (up to ${audio.growVoices} voices sounding at a growth)" else "") + ", voices cut at the limit ${engine.stolen}, steady CPU ${audio.cpuHint}, out through ${audio.path}, fast path ${audio.fastPath}, screen ${if (smoothScreen) "smooth" else "60"}"
     }
 
     /** A short click for the tap pad and the speaker test: 3 ms of 2 kHz, loud enough for the mic. */
@@ -4724,8 +4731,13 @@ class AppState(
         if (cloudMine(cid)) api.listInvites(cid) { v, _ -> if (v != null) shareInvites = v.filter { !it.revoked && it.uses_left > 0 } }
     }
 
-    fun inviteUrl(token: String): String = if (siteHost.isNotEmpty()) "https://$siteHost/join/$token" else "messmachine://j/$token"
-    fun shareUrl(token: String): String = if (siteHost.isNotEmpty()) "https://$siteHost/m/$token" else "messmachine://m/$token"
+    /**
+     * Where share and invite links open while no site of our own is set (Tyler, Nov 29): the web version's play page in
+     * Hubbub, so anyone can tap a link and land in the mess, app or no app. The web build reads ?m= and ?join= on load.
+     */
+    val playPage = "https://universe-canon.netlify.app/play/mess-machine/latest/"
+    fun inviteUrl(token: String): String = if (siteHost.isNotEmpty()) "https://$siteHost/join/$token" else "$playPage?join=$token"
+    fun shareUrl(token: String): String = if (siteHost.isNotEmpty()) "https://$siteHost/m/$token" else "$playPage?m=$token"
 
     /** share-invite: a 7 day link that lets one person join and edit. What is on screen goes online first. */
     fun inviteToEdit(cid: String) {
@@ -4847,7 +4859,8 @@ class AppState(
     var inviteBusy by mutableStateOf(false)
         private set
 
-    private val linkRe = Regex("(?:messmachine://|https?://[^/\\s]+/)(j|join|m)/([A-Za-z0-9_-]{16,80})")
+    // ours: messmachine://m/<token>, https://<site>/join/<token>, and (Nov 29) the play page's ?m=<token> and ?join=<token>
+    private val linkRe = Regex("(?:messmachine://|https?://[^/\\s]+/|https?://\\S*[?&])(j|join|m)[/=]([A-Za-z0-9_-]{16,80})")
 
     /** A link came in. true: it was one of ours. */
     fun cloudLink(text: String): Boolean {
@@ -4872,10 +4885,7 @@ class AppState(
 
     /** link-paste: the link on the phone's clipboard. */
     fun pasteLink() {
-        val text = try {
-            device.clipboardText()
-        } catch (_: Exception) { "" }
-        if (!cloudLink(text)) say("Nothing to paste here. Paste the link or type the code in the box instead.")
+        device.clipboardText { text -> if (!cloudLink(text)) say("Nothing to paste here. Paste the link or type the code in the box instead.") }
     }
 
     /** link-open: the link or code typed or pasted into the box on the Account page. */

@@ -32,6 +32,8 @@ interface Device {
     fun unmeteredNetwork(): Boolean
     /** the text on the clipboard, or "" */
     fun clipboardText(): String
+    /** the clipboard where reading it takes a moment (Nov 29: a browser asks first); done gets "" when it cannot be read */
+    fun clipboardText(done: (String) -> Unit) { done(try { clipboardText() } catch (_: Exception) { "" }) }
     /** the bytes of a file the person picked (the platform's address for it), or null */
     fun readUri(uri: String): ByteArray?
     /** a picked file's own name, or "" */

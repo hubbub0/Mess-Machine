@@ -16,6 +16,8 @@ import com.tideclock.messmachine.platform.WebFiles
 import com.tideclock.messmachine.platform.WebCloud
 import com.tideclock.messmachine.platform.WebPlatform
 import com.tideclock.messmachine.platform.jsMidiStart
+import com.tideclock.messmachine.platform.jsLinkIn
+import com.tideclock.messmachine.platform.jsOnMediaStop
 import com.tideclock.messmachine.ui.MessMachineApp
 
 @JsFun("(f) => window.mm.ready(f)") private external fun whenReady(f: () -> Unit)
@@ -31,6 +33,8 @@ import com.tideclock.messmachine.ui.MessMachineApp
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     MFile.store = WebFiles
+    // the screen redraws only when something changes (UiFlags.tickMs); 25 ms keeps the playhead and recording prompt
+    com.tideclock.messmachine.ui.UiFlags.tickMs = 25
     whenReady {
         val platform = WebPlatform()
         // accounts (CMP step 8): the server when the page names one (mm-cloud meta tag), else none, like Android's
@@ -40,6 +44,9 @@ fun main() {
         onHide { state.saveNow(); state.cloudBackground(); state.onScreen = false; if (!state.playing) state.audio.stop() }
         onShow { state.onScreen = true; state.audio.start() }
         startMidi(state)
+        jsOnMediaStop { state.stopFromNotification() }
+        // a share or invite link opened the page (Nov 29: links open the play page): the shared mess or the invite
+        jsLinkIn().let { if (it.isNotEmpty()) state.cloudLink(it) }
         ComposeViewport("app") {
             val resolver = LocalFontFamilyResolver.current
             var fonts by remember { mutableStateOf(false) }

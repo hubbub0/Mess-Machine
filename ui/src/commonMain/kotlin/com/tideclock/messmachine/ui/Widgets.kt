@@ -93,7 +93,15 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
 /** Set by the test suite so screens skip their endless timers. */
-object UiFlags { @JvmField var testing = false }
+object UiFlags {
+    @JvmField var testing = false
+    /**
+     * Nov 29, the web build: the app's tick runs on a timer this many ms apart instead of every frame (0, the phones).
+     * Waiting for every frame keeps a browser redrawing nonstop even when nothing moves, and on the web the screen
+     * shares its thread with the sound's relay; on a timer, the screen redraws only when something changes.
+     */
+    @JvmField var tickMs = 0
+}
 
 /**
  * Colour skins (build 5 of the overhaul). A skin is only colour, grit and shadow; the Look (Classic words or the Pro

@@ -8,3 +8,7 @@ local.properties
 captures/
 .externalNativeBuild/
 .cxx/
+
+# local web builds
+.kotlin/
+kotlin-js-store/

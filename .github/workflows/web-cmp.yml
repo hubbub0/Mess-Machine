@@ -29,7 +29,7 @@ jobs:
         run: |
           mkdir -p out
           set +e
-          ./gradlew -Pmm.web :ui:wasmJsBrowserDistribution --stacktrace > out/log.txt 2>&1
+          ./gradlew -Pmm.web :ui:wasmJsBrowserDistribution :webengine:compileProductionExecutableKotlinWasmJs --stacktrace > out/log.txt 2>&1
           echo $? > out/status.txt
           grep -E "^e: |error:|FAILED|BUILD" out/log.txt | head -80
           tail -30 out/log.txt
@@ -42,6 +42,12 @@ jobs:
           mkdir -p out/page
           if [ "$(cat out/status.txt)" = "0" ] && [ -d "$D" ]; then
             cp -r "$D"/. out/page/
+            # the sound thread (Nov 29): the engine on its own, built by webengine/, named .js so every host serves it
+            W=webengine/build/compileSync/wasmJs/main/productionExecutable/optimized
+            [ -f "$W/mmengine.mjs" ] || W=webengine/build/compileSync/wasmJs/main/productionExecutable/kotlin
+            cp "$W/mmengine.wasm" out/page/
+            sed 's#mmengine.uninstantiated.mjs#mmengine.uninstantiated.js#' "$W/mmengine.mjs" > out/page/mmengine.js
+            cp "$W/mmengine.uninstantiated.mjs" out/page/mmengine.uninstantiated.js
             mkdir -p out/page/assets && cp -r app/src/main/assets/. out/page/assets/
             (cd out/page/assets && find . -type f ! -name index.json | sed 's#^\./##' | sort | python3 -c "import sys,json; print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))" > index.json)
             sed -i "s#<meta charset=\"utf-8\">#<meta charset=\"utf-8\">\n<meta name=\"mm-build\" content=\"${{ github.run_number }} ${GITHUB_SHA::7}\">#" out/page/index.html

@@ -34,7 +34,7 @@ for w in big:
     parts[w] = n
     os.remove(os.path.join(page, w))
 shim = """<script>
-(() => { const real = window.fetch.bind(window), packed = %s;
+(() => { const real = window.fetch.bind(window), packed = %s; window.mmPacked = packed;
   window.fetch = async (u, o) => { const s = String(u && u.url || u), n = s.split('/').pop().split('?')[0];
     if (packed[n]) { const ps = await Promise.all([...Array(packed[n]).keys()].map(async k => (await real('wasm/' + n + '.' + k + '.json')).json()));
       const t = atob(ps.join('')), b = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i);
