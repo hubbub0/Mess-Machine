@@ -28,6 +28,7 @@ private var engine: Engine? = null
 private var rate = 48000
 private var shift = 0L
 private val sounds = HashMap<Int, Sample>()
+private val pendingBake = HashMap<Int, Triple<Int, FloatArray, Int>>()
 private val block = 128
 private val buf = FloatArray(block * 2)
 private var made = 0.0
@@ -80,20 +81,35 @@ private fun take(k: String, t: String, n: Double) {
         "s" -> engine?.setSnapshot(Wire.snapshot(t) { sounds[it] })
         "z" -> engine?.setSnapshot(null)
         "a" -> {
-            // id, key, rate, tempo, beats, the samples
+            // id, key, rate, tempo, beats, length; the samples follow in parts ("p")
             val f = t.split('\u0001', limit = 6)
-            val s = Sample(f[1], Wire.samples(f[5]), f[2].toInt())
+            val s = Sample(f[1], FloatArray(f[5].toInt()), f[2].toInt())
             s.bpm = f[3].toDouble(); s.beats = f[4].toInt()
             sounds[f[0].toInt()] = s
         }
         "k" -> {
+            // a baked pitch: id, how many pitches, which, length; its samples follow in parts. It goes in once full.
             val f = t.split('\u0001', limit = 4)
-            val s = sounds[f[0].toInt()] ?: return
-            val n2 = f[1].toInt()
-            val b = s.baked ?: arrayOfNulls<FloatArray>(n2)
-            if (b.size != n2) return
-            b[f[2].toInt()] = Wire.samples(f[3])
-            s.baked = b
+            pendingBake[f[0].toInt() * 1000 + f[2].toInt()] = Triple(f[1].toInt(), FloatArray(f[3].toInt()), 0)
+        }
+        "p" -> {
+            val f = t.split('\u0001', limit = 4)
+            val id = f[0].toInt(); val slot = f[1].toInt(); val at = f[2].toInt()
+            val part = Wire.samples(f[3])
+            if (slot < 0) { val s = sounds[id] ?: return; part.copyInto(s.data, at, 0, minOf(part.size, s.data.size - at)) }
+            else {
+                val key = id * 1000 + slot
+                val (n2, d, got) = pendingBake[key] ?: return
+                part.copyInto(d, at, 0, minOf(part.size, d.size - at))
+                val now = got + part.size
+                if (now < d.size) { pendingBake[key] = Triple(n2, d, now); return }
+                pendingBake.remove(key)
+                val s = sounds[id] ?: return
+                val b = s.baked ?: arrayOfNulls<FloatArray>(n2)
+                if (b.size != n2) return
+                b[slot] = d
+                s.baked = b
+            }
         }
         "m" -> { val f = t.split(','); sounds[f[0].toInt()]?.let { it.bpm = f[1].toDouble(); it.beats = f[2].toInt() } }
         "x" -> for (id in t.split(',')) id.toIntOrNull()?.let { sounds.remove(it) }

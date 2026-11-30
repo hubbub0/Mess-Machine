@@ -386,7 +386,8 @@ class WebRelay : Engine.Relay {
     private fun sound(s: Sample) {
         if (!ids.known(s)) {
             val id = ids.id(s)
-            jsEngPost("a", "$id\u0001${s.key}\u0001${s.rate}\u0001${s.bpm}\u0001${s.beats}\u0001" + Wire.samples(s.data), 0.0)
+            jsEngPost("a", "$id\u0001${s.key}\u0001${s.rate}\u0001${s.bpm}\u0001${s.beats}\u0001${s.data.size}", 0.0)
+            parts(id, -1, s.data)
             meta[s] = "${s.bpm},${s.beats}"
         }
         baked(s)
@@ -400,7 +401,21 @@ class WebRelay : Engine.Relay {
             val d = b[i] ?: continue
             if (sent[i]) continue
             sent[i] = true
-            jsEngPost("k", "${ids.id(s)}\u0001${b.size}\u0001$i\u0001" + Wire.samples(d), 0.0)
+            jsEngPost("k", "${ids.id(s)}\u0001${b.size}\u0001$i\u0001${d.size}", 0.0)
+            parts(ids.id(s), i, d)
+        }
+    }
+
+    /**
+     * A sound's samples (slot -1) or one of its baked pitches, in parts of 64k samples: the worker takes one message at a
+     * time between blocks, so a long sound never holds the sound up for more than a moment.
+     */
+    private fun parts(id: Int, slot: Int, d: FloatArray) {
+        var at = 0
+        while (at < d.size) {
+            val to = minOf(d.size, at + 65536)
+            jsEngPost("p", "$id\u0001$slot\u0001$at\u0001" + Wire.samples(d, at, to), 0.0)
+            at = to
         }
     }
 

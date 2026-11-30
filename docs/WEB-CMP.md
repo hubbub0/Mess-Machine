@@ -14,6 +14,32 @@ web app on the `web-engine` branch, which can no longer follow the app (its engi
 - First version placeholders: the Workbench (import, mic), notes, packs, speech, the updater, the mouth mic and the
   speaker test. MIDI is not wired yet.
 
+## Sound off the screen thread (Nov 29 2026)
+
+Why: a page has one thread for the screen and, until now, the sound. Compose redrew nonstop (about 100% busy idle in a
+phone-sized test browser), so the lead the sound needs ratcheted to 180 ms and still had gaps. Plan:
+https://claude.ai/artifact/EZHdvdRxv6NYEW3xY2X9Z1
+
+- The engine plays in a worker: `webengine/` builds core/ on its own (`:webengine:compileProductionExecutableKotlinWasmJs`,
+  about 0.6 MB of wasm). The page starts it from a blob as a classic worker (a module worker or a file fails in Hubbub's
+  locked frame) and hands it a port to the AudioWorklet, so blocks go worker to worklet with the page out of the way.
+  The worklet tells the worker where the speaker is every 4 quanta. The worker's lead is 20 ms (Steady buffer 40),
+  growing 10 ms on a gap up to 80 and giving 5 back every 3 clean seconds.
+- The page's engine only relays: `Engine.relay` sends every command and snapshot as text (core `Wire.kt`): sounds go
+  once each by number, in parts of 64k samples, baked pitches as they finish; a snapshot is the mess's save text plus
+  seq, the transport toggles and Drop's keep list. The worker's readings (playhead, count-in, loop swap, hit counts,
+  recorded hits) come back through `Engine.mirrorIn` and `pushRec`, so the screens read the engine as before.
+  EngineTest `relayTest`: a relayed engine sounds bit for bit like one played directly.
+- `?thread=0`, a browser with no workers, or a worker that has not said hello in 5 s plays on the page as before;
+  that path's lead now gives back 10 ms every 3 clean seconds, tops out at 120 and ignores gaps from a hidden tab or a
+  stall longer than any lead could cover.
+- The app's tick runs on a 25 ms timer on the web (`UiFlags.tickMs`), so an idle screen stops redrawing.
+- Measured in a copy of Hubbub's frame (headless Chromium, 412 x 915, no GPU): idle thread 0 ms busy a second (was
+  about 1,000); playing, lead 20 ms and 0 gaps, also with the CPU slowed 4x (the old way: 120 ms and 710 gaps in 8 s).
+  Tap to the engine's command: 1 to 4 ms.
+- Also this round: Tap along in the Audio check (no mic), Paste link through the browser's clipboard, links opening the
+  play page (`?m=`, `?join=`, read on load), mouth control on the live mic, lock-screen Stop while playing hidden.
+
 ## Status (Nov 26 2026, night)
 
 - Tyler's phone, claude.ai artifact (CI run 4): loads, pads sound, taps feel 100 to 150 ms late (the lead was 80 ms).

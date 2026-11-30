@@ -226,8 +226,9 @@ window.mm = (() => {
   mm.blockSend = () => { const b = mm.blk; if (node) node.port.postMessage(b, [b.buffer]); else { waiting.push(b); if (waiting.length > 40) waiting.shift(); } };
   // The sound on its own thread (Nov 29): a worker runs the engine (mmengine.js, built from core/ by webengine/) and
   // sends its blocks straight to the worklet, so the screen can never hold the sound up. The page's engine only
-  // relays to it. The worker comes from a blob, which a locked frame (Hubbub) allows where a file would not; it loads
-  // the engine from this page's folder, through the same packed-wasm parts the page itself uses. ?thread=0 turns it off.
+  // relays to it. The worker is a classic one from a blob, which a locked frame (Hubbub) allows where a file or a module
+  // worker would not; it imports the engine from this page's folder, through the same packed-wasm parts the page uses.
+  // ?thread=0 turns it off.
   try { mm.onThread = new URLSearchParams(location.search).get('thread') !== '0'; } catch (e) { mm.onThread = true; }
   const WORKER = `let port = null, lastF = 0, lastT = 0, rate = 48000, ready = false; const q = [];
     self.mmUnder = 0;
@@ -249,7 +250,7 @@ window.mm = (() => {
   mm.engStart = (rate, zero, lead, steady, on) => {
     if (eng) return true;
     if (!mm.onThread || !window.Worker || !window.MessageChannel || !ready) return false;
-    try { eng = new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' })), { type: 'module' }); } catch (e) { eng = null; return false; }
+    try { eng = new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }))); } catch (e) { eng = null; return false; }
     eng.onmessage = e => on(e.data.k, e.data.t);
     eng.onerror = e => on('e', 'worker: ' + (e.message || 'failed'));
     const ch = new MessageChannel();
