@@ -248,6 +248,22 @@ jobs:
             bash tools/release.sh phone-screens "Phone test" "Emulator run for build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})." phone-screens.zip || true
           fi
 
+      # Nov 29: the phone test's own notes as plain text on the ci-log-phone branch, readable from any chat
+      - name: Leave a readable phone report (ci-log-phone branch)
+        if: always() && github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p plog
+          echo "run ${GITHUB_RUN_NUMBER} ${GITHUB_SHA::7} phone ${{ steps.phone.outcome }}" > plog/run.txt
+          for f in steps.txt crashes.txt not-running.txt; do cp phone-out/$f plog/ 2>/dev/null || true; done
+          tail -n 300 phone-out/logcat.txt > plog/logcat-tail.txt 2>/dev/null || true
+          cd plog
+          git init -q -b ci-log-phone
+          git config user.name "ci log"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Run ${GITHUB_RUN_NUMBER}: phone ${{ steps.phone.outcome }} [skip ci]"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-log-phone
+
       - name: Say how the run ended (accounts branch)
         if: always() && (github.ref == 'refs/heads/accounts' || github.ref == 'refs/heads/cmp')
         env:

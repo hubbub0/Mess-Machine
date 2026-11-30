@@ -129,7 +129,9 @@ if [ -z "$xy" ]; then note "pad 6: NOT FOUND"; fail=1; else
   adb shell input swipe $1 $2 $1 $2 900; sleep 1
   mxy=$(centre open-padmenu)
   # Nov 18: Menu, then Menu again opens the last thing touched (the pad just held)
-  [ -n "$mxy" ] && { adb shell input tap $mxy; sleep 1; adb shell input tap $mxy; sleep 1; }; shot 05-pad-menu
+  # Nov 29: no Menu / Edit key on the new layouts' bar; a swipe up on the pad opens its tray there
+  if [ -n "$mxy" ]; then adb shell input tap $mxy; sleep 1; adb shell input tap $mxy; sleep 1
+  else adb shell input swipe $1 $2 $1 $(( $2 - 260 )) 180; sleep 2; fi; shot 05-pad-menu
   # menus open in their own popup window, which carries no test names: look for the menu's words
   centre padmenu >/dev/null
   # the Edit tray (New layout) has test names; the old popup menu (Classic) only its words
@@ -171,8 +173,10 @@ for sk in specimen stage felt rust classic; do
   alive || { note "skin $sk: NOT RUNNING"; fail=1; adb shell am start -n $PKG/$ACT; sleep 5; }
 done
 p=$(centre pad-1); e=$(centre open-padmenu)
-if [ -n "$p" ] && [ -n "$e" ]; then
-  adb shell input tap $p; sleep 1; adb shell input tap $e; sleep 1; adb shell input tap $p; sleep 2
+# Nov 29: the new layouts dropped the Edit key from the bottom bar; a swipe up on the pad opens its tray there
+if [ -n "$p" ]; then
+  if [ -n "$e" ]; then adb shell input tap $p; sleep 1; adb shell input tap $e; sleep 1; adb shell input tap $p; sleep 2
+  else set -- $p; adb shell input swipe $1 $2 $1 $(( $2 - 260 )) 180; sleep 2; fi
   for d in sound fx keys mod more; do
     t=$(centre edit-tab-$d)
     if [ -z "$t" ]; then note "edit tray $d: NOT FOUND"; fail=1; else adb shell input tap $t; sleep 1; shot "11-edit-$d"; fi
@@ -181,7 +185,7 @@ if [ -n "$p" ] && [ -n "$e" ]; then
   adb shell input keyevent KEYCODE_BACK; sleep 1
   [ -z "$(centre tray)" ] && note "edit tray: Back closed it" || { note "edit tray: Back DID NOT close it"; fail=1; }
   infront "after the edit tray"
-else note "edit tray: pad or Edit NOT FOUND"; fail=1; fi
+else note "edit tray: pad NOT FOUND"; fail=1; fi
 alive && note "skins and edit tray: running" || { note "skins and edit tray: NOT RUNNING"; fail=1; adb shell am start -n $PKG/$ACT; sleep 5; }
 infront "gestures"
 
