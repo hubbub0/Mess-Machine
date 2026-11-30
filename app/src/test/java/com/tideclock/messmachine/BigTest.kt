@@ -549,7 +549,7 @@ class BigTest {
         // the MIDI map, one at a time, in the new layout (build84Pack runs it in Classic)
         assertEquals("new", state.layout)
         state.switchMidiMap(true); settle()
-        at("midimap-one").assertExists(); rule.runOnUiThread { state.switchMidiRun(false) }; settle()
+        at("midimap-one").performClick(); settle()
         assertFalse("One at a time is picked", state.midiRun)
         tapPad(0)
         assertEquals("tapping a pad aims the map at it (map on: ${state.midiMapOn}, overlay ${state.overlay})", "pad", state.midiCursor?.kind)
@@ -2089,10 +2089,10 @@ class BigTest {
 
         // note #19: the MIDI map one at a time, and the list
         state.switchMidiMap(true); settle()
-        at("midimap-one").assertExists(); rule.runOnUiThread { state.switchMidiRun(false) }; settle()
+        at("midimap-one").performClick(); settle()
         tapPad(0)
         state.midiDown(80); state.midiUp(80); settle()
-        assertTrue("one at a time: the map waits for the next tap", state.midiCursor == null)
+        assertTrue("one at a time: the map waits for the next tap (cursor ${state.midiCursor?.code()}, ${state.midiLast})", state.midiCursor == null)
         at("midimap-list").performClick(); settle()
         at("midimap-x-n80").assertExists()
         shot("65-midi-map-list")
