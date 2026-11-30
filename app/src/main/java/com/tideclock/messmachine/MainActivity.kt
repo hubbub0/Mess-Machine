@@ -10,6 +10,11 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tideclock.messmachine.ui.MessMachineApp
 
 /** Holds the one AppState so it outlives the screen. */
@@ -79,6 +84,23 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        // Nov 29 (build 246 crashed before any screen on Tyler's phone, and he has no notes key): when the last start
+        // crashed, show the crash on a plain screen that never touches the AppState, with Copy and the GitHub page
+        val crashFile = java.io.File(filesDir, "last_crash.txt")
+        val okAt = getSharedPreferences("crash-sent", MODE_PRIVATE).getLong("okAt", 0L)
+        if (savedInstanceState == null && crashFile.exists() && crashFile.lastModified() > okAt && !Move.needed(this)) {
+            val trace = try { crashFile.readText() } catch (_: Throwable) { "(could not read the crash)" }
+            moving = true
+            setContent { CrashScreen(trace, onCopy = { copyText(trace) }, onSend = { sendCrashPage(trace) }, onOpen = {
+                getSharedPreferences("crash-sent", MODE_PRIVATE).edit().putLong("okAt", System.currentTimeMillis()).commit()
+                moving = false
+                setContent { MessMachineApp(state) }
+                startSound()
+                handle(intent)
+                markStarted()
+            }) }
+            return
+        }
         // Nov 29: the last run crashed and its note is going out: wait for it before anything touches the AppState
         val sending = (application as MessApp).crashSend
         if (sending != null && sending.isAlive && !Move.needed(this)) {
@@ -113,6 +135,32 @@ class MainActivity : ComponentActivity() {
         }
         setContent { MessMachineApp(state) }
         if (savedInstanceState == null) handle(intent)
+        markStarted()
+    }
+
+    /** Five seconds up without a crash: a crash file from before this counts as old and the crash screen stays away. */
+    private fun markStarted() {
+        window.decorView.postDelayed({
+            getSharedPreferences("crash-sent", MODE_PRIVATE).edit().putLong("okAt", System.currentTimeMillis()).apply()
+        }, 5000)
+    }
+
+    private fun copyText(t: String) {
+        try {
+            val cm = getSystemService(android.content.ClipboardManager::class.java)
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("Mess Machine crash", t))
+            android.widget.Toast.makeText(this, "Crash copied. Paste it to Claude.", android.widget.Toast.LENGTH_SHORT).show()
+        } catch (_: Throwable) {}
+    }
+
+    /** GitHub's new-issue page with the crash filled in (you tap Submit); works without the notes key. */
+    private fun sendCrashPage(t: String) {
+        val build = try { packageManager.getPackageInfo(packageName, 0).longVersionCode.toString() } catch (_: Throwable) { "?" }
+        val title = "[Bug] Crash at start, build $build: " + t.lineSequence().firstOrNull().orEmpty().take(70)
+        val body = "Crash at start (build $build, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}).\n\n```\n" + t.take(5000) + "\n```\n"
+        fun enc(x: String) = java.net.URLEncoder.encode(x, "UTF-8")
+        val url = "https://github.com/$REPO/issues/new?title=" + enc(title) + "&labels=" + enc("from-app,bug") + "&body=" + enc(body)
+        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Throwable) {}
     }
 
     /** True while the old app's files are coming over; nothing may touch the AppState until then. */
@@ -172,7 +220,30 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Shown for the few seconds the old app's files take to move over. */
+/** The last start crashed: the crash, plainly, with Send on GitHub, Copy and Open the app. Touches nothing else. */
+@androidx.compose.runtime.Composable
+private fun CrashScreen(trace: String, onCopy: () -> Unit, onSend: () -> Unit, onOpen: () -> Unit) {
+    val cream = androidx.compose.ui.graphics.Color(0xFFFCF8EE)
+    androidx.compose.foundation.layout.Column(
+        androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0xFF1E1B20))
+            .safeDrawingPadding().padding(16.dp),
+    ) {
+        androidx.compose.material3.Text("Mess Machine crashed last time it opened", color = androidx.compose.ui.graphics.Color(0xFFFFD23F), fontSize = 20.sp)
+        androidx.compose.material3.Text("Send this to Claude so it can be fixed. Then try opening the app.", color = cream, fontSize = 14.sp,
+            modifier = androidx.compose.ui.Modifier.padding(top = 6.dp, bottom = 10.dp))
+        androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            androidx.compose.material3.Button(onClick = onSend) { androidx.compose.material3.Text("Send on GitHub") }
+            androidx.compose.material3.Button(onClick = onCopy) { androidx.compose.material3.Text("Copy") }
+            androidx.compose.material3.Button(onClick = onOpen) { androidx.compose.material3.Text("Open the app") }
+        }
+        androidx.compose.foundation.text.selection.SelectionContainer(androidx.compose.ui.Modifier.padding(top = 12.dp).weight(1f)
+            .verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+            androidx.compose.material3.Text(trace, color = cream, fontSize = 11.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+        }
+    }
+}
+
+/** Shown for the few seconds the old app's files take to move over (or a crash note takes to go out). */
 @androidx.compose.runtime.Composable
 private fun MovingScreen(text: String) {
     androidx.compose.foundation.layout.Box(

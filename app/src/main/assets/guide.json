@@ -1,7 +1,7 @@
 {
-  "title": "Crash fix round: the app sends its own crash",
+  "title": "Crash screen: send the crash in one tap",
   "thisBuild": [
-    "If the app crashed last time, it now sends the crash to Claude by itself before the screen opens (you will see \"Sending the last crash to Claude\" for a few seconds).",
+    "If the app crashed last time, a plain crash screen shows first: Send on GitHub (opens the page with the crash filled in, you tap Submit), Copy, or Open the app.",
     "Pads shrink to fit: open a Padiano or a FannyPack and the pads get smaller so the keys fit under them. Settings, Look, Pad size picks Fit, Medium or Big.",
     "Banks are slim chips now, with a dot for each pad row that has a sound.",
     "The key panel: the key is a big readout you step with ‹ and ›. Play or Show chord is a slider, Smooth is a switch.",
