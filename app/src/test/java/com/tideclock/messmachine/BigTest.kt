@@ -1255,9 +1255,9 @@ class BigTest {
         assertEquals("Lock to pads leaves the Roll for the pads", com.tideclock.messmachine.Tab.Pads, state.tab)
         rule.runOnUiThread { state.unlock() }; settle()
         // Nov 29: Pad size Big is never narrower than Fit, and the slim banks still pick
-        rule.runOnUiThread { state.setPadSize("big") }; settle()
+        rule.runOnUiThread { state.pickPadSize("big") }; settle()
         val bigW = rule.onNodeWithTag("pad-row-0").fetchSemanticsNode().boundsInRoot.width
-        rule.runOnUiThread { state.setPadSize("fit") }; settle()
+        rule.runOnUiThread { state.pickPadSize("fit") }; settle()
         val fitW = rule.onNodeWithTag("pad-row-0").fetchSemanticsNode().boundsInRoot.width
         assertTrue("Fit pads are no wider than Big ($fitW vs $bigW)", fitW <= bigW + 1f)
         at("bank-1").performClick(); settle()
