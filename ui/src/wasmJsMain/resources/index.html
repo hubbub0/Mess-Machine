@@ -251,7 +251,7 @@ window.mm = (() => {
     if (eng) return true;
     if (!mm.onThread || !window.Worker || !window.MessageChannel || !ready) return false;
     try { eng = new Worker(URL.createObjectURL(new Blob([WORKER], { type: 'text/javascript' }))); } catch (e) { eng = null; return false; }
-    eng.onmessage = e => on(e.data.k, e.data.t);
+    eng.onmessage = e => { if (e.data.k === 'u') mm.engU = e.data.t; on(e.data.k, e.data.t); };
     eng.onerror = e => on('e', 'worker: ' + (e.message || 'failed'));
     const ch = new MessageChannel();
     ready.then(() => node.port.postMessage({ port: ch.port1 }, [ch.port1]));

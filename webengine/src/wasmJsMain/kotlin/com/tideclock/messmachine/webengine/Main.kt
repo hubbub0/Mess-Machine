@@ -48,11 +48,19 @@ private var grown = 0
 private var shrunk = 0
 private var lastMirror = 0.0
 private val slow = ArrayList<Double>()
+// what held this thread up longest since the last report: a message from the page (its kind) or the time between pumps
+private var heldMs = 0.0
+private var heldBy = ""
+private var lastPump = 0.0
+private var lastHeldReset = 0.0
 
 fun main() {
     try { Synth.warm() } catch (_: Throwable) {}
     onMessage { k, t, n ->
+        val t0 = now()
         try { take(k, t, n) } catch (e: Throwable) { post("e", k + ": " + (e.message ?: e.toString())) }
+        val ms = now() - t0
+        if (ms > heldMs) { heldMs = ms; heldBy = k }
     }
 }
 
@@ -92,35 +100,41 @@ private fun take(k: String, t: String, n: Double) {
             val f = t.split('\u0001', limit = 4)
             pendingBake[f[0].toInt() * 1000 + f[2].toInt()] = Triple(f[1].toInt(), FloatArray(f[3].toInt()), 0)
         }
-        "p" -> {
-            val f = t.split('\u0001', limit = 4)
-            val id = f[0].toInt(); val slot = f[1].toInt(); val at = f[2].toInt()
-            val part = Wire.samples(f[3])
-            if (slot < 0) { val s = sounds[id] ?: return; part.copyInto(s.data, at, 0, minOf(part.size, s.data.size - at)) }
-            else {
-                val key = id * 1000 + slot
-                val (n2, d, got) = pendingBake[key] ?: return
-                part.copyInto(d, at, 0, minOf(part.size, d.size - at))
-                val now = got + part.size
-                if (now < d.size) { pendingBake[key] = Triple(n2, d, now); return }
-                pendingBake.remove(key)
-                val s = sounds[id] ?: return
-                val b = s.baked ?: arrayOfNulls<FloatArray>(n2)
-                if (b.size != n2) return
-                b[slot] = d
-                s.baked = b
-            }
-        }
         "m" -> { val f = t.split(','); sounds[f[0].toInt()]?.let { it.bpm = f[1].toDouble(); it.beats = f[2].toInt() } }
         "x" -> for (id in t.split(',')) id.toIntOrNull()?.let { sounds.remove(it) }
         "g" -> { steady = n > 3; aheadMs = minMs }
         "out" -> outMs = n
+        // a long sound's parts wait here and go in a few at a time between blocks (pump), so they never hold the sound up
+        "p" -> parts.addLast(t)
+        else -> {}
     }
+}
+
+private val parts = ArrayDeque<String>()
+
+private fun part(t: String) {
+    val f = t.split('\u0001', limit = 4)
+    val id = f[0].toInt(); val slot = f[1].toInt(); val at = f[2].toInt()
+    val part = Wire.samples(f[3])
+    if (slot < 0) { val s = sounds[id] ?: return; part.copyInto(s.data, at, 0, minOf(part.size, s.data.size - at)); return }
+    val key = id * 1000 + slot
+    val (n2, d, got) = pendingBake[key] ?: return
+    part.copyInto(d, at, 0, minOf(part.size, d.size - at))
+    val now = got + part.size
+    if (now < d.size) { pendingBake[key] = Triple(n2, d, now); return }
+    pendingBake.remove(key)
+    val s = sounds[id] ?: return
+    val b = s.baked ?: arrayOfNulls<FloatArray>(n2)
+    if (b.size != n2) return
+    b[slot] = d
+    s.baked = b
 }
 
 private fun pump() {
     val e = engine ?: return
     val t = now()
+    if (lastPump > 0 && t - lastPump > heldMs) { heldMs = t - lastPump; heldBy = "pump" }
+    lastPump = t
     val u = underruns()
     if (u > lastUnder) {
         if (t - startedAt > 2000 && t - lastGrowAt > 250 && aheadMs < maxMs) { aheadMs = minOf(maxMs, aheadMs + 10); grown++; lastGrowAt = t }
@@ -140,10 +154,14 @@ private fun pump() {
         if (ms > block * 1000.0 / rate) { slow += ms; if (slow.size > 30) slow.removeAt(0) }
     }
     while (true) { val r = e.pollRec() ?: break; post("r", Wire.rec(r)) }
+    // long sounds' parts, at most 3 ms of them each time round, after the sound is fed
+    val t1 = now()
+    while (parts.isNotEmpty() && now() - t1 < 3) part(parts.removeFirst())
     if (t - lastMirror >= 15) {
         lastMirror = t
         val lat = ((aheadMs + outMs) * rate / 1000).toInt()
         post("m", e.mirrorOut(shift, lat).joinToString(","))
-        post("u", "$aheadMs,$u,$grown,$shrunk," + slow.takeLast(6).joinToString(";") { ((it * 10).toInt() / 10.0).toString() })
+        post("u", "$aheadMs,$u,$grown,$shrunk," + slow.takeLast(6).joinToString(";") { ((it * 10).toInt() / 10.0).toString() } + ",$heldBy ${heldMs.toInt()}")
+        if (t - lastHeldReset > 1000) { heldMs = 0.0; heldBy = ""; lastHeldReset = t }
     }
 }

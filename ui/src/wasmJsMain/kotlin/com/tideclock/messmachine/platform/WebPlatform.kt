@@ -233,6 +233,8 @@ class WebAudioOut(private val engine: Engine, private val rate: Int, burst: Int)
     private var remoteGrown = 0
     private var remoteShrunk = 0
     private var remoteSlow = ""
+    /** What held the sound thread up longest in the last second, and for how long ("pump 3"). */
+    private var remoteHeld = ""
     private var tick = -1
     /** Why the sound plays on the screen thread, when it does ("" when it has its own). */
     var why = ""
@@ -284,9 +286,10 @@ class WebAudioOut(private val engine: Engine, private val rate: Int, burst: Int)
             "m" -> { val f = t.split(','); val d = DoubleArray(f.size) { f[it].toDoubleOrNull() ?: 0.0 }; engine.mirrorIn(d) }
             "r" -> Wire.rec(t)?.let { engine.pushRec(it) }
             "u" -> {
-                val f = t.split(',', limit = 5)
+                val f = t.split(',', limit = 6)
                 remoteLead = f[0].toIntOrNull() ?: remoteLead; remoteUnder = f[1].toIntOrNull() ?: remoteUnder
                 remoteGrown = f[2].toIntOrNull() ?: 0; remoteShrunk = f[3].toIntOrNull() ?: 0; remoteSlow = f.getOrElse(4) { "" }
+                remoteHeld = f.getOrElse(5) { "" }
                 jsAheadNow(remoteLead)
             }
             "e" -> { jsLog("sound thread: $t"); if (!remoteOk) backHere("the sound thread failed: $t") }
@@ -335,7 +338,7 @@ class WebAudioOut(private val engine: Engine, private val rate: Int, burst: Int)
     }
     override fun restart() { stop(); start() }
     override fun clicksLastMinute() = 0
-    override fun loadText() = "web"
+    override fun loadText() = if (relay != null) "web, own thread" + (if (remoteHeld.isNotBlank()) ", held up at most ${remoteHeld.substringAfter(' ')} ms (${remoteHeld.substringBefore(' ')}) in the last second" else "") else "web"
     override fun load() = 0.0
     override fun ms(frames: Int) = frames * 1000.0 / rate
     override fun longBlocksText(max: Int) =
@@ -407,13 +410,13 @@ class WebRelay : Engine.Relay {
     }
 
     /**
-     * A sound's samples (slot -1) or one of its baked pitches, in parts of 64k samples: the worker takes one message at a
-     * time between blocks, so a long sound never holds the sound up for more than a moment.
+     * A sound's samples (slot -1) or one of its baked pitches, in parts of 32k samples: the worker puts them in a few at a
+     * time between blocks, so a long sound never holds the sound up.
      */
     private fun parts(id: Int, slot: Int, d: FloatArray) {
         var at = 0
         while (at < d.size) {
-            val to = minOf(d.size, at + 65536)
+            val to = minOf(d.size, at + 32768)
             jsEngPost("p", "$id\u0001$slot\u0001$at\u0001" + Wire.samples(d, at, to), 0.0)
             at = to
         }
