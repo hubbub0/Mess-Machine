@@ -1,20 +1,17 @@
 {
-  "title": "Tap along, new share links, and the web work merged",
+  "title": "Recorded notes play like live",
   "thisBuild": [
+    "Recorded notes now play the whole sound, just like when you play it live. A sound set to Stop on let go (Sample sheet, Play) still stops where your note ends. Synth notes keep their length.",
     "Audio check: a new Tap along card. Tap with the click and it measures how late the sound feels on your phone.",
     "Share and invite links now open the play page: universe-canon.netlify.app/play/mess-machine/latest/ with ?m= for a mess and ?join= for an invite. The app still opens them.",
     "Under the hood: the web version's work is merged in (its sound runs on its own thread). Nothing should change on Android; tell me if anything sounds or feels different.",
-    "Pads shrink to fit: open a Padiano or a FannyPack and the pads get smaller so the keys fit under them. Settings, Look, Pad size picks Fit, Medium or Big.",
-    "Banks are slim chips now, with a dot for each pad row that has a sound.",
-    "The key panel: the key is a big readout you step with ‹ and ›. Play or Show chord is a slider, Smooth is a switch.",
-    "Roll: drawn keys for Fold, Oct− / Oct+ and Clear, and the note length is a slider of drawn notes.",
-    "Six icons redrawn from your notes: Pizza 16, Sausage, Fit to bars (now a tape measure), Shape (now a vase on a wheel), Normalize (arrows up) and the ear."
+    "Pads shrink to fit: open a Padiano or a FannyPack and the pads get smaller so the keys fit under them. Settings, Look, Pad size picks Fit, Medium or Big."
   ],
   "watch": [
+    "Record a few short taps on the Padiano with a long sound, then play it back: does it ring out like it did live?",
     "Run the Audio check and try Tap along: does its number feel right?",
     "Share a mess or an invite: does the link open the right thing on the PC and on the phone?",
-    "Open the Padiano on the Fold: do all four rows of pads and the keys fit without scrolling?",
-    "Do the slim banks still feel easy to hit?"
+    "Open the Padiano on the Fold: do all four rows of pads and the keys fit without scrolling?"
   ],
   "limits": [
     "The pad shrink guesses how tall an open FannyPack is (about 190 dp); tell me if it still pushes the keys off screen.",

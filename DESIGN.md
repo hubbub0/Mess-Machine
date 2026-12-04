@@ -128,6 +128,9 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-12-03 Recorded notes on a sound play the whole sound, like live; Stop on let go makes them stop at the note's
+  end; synth notes keep their length (Tyler). Stability before launch (Tyler): Beta and Stable channels; crash reports
+  through our own Supabase function; Google Play and a direct download; launch January 1, 2027.
 - 2026-11-29 Nov 29 review (Tyler's answers to the fix proposal): the Sample sheet is three tabs, Play, Chop and Shape;
   no FX tab (a sample sits on a pad that has an FX strip), Trim and Tools folded in, Lazy chop folded into Tap. Swipe
   right opens the FX strip alone, without the keys. The bottom bar drops Edit and Pack for MIDI, Mixer and Re-pitch

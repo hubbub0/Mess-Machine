@@ -1041,7 +1041,10 @@ class Engine(private val rate: Int) {
                 if (offs != null && ts < offs.size) for (tk in offs[ts]) trigger(t.pad, rateMul, spb / rate, false, .85f, delay + jRound(tk * spb / Project.TICKS), false)
                 val nt = t.notes[ts]
                 var k = 0
-                while (k < nt.size) { trigger(t.pad, rateMul * 2.0.pow(nt[k] / 12.0), (if (fxStut) minOf(nt[k + 1], 2) else nt[k + 1]) * spb / rate, true, .78f, delay, false); k += 2 }
+                // Dec 3 (Tyler): a recorded note on a sound plays like the sound does live, all the way through, unless the
+                // sound is set to Stop on let go (its mode decides that in trigger); a synth note keeps its length
+                val noteGate = t.pad.synth != null
+                while (k < nt.size) { trigger(t.pad, rateMul * 2.0.pow(nt[k] / 12.0), (if (fxStut) minOf(nt[k + 1], 2) else nt[k + 1]) * spb / rate, noteGate, .78f, delay, false); k += 2 }
             }
         }
         tapeNow = false

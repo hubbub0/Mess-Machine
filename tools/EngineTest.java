@@ -174,6 +174,31 @@ public class EngineTest {
         check(rt.bankVol[0] == .5 && rt.bankVol[1] == 1, "bank volume: saved with the mess (" + rt.bankVol[0] + ")");
         check(!L.project.toJson().contains("\"banks\""), "bank volume: not written while every bank is at 100%");
     }
+    // Dec 3 (Tyler: "it plays as a one shot when I am playing it, but after recording it only plays as long as I
+    // pressed"): a recorded roll note on a sound plays the whole sound, like playing it live, unless the sound is set to
+    // Stop on let go; then it stops where the note ends
+    {
+        Project np = Project.fromJson(L.project.toJson(), null).project;
+        np.level = 1; np.squash = 0; np.bpm = 120;
+        String longKey = null;
+        for (String k : np.kit) if (!k.isEmpty() && lib.load(k) != null && lib.load(k).seconds() > .9) { longKey = k; break; }
+        if (longKey == null) for (Library.Sound so : lib.sounds) { Sample sm = lib.load(so.key); if (sm != null && sm.seconds() > .9 && sm.seconds() < 4) { longKey = so.key; break; } }
+        check(longKey != null, "held notes: found a sound longer than 0.9 s");
+        if (longKey != null) {
+            np.kit[0] = longKey;
+            for (int pi = 0; pi < np.pats.length; pi++) for (String k : np.kit) if (!k.isEmpty()) { np.pats[pi].rowClear(k); np.pats[pi].notes(k).clear(); }
+            np.pats[0].notes(longKey).add(new Project.Note(0, 0, 1));      // one step long, at 120 bpm 0.125 s
+            np.edit(longKey).mode = "one"; np.edit(longKey).loop = false;
+            float[] one = Engine.bounce(np, lib, rate, false, 1);
+            np.edit(longKey).mode = "gate";
+            float[] gate = Engine.bounce(np, lib, rate, false, 1);
+            int from = (int) (.5 * rate), to = (int) (.8 * rate);           // well after the note ends
+            double eOne = 0, eGate = 0;
+            for (int i = from; i < to && i * 2 + 1 < one.length && i * 2 + 1 < gate.length; i++) { eOne += one[i*2] * (double) one[i*2]; eGate += gate[i*2] * (double) gate[i*2]; }
+            check(eOne > 1e-4, "held notes: a recorded one-step note plays the whole sound (" + String.format("%.5f", eOne) + ")");
+            check(eGate < eOne * .05, "held notes: with Stop on let go it stops where the note ends (" + String.format("%.5f", eGate) + ")");
+        }
+    }
     // realtime: live pad with rec on while playing should produce a STEP event
     Engine e = new Engine(rate);
     Engine.Live live = new Engine.Live(); live.rec = true;
