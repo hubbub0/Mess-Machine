@@ -4,7 +4,7 @@
     "Rec no longer records your moves unless you want it to. Perform page, MASTER · THROWS: the Automation key (off to start). A quick swipe down on Rec flips it too, and a small pink light on Rec shows it is on.",
     "Your own chord sets: key panel, chord list, Make your own. Tap a slot, pick its chord (only chords in key), Save set. A mess you play with it carries it to a friend's phone.",
     "Chord keys have colored stripes for the chords that go together: Home (blue), Moody (violet), Pull (green). The key panel says which is which.",
-    "Small brass arrows on keys that do something when you swipe them, one on each edge that works. Pads show only the directions your HotKeys use.",
+    "Small brass arrows on keys that do something when you swipe them, one on each edge that works, now tucked tight to the edge so they clear pad names. Pads show only the directions your HotKeys use.",
     "New messes start with 4-bar loops. Your saved messes keep their length.",
     "Mixer: all 16 faders of a bank, in two rows of 8. Re-pitch now reads the note at the start of a long chop that runs into other sounds."
   ],
@@ -17,7 +17,7 @@
   ],
   "limits": [
     "Re-pitch still picks a key over the opening note when the whole chop clearly has one.",
-    "The swipe arrows are drawn on every look; tell me if one sits on top of a word.",
+    "The swipe arrows are smaller and sit right at the edge; tell me if one still covers a word.",
     "A friend on an older build plays your own set's mess with chords off; the recorded notes still play the same."
   ]
 }
