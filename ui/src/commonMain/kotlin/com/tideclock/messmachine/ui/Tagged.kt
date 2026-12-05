@@ -39,8 +39,9 @@ private class TutNode(var t: String) : Modifier.Node(), GlobalPositionAwareModif
         drawContent()
         val d = SwipeMarks.dirs(t)
         if (d.isEmpty() || size.width < 12f || size.height < 12f) return
-        // about 3 dp from the edge, 4 dp tall, 9 dp wide, never more than a third of the control
-        val inset = 3f * density; val h = minOf(4f * density, size.minDimension / 6f); val w = minOf(9f * density, size.minDimension / 3f)
+        // tight to the edge (1.5 dp in, 3 dp deep, 7 dp wide) so it stays clear of a pad's words (build 255 had them
+        // 3 dp in and they sat on the first letter of small pads' names)
+        val inset = 1.5f * density; val h = minOf(3f * density, size.minDimension / 6f); val w = minOf(7f * density, size.minDimension / 3f)
         val col = Hw.Brass.copy(alpha = .9f); val shade = androidx.compose.ui.graphics.Color.Black.copy(alpha = .45f)
         val cx = size.width / 2; val cy = size.height / 2
         for (dir in d) {
@@ -52,8 +53,8 @@ private class TutNode(var t: String) : Modifier.Node(), GlobalPositionAwareModif
                 else -> continue
             }
             val path = Path().apply { moveTo(pts[0].x, pts[0].y); lineTo(pts[1].x, pts[1].y); lineTo(pts[2].x, pts[2].y) }
-            drawPath(path, shade, style = Stroke(3.2f * density, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            drawPath(path, col, style = Stroke(1.8f * density, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(path, shade, style = Stroke(2.6f * density, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(path, col, style = Stroke(1.5f * density, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
     override fun onDetach() { TutHi.forget(t, this) }
