@@ -20,6 +20,15 @@ class PlaybackService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val state = (application as MessApp).state
+        // Dec 5 (phone test run 257, monkey): Play then Stop in a blink sent startForegroundService and then
+        // stopService before this ran, and Android kills an app whose foreground service never called
+        // startForeground. So the app stops it with a QUIT command instead: commands arrive in order, so the
+        // start below always runs first, and QUIT then takes the notification down.
+        if (intent?.action == QUIT) {
+            if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (intent?.action == STOP) {
             state.stopFromNotification()
             stopSelf()
@@ -53,6 +62,7 @@ class PlaybackService : Service() {
 
     companion object {
         const val STOP = "com.tideclock.messmachine.STOP"
+        const val QUIT = "com.tideclock.messmachine.QUIT"
         private const val CHANNEL = "playing"
         private const val ID = 7
     }

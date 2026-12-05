@@ -203,6 +203,12 @@ if [ -n "$pl" ]; then
   note "sound while playing: ${a:-no audio log}"
   j=$(adb shell dumpsys gfxinfo $PKG | grep -E "Total frames rendered|Janky frames" | tr -s ' ' | tr '\n' ';' | tr -d '\r')
   note "frames while playing: $j"
+  # Dec 5 (run 257's monkey): Play then Stop in a blink killed the app (the background-play service was stopped
+  # before it could show its notification). Ten quick pairs in one shell, then wait out Android's 10 s limit.
+  x=${pl% *}; y=${pl#* }
+  adb shell "for k in 1 2 3 4 5 6 7 8 9 10; do input tap $x $y; input tap $x $y; done"
+  sleep 12
+  alive && note "quick play and stop: running" || { note "quick play and stop: NOT RUNNING"; fail=1; adb shell am start -n $PKG/$ACT; sleep 5; }
 else note "play button: NOT FOUND"; fail=1; fi
 
 # 3c. the shape of an unfolded Fold (MM-16): the inner screen is nearly square. Every tab once, then back.

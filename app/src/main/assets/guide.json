@@ -6,7 +6,8 @@
     "Chord keys have colored stripes for the chords that go together: Home (blue), Moody (violet), Pull (green). The key panel says which is which.",
     "Small brass arrows on keys that do something when you swipe them, one on each edge that works, now tucked tight to the edge so they clear pad names. Pads show only the directions your HotKeys use.",
     "New messes start with 4-bar loops. Your saved messes keep their length.",
-    "Mixer: all 16 faders of a bank, in two rows of 8. Re-pitch now reads the note at the start of a long chop that runs into other sounds."
+    "Mixer: all 16 faders of a bank, in two rows of 8. Re-pitch now reads the note at the start of a long chop that runs into other sounds.",
+    "Fixed a crash when Play and Stop are tapped very fast, one after the other."
   ],
   "watch": [
     "Play some XY or filter moves with Rec on and Automation off: nothing should land in the loop. Then turn Automation on.",

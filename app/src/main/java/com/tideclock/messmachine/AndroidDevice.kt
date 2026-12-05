@@ -21,7 +21,10 @@ class AndroidDevice(private val app: Context) : Device {
 
     override fun backgroundPlay(on: Boolean): Boolean {
         val i = Intent(app, PlaybackService::class.java)
-        return try { if (on) ContextCompat.startForegroundService(app, i) else app.stopService(i); true } catch (_: Exception) { false }
+        if (on) return try { ContextCompat.startForegroundService(app, i); true } catch (_: Exception) { false }
+        // stop through the service's own queue (see PlaybackService QUIT), so a start still on its way lands first
+        return try { app.startService(Intent(app, PlaybackService::class.java).setAction(PlaybackService.QUIT)); true }
+        catch (_: Exception) { try { app.stopService(i) } catch (_: Exception) {}; true }
     }
 
     override fun shareFile(f: MFile, mime: String, title: String, subject: Boolean) {
