@@ -2487,7 +2487,10 @@ class BigTest {
         val started = app.nextStartedService
         assertEquals(PlaybackService::class.java.name, started?.component?.className)
         state.backgroundPlay(false)
-        assertEquals(PlaybackService::class.java.name, app.nextStoppedService?.component?.className)
+        // Dec 5: the stop goes through the service's own queue (QUIT), so a start still on its way lands first
+        val quit = app.nextStartedService
+        assertEquals(PlaybackService::class.java.name, quit?.component?.className)
+        assertEquals(PlaybackService.QUIT, quit?.action)
         // with the setting off, playing starts nothing
         state.overlay = Overlay.Settings
         settle()
