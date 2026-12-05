@@ -44,6 +44,10 @@ object AutoPitch {
         }
     }
 
+    /** MM-P7: past this length a chop with no clear note overall is judged on its opening (OPENINGS seconds). */
+    const val LONG_CHOP = 1.2
+    private val OPENINGS = doubleArrayOf(1.0, .5)
+
     /** A key is still used to re-pitch when it matches this well, below KeyFinder's bar for naming one (short loop slices). */
     const val LOOSE = .6
 
@@ -68,6 +72,15 @@ object AutoPitch {
         // under it is not taken for one note), then a key
         val m = noteOf(data, rate, a, z)
         if (m != null) return Found("note").also { it.midi = m }
+        // MM-P7 (Dec 4, Tyler: "if the chops are too long it won't read a note because it tries to read from too much"):
+        // a long chop that starts on a clear note but runs on into other sound (drum hits, the next sound) gets that
+        // opening note, judged on its first second, then its first half second, unless the whole chop has a sure key
+        if (!sureKey && z - a > LONG_CHOP * rate) {
+            for (w in OPENINGS) {
+                val o = noteOf(data, rate, a, minOf(z, a + (w * rate).toInt()))
+                if (o != null) return Found("note").also { it.midi = o }
+            }
+        }
         if (sureKey) return Found("key").also { it.key = k; it.chroma = t!!.chroma.copyOf(); it.drift = t.drift }
         if (kn != null) return Found("key").also { it.key = kn; it.chroma = KeyFinder.shape(kn); it.drift = if (t != null && t.frames > 0) t.drift else 0.0 }
         if (k != null && k.match >= LOOSE && t!!.tonal >= KeyFinder.TONAL) return Found("key").also { it.key = k; it.chroma = t.chroma.copyOf(); it.drift = t.drift }

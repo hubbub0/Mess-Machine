@@ -1,21 +1,23 @@
 {
-  "title": "Recorded notes play like live",
+  "title": "Automation switch, your own chord sets",
   "thisBuild": [
-    "Recorded notes now play the whole sound, just like when you play it live. A sound set to Stop on let go (Sample sheet, Play) still stops where your note ends. Synth notes keep their length.",
-    "Audio check: a new Tap along card. Tap with the click and it measures how late the sound feels on your phone.",
-    "Share and invite links now open the play page: universe-canon.netlify.app/play/mess-machine/latest/ with ?m= for a mess and ?join= for an invite. The app still opens them.",
-    "Under the hood: the web version's work is merged in (its sound runs on its own thread). Nothing should change on Android; tell me if anything sounds or feels different.",
-    "Pads shrink to fit: open a Padiano or a FannyPack and the pads get smaller so the keys fit under them. Settings, Look, Pad size picks Fit, Medium or Big."
+    "Rec no longer records your moves unless you want it to. Perform page, MASTER · THROWS: the Automation key (off to start). A quick swipe down on Rec flips it too, and a small pink light on Rec shows it is on.",
+    "Your own chord sets: key panel, chord list, Make your own. Tap a slot, pick its chord (only chords in key), Save set. A mess you play with it carries it to a friend's phone.",
+    "Chord keys have colored stripes for the chords that go together: Home (blue), Moody (violet), Pull (green). The key panel says which is which.",
+    "Small brass arrows on keys that do something when you swipe them, one on each edge that works. Pads show only the directions your HotKeys use.",
+    "New messes start with 4-bar loops. Your saved messes keep their length.",
+    "Mixer: all 16 faders of a bank, in two rows of 8. Re-pitch now reads the note at the start of a long chop that runs into other sounds."
   ],
   "watch": [
-    "Record a few short taps on the Padiano with a long sound, then play it back: does it ring out like it did live?",
-    "Run the Audio check and try Tap along: does its number feel right?",
-    "Share a mess or an invite: does the link open the right thing on the PC and on the phone?",
-    "Open the Padiano on the Fold: do all four rows of pads and the keys fit without scrolling?"
+    "Play some XY or filter moves with Rec on and Automation off: nothing should land in the loop. Then turn Automation on.",
+    "Swipe down on Rec: does the light come on without arming Rec?",
+    "Make a chord set and play it: do the stripes help you pick chords that go together?",
+    "Are the swipe arrows easy to see but not in the way on the pads?",
+    "Re-pitch a long chop that starts on a note: does it find the note?"
   ],
   "limits": [
-    "The pad shrink guesses how tall an open FannyPack is (about 190 dp); tell me if it still pushes the keys off screen.",
-    "Fit never makes a pad smaller than 64 real dp, so a short screen may still scroll.",
-    "The MPK Mini knob numbers (CC 70 to 77) are the factory setting of the mk3. An older one or a changed program may send others; teach those by hand."
+    "Re-pitch still picks a key over the opening note when the whole chop clearly has one.",
+    "The swipe arrows are drawn on every look; tell me if one sits on top of a word.",
+    "A friend on an older build plays your own set's mess with chords off; the recorded notes still play the same."
   ]
 }

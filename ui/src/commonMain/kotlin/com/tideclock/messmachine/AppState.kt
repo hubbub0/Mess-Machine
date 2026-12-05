@@ -276,6 +276,8 @@ class AppState(
      * The bank numbers become bar numbers. Lit pads are steps that play.
      */
     var stepMode by mutableStateOf(false)
+    /** MM-P13: the names of your own chord sets, kept on this phone and registered with Theory before anything plays. */
+    val ownSets = androidx.compose.runtime.mutableStateListOf<String>().apply { addAll(loadOwnSets()) }
     var chordMode by mutableStateOf(prefs.getString("chord", "off") ?: "off")
     var noteLen by mutableIntStateOf(2)
     var page by mutableIntStateOf(0)
@@ -579,7 +581,7 @@ class AppState(
         for (f in listOf(currentFile, File(currentFile.path + ".bak"))) {
             try { if (f.exists()) return Project.fromJson(f.readText(), lib::has).project } catch (_: Exception) {}
         }
-        return Project.demo()
+        return Project.fourBars(Project.demo())
     }
 
     /** Writes a file whole or not at all: a new file next to it, the old one kept as .bak, then a rename. */
@@ -899,6 +901,8 @@ class AppState(
         project = p
         fileId = id
         prefs.edit().putString("fileId", id).apply()
+        // MM-P14: sets the mess carries join your chord list (said after the open's own message)
+        adoptCarriedSets(p).takeIf { it.isNotEmpty() }?.let { msg -> main.postDelayed({ say(msg.trim()) }, 1800) }
         bank = p.sel / Project.BANK
         page = 0
         hist.clear(); hi = -1
@@ -1565,7 +1569,111 @@ class AppState(
         midiLast = "Cleared. Back to the usual: notes 36 to 51 hit the pads, the rest play the picked pad."
     }
 
+    /* ---------------- MM-P13 / MM-P14: your own chord sets ---------------- */
+
+    /** A set being made in the key panel: 12 slots (root semitones, quality) in a home scale, and the slot picked. */
+    class SetDraft(val name: String, val home: String, val roots: IntArray, val quals: Array<String>, val slot: Int, val was: String?)
+    var setDraft by mutableStateOf<SetDraft?>(null)
+
+    private fun loadOwnSets(): List<String> {
+        val out = ArrayList<String>()
+        try {
+            for (x in Json.list(Json.parse(prefs.getString("ownSets", "[]") ?: "[]"))) {
+                val m = Json.map(x); val n = Json.str(m["name"], "")
+                if (Theory.putOwnSet(n, Json.str(m["home"], ""), Json.str(m["chords"], ""))) out.add(n.trim())
+            }
+        } catch (_: Exception) {}
+        return out
+    }
+
+    private fun storeOwnSets() {
+        val l = ownSets.mapNotNull { n -> Theory.CHORDSETS[n]?.let { linkedMapOf<String, Any?>("name" to n, "home" to it.home, "chords" to Theory.specOf(it)) } }
+        prefs.edit().putString("ownSets", Json.write(l)).apply()
+    }
+
+    /** "Make your own": starts from the set you are on (or the plain set for the scale) and opens the maker in the key panel. */
+    fun openSetMaker() {
+        val cur = if (chordMode.startsWith("set:")) Theory.CHORDSETS[chordMode.substring(4)] else null
+        val base = cur ?: Theory.CHORDSETS.values.firstOrNull { it.home == project.scale } ?: Theory.CHORDSETS[if (project.scale.contains("inor") || project.scale == "Blues") "Plain Minor" else "Plain Major"]!!
+        val mine = cur != null && cur.name in ownSets
+        var n = 1; while ("My set $n" in Theory.CHORDSETS) n++
+        setDraft = SetDraft(if (mine) cur!!.name else "My set $n", base.home, base.roots.copyOf(), base.quals.copyOf(), 0, if (mine) cur!!.name else null)
+        // the maker lives in the key panel, which shows on Play, My Desk and Synth
+        if (tab == Tab.Roll || tab == Tab.Steps) tab = Tab.Pads
+        keysBarOpen = true
+        notes.trail("set maker open")
+    }
+
+    fun draftSlot(j: Int) {
+        val d = setDraft ?: return
+        setDraft = SetDraft(d.name, d.home, d.roots, d.quals, j, d.was)
+        audition(draftChord(j))
+    }
+
+    fun draftPick(rootSemis: Int, qual: String) {
+        val d = setDraft ?: return
+        val r = d.roots.copyOf(); val q = d.quals.copyOf(); r[d.slot] = rootSemis; q[d.slot] = qual
+        setDraft = SetDraft(d.name, d.home, r, q, d.slot, d.was)
+        audition(draftChord(d.slot))
+    }
+
+    fun draftName(n: String) { val d = setDraft ?: return; setDraft = SetDraft(n.take(32), d.home, d.roots, d.quals, d.slot, d.was) }
+
+    private fun draftChord(j: Int): IntArray {
+        val d = setDraft ?: return IntArray(0)
+        val base = Theory.rootBase(project.root) + d.roots[j]
+        return Theory.QUAL[d.quals[j]]!!.map { base + it }.toIntArray()
+    }
+
+    fun saveDraft() {
+        val d = setDraft ?: return
+        val name = d.name.trim()
+        if (name.isEmpty()) { say("Give the set a name first."); return }
+        if (name in Theory.BUILT_IN || (name in Theory.CHORDSETS && name != d.was)) { say("There is already a set called $name. Pick another name."); return }
+        val spec = (0 until 12).joinToString(", ") { "${d.roots[it]} ${d.quals[it]}" }
+        if (d.was != null && d.was != name) { Theory.dropOwnSet(d.was); ownSets.remove(d.was) }
+        if (!Theory.putOwnSet(name, d.home, spec)) { say("That set has a chord outside ${d.home.lowercase()}, so it was not saved."); return }
+        if (name !in ownSets) ownSets.add(name)
+        storeOwnSets()
+        setDraft = null
+        notes.trail("own set saved")
+        pickChordMode("set:$name")
+        say("$name is saved. It is in the chord list under the built-in sets.")
+    }
+
+    fun deleteOwnSet(name: String) {
+        if (name !in ownSets) return
+        Theory.dropOwnSet(name); ownSets.remove(name); storeOwnSets()
+        if (chordMode == "set:$name") { chordMode = "off"; prefs.edit().putString("chord", "off").apply() }
+        setDraft = null
+        version++
+        notes.trail("own set deleted")
+        say("$name is deleted from this phone. Messes that carry it still have it.")
+    }
+
+    /**
+     * MM-P14: a mess you open brings the chord sets it carries. One you don't have joins your list; one with the same
+     * name but other chords comes in as "<name> (shared)", so yours is never replaced.
+     */
+    private fun adoptCarriedSets(p: Project): String {
+        val added = ArrayList<String>()
+        for (c in p.chordSets.values) {
+            val have = Theory.CHORDSETS[c.name]
+            if (have != null && have.home == c.home && Theory.specOf(have).replace(" ", "") == c.chords.replace(" ", "")) continue
+            val n = if (have == null) c.name else "${c.name} (shared)".take(32)
+            if (Theory.putOwnSet(n, c.home, c.chords)) { if (n !in ownSets) ownSets.add(n); added.add(n) }
+        }
+        if (added.isNotEmpty()) storeOwnSets()
+        return if (added.isEmpty()) "" else " It brought the chord set${if (added.size > 1) "s" else ""} ${added.joinToString(", ")}, now in your chord list."
+    }
+
     fun pickChordMode(m: String) {
+        if (m == "make") { openSetMaker(); return }
+        // MM-P14: a mess played with one of your own sets carries it, so it travels when the mess is shared
+        if (m.startsWith("set:") && m.substring(4) in ownSets) {
+            val set = Theory.CHORDSETS[m.substring(4)]
+            if (set != null) project.chordSets[set.name] = Project.OwnSet(set.name, set.home, Theory.specOf(set))
+        }
         // Nov 22 (Tyler: chord sets stay in key): a set written in another scale moves the scale to it
         if (m.startsWith("set:")) {
             val set = Theory.CHORDSETS[m.substring(4)]
@@ -2135,7 +2243,7 @@ class AppState(
     }
 
     fun newMess() {
-        replaceProject(Project.starter(), null)
+        replaceProject(Project.fourBars(Project.starter()), null)
         overlay = null
         say("A clean mess. The default eight pads are loaded.")
     }
@@ -2520,6 +2628,23 @@ class AppState(
     fun setSwipe(dir: String, act: String) { swipe[dir] = act; prefs.edit().putString("swipe-$dir", act).apply(); notes.trail("hotkey $dir $act") }
 
     /** Whether a swipe this way does anything (HotKeys), so only a real swipe cancels the hit under it. */
+    /**
+     * MM-P11 (Dec 4): the edges of a control that do something when swiped, for its brass marks. The bottom bar's and
+     * the perform row's settings keys and the key readout swipe up, Rec swipes down (Automation), the loop readout
+     * swipes left and right, and a pad shows only the directions HotKeys has set.
+     */
+    fun swipeMarksFor(tag: String): Set<String> = when {
+        tag in DOCK_FLICK -> UP
+        tag == "rec" -> DOWN
+        tag == "loop-open" -> SIDES
+        tag == "synth-tile" || PAD_TAG.matches(tag) -> {
+            val d = HashSet<String>(4); for (x in ALL_DIRS) if (swipeDoes(x)) d.add(x); d
+        }
+        else -> emptySet()
+    }
+    private val UP = setOf("up"); private val DOWN = setOf("down"); private val SIDES = setOf("left", "right")
+    private val ALL_DIRS = listOf("up", "down", "left", "right"); private val PAD_TAG = Regex("^pad-\\d+$")
+
     fun swipeDoes(dir: String): Boolean = padFlick && sphere == null && !locked && (swipe[dir] ?: "off") != "off"
 
     /** A swipe off pad d (on screen) toward dir: does whatever HotKeys says. */
@@ -3210,8 +3335,22 @@ class AppState(
     private val recHold = HashMap<Pair<Int, Int>, Float>()
     private var recStep = -1
 
+    /**
+     * MM-P9 (Dec 4, Tyler: "it should default to not on but we should be able to tick Automation and have that record"):
+     * off, Rec records hits and notes and every move (XY, pad FX, filter, pitch wheel, mouth) plays live only; on, the
+     * moves are written into the loop as before. Saved on the phone. MM-P10: a swipe down on Rec flips it too.
+     */
+    var autoRec by mutableStateOf(prefs.getBoolean("autoRec", false)); private set
+    fun pickAutoRec(on: Boolean) {
+        autoRec = on
+        prefs.edit().putBoolean("autoRec", on).apply()
+        notes.trail("automation ${if (on) "on" else "off"}")
+        if (!on) recHold.clear()
+        say(if (on) "Automation on: Rec writes your moves into the loop." else "Automation off: Rec records hits and notes, moves play live only.")
+    }
+
     private fun recordMoves(pad: Int, vals: Map<Int, Float>, used: Set<Int>, on: Boolean) {
-        if (!live.rec || !playing || heardPat < 0) return
+        if (!live.rec || !playing || heardPat < 0 || !autoRec) return
         for (t in used) recHold[pad to t] = vals[t] ?: 0f
         writeMoves()
         if (!on) {

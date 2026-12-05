@@ -58,7 +58,7 @@ The order below is the order the Android writer uses.
 | `kit` | array of strings | The pads. Index = pad number. `""` is an empty pad. | Always, 65 entries: pads 0..63 plus slot 64, the Synth tab's scratch synth. | All pads empty. | Entries past 65 are ignored. Non-strings count as empty. See section 4 for what happens to unknown and repeated keys. |
 | `sel` | number | The selected pad. | Always. | First loaded pad, else 0. | Must be 0..63 and point at a loaded pad, or it falls back to the first loaded pad (or 0). |
 | `steps` | object | A copy of loop A's step rows (same shape as a loop's `steps`). Kept for old readers. | Always. | Ignored. | Read only when `pats` is missing or empty (section 9). |
-| `pats` | array of objects | The 8 loops, A to H, in order. Section 5. | Always, all 8. | 8 empty 16-step loops. | Entries past 8 are ignored. Missing entries stay empty 16-step loops. |
+| `pats` | array of objects | The 8 loops, A to H, in order. Section 5. A new mess's loops are 64 steps (4 bars) since Dec 4 (MM-P8). | Always, all 8. | 8 empty 16-step loops. | Entries past 8 are ignored. Missing entries stay empty 16-step loops. |
 | `song` | string | The song lane, one letter per bar. Section 7. | Always, at least 16 characters. | Empty song. | Read only when `pats` is present and not empty. Up to 64 characters are used. |
 | `swing` | number | Swing amount, percent. | Always, whole number. | 0 | Clamped 0..100, cut to a whole number. |
 | `squash` | number | Master bus squash. 0 off, 0.5 the old fixed amount, 1 hard. | Only when not 0.5. | 0.5 | Clamped 0..1. |
@@ -76,6 +76,7 @@ The order below is the order the Android writer uses.
 | `app` | string | Who wrote it. Android writes `"android"`. The site writes nothing. | Always. | Not read. | Not read. [Likely] iOS should write `"ios"` and the web rebuild `"web"`; it is only a label. |
 | `mode` | string | `"song"` or `"loop"`: what Play plays. | Always. | Loop mode. | Song mode only when it is exactly `"song"` and the song has at least one bar. |
 | `cur` | number | The loop on screen, 0 = A .. 7 = H. | Always. | 0 | Clamped 0..7. |
+| `csets` | array of objects | Dec 4 (MM-P14): your own chord sets this mess carries. Each is `{"name", "home", "chords"}`: a name (up to 32 characters), its home scale (a `scale` name), and the 12 chords as `"root quality, ..."` with root in semitones above the mess's root and quality a Theory.kt `QUAL` key (`"0 maj, 2 m7, ..."`). | Only when there are some. | None. | Entries missing a name, home or chords are skipped. A set that is not 12 known chords inside its home scale is not added to the chord list. A set whose name matches a built-in set, or one of yours with other chords, joins the list as `"<name> (shared)"`. |
 
 The site writes nothing that is not in this table. Its file is a strict subset: `name`, `bpm`, `v`,
 `kit`, `sel`, `steps`, `pats` (with only `len`, `steps`, `notes`), `song`, `swing`, `mutes`, `solos`, `scale`,

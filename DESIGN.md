@@ -128,6 +128,13 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-12-04 Tyler's Dec 1 to Dec 4 notes, filed as Hubbub cards MM-P6 to MM-P14 and accepted together ("just implement
+  all these changes"): Mixer faders in two rows of 8 (a Vial took every touch, so the old sideways row never scrolled);
+  Re-pitch reads the opening note of a long chop that runs into other sound when the whole chop has no sure key (built
+  from 1.2 s, where the strict bar starts, not the card's 2 s); new messes start with 4-bar loops (saved messes and
+  files without a length unchanged); Automation key in MASTER · THROWS, off by default, and a quick swipe down on Rec
+  flips it with a pink lamp; brass swipe marks on controls that swipe; Home, Moody and Pull chord stripes; Make your
+  own chord set (in key only, kept on the phone) and messes carrying your own sets (`csets`).
 - 2026-12-03 Recorded notes on a sound play the whole sound, like live; Stop on let go makes them stop at the note's
   end; synth notes keep their length (Tyler). Stability before launch (Tyler): Beta and Stable channels; crash reports
   through our own Supabase function; Google Play and a direct download; launch January 1, 2027.

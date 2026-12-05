@@ -371,3 +371,16 @@ invite id; `<n>` counts History rows from 0, newest first.
 | Light status bar icons on light skins | ui/App.kt | `preferredStatusBarStyle` | `theme-color` meta |
 | Share sheet (WAV, mess, stems, MIDI), open a mess file, import sounds | AppState.kt, ui/FilesScreen.kt, ui/SoundsScreen.kt | UIActivityViewController, UIDocumentPicker | Web Share API with files, else download; `<input type=file>` |
 | Test tags as resource ids, Robolectric big test, emulator phone test | ui/Tutor.kt `tagged`, app/src/test, tools/phone-test.sh | accessibilityIdentifier, XCUITest | data-testid, Playwright |
+
+## Dec 4 notes (build 254)
+
+| Feature | What it does | Tags | Android file | iOS | Web |
+|---|---|---|---|---|---|
+| Mixer rows | The Mixer's pad faders sit in two rows of 8 that fit the width (no sideways scroll). | `mixer-pads`, `mixer-<pad>` | ui/PerformScreen.kt `MixerFaders` | todo | done (shared screens, CMP web) |
+| Automation | Off by default: Rec records hits and notes; XY, FX faders, filter, pitch wheel and Mouth play live only. On: moves are written into the loop. Saved on the phone (`autoRec`). Key in MASTER · THROWS (and the Perform heading in other looks). | `auto-rec` | ui/PerformPanels.kt `AutomationKey`, AppState.kt `autoRec` `recordMoves` | todo | done (shared screens, CMP web) |
+| Rec swipe down | A quick swipe down on Rec flips Automation; a pink lamp in Rec's corner while it is on. The lift is taken, so Rec is not armed. | `rec`, `rec-box`, `rec-auto-lamp` | ui/App.kt `RecBtn` `quickSwipeDown` | todo | done (shared screens, CMP web) |
+| Swipe marks | A brass chevron on each edge of a control that does something when swiped that way: up on the bottom bar's and perform row's settings keys and the key readout (`DOCK_FLICK`), down on Rec, left and right on the loop readout, and on pads only the HotKeys directions that are set. Drawn by the tag modifier. | (every tagged control) | ui/Tagged.kt `SwipeMarks`, AppState.kt `swipeMarksFor` | todo | done (shared screens, CMP web) |
+| Chord stripes | With chords on, Padiano keys, chord boxes and Keys-mode pads show a stripe split between the chord's families: Home (degrees 1 4 5 6, blue), Moody (6 2 3 4, violet), Pull (2 5 7, green). A legend in the key panel. | `chord-families` | engine/Theory.kt `families`, ui/PerformPanels.kt `familyStripe` | todo | done (shared screens, CMP web) |
+| Make your own chord set | Chord list's last entry opens the maker in the key panel: name, 12 slots (tap plays and picks), the slot's chord from every chord in the home scale, Save set, Delete set (your own), screw closes. Saved on the phone (`ownSets`); a mess played with one carries it (`csets`, MESS-FORMAT.md). | `set-maker`, `set-name`, `set-slot-<n>`, `set-chord`, `set-save`, `set-delete`, `set-close` | ui/PadsScreen.kt `SetMaker`, AppState.kt `openSetMaker` `saveDraft` `adoptCarriedSets`, engine/Theory.kt `putOwnSet` | todo | done (shared screens, CMP web) |
+| 4-bar loops | New messes (New mess, first launch) start every loop at 4 bars, the first beat repeated. | `loop-open` | engine/Project.kt `fourBars` | todo | done (shared screens, CMP web) |
+| Long chop note | Re-pitch on a chop over 1.2 s with no clear note and no sure key reads the note in its first second (then half second). | `repitch-key` | engine/AutoPitch.kt `detect` | done (shared engine) | done (shared engine) |

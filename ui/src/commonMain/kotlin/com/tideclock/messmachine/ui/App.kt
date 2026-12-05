@@ -82,6 +82,8 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
     MaterialTheme(colorScheme = darkColorScheme(primary = C.Pink, secondary = C.Teal, background = C.Paper, surface = C.Card)) {
         // the bar icons on a light skin, 60 frames a second unless Smooth screen, and pinning while locked (PlatformUi)
         WindowEffects(C.skin.light, state.smoothScreen, state.locked, state.lockPin)
+        // MM-P11: which controls draw swipe marks, and on which edges
+        SwipeMarks.dirs = state::swipeMarksFor
         if (ticker) LaunchedEffect(Unit) {
             while (true) {
                 val t = if (UiFlags.tickMs > 0) { delay(UiFlags.tickMs.toLong()); state.nowMs() * 1_000_000L } else withFrameNanos { it }
@@ -550,7 +552,37 @@ fun BeatLight(state: AppState, pulse: Animatable<Float, AnimationVector1D>) {
 fun RecBtn(state: AppState, modifier: Modifier = Modifier) {
     @Suppress("UNUSED_VARIABLE") val lv = state.liveV
     val pulse = beatPulse(state)
-    BarBtn(state, "● Rec", "Rec", { state.setLive { rec = !rec } }, on = state.live.rec, onColor = C.Riot, tag = "rec", tier = Tier.Primary, word = "Rec", modifier = modifier.recGlow(state, pulse))
+    // MM-P10 (Dec 4, Tyler: "a downswipe to the record button that basically turns on and off all automation recording"):
+    // a quick swipe down flips Automation; the small pink lamp in Rec's corner shows it is on
+    Box(modifier.quickSwipeDown { state.pickAutoRec(!state.autoRec) }.tagged("rec-box")) {
+        BarBtn(state, "● Rec", "Rec", { state.setLive { rec = !rec } }, on = state.live.rec, onColor = C.Riot, tag = "rec", tier = Tier.Primary, word = "Rec", modifier = Modifier.fillMaxWidth().recGlow(state, pulse))
+        if (state.autoRec) Box(Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 3.dp).size(7.dp).background(C.Pink, androidx.compose.foundation.shape.CircleShape).tagged("rec-auto-lamp"))
+    }
+}
+
+/**
+ * A quick swipe down (44 dp or more, under 300 ms, mostly straight down) runs onSwipe, and the lift is taken so the
+ * key under it does not also count a tap. Anything else passes through untouched.
+ */
+fun Modifier.quickSwipeDown(onSwipe: () -> Unit): Modifier = composed {
+    val dens = LocalDensity.current
+    this.pointerInput(Unit) {
+        awaitPointerEventScope {
+            var start: Offset? = null; var t0 = 0L; var id: androidx.compose.ui.input.pointer.PointerId? = null
+            while (true) {
+                val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                for (c in e.changes) {
+                    if (c.pressed && !c.previousPressed && id == null) { start = c.position; t0 = c.uptimeMillis; id = c.id }
+                    else if (!c.pressed && c.previousPressed && c.id == id) {
+                        val s0 = start!!; id = null
+                        val dy = c.position.y - s0.y; val dx = kotlin.math.abs(c.position.x - s0.x)
+                        if (c.uptimeMillis - t0 < 300 && dy > with(dens) { 44.dp.toPx() } && dx < dy / 2) { c.consume(); onSwipe() }
+                    }
+                }
+                if (e.changes.none { it.pressed || it.previousPressed }) id = null
+            }
+        }
+    }
 }
 
 /**

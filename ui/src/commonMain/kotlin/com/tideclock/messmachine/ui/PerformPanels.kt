@@ -49,7 +49,10 @@ fun FxPanel(state: AppState) {
     if (UiLook.panel) { MasterThrows(state); return }
     Card(Modifier.fillMaxWidth().padding(top = 18.dp)) {
         Column {
-            Heading("Perform", size = 18.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { Heading("Perform", size = 18.sp) }
+                AutomationKey(state)
+            }
             FxEditor(state)
             for (r in 0 until 3) {
                 Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -79,6 +82,7 @@ fun MasterThrows(state: AppState) {
     Column(Modifier.fillMaxWidth().padding(top = 14.dp).masterPlate().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp).tagged("master-throws")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("MASTER · THROWS", size = 13.sp, color = Hw.Brass, spacing = .12.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
+            AutomationKey(state)
         }
         FxEditor(state)
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -91,6 +95,30 @@ fun MasterThrows(state: AppState) {
         }
         XyPad(state)
     }
+}
+
+/**
+ * MM-P9 (Dec 4): the Automation switch, off by default. Its lamp is pink when on, the colour that means recording: with
+ * it on, Rec writes moves into the loop.
+ */
+@Composable
+fun AutomationKey(state: AppState) {
+    Btn("Automation", { state.pickAutoRec(!state.autoRec) }, on = state.autoRec, small = true, onColor = C.Pink, tag = "auto-rec")
+}
+
+/**
+ * MM-P12 (Dec 4): chord family stripe colours. Kept clear of the lamp colours (yellow on, pink recording, oxblood,
+ * teal, amber), so a stripe never reads as a lamp.
+ */
+val FAMILY_COLORS = listOf(Theory.FAM_HOME to Color(0xFF4F86E8), Theory.FAM_MOODY to Color(0xFF9A6AD8), Theory.FAM_PULL to Color(0xFF6FBF5A))
+val FAMILY_NAMES = listOf("Home", "Moody", "Pull")
+
+/** A thin stripe split between a chord's families (mask from Theory.families), left to right. */
+fun androidx.compose.ui.graphics.drawscope.DrawScope.familyStripe(mask: Int, x: Float, y: Float, w: Float, thick: Float) {
+    val cols = FAMILY_COLORS.filter { mask and it.first != 0 }.map { it.second }
+    if (cols.isEmpty()) return
+    val part = w / cols.size
+    for ((i, c) in cols.withIndex()) drawRect(c, topLeft = Offset(x + i * part, y), size = Size(part, thick))
 }
 
 /** A worn metal plate with a brass trim and four screws: the master section's look. */
@@ -427,6 +455,7 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
                 drawText(tm, Theory.slotName(state.chordMode, j, P.root), topLeft = Offset(x + 8f, y + h * .28f),
                     style = TextStyle(color = if (down) ink(col) else C.Cream, fontSize = 15.sp, fontWeight = FontWeight.Black))
                 drawText(tm, "${j + 1}", topLeft = Offset(x + 8f, y + 6f), style = TextStyle(color = C.Dim, fontSize = 9.sp, fontFamily = monoFace))
+                familyStripe(Theory.families(0, j, state.chordMode, P.scale, P.root), x + 5f, y + h - 12f, w - 10f, 6f)
             }
         }
     }
@@ -505,7 +534,10 @@ fun PadianoSquares(state: AppState, pad: Int, col: Color, base: Int) {
                     else -> if (inS) lerp(C.Cream, col, .18f) else lerp(C.Cream, C.Ink, .5f)
                 }
                 drawRect(fill, topLeft = Offset(x + 2f, y + 2f), size = Size(w - 4f, h - 4f))
-                if (!L.chromatic && inS && p !in L.down) drawRect(col, topLeft = Offset(x + 4f, y + h - 9f), size = Size(w - 8f, 5f))
+                // MM-P12: with chords on, the bar along the bottom shows the chord's families instead of the scale
+                val fam = if (state.chordMode == "off") 0 else Theory.families(p, Theory.setIndexOfKey(p, state.chordMode, P.scale, P.root), state.chordMode, P.scale, P.root)
+                if (fam != 0 && p !in L.down) familyStripe(fam, x + 4f, y + h - 10f, w - 8f, 6f)
+                else if (!L.chromatic && inS && p !in L.down) drawRect(col, topLeft = Offset(x + 4f, y + h - 9f), size = Size(w - 8f, 5f))
                 if (L.isRoot(p)) drawCircle(C.Pink, radius = minOf(w, h) * .11f, center = Offset(x + w / 2, y + h * .62f))
                 if (p in L.chord && !L.playsChord) drawRect(C.Pink, topLeft = Offset(x + 3f, y + 3f), size = Size(w - 6f, h - 6f), style = Stroke(width = 5f))
                 if (p in L.holding) drawRect(C.Yellow, topLeft = Offset(x + 4f, y + 4f), size = Size(w - 8f, 8f))

@@ -21,6 +21,38 @@ public class EngineTest {
     Project p = Project.demo();
     for (String k : p.kit) if (!k.isEmpty()) check(lib.load(k) != null, "load " + k);
     Sample sl = lib.load("qb:stwretch-hit"); check(sl != null && sl.seconds() > .05 && sl.seconds() < .7, "an old Qbldy key plays a hit cut at the music: " + lib.titleOf("qb:stwretch-hit") + ", " + (sl == null ? -1 : sl.seconds()) + " s");
+    // MM-P8 (Dec 4): a fresh mess's loops start at 4 bars, the first-launch beat repeated in every bar
+    Project f4 = Project.fourBars(Project.demo());
+    boolean all64 = true; for (Project.Pattern fp : f4.pats) if (fp.len != 64) all64 = false;
+    check(all64, "fresh mess: every loop is 4 bars");
+    check(f4.pats[0].step(f4.kit[0], 0) && f4.pats[0].step(f4.kit[0], 16) && f4.pats[0].step(f4.kit[0], 48 + 11) && !f4.pats[0].step(f4.kit[0], 49),
+      "fresh mess: the beat repeats bar for bar");
+    check(f4.pats[0].notes(f4.kit[7]).size() == 8, "fresh mess: the bass notes repeat too: " + f4.pats[0].notes(f4.kit[7]).size());
+    Project f4b = Project.fromJson(f4.toJson(), lib::has).project;
+    check(f4b.pats[0].len == 64 && f4b.pats[3].len == 64, "fresh mess: 4 bars survive a save");
+    check(Project.fromJson("{\"kit\":[],\"pats\":[{\"steps\":{}}]}", lib::has).project.pats[0].len == 16, "a mess file with no length still opens as 1 bar");
+    // MM-P12 (Dec 4): chord families in Plain Major on C. Home C F G Am, Moody Dm Em F Am, Pull Dm G Bdim
+    int H = Theory.FAM_HOME, M = Theory.FAM_MOODY, PU = Theory.FAM_PULL;
+    int[] wantFam = {H, M | PU, M, H | M, H | PU, H | M, PU, H};
+    StringBuilder famGot = new StringBuilder(); boolean famOk = true;
+    for (int s = 0; s < wantFam.length; s++) { int f = Theory.families(60, s, "set:Plain Major", "Major", 0); famGot.append(f).append(' '); if (f != wantFam[s]) famOk = false; }
+    check(famOk, "chord families: Plain Major on C slot by slot: " + famGot);
+    check(Theory.families(62, 0, "set:Plain Major", "Major", 2) == H, "chord families follow the root: slot 1 in D is Home");
+    check(Theory.families(67, 4, "triad", "Major", 0) == (H | PU), "chord families for plain triads: G in C is Home and Pull");
+    check(Theory.families(61, 0, "triad", "Major", 0) == 0 && Theory.families(60, 0, "off", "Major", 0) == 0, "no family outside the scale or with chords off");
+    // MM-P13 / MM-P14 (Dec 4): your own chord set, kept in key, carried by a mess
+    String mySpec = "0 maj, 2 m7, 4 min, 5 maj7, 7 sus4, 9 m7, 11 dim, 0 add9, 2 sus2, 5 sus2, 7 7, 9 min";
+    check(Theory.putOwnSet("My set 1", "Major", mySpec) && Theory.CHORDSETS.containsKey("My set 1"), "own set: a 12-chord set in key is added");
+    check(Theory.chordRaw(60, 1, "set:My set 1", "Major", 0).length == 4, "own set: it plays like a built-in set (slot 2 is a 4-note m7)");
+    check(!Theory.putOwnSet("Plain Major", "Major", mySpec), "own set: never replaces a built-in set");
+    check(!Theory.putOwnSet("Bad", "Major", mySpec.replace("0 maj,", "1 maj,")), "own set: a chord outside the scale is refused");
+    check(!Theory.putOwnSet("Short", "Major", "0 maj, 2 min"), "own set: fewer than 12 chords is refused");
+    Project csp = Project.starter(); csp.chordSets.put("My set 1", new Project.OwnSet("My set 1", "Major", mySpec));
+    Project csq = Project.fromJson(csp.toJson(), lib::has).project;
+    check(csq.chordSets.size() == 1 && mySpec.equals(csq.chordSets.get("My set 1").chords) && "Major".equals(csq.chordSets.get("My set 1").home), "own set: a mess carries it through a save");
+    check(!Project.starter().toJson().contains("csets"), "own set: a mess with none writes no csets");
+    Theory.dropOwnSet("My set 1"); Theory.dropOwnSet("Plain Major");
+    check(!Theory.CHORDSETS.containsKey("My set 1") && Theory.CHORDSETS.containsKey("Plain Major"), "own set: deleting drops only your own");
     // JSON round trip
     String j = p.toJson();
     Project q = Project.fromJson(j, lib::has).project;
@@ -441,6 +473,19 @@ public class EngineTest {
         for (int i = 0; i < tick.length; i++) tick[i] = (float) (tr.nextGaussian() * Math.exp(-i / 300.0));
         check(AutoPitch.detect(tick, 48000, 0, 1) == null, "Re-pitch: a 50 ms noise tick (a hat) gets nothing");
         check(AutoPitch.detect(new float[ksr], ksr, 0, 1) == null, "Re-pitch: silence gets nothing");
+        // MM-P7 (Dec 4, Tyler: "if the chops are too long it won't read a note because it tries to read from too much"):
+        // a chop that opens on a clear A3 and runs on into drum hits read no note (or only a weak key) before this
+        int lcOk = 0; String lcMiss = "";
+        for (double[] lc : new double[][] {{.8, 4.0, .3}, {.6, 4.0, .6}, {1.0, 2.5, .6}, {.6, 1.5, .3}}) {
+          int lr = 44100; float[] x = new float[(int) (lr * lc[1])]; java.util.Random hr = new java.util.Random(2);
+          double f = 220;
+          for (int i = 0; i < (int) (lr * lc[0]); i++) { double t = i / (double) lr, env = Math.min(1, t * 200) * Math.exp(-t * 1.5);
+            x[i] += (float) (.8 * env * (.5 * Math.sin(2 * Math.PI * f * t) + .3 * Math.sin(4 * Math.PI * f * t) + .15 * Math.sin(6 * Math.PI * f * t))); }
+          for (double t = lc[0]; t < lc[1]; t += .25) for (int i = 0; i < lr * .15 && (int) (t * lr) + i < x.length; i++) x[(int) (t * lr) + i] += (float) (lc[2] * hr.nextGaussian() * Math.exp(-i / (lr * .03)));
+          AutoPitch.Found lf = AutoPitch.detect(x, lr, 0, 1, "");
+          if (lf != null && "note".equals(lf.kind) && Math.abs(((lf.midi - 57) % 12 + 18) % 12 - 6) < .3) lcOk++; else lcMiss += " " + lc[0] + "/" + lc[1] + "/" + lc[2] + "=" + (lf == null ? "nothing" : lf.kind);
+        }
+        check(lcOk == 4, "Re-pitch: a long chop that opens on a clear note reads that note: " + lcOk + "/4" + lcMiss);
         SoundEdit ape = new SoundEdit(); ape.ap = 4.8; ape.apKind = "note";
         SoundEdit apb = SoundEdit.fromMap(ape.toMap());
         check(!ape.isDefault() && apb.ap == 4.8 && "note".equals(apb.apKind) && SoundEdit.fromMap(new SoundEdit().toMap()).apKind.isEmpty(), "Re-pitch: saved and loaded with the mess");

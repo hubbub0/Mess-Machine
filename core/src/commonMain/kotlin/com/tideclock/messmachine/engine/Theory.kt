@@ -78,6 +78,49 @@ object Theory {
         cs("Power Stabs", "Minor", "0 5, 2 dim, 3 5, 5 5, 7 5, 8 5, 10 5, 0 sus4, 3 sus2, 5 sus2, 7 sus4, 10 sus2")
     }
 
+    /** The built-in sets' names, so your own sets (MM-P13) can be told apart and never replace one. */
+    @JvmField val BUILT_IN: Set<String> = LinkedHashSet(CHORDSETS.keys)
+
+    /**
+     * MM-P13 (Dec 4, Tyler: "the custom chord creation editing tool"): your own 12-chord set, kept in key. spec is the
+     * same "root quality, ..." text the built-in sets use (specOf gives it back). Returns false and adds nothing when
+     * the spec is not 12 known chords, the home scale is unknown, a chord leaves the scale, or the name is a built-in.
+     */
+    @JvmStatic
+    fun putOwnSet(name: String, home: String, spec: String): Boolean {
+        val n = name.trim()
+        if (n.isEmpty() || n in BUILT_IN || !SCALES.containsKey(home)) return false
+        val parts = spec.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        if (parts.size != 12) return false
+        val r = IntArray(12); val q = Array(12) { "" }
+        for (k in 0 until 12) {
+            val rq = parts[k].split(" ").filter { it.isNotEmpty() }
+            if (rq.size != 2) return false
+            r[k] = rq[0].toIntOrNull()?.let { pcOf(it) } ?: return false
+            if (!QUAL.containsKey(rq[1])) return false
+            q[k] = rq[1]
+        }
+        val set = ChordSet(n, home, r, q)
+        if (!setFits(set, home)) return false
+        CHORDSETS[n] = set
+        return true
+    }
+
+    @JvmStatic fun dropOwnSet(name: String) { if (name !in BUILT_IN) CHORDSETS.remove(name) }
+
+    @JvmStatic fun specOf(set: ChordSet): String = (0 until set.roots.size).joinToString(", ") { "${set.roots[it]} ${set.quals[it]}" }
+
+    /** Every chord that stays in a scale, rooted on each of its notes: (root semitones, quality), in scale order. */
+    @JvmStatic
+    fun inKeyChords(home: String): List<Pair<Int, String>> {
+        val sc = scale(home); val out = ArrayList<Pair<Int, String>>()
+        for (r in sc) for ((q, iv) in QUAL) { var ok = true; for (x in iv) if (!contains(sc, pcOf(r + x))) ok = false; if (ok) out.add(r to q) }
+        return out
+    }
+
+    /** A chord's name in a root: "Dm7", "G". */
+    @JvmStatic fun chordName(rootSemis: Int, qual: String, root: Int): String = NN[pcOf(root + rootSemis)] + (QSUF[qual] ?: "")
+
     @JvmStatic fun pcOf(p: Int): Int { return ((p % 12) + 12) % 12 }
 
     @JvmStatic fun noteName(p: Int): String { return NN[pcOf(p)] + (4 + p.floorDiv(12)) }
@@ -250,6 +293,36 @@ object Theory {
         for (x in a) { var m = Int.MAX_VALUE; for (y in b) m = minOf(m, abs(x - y)); d += m }
         for (y in b) { var m = Int.MAX_VALUE; for (x in a) m = minOf(m, abs(x - y)); d += m }
         return d
+    }
+
+    /**
+     * Chord families (MM-P12, Dec 4, Tyler: "these six chords are really good to play together ... maybe that could be
+     * done with color"): which groups a chord rooted on pitch class pc belongs to, as bits. FAM_HOME: degrees 1, 4, 5 and
+     * 6 of the scale (the four-chord loop). FAM_MOODY: 6, 2, 3 and 4 (the minor side). FAM_PULL: 2, 5 and 7 (the ones
+     * that lean back home). A chord is in at most two. A root outside the scale is in none.
+     */
+    const val FAM_HOME = 1; const val FAM_MOODY = 2; const val FAM_PULL = 4
+    private val FAM_BY_DEGREE = intArrayOf(FAM_HOME, FAM_MOODY or FAM_PULL, FAM_MOODY, FAM_HOME or FAM_MOODY, FAM_HOME or FAM_PULL, FAM_HOME or FAM_MOODY, FAM_PULL)
+
+    @JvmStatic
+    fun familiesOfRoot(pc: Int, scale: String, root: Int): Int {
+        val sc = harmScale(scale)
+        if (sc.size != 7) return 0
+        val rel = pcOf(pc - root)
+        for (k in 0 until 7) if (sc[k] == rel) return FAM_BY_DEGREE[k]
+        return 0
+    }
+
+    /** The families of the chord a key plays (p: the key's note, idx: its slot), or 0 with chords off. */
+    @JvmStatic
+    fun families(p: Int, idx: Int, mode: String, scale: String, root: Int): Int {
+        if (mode == "off") return 0
+        if (mode.startsWith("set:")) {
+            val set = CHORDSETS[mode.substring(4)] ?: return 0
+            if (idx == Int.MIN_VALUE) return 0
+            return familiesOfRoot(root + set.roots[idx.mod(set.roots.size)], set.home, root)
+        }
+        return familiesOfRoot(chordRaw(p, idx, mode, scale, root)[0], scale, root)
     }
 
     /** The name of slot j of a set, in the mess's root. */

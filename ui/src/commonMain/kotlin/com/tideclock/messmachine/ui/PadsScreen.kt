@@ -350,6 +350,7 @@ fun KeysPanel(state: AppState) {
             T("CHORDS", size = 11.sp, color = C.Dim, spacing = .1.em)
             Select(chordName(state.chordMode), chordOptions(P.scale, P.root), { state.pickChordMode(it) }, tag = "pick-chord", modifier = Modifier.weight(1f))
         }
+        if (state.setDraft != null) SetMaker(state)
         if (state.chordMode != "off") Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PickSlider(listOf("Play" to "Chords", "Show" to "Keys"), if (state.chordPlay) 0 else 1, { state.switchChordPlay(it == 0) },
                 Modifier.weight(1f), tags = listOf("chord-play", "chord-show"), onColor = C.Teal)
@@ -357,12 +358,59 @@ fun KeysPanel(state: AppState) {
             Btn(if (state.chordSmooth) "Smooth" else "From root", { state.switchChordSmooth(!state.chordSmooth) }, on = state.chordSmooth, small = true, tight = true,
                 onColor = C.Teal, icon = "Glide", tag = "chord-smooth")
         }
+        // MM-P12: what the stripes on the chord keys mean
+        if (state.chordMode != "off") Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).tagged("chord-families"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            T("STRIPES", size = 10.sp, color = C.Dim, spacing = .1.em)
+            for ((i, fc) in FAMILY_COLORS.withIndex()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.width(14.dp).height(5.dp).background(fc.second))
+                T(FAMILY_NAMES[i], size = 11.sp, color = C.Cream)
+            }
+        }
         HoldBar(state)
         val readout = if (state.lastChord.isNotEmpty()) state.lastChord else "${Theory.NN[P.root]} ${P.scale.lowercase()}" +
             if (state.keysMode) " · the grid plays ${state.lib.titleOf(state.selKey()).ifEmpty { "the pad you picked" }}" else ""
         if (UiLook.panel) Box(Modifier.padding(top = 8.dp).lcd().padding(horizontal = 10.dp, vertical = 6.dp)) {
             T(readout.uppercase(), size = 14.sp, color = Hw.Amber, family = Lcd, weight = androidx.compose.ui.text.font.FontWeight.Normal)
         } else Note(readout, color = C.Yellow, size = 13.sp, modifier = Modifier.padding(top = 6.dp))
+    }
+}
+
+/**
+ * MM-P13 (Dec 4, Tyler: "we never got the custom chord creation editing tool in place"): your own set, in the key
+ * panel. 12 slots (tap one to hear it and pick it), then its chord from the chords that stay in the set's home scale.
+ * Save keeps it on this phone; the X drops the changes.
+ */
+@Composable
+fun SetMaker(state: AppState) {
+    val d = state.setDraft ?: return
+    val P = state.project
+    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).background(C.Card2).padding(8.dp).tagged("set-maker")) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.material3.OutlinedTextField(
+                value = d.name, onValueChange = { state.draftName(it) }, singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = C.Cream, fontFamily = Mono, fontSize = 15.sp),
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Teal, unfocusedBorderColor = C.Card, cursorColor = C.Teal),
+                modifier = Modifier.weight(1f).tagged("set-name"),
+            )
+            CloseScrew({ state.setDraft = null }, tag = "set-close", label = "Close without saving", small = true)
+        }
+        T("${d.home} · tap a slot, then pick its chord", size = 11.sp, color = C.Dim, modifier = Modifier.padding(vertical = 4.dp))
+        for (r in 0 until 3) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (c in 0 until 4) {
+                val j = r * 4 + c
+                Btn(Theory.chordName(d.roots[j], d.quals[j], P.root), { state.draftSlot(j) }, on = j == d.slot, small = true, tight = true,
+                    onColor = C.Teal, tag = "set-slot-$j", modifier = Modifier.weight(1f))
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            T("SLOT ${d.slot + 1}", size = 11.sp, color = C.Dim, spacing = .1.em)
+            Select(Theory.chordName(d.roots[d.slot], d.quals[d.slot], P.root), Theory.inKeyChords(d.home).map { it to Theory.chordName(it.first, it.second, P.root) },
+                { state.draftPick(it.first, it.second) }, tag = "set-chord", modifier = Modifier.weight(1f))
+        }
+        Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Btn("Save set", { state.saveDraft() }, small = true, onColor = C.Teal, tag = "set-save", modifier = Modifier.weight(1f))
+            if (d.was != null) Btn("Delete set", { state.deleteOwnSet(d.was) }, small = true, tier = Tier.Quiet, tag = "set-delete")
+        }
     }
 }
 
@@ -381,8 +429,10 @@ fun chordOptions(scale: String, root: Int): List<Pair<String, String>> {
     val out = mutableListOf("off" to "Off", "triad" to "Triads from the scale", "seventh" to "7ths from the scale", "sus" to "1-4-5 from the scale (sus)", "power" to "Power chords", "octave" to "Octaves")
     // Nov 22: twelve chords a set, all in key; a set written in another scale moves the scale to it
     for ((name, set) in Theory.CHORDSETS) {
-        out += ("set:$name") to (name + if (Theory.setFits(set, scale)) "" else " (moves the scale)")
+        out += ("set:$name") to (name + (if (name in Theory.BUILT_IN) "" else " · yours") + if (Theory.setFits(set, scale)) "" else " (moves the scale)")
     }
+    // MM-P13: make (or change) your own set, at the bottom of the list
+    out += "make" to "Make your own…"
     return out
 }
 
@@ -425,6 +475,7 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
     // Nov 21: muted (or left out by Drop) pads go dark with a slash; in Mute mode every loaded pad gets a red rim
     val muted = !keys && !lv && !empty && !state.padAudible(i)
     val muteRim = !keys && !lv && !empty && state.muting
+    val keyFam = if (keys && state.chordMode != "off") com.tideclock.messmachine.engine.Theory.families(com.tideclock.messmachine.engine.Theory.keyNote(d, P.scale, P.root), state.keyIdx(d), state.chordMode, P.scale, P.root) else 0
     Box(
         modifier
             .aspectRatio(1f)
@@ -436,6 +487,8 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
                     drawLine(Hw.Oxblood, Offset(size.width * .12f, size.height * .88f), Offset(size.width * .88f, size.height * .12f), strokeWidth = 5.dp.toPx())
                 }
                 if (muteRim) drawRect(Hw.Oxblood, style = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx()))
+                // MM-P12: in Keys mode with chords on, each pad shows its chord's families along the bottom
+                if (keyFam != 0) familyStripe(keyFam, size.width * .12f, size.height - 9.dp.toPx(), size.width * .76f, 4.dp.toPx())
             }
             .tagged("pad-$d")
             .drawBehind {

@@ -32,7 +32,7 @@ class Project {
         const val V = 3
         @JvmField val TOP_KEYS: Set<String> = LinkedHashSet(listOf(
             "name", "bpm", "v", "kit", "sel", "steps", "pats", "song", "swing", "squash", "level", "banks", "mutes", "solos", "scale",
-            "root", "fold", "edits", "synths", "padOpts", "at", "app", "mode", "cur"))
+            "root", "fold", "edits", "synths", "padOpts", "at", "app", "mode", "cur", "csets"))
         @JvmField val PAT_KEYS: Set<String> = LinkedHashSet(listOf(
             "len", "steps", "notes", "inst", "motion", "offs", "acc", "chance", "locks"))
 
@@ -63,6 +63,16 @@ class Project {
             return p
         }
 
+        /**
+         * MM-P8 (Dec 4, Tyler: "make the default loop size four bars instead of one bar"): a fresh mess's loops, A to H,
+         * start at 4 bars, what is on them repeated. starter() and demo() stay 1 bar for the engine tests and lessons;
+         * the app's New mess and first launch go through here. Saved messes keep their own lengths.
+         */
+        const val FRESH_LEN = 64
+
+        @JvmStatic
+        fun fourBars(p: Project): Project { for (P in p.pats) P.repeatTo(FRESH_LEN); return p }
+
         private fun editWith(f: EditFn): SoundEdit { val e = SoundEdit(); f.apply(e); return e }
 
         @JvmStatic
@@ -77,6 +87,12 @@ class Project {
             val p = Project()
             p.name = Json.str(q["name"], "")
             for (e in q.entries) if (!TOP_KEYS.contains(e.key)) p.extra[e.key] = e.value
+            // MM-P14: your own chord sets this mess carries (name, home scale, the 12 chords as "root quality, ...")
+            for (x in Json.list(q["csets"])) {
+                val m = Json.map(x)
+                val n = Json.str(m["name"], "").trim().take(32); val h = Json.str(m["home"], ""); val c = Json.str(m["chords"], "")
+                if (n.isNotEmpty() && h.isNotEmpty() && c.isNotEmpty()) p.chordSets[n] = OwnSet(n, h, c)
+            }
             val newer = Json.num(q["v"], V.toDouble()) > V
             for (e in Json.map(q["padOpts"]).entries) {
                 try { val k = e.key.toInt(); if (k >= 0 && k < SLOTS) p.opts[k] = PadOpts.fromMap(Json.map(e.value)) } catch (ignored: NumberFormatException) {}
@@ -321,6 +337,23 @@ class Project {
             }
         }
 
+        /**
+         * MM-P8 (Dec 4): lengthens the loop to n steps with what is there repeated bar for bar (steps, notes, moves and
+         * the per-step extras), the same as + with copy in the loop strip. Shorter or equal: nothing changes.
+         */
+        fun repeatTo(n: Int) {
+            val old = len
+            if (n <= old || old <= 0 || n > MAXSTEPS) return
+            for (a in steps.values) for (j in old until minOf(n, a.size)) a[j] = a[j % old]
+            for (l in notes.values) {
+                val base = l.filter { it.s < old }
+                for (rep in 1 until n / old) l.addAll(base.map { Note(it.s + rep * old, it.p, it.l) })
+            }
+            for (a in motion.values) for (j in old until minOf(n, a.size)) a[j] = a[j % old]
+            extrasFor(old, n, true)
+            len = n
+        }
+
         /** Takes back one off-grid hit (a swipe cancelled it). */
         fun removeOff(k: String, tick: Int) {
             val t = tick.mod(len * TICKS)
@@ -522,6 +555,12 @@ class Project {
     }
 
     @JvmField var name: String = ""
+    /**
+     * MM-P14 (Dec 4): your own chord sets this mess carries, so a shared mess brings them along. Each is a name, its
+     * home scale and the 12 chords in Theory's "root quality, ..." text. Written as "csets" only when there are some.
+     */
+    class OwnSet(@JvmField val name: String, @JvmField val home: String, @JvmField val chords: String)
+    @JvmField val chordSets: MutableMap<String, OwnSet> = LinkedHashMap()
     /** Nov 23 (shared format): top-level keys this version does not know, kept as they were and written back. */
     @JvmField val extra: MutableMap<String, Any?> = LinkedHashMap()
     @JvmField val kit: Array<String> = Array(SLOTS) { "" }
@@ -725,6 +764,7 @@ class Project {
         o["app"] = "android"
         o["mode"] = if (songMode) "song" else "loop"
         o["cur"] = cur.toDouble()
+        if (chordSets.isNotEmpty()) o["csets"] = chordSets.values.map { linkedMapOf<String, Any?>("name" to it.name, "home" to it.home, "chords" to it.chords) }
         for (e in extra.entries) if (!o.containsKey(e.key)) o[e.key] = e.value
         return Json.write(o)
     }

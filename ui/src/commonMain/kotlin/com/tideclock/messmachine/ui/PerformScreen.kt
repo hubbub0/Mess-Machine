@@ -99,14 +99,18 @@ private fun MixerFaders(state: AppState, pads: List<Int>) {
             bankLvl = nv
             state.setBankVol(state.bank, nv.toDouble(), false)
         }, { state.setBankVol(state.bank, bankLvl.toDouble()) }, accent = C.Yellow) }
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp).tagged("mixer-pads"), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (pd in pads) {
+        // MM-P6 (Dec 4, Tyler: "the mixers only showing up to eight different channels"): two rows of 8 that fit the
+        // width. It was one sideways-scrolling row, but a Vial takes every touch on landing, so the row never scrolled
+        // and pads past the first screen could not be reached.
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp).tagged("mixer-pads"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          for (row in pads.chunked(8)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            for (pd in row) {
                 val k = P.kit[pd]
                 val col = padColor(Color(state.lib.colorOf(k)))
                 val vol = P.edit(k).vol.toFloat()
-                Column(Modifier.width(52.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     T("${(vol * 100).roundToInt()}", size = 10.sp, color = C.Dim, family = Mono, lines = 1)
-                    Vial(vol / 2f, col, true, "mixer-$pd", height = 150.dp) { x, on ->
+                    Vial(vol / 2f, col, true, "mixer-$pd", height = 112.dp) { x, on ->
                         if (on) { val e = P.edit(k).copy(); e.vol = (x * 2f).toDouble().coerceIn(0.0, 2.0); state.setEdit(k, e, false) }
                         else state.edit { }
                     }
@@ -114,6 +118,9 @@ private fun MixerFaders(state: AppState, pads: List<Int>) {
                     T(state.lib.titleOf(k).take(7).uppercase(), size = 8.sp, color = C.Dim, lines = 1)
                 }
             }
+            // a short row keeps the same fader width as a full one
+            repeat(8 - row.size) { androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)) }
+          }
         }
     }
 }

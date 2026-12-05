@@ -79,6 +79,8 @@ class BigTest {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         // the older flows were written with the click off and no count-in (both on out of the box since Nov 22)
         ctx.getSharedPreferences("mess", 0).edit().putInt("guideSeen", BuildConfig.VERSION_CODE).putBoolean("click", false).putInt("countIn", 0).commit()
+        // and with the 1-bar first mess (a fresh install starts at 4 bars since Dec 4, MM-P8; aBrandNewInstall checks that)
+        File(ctx.filesDir, "current.json").writeText(com.tideclock.messmachine.engine.Project.demo().toJson())
         state = AppState(ctx)
         rule.setContent { MessMachineApp(state, ticker = false) }
         settle()
@@ -426,6 +428,8 @@ class BigTest {
         ctx.getSharedPreferences("mess", 0).edit().remove("guideSeen").commit()
         val fresh = AppState(ctx)
         assertEquals(Overlay.Start, fresh.overlay)
+        assertEquals("MM-P8: a fresh install's first loop is 4 bars", 64, fresh.project.pat().len)
+        assertTrue("with the beat in bar 4 too", fresh.project.pat().step(fresh.project.kit[0], 48))
     }
 
     @Test fun startCardAndSavedFaders() {
@@ -2694,6 +2698,14 @@ class BigTest {
         loudest(4096); state.tick(System.nanoTime())
         state.setLive { rec = true }
         settle()
+        // MM-P9 (Dec 4): Automation starts off, so Rec plays the moves live and writes none of them
+        assertFalse("Automation starts off", state.autoRec)
+        state.xyMove(7, 1f, 0f, true)
+        repeat(4) { loudest(2048); state.tick(System.nanoTime()) }
+        state.xyMove(7, 1f, 0f, false)
+        settle()
+        assertFalse("with Automation off, Rec writes no moves", state.project.pat().hasMotion())
+        state.pickAutoRec(true); settle()
         // hold the XY to the right through a few steps
         state.xyMove(7, 1f, 0f, true)
         repeat(6) { loudest(2048); state.tick(System.nanoTime()) }
@@ -3366,6 +3378,17 @@ class BigTest {
         assertTrue("the bank fader sets the bank's own volume (${state.project.bankVol[0]})", state.project.bankVol[0] < .9)
         assertEquals("and leaves the pad's level alone", vNow, state.project.edit(k0).vol, 1e-9)
         shot("nov24-mixer")
+        // MM-P6 (Dec 4): a full bank shows all 16 faders, two rows of 8, none off the side
+        val filled = (8 until 16).filter { state.project.kit[it].isEmpty() }
+        val anyKey = state.project.kit.first { it.isNotEmpty() }
+        rule.runOnUiThread { for (p in filled) state.putOnPad(p, state.project.kit[p - 8].ifEmpty { anyKey }) }; settle()
+        val padsBox = rule.onNodeWithTag("mixer-pads").fetchSemanticsNode().boundsInRoot
+        val f0 = rule.onNodeWithTag("mixer-0").fetchSemanticsNode().boundsInRoot
+        val f15 = rule.onNodeWithTag("mixer-15").fetchSemanticsNode().boundsInRoot
+        assertTrue("pad 16's fader is inside the mixer's width ($f15 in $padsBox)", f15.right <= padsBox.right + 1f && f15.left >= padsBox.left - 1f)
+        assertTrue("pad 16's fader sits on the second row", f15.top > f0.bottom)
+        shot("dec4-mixer-16")
+        rule.runOnUiThread { for (p in filled) state.clearPad(p); state.bank = 0 }; settle()
         at("seq-steps").performClick(); settle()
         assertFalse(state.mixerOn)
         // the pad menu offers Auto sample
@@ -3389,6 +3412,69 @@ class BigTest {
             assertEquals("Click switched", !was, state.live.click)
             assertEquals("and its key shows it right away (tap ${it + 1})", state.live.click, lit())
         }
+    }
+
+    /** Dec 4 notes (MM-P8 to MM-P14): 4-bar loops, Automation, Rec's swipe, swipe marks, chord stripes, your own sets. */
+    @Test fun dec4NotesBatch() {
+        // MM-P8: a new mess starts with 4-bar loops
+        rule.runOnUiThread { state.newMess() }; settle()
+        assertEquals("a new mess's loop is 4 bars", 64, state.project.pat().len)
+        assertEquals("every loop, not just A", 64, state.project.pats[5].len)
+        // MM-P9: Automation lives in the master section, off out of the box
+        tab("Perform")
+        assertFalse(state.autoRec)
+        at("auto-rec").performClick(); settle()
+        assertTrue("the Automation key turns it on", state.autoRec)
+        shot("dec4-automation-on")
+        at("auto-rec").performClick(); settle()
+        assertFalse(state.autoRec)
+        // MM-P10: a quick swipe down on Rec flips it, and Rec shows its lamp
+        tab("Pads")
+        rule.onNodeWithTag("rec").performTouchInput { swipe(Offset(center.x, 4f), Offset(center.x, height + 90f), 120) }; settle()
+        assertTrue("a swipe down on Rec turns Automation on", state.autoRec)
+        assertFalse("and does not arm Rec", state.live.rec)
+        rule.onNodeWithTag("rec-auto-lamp").assertExists()
+        shot("dec4-rec-lamp")
+        rule.onNodeWithTag("rec").performTouchInput { swipe(Offset(center.x, 4f), Offset(center.x, height + 90f), 120) }; settle()
+        assertFalse("again turns it off", state.autoRec)
+        assertTrue("the lamp goes", rule.onAllNodesWithTag("rec-auto-lamp").fetchSemanticsNodes().isEmpty())
+        // MM-P11: which edges carry swipe marks
+        assertEquals(setOf("down"), state.swipeMarksFor("rec"))
+        assertEquals(setOf("up"), state.swipeMarksFor("hold-toggle"))
+        assertEquals(setOf("left", "right"), state.swipeMarksFor("loop-open"))
+        val padDirs = listOf("up", "down", "left", "right").filter { state.swipeDoes(it) }.toSet()
+        assertEquals("a pad marks only the directions HotKeys has set", padDirs, state.swipeMarksFor("pad-0"))
+        assertTrue("a plain key has none", state.swipeMarksFor("play").isEmpty())
+        shot("dec4-swipe-marks")
+        // MM-P12: chord stripes and what they mean, in the key panel
+        rule.runOnUiThread { state.pickChordMode("set:Plain Major"); state.switchKeysBar(true) }; settle()
+        rule.onNodeWithTag("chord-families").assertExists()
+        rule.runOnUiThread { state.toggleKeyboard(0) }; settle()
+        shot("dec4-chord-stripes")
+        rule.runOnUiThread { state.toggleKeyboard(0) }; settle()
+        // MM-P13: make your own set from the chord list
+        rule.runOnUiThread { state.pickChordMode("make") }; settle()
+        assertTrue(state.setDraft != null)
+        rule.onNodeWithTag("set-maker").assertExists()
+        at("set-slot-1").performClick(); settle()
+        assertEquals(1, state.setDraft!!.slot)
+        rule.runOnUiThread { state.draftPick(2, "m7") }; settle()
+        shot("dec4-set-maker")
+        at("set-save").performClick(); settle()
+        assertTrue("the set is saved on the phone", "My set 1" in state.ownSets)
+        assertEquals("and plays", "set:My set 1", state.chordMode)
+        assertEquals("slot 2 is the m7 picked", "m7", com.tideclock.messmachine.engine.Theory.CHORDSETS["My set 1"]!!.quals[1])
+        // MM-P14: the mess carries it, and a mess that carries a set you lack brings it
+        assertTrue("the mess carries it", state.project.toJson().contains("\"csets\"") && state.project.chordSets.containsKey("My set 1"))
+        val spec = com.tideclock.messmachine.engine.Theory.specOf(com.tideclock.messmachine.engine.Theory.CHORDSETS["My set 1"]!!)
+        val friend = "{\"name\":\"Friend\",\"kit\":[\"samples/basement-kick.wav\"],\"pats\":[{\"len\":16,\"steps\":{}}],\"csets\":[{\"name\":\"Friend set\",\"home\":\"Major\",\"chords\":\"$spec\"}]}"
+        rule.runOnUiThread { state.importText(friend) }; settle()
+        assertTrue("a friend's mess brings its set", "Friend set" in state.ownSets && com.tideclock.messmachine.engine.Theory.CHORDSETS.containsKey("Friend set"))
+        // editing your own set offers Delete
+        rule.runOnUiThread { state.pickChordMode("set:My set 1"); state.pickChordMode("make") }; settle()
+        at("set-delete").performClick(); settle()
+        assertFalse("Delete removes it from the phone", "My set 1" in state.ownSets)
+        rule.runOnUiThread { state.deleteOwnSet("Friend set") }; settle()
     }
 
     /** Nov 23 (shared format): a mess from another platform keeps pads whose sounds this phone lacks, and its own keys. */
