@@ -135,6 +135,17 @@ One line each, dated, with the reason and who decided (BT-2). Older decisions li
   files without a length unchanged); Automation key in MASTER · THROWS, off by default, and a quick swipe down on Rec
   flips it with a pink lamp; brass swipe marks on controls that swipe; Home, Moody and Pull chord stripes; Make your
   own chord set (in key only, kept on the phone) and messes carrying your own sets (`csets`).
+- 2026-12-05 Color system (page: claude.ai/artifact/9YPGuNFgB5xGgQvFw1JVEy), decided, not built yet (waits for Tyler's go):
+  MM-P15 seven key families (Transport yellow, Record red, Play pink, Source lime, Shape teal, Places purple, Tools
+  bone); hue = family, the amber lamp = on/off, light and a bone outline = picked; pad faces, loop letters and chord
+  colors are content and never sit on control keys; review every icon alongside it. MM-P16 the swipe arrows become a
+  very shallow outward lens on each swiping edge, clear of the corners, selected pad only; past the line it fills at
+  most half the pad. MM-P17 chord slime: one run across the whole Padiano, even top band, rounded bottoms only, 2 to 3
+  shapes per color (Home lime, Moody sky, Pull orange), sky drips short. MM-P18 NOTE leaves the dock for everyone, Play
+  is the first tab, notes open from a small ladybug on the Menu gear's bottom-left corner and a swipe down on the gear.
+  New: a return-to-play key at the dock's bottom right, right of Sounds: one tap closes every panel, sheet, tray, menu
+  and the perform row and lands on the Play surface; the Padiano stays. Skins cut to Specimen and Stage (Classic, Felt
+  and Paper, Rust go). Short names are MM-P19, still open.
 - 2026-12-03 Recorded notes on a sound play the whole sound, like live; Stop on let go makes them stop at the note's
   end; synth notes keep their length (Tyler). Stability before launch (Tyler): Beta and Stable channels; crash reports
   through our own Supabase function; Google Play and a direct download; launch January 1, 2027.
