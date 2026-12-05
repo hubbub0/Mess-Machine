@@ -1,0 +1,300 @@
+12-05 09:12:40.081  1499  2445 V ClearcutMetricXmitter: Transmission is done.
+12-05 09:12:40.092   429   536 D AudioFlinger: mixer(0x77e2233ad8e0) throttle end: throttle time(13)
+12-05 09:12:40.112  8181  8187 W System  : A resource failed to call close. 
+12-05 09:12:40.113  8181  8187 W droid.bluetooth: ApkAssets: Deleting an ApkAssets object '<empty> and /product/priv-app/Velvet/Velvet.apk' with 1 weak references
+12-05 09:12:40.230  3473  3662 I BugleRcsEngine: delay time out, reset attempts 3 and process SIM event [CONTEXT thread_id=66 ]
+12-05 09:12:40.231  3473  3662 I BugleRcsEngine: process intent: android.intent.action.SIM_STATE_CHANGED [CONTEXT log_prefix="(Sim)" thread_id=66 ]
+12-05 09:12:40.231  8419  8433 I EGL_emulation: Opening libGLESv1_CM_emulation.so
+12-05 09:12:40.232  8419  8433 I EGL_emulation: Opening libGLESv2_emulation.so
+12-05 09:12:40.236  3473  3662 I BugleRcsEngine: Processing an intent [CONTEXT log_prefix="(Sim)" thread_id=66 ]
+12-05 09:12:40.236  3473  3662 I BugleRcsEngine: Ignoring duplicate SIM state: LOADED [CONTEXT log_prefix="(Sim)" thread_id=66 ]
+12-05 09:12:40.238  8419  8433 W HWUI    : Failed to initialize 101010-2 format, error = EGL_SUCCESS
+12-05 09:12:40.291  3473  3557 I BugleRcsEngine: Connected state: [1], networkType: [WIFI] [CONTEXT thread_id=60 ]
+12-05 09:12:40.294  3473  3663 I BugleRcsEngine: handleMessage processing message:[NOTIFY_UPTIME_IGNORE_STATE_CHANGED] with [non-null]:RcsEngineImpl reference [CONTEXT log_prefix="RcsEngineImpl[DUAL_REG]:[15c22e96-690e]>Handler" thread_id=67 ]
+12-05 09:12:40.300  3473  3663 I BugleRcsEngine: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897] [CONTEXT log_prefix="ProvisioningEngineDataRetriever" thread_id=67 ]
+12-05 09:12:40.318  1222  2558 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-05 09:12:40.318  1222  2558 W .gms.persistent: Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-05 09:12:40.335   150   150 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-05 09:12:40.335  8419  8433 I Gralloc4: mapper 4.x is not supported
+12-05 09:12:40.503     0     0 I servicemanager: Caller(pid=8419,uid=10209,sid=u:r:untrusted_app:s0:c209,c256,c512,c768) Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest. No alternative instances declared in VINTF.
+12-05 09:12:40.434  3213  3703 I BugleRcsEngine: delay time out, reset attempts 3 and process SIM event [CONTEXT thread_id=93 ]
+12-05 09:12:40.434  3213  3703 I BugleRcsEngine: process intent: android.intent.action.SIM_STATE_CHANGED [CONTEXT log_prefix="(Sim)" thread_id=93 ]
+12-05 09:12:40.436  3213  3703 I BugleRcsEngine: Processing an intent [CONTEXT log_prefix="(Sim)" thread_id=93 ]
+12-05 09:12:40.437  3213  3703 I BugleRcsEngine: Ignoring duplicate SIM state: LOADED [CONTEXT log_prefix="(Sim)" thread_id=93 ]
+12-05 09:12:40.730   557  2007 D WifiNl80211Manager: Scan result ready event
+12-05 09:12:40.730   557  2007 D WifiNative: Scan result ready event
+12-05 09:12:40.732   557   818 I HalDevMgr: bestIfaceCreationProposal is null, requestIface=STA, existingIface=[name=wlan0 type=STA]
+12-05 09:12:40.958  1222  2109 I ActivityScheduler: nextTriggerTime: 669198, in 80570ms, detectorType: 39, FULL_TYPE alarmWindowMillis: 75000
+12-05 09:12:41.360  8419  8446 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(wmsSync-VRI[MainActivity]#0) as ready
+12-05 09:12:41.361  8419  8446 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(VRI[MainActivity]#1) as ready
+12-05 09:12:41.369   557   580 I ActivityTaskManager: Displayed app.shotgunstudio.messmachine/com.tideclock.messmachine.MainActivity for user 0: +2s25ms
+12-05 09:12:41.404   557  2013 W InputManager-JNI: Input channel object 'aa79af1 Splash Screen app.shotgunstudio.messmachine (client)' was disposed without first being removed with the input manager!
+12-05 09:12:41.421   361   361 I netd    : tetherGetStats() -> {[]} <0.38ms>
+12-05 09:12:41.427  1499  1499 I A       : Fragment state saved
+12-05 09:12:41.578   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:41.578   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:41.649   429   536 D AudioFlinger: mixer(0x77e2233ad8e0) throttle end: throttle time(46)
+12-05 09:12:41.682   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:41.682   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:41.762   429   536 D AudioFlinger: mixer(0x77e2233ad8e0) throttle end: throttle time(7)
+12-05 09:12:41.786   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:41.786   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:41.890   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:41.890   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:41.994   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:41.994   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:42.017  8419  8419 I Choreographer: Skipped 119 frames!  The application may be doing too much work on its main thread.
+12-05 09:12:42.033  8419  8444 I HWUI    : Davey! duration=2016ms; Flags=1, FrameTimelineVsyncId=203039, IntendedVsync=587675285800, Vsync=587675285800, InputEventId=0, HandleInputStart=587682666637, AnimationStart=587682667149, PerformTraversalsStart=587682667339, DrawStart=588029385912, FrameDeadline=587691952466, FrameInterval=587682664093, FrameStartTime=16666666, SyncQueued=588050630943, SyncStart=588050826901, IssueDrawCommandsStart=588051369853, SwapBuffers=589553577261, FrameCompleted=589692269186, DequeueBufferDuration=2464, QueueBufferDuration=217185, GpuCompleted=589692269186, SwapBuffersCompleted=589679162093, DisplayPresentTime=0, CommandSubmissionCompleted=589553577261, 
+12-05 09:12:42.068   557   679 I ImeTracker: app.shotgunstudio.messmachine:21c62f08: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-05 09:12:42.068   557   679 I ImeTracker: app.shotgunstudio.messmachine:21c62f08: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-05 09:12:42.070  1331  1331 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3157 
+12-05 09:12:42.071  1331  1331 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2248 repeatCheckTimes = 0, locked = false
+12-05 09:12:42.071  1331  1331 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=app.shotgunstudio.messmachine, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=0, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+12-05 09:12:42.071  1331  1331 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2248 repeatCheckTimes = 1, locked = false
+12-05 09:12:42.071  1331  1331 I AndroidIME: InputBundleManager.loadActiveInputBundleId():450 loadActiveInputBundleId: und-Latn-x-password, password
+12-05 09:12:42.072   557  2007 W PackageConfigPersister: App-specific configuration not found for packageName: app.shotgunstudio.messmachine and userId: 0
+12-05 09:12:42.078  1222  1798 I FontLog : Received query Noto Color Emoji Compat, URI content://com.google.android.gms.fonts [CONTEXT service_id=132 ]
+12-05 09:12:42.078  1222  1798 I FontLog : Query [emojicompat-emoji-font] resolved to {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-05 09:12:42.079  1222  1798 I FontLog : Fetch {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-05 09:12:42.080  1222  1798 I FontLog : Pulling font file for id = 22, cache size = 7 [CONTEXT service_id=132 ]
+12-05 09:12:42.082  1222  2558 I FontLog : Pulling font file for id = 22, cache size = 7 [CONTEXT service_id=132 ]
+12-05 09:12:42.090   557   583 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 60.000004, defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, vsync=60.000004, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 420, 420.0 x 420.0 dpi, appVsyncOff 1000000, presDeadline 16666666, cutout DisplayCutout{insets=Rect(0, 128 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(492, 0 - 610, 128), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2400 physicalDisplayWidth=1080 physicalDisplayHeight=2400 density={2.625} cutoutSpec={M 507,64 a 33,33 0 1 0 66,0 33,33 0 1 0 -66,0 Z @left} rotation={0} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, touch INTERNAL, rotation 0, type INTERNAL, address {port=0, model=0x401cec6a7a2b7b}, deviceProductInfo DeviceProductInfo{name=EMU_display_0, manufacturerPnpId=GGL, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=0}, state ON, committedState ON, frameRateOverride {uid=10209 frameRateHz=60.000004} , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.39763778, hdrSdrRatio NaN, roundedCorners RoundedCorners{[RoundedCorner{position=TopLeft, radius=28, center=Point(28, 28)}, RoundedCorner{position=TopRight, radius=28, center=Point(1052, 28)}, RoundedCorner{position=BottomRight, radius=28, center=Point(1052, 2372)}, RoundedCorner{position=BottomLeft, radius=28, center=Point(28, 2372)}]}, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{ spec=-1893857183 displayWidth=1080 displayHeight=2400 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-05 09:12:42.110   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:42.110   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:42.214   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:42.214   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:42.282  8419  8451 I HWUI    : Davey! duration=2250ms; Flags=0, FrameTimelineVsyncId=203054, IntendedVsync=587691952466, Vsync=589675285720, InputEventId=0, HandleInputStart=589687390391, AnimationStart=589687391032, PerformTraversalsStart=589695784204, DrawStart=589698046691, FrameDeadline=589725285718, FrameInterval=589687140945, FrameStartTime=16666666, SyncQueued=589724484131, SyncStart=589724508947, IssueDrawCommandsStart=589724656853, SwapBuffers=589828216648, FrameCompleted=589942232317, DequeueBufferDuration=2614, QueueBufferDuration=139630, GpuCompleted=589942232317, SwapBuffersCompleted=589930884238, DisplayPresentTime=0, CommandSubmissionCompleted=589828216648, 
+12-05 09:12:42.334   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:42.334   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:42.438   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:42.438   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:42.542   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:42.542   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:42.647   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:42.647   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:42.754   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:42.754   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:42.810   429   536 D AudioFlinger: mixer(0x77e2233ad8e0) throttle end: throttle time(6)
+12-05 09:12:42.838   429   536 D AudioFlinger: mixer(0x77e2233ad8e0) throttle end: throttle time(8)
+12-05 09:12:42.858   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:42.858   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:42.882   557  2829 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-05 09:12:42.962   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:42.962   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:43.066   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:43.066   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:43.170   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:43.170   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:43.274  3473  3663 I BugleRcsEngine: handleMessage processing message:[NOTIFY_UPTIME_IGNORE_STATE_CHANGED] with [non-null]:RcsEngineImpl reference [CONTEXT log_prefix="RcsEngineImpl[DUAL_REG]:[15c22e96-690e]>Handler" thread_id=67 ]
+12-05 09:12:43.275  3473  3557 I BugleRcsEngine: Connected state: [1], networkType: [WIFI] [CONTEXT thread_id=60 ]
+12-05 09:12:43.276  3473  3663 I BugleRcsEngine: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897] [CONTEXT log_prefix="ProvisioningEngineDataRetriever" thread_id=67 ]
+12-05 09:12:43.277  1222  1798 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-05 09:12:43.277  1222  1798 W .gms.persistent: Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-05 09:12:43.278   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:43.278   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:43.382   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:43.382   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:43.486   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:43.486   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:43.590   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:43.590   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:43.694   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:43.694   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:43.791   557   658 D ActivityManager: freezing 1765 com.android.carrierconfig
+12-05 09:12:43.792   557   658 D ActivityManager: freezing 2357 com.android.cellbroadcastreceiver
+12-05 09:12:43.792   557   658 D ActivityManager: freezing 2875 com.google.android.onetimeinitializer
+12-05 09:12:43.792   557   658 D ActivityManager: freezing 2509 com.android.managedprovisioning
+12-05 09:12:43.793   557   658 D ActivityManager: freezing 2911 com.android.camera2
+12-05 09:12:43.793   557   658 D ActivityManager: freezing 2998 com.android.shell
+12-05 09:12:43.793   557   658 D ActivityManager: freezing 2753 com.google.android.packageinstaller
+12-05 09:12:43.793   557   658 D ActivityManager: freezing 3057 com.google.android.federatedcompute
+12-05 09:12:43.793   557   658 D ActivityManager: freezing 3121 com.google.android.ondevicepersonalization.services
+12-05 09:12:43.794   557   658 D ActivityManager: freezing 2641 com.android.externalstorage
+12-05 09:12:43.794   557   658 D ActivityManager: freezing 1443 com.android.providers.calendar
+12-05 09:12:43.794   557   658 D ActivityManager: freezing 1659 android.process.media
+12-05 09:12:43.794   557   658 D ActivityManager: freezing 3035 com.google.android.configupdater
+12-05 09:12:43.794   557   658 D ActivityManager: freezing 3960 com.google.android.webview:webview_service
+12-05 09:12:43.795   557   658 D ActivityManager: freezing 4053 com.google.android.webview:webview_apk
+12-05 09:12:43.795   557   658 D ActivityManager: freezing 2047 com.google.android.partnersetup
+12-05 09:12:43.795   557   658 D ActivityManager: freezing 2844 com.android.traceur
+12-05 09:12:43.795   557   658 D ActivityManager: freezing 3258 com.google.android.healthconnect.controller
+12-05 09:12:43.795   557   658 D ActivityManager: freezing 3254 com.google.android.marvin.talkback
+12-05 09:12:43.796   557   658 D ActivityManager: freezing 2789 com.google.android.rkpdapp
+12-05 09:12:43.796   557   658 D ActivityManager: freezing 2258 com.google.android.apps.wallpaper
+12-05 09:12:43.796   557   658 D ActivityManager: freezing 1837 com.google.android.as.oss
+12-05 09:12:43.797   557   658 D ActivityManager: freezing 2604 com.android.carrierdefaultapp
+12-05 09:12:43.797   557   658 D ActivityManager: freezing 2772 com.google.android.documentsui
+12-05 09:12:43.797   557   658 D ActivityManager: freezing 2347 com.google.android.tts
+12-05 09:12:43.798   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:43.798   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:43.798   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.799   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.799   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10178} in 1ms
+12-05 09:12:43.800   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.801   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.801   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10108} in 2ms
+12-05 09:12:43.802   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.802   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.802   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10128} in 1ms
+12-05 09:12:43.802   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.803   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.803   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10102} in 1ms
+12-05 09:12:43.803   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.804   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.804   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10156} in 1ms
+12-05 09:12:43.804   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.805   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.805   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={2000} in 1ms
+12-05 09:12:43.805   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.806   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.806   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10100} in 1ms
+12-05 09:12:43.806   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.806   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.806   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10197} in 1ms
+12-05 09:12:43.807   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.807   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.807   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10196} in 0ms
+12-05 09:12:43.808   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.808   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.808   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10104} in 1ms
+12-05 09:12:43.810   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.811   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.811   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10101} in 3ms
+12-05 09:12:43.811   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.812   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.812   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10096} in 1ms
+12-05 09:12:43.812   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.812   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.812   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10136} in 0ms
+12-05 09:12:43.812   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.813   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.813   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10151} in 1ms
+12-05 09:12:43.817   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.817   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.818   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10131} in 1ms
+12-05 09:12:43.818   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.818   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.818   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10126} in 0ms
+12-05 09:12:43.818   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.819   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.819   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10206} in 1ms
+12-05 09:12:43.819   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.819   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.819   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10167} in 0ms
+12-05 09:12:43.828   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.828   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.828   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10208} in 0ms
+12-05 09:12:43.828   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.829   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.829   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10174} in 1ms
+12-05 09:12:43.829   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.829   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.829   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10132} in 0ms
+12-05 09:12:43.845   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.845   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.845   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10111} in 1ms
+12-05 09:12:43.845   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.846   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.846   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10094} in 1ms
+12-05 09:12:43.846   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:43.846   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:43.846   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10166} in 0ms
+12-05 09:12:43.902   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:43.902   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:43.975   361  8454 I resolv  : GetAddrInfoHandler::run: {106 106 106 983146 10209 0}
+12-05 09:12:43.976   361  8455 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-05 09:12:43.976   361  8456 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-05 09:12:43.980   361  8455 I resolv  : res_nsend: used send_dg 116 terrno: 0
+12-05 09:12:43.980   361  8455 I resolv  : doQuery: rcode=0, ancount=0, return value=116
+12-05 09:12:43.981   361  8456 I resolv  : res_nsend: used send_dg 48 terrno: 0
+12-05 09:12:43.981   361  8456 I resolv  : doQuery: rcode=0, ancount=1, return value=48
+12-05 09:12:43.982  8419  8453 D TrafficStats: tagSocket(132) with statsTag=0xffffffff, statsUid=-1
+12-05 09:12:44.010   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:44.010   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:44.114   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:44.114   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:44.218   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:44.218   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:44.250   361   361 I netd    : tetherGetStats() -> {[]} <0.34ms>
+12-05 09:12:44.322   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:44.322   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:44.426   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:44.426   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:44.530   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:44.530   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:44.638   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:44.638   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:44.742  8419  8433 D EGL_emulation: app_time_stats: avg=339.24ms min=112.20ms max=1626.22ms count=8
+12-05 09:12:44.746   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:44.746   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:44.776  8419  8422 W dio.messmachine: Missing inline cache for java.lang.Object r0.n.k(java.lang.Object)
+12-05 09:12:44.850   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:44.850   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:44.954   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:44.954   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:45.058   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:45.058   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:45.162   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:45.162   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:45.227   557   658 D ActivityManager: freezing 1080 com.android.settings
+12-05 09:12:45.227   557   658 D ActivityManager: freezing 2950 com.android.dynsystem:dynsystem
+12-05 09:12:45.228   557   658 D ActivityManager: freezing 2929 com.android.dynsystem
+12-05 09:12:45.263   557   658 D ActivityManager: freezing 911 com.google.android.permissioncontroller
+12-05 09:12:45.264   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-05 09:12:45.265   557   825 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-05 09:12:45.265   557   825 D InetDiagMessage: Destroyed live tcp sockets for uids={10199} in 1ms
+12-05 09:12:45.266   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:45.266   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:45.363   557   658 D ActivityManager: freezing 7797 com.google.android.gms.feedback
+12-05 09:12:45.363   557   658 D ActivityManager: freezing 3232 com.google.android.gms.ui
+12-05 09:12:45.374   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:45.374   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:45.478   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:45.478   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:45.509  8419  8459 D ProfileInstaller: Installing profile for app.shotgunstudio.messmachine
+12-05 09:12:45.582   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:45.582   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:45.686   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:45.686   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:45.790   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:45.790   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:45.894   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:45.894   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:45.998   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:45.998   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:46.106   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:46.106   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:46.109  8419  8433 D EGL_emulation: app_time_stats: avg=683.32ms min=363.37ms max=1003.27ms count=2
+12-05 09:12:46.210   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:46.210   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:46.278  1222  2558 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-05 09:12:46.279   557   825 W IPCThreadState: Sending oneway calls to frozen process.
+12-05 09:12:46.279   557   825 W IPCThreadState: Sending oneway calls to frozen process.
+12-05 09:12:46.279  1222  2558 W .gms.persistent: Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-05 09:12:46.281  3473  3557 I BugleRcsEngine: Connected state: [1], networkType: [WIFI] [CONTEXT thread_id=60 ]
+12-05 09:12:46.281  3473  3663 I BugleRcsEngine: handleMessage processing message:[NOTIFY_UPTIME_IGNORE_STATE_CHANGED] with [non-null]:RcsEngineImpl reference [CONTEXT log_prefix="RcsEngineImpl[DUAL_REG]:[15c22e96-690e]>Handler" thread_id=67 ]
+12-05 09:12:46.282  3473  3663 I BugleRcsEngine: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897] [CONTEXT log_prefix="ProvisioningEngineDataRetriever" thread_id=67 ]
+12-05 09:12:46.314   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:46.314   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:46.418   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:46.418   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:46.457  8464  8464 W BpBinder: Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-05 09:12:46.458  8464  8464 W ProcessState: Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-05 09:12:46.471   150   150 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-05 09:12:46.471  8464  8465 I Gralloc4: mapper 4.x is not supported
+12-05 09:12:46.638     0     0 I servicemanager: Caller(pid=8464,uid=2000,sid=u:r:shell:s0) Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest. No alternative instances declared in VINTF.
+12-05 09:12:46.529   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:46.529   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:46.630   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:46.630   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:46.734   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:46.734   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:46.915     0     0 I logd    : logdr: UID=2000 GID=2000 PID=8466 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+12-05 09:12:46.838   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:46.838   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:46.942   370  8438 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-05 09:12:46.942   370  8438 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-05 09:12:47.014   361   361 I netd    : setProcSysNet(4, 2, wlan0, retrans_time_ms, 750) <0.16ms>
+12-05 09:12:47.020   361   361 I netd    : setProcSysNet(4, 2, wlan0, ucast_solicit, 10) <0.13ms>
+12-05 09:12:47.021   361   361 I netd    : setProcSysNet(6, 2, wlan0, retrans_time_ms, 750) <0.13ms>
+12-05 09:12:47.021   361   361 I netd    : setProcSysNet(6, 2, wlan0, ucast_solicit, 10) <0.02ms>
