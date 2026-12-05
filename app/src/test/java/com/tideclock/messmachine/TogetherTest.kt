@@ -374,8 +374,8 @@ class TogetherTest {
         frame(p2)                                   // arm(): the mess with the edit in is set to go in at the top
         assertTrue("still not on screen before the loop comes round", !stepOn(p2, 0, 5))
         val token = p2.engine.swapToken
-        // one loop of 16 steps at 118 is about 2 s; three seconds of audio pass the top once
-        render(p2, 48000 * 3)
+        // one bar at 118 is about 2 s and a new mess's loop is 4 bars (MM-P8, Dec 4), about 8 s; nine seconds pass the top once
+        render(p2, 48000 * (2 * p2.project.pat().len / 16 + 1))
         assertTrue("the engine took the armed mess at the top of the loop", p2.engine.swapToken != token)
         frame(p2)
         assertTrue("now it is on her screen", stepOn(p2, 0, 5))

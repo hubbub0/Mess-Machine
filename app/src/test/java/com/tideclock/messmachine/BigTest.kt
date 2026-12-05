@@ -3380,8 +3380,9 @@ class BigTest {
         shot("nov24-mixer")
         // MM-P6 (Dec 4): a full bank shows all 16 faders, two rows of 8, none off the side
         val filled = (8 until 16).filter { state.project.kit[it].isEmpty() }
-        val anyKey = state.project.kit.first { it.isNotEmpty() }
-        rule.runOnUiThread { for (p in filled) state.putOnPad(p, state.project.kit[p - 8].ifEmpty { anyKey }) }; settle()
+        // a sound sits on one pad only, so fill them with bundled sounds not on a pad yet
+        val spare = state.lib.sounds.map { it.key }.filter { it.startsWith("samples/") && state.project.padOf(it) < 0 }.take(filled.size)
+        rule.runOnUiThread { for ((i, p) in filled.withIndex()) state.putOnPad(p, spare[i]) }; settle()
         val padsBox = rule.onNodeWithTag("mixer-pads").fetchSemanticsNode().boundsInRoot
         val f0 = rule.onNodeWithTag("mixer-0").fetchSemanticsNode().boundsInRoot
         val f15 = rule.onNodeWithTag("mixer-15").fetchSemanticsNode().boundsInRoot
