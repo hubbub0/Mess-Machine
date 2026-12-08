@@ -1,0 +1,6 @@
+--- free -m
+               total        used        free      shared  buff/cache   available
+Mem:           15983         993        8668          52        6717       14989
+Swap:           3071           0        3071
+--- emulator and qemu
+--- kernel

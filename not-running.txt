@@ -1,0 +1,8 @@
+--- not running at 06:48:07
+adb: device 'emulator-5554' not found
+adb: device 'emulator-5554' not found
+emulator gone (adb get-state failed)
+--- not running at 06:48:28
+adb: device 'emulator-5554' not found
+adb: device 'emulator-5554' not found
+emulator gone (adb get-state failed)

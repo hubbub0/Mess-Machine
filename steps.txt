@@ -1,0 +1,39 @@
+screen 1080x2400
+first launch (fresh install, nothing compiled yet): TotalTime: 3246 ms
+first launch: running
+guide closed: in front
+cold start before the Baseline Profile is compiled: TotalTime: 2680 ms
+cold start after the Baseline Profile is compiled: TotalTime: 3210 ms
+relaunch: running
+relaunch: in front
+tab-Pads: in front
+loop-open: in front
+tab-Synth: in front
+tab-Steps: in front
+tab-Perform: in front
+tab-Sounds: in front
+loop-song: in front
+pad menu: opened
+after pad menu: in front
+gestures: running
+skin classic: picked
+skin stage: picked
+skin specimen: picked
+edit tray sound: NOT FOUND
+edit tray fx: NOT FOUND
+edit tray keys: NOT FOUND
+edit tray mod: NOT FOUND
+edit tray more: NOT FOUND
+edit tray: Back closed it
+after the edit tray: NOT IN FRONT
+skins and edit tray: NOT RUNNING
+gestures: NOT IN FRONT
+play button: NOT FOUND
+unfolded shape: 
+unfolded tab-Pads: NOT FOUND
+unfolded tab-Synth: NOT FOUND
+unfolded tab-Steps: NOT FOUND
+unfolded tab-Perform: NOT FOUND
+unfolded tab-Sounds: NOT FOUND
+fold and unfold: NOT RUNNING
+after unfolding: NOT IN FRONT
