@@ -1,21 +1,22 @@
 {
-  "title": "Mess Machine EXP: colours, swipe glow, slime",
+  "title": "One meaning per colour, swipe glow, chord slime",
   "thisBuild": [
-    "This is EXP, a separate experimental app. Your real Mess Machine is untouched, and EXP keeps its own messes.",
-    "Every key's colour means one thing: yellow transport, red record, pink play, lime source, teal shape, purple places, bone tools. The lamp is amber for on, red while recording; picked is brighter with a cream outline.",
-    "The swipe arrows are gone: the picked pad, Rec, the loop readout and the settings keys glow softly on each edge you can swipe, growing under your finger, never past half the pad.",
-    "Chord colours drip as slime across the Padiano, the chord slots and Keys-mode pads (lime Home, sky Moody, orange Pull).",
+    "Every key's colour now means one thing: yellow transport, red record, pink play, lime source, teal shape, purple places, bone tools. Each skin uses its own shade.",
+    "The small lamp under a key is amber when on and red while recording. A picked thing is brighter with a cream outline.",
+    "The brass swipe arrows are gone. The picked pad, Rec, the loop readout and the settings keys glow softly on each edge you can swipe, and the glow grows under your finger (never past half the pad).",
+    "Chord colours drip as slime across the Padiano, the chord slots and Keys-mode pads: lime Home, sky Moody, orange Pull. The key panel has the legend.",
     "Long keys put the icon beside the word with bigger icons. Square keys keep the icon on top.",
-    "If EXP crashes, freezes or gets closed by Android, the next start sends Claude a note by itself."
+    "Freezes and crashes still send themselves to Claude at the next start."
   ],
   "watch": [
-    "Play for a few minutes with chords on and the Padiano open: does it stutter, freeze or close?",
     "Can you tell what a key does by its colour alone? Are blue and purple apart now?",
-    "Swipe the picked pad slowly: does the glow grow toward your finger and stop at half?"
+    "Swipe the picked pad slowly: does the glow grow toward your finger and stop at half? Does its edge look smooth enough?",
+    "Play chords on a Padiano: is the slime easy to read?",
+    "Any stutter, freeze or close while playing? It reports itself, but tell me what you were doing."
   ],
   "limits": [
-    "These pieces took down the test phone twice, so EXP may freeze or close. That is what it is for: the note it sends tells me why.",
-    "Square keys kept their old icon size.",
-    "The Padiano's header row is a little wider than a folded phone, so its last key gets squeezed."
+    "The swipe glow is drawn in a few flat steps now (the smooth version crashed the test phone), so its edge may look slightly stepped up close.",
+    "Square keys kept their old icon size: bigger crisp icons made them about 15 dp taller. Taller keys, or softer icons: your call.",
+    "The Padiano's header row is a little wider than a folded phone, so its last key gets squeezed (still tappable)."
   ]
 }

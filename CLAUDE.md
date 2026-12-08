@@ -59,7 +59,7 @@ Tag claims [Certain], [Likely] or [Guessing] in reports to Tyler.
 
 ## Mess Machine EXP and self-sent reports (Dec 8)
 
-- Branch `exp` builds **Mess Machine EXP** (`MM_EXP=1`: app id `app.shotgunstudio.messmachine.exp`, label "Mess Machine
+- Branch `exp` (dormant since Dec 8: Tyler wants the normal phone-tested path unless he asks for EXP; push it as `refs/heads/exp`, since a tag named exp also exists) builds **Mess Machine EXP** (`MM_EXP=1`: app id `app.shotgunstudio.messmachine.exp`, label "Mess Machine
   EXP", version name `-exp`, updater reads the `exp` release). It runs the big test, then publishes to the `exp`
   release with no phone test, so Tyler can play test work in progress beside the real app. Its notes say EXP in the
   title. Reports: `ci-log-exp`, screens `test-screens-exp`.
