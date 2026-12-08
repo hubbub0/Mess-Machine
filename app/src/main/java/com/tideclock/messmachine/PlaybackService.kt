@@ -24,14 +24,17 @@ class PlaybackService : Service() {
         // stopService before this ran, and Android kills an app whose foreground service never called
         // startForeground. So the app stops it with a QUIT command instead: commands arrive in order, so the
         // start below always runs first, and QUIT then takes the notification down.
+        // Dec 8 (phone test run 288): stopSelf() with no id stopped the service even when a newer Play had already
+        // sent startForegroundService, so that start never reached startForeground and Android killed the app.
+        // stopSelf(startId) only stops when this is the newest start; a newer one runs below and goes foreground.
         if (intent?.action == QUIT) {
             if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else @Suppress("DEPRECATION") stopForeground(true)
-            stopSelf()
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         if (intent?.action == STOP) {
             state.stopFromNotification()
-            stopSelf()
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         val nm = getSystemService(NotificationManager::class.java)
