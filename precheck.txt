@@ -1,0 +1,2 @@
+precheck: night/stage5 never publishes, guide check skipped
+precheck: all clear
