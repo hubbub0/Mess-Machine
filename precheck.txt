@@ -1,0 +1,2 @@
+precheck: night/phone-s2-all never publishes, guide check skipped
+precheck: all clear
