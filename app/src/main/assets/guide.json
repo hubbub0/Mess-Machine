@@ -1,31 +1,25 @@
 {
-  "title": "The big night build: Bail key, creatures, Perform sides",
+  "title": "One meaning per colour, swipe glow, chord slime",
   "thisBuild": [
-    "BAIL, far right of the bottom bar: one tap closes every panel, sheet and menu and takes you back to Play. Your Padiano, playback, Rec and a running lesson stay.",
-    "The bug key left the bar. Tap the ladybug on the Menu key's corner, or swipe down on Menu, to send a note.",
-    "Loops are a caterpillar, bars an inchworm, banks an earthworm. Hold a bank ring to mute that bank on Play, Steps, Roll or the Mixer.",
-    "Steps and Roll show every bar of the loop. Rows say how many hits sit in other bars. Clear asks: this bar or the whole loop.",
-    "Roll header in three rows, with an octopus for octaves (also on every Padiano). Notes / In key / Chords is one switch on the Padiano and the Roll.",
-    "Chords now follow a scale or chord type change. A chord set that does not fit the new scale moves to one that does.",
-    "Re-pitch says what it heard (\"Heard A3, sure\"). When it is not sure, it leaves the sound alone.",
-    "Perform has two sides: Master (throws, Mud, Automation) and Pad (one pad's XY and FX), with a pad row along the bottom.",
-    "Short names on pads and faders (pad menu, Short name to type your own). The scratch synth plays like pad 65.",
-    "Sounds are jars, all one size. FX, Edit, Padiano settings and the key panel have pull bars: strip, half or full.",
-    "Synth Simple view: a Mouth, an Eye and a Letter instead of seven knobs.",
-    "Skins: Classic, Specimen (default) and Stage. Looks: Panel and Classic. New messes fill pads 9 to 16."
+    "Every key's colour now means one thing: yellow transport, red record, pink play, lime source, teal shape, purple places, bone tools. Each skin uses its own shade.",
+    "The small lamp under a key is amber when on and red while recording. A picked thing is brighter with a cream outline.",
+    "The brass swipe arrows are gone. The picked pad, Rec, the loop readout and the settings keys glow softly on each edge you can swipe, and the glow grows under your finger (never past half the pad).",
+    "After you change HotKeys, every pad shows its glow for 2 seconds.",
+    "Chord colours drip as slime across the Padiano, the chord slots and Keys-mode pads: lime Home, sky Moody, orange Pull. The key panel has the legend.",
+    "Long keys put the icon beside the word with bigger icons. Square keys keep the icon on top.",
+    "Everything from the last build is here too: BAIL, the ladybug, the creatures, Perform sides, short names, pull bars and the synth objects."
   ],
   "watch": [
-    "Open a few panels, then tap BAIL: did it land on Play with your Padiano still up?",
-    "Change scale with a chord set on, then play the Padiano: do the chords change?",
-    "Put hits in bar 3 and view bar 1: does the row say +N in bar 3? Does Clear bar 1 leave bar 3 alone?",
-    "Drag the octopus up and down on the Roll and a Padiano.",
-    "Pull the FX sheet down to a strip and back up.",
+    "Can you tell what a key does by its colour alone?",
+    "Swipe the picked pad slowly: does the glow grow toward your finger and stop at half?",
+    "Play chords on a Padiano: is the slime easy to read, and are blue and purple apart now?",
+    "Check Classic and Stage once: do the colours still read there?",
     "Any word cut off or label overlapping? Tell me where."
   ],
   "limits": [
-    "Colours are not regrouped yet (MM-P15), and the swipe glow and chord slime are still to come. That is the next build.",
-    "This build had lighter testing than usual, so a cut word or an overlapping label may slip through.",
-    "The synth objects have no long press to type a value yet (the old knobs did).",
-    "The settings that open inside a Padiano (its gear key) have no pull bar yet; the settings tray does."
+    "Square keys kept their old icon size. Bigger crisp icons made those keys about 15 dp taller. Taller keys, or softer icons: your call.",
+    "The Padiano's header row is a little wider than a folded phone now, so its last key gets squeezed (still tappable).",
+    "This run had lighter testing than usual, so a cut word or an overlapping label may slip through.",
+    "The synth objects have no long press to type a value yet."
   ]
 }
