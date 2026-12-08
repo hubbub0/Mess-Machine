@@ -5569,7 +5569,10 @@ class AppState(
         shortFor = null
         if (key.isEmpty()) return
         val base = lib.shortOf(key)
-        edit { if (n.isEmpty() || n == base) shorts.remove(key) else shorts[key] = n }
+        edit {
+            shorts.remove(key)
+            if (n.isNotEmpty() && n != base) shorts[key] = n
+        }
         say(if (n.isEmpty() || n == base) "Short name back to $base." else "Pads call it $n now.")
     }
 

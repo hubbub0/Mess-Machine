@@ -343,7 +343,8 @@ fun KeysPanel(state: AppState) {
             }
             CloseScrew({ state.switchKeysBar(false) }, tag = "keys-close", label = "Close the key")
         }
-        if (sheet > 0) Column(Modifier.heightIn(max = sheetMax(state, sheet, 420.dp)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+        // making your own chord set needs the room: it opens the panel to full
+        if (sheet > 0) Column(Modifier.heightIn(max = sheetMax(state, if (state.setDraft != null) 2 else sheet, 420.dp)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
         // Nov 29 (Tyler's review: the chords panel looked like plain text buttons): the key as a big readout you step
         // with ‹ ›, the scale and chord set beside it, and Play / Show and Smooth as drawn switches
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

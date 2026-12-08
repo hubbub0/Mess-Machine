@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -196,24 +197,27 @@ fun sheetMax(state: AppState, size: Int, half: Dp): Dp {
 fun ShortNameDialog(state: AppState) {
     val key = state.shortFor ?: return
     var text by remember(key) { mutableStateOf(state.shortOf(key)) }
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = { state.shortFor = null },
-        containerColor = C.Ink,
-        title = { T("Short name", size = 16.sp, color = C.Yellow) },
-        text = {
-            Column {
-                T(state.lib.titleOf(key), size = 12.sp, color = C.Dim, lines = 2, modifier = Modifier.padding(bottom = 8.dp))
-                androidx.compose.material3.OutlinedTextField(
-                    value = text, onValueChange = { text = it.take(24) }, singleLine = true,
-                    textStyle = TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 15.sp),
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Pink, unfocusedBorderColor = C.Cream, cursorColor = C.Pink),
-                    modifier = Modifier.fillMaxWidth().tagged("short-name"),
-                )
+    // a card over the page (not a separate dialog window), a dim layer behind it that closes it
+    Box(Modifier.fillMaxSize().background(C.Black.copy(alpha = .55f)).clickable { state.shortFor = null }, contentAlignment = Alignment.Center) {
+        Column(
+            Modifier.padding(horizontal = 24.dp).fillMaxWidth().background(C.Ink, RoundedCornerShape(8.dp)).border(2.dp, C.Cream, RoundedCornerShape(8.dp))
+                .clickable { }.padding(14.dp).tagged("short-card"),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            T("SHORT NAME", size = 13.sp, color = C.Yellow, spacing = .1.em, lines = 1)
+            T(state.lib.titleOf(key), size = 12.sp, color = C.Dim, lines = 2)
+            androidx.compose.material3.OutlinedTextField(
+                value = text, onValueChange = { text = it.take(24) }, singleLine = true,
+                textStyle = TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 15.sp),
+                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Pink, unfocusedBorderColor = C.Cream, cursorColor = C.Pink),
+                modifier = Modifier.fillMaxWidth().tagged("short-name"),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Btn("Keep it", { state.renameShort(key, text) }, small = true, onColor = C.Lime, tag = "short-keep", modifier = Modifier.weight(1f))
+                Btn("Reset", { state.renameShort(key, "") }, small = true, tier = Tier.Quiet, tag = "short-reset", modifier = Modifier.weight(1f))
             }
-        },
-        confirmButton = { Btn("Keep it", { state.renameShort(key, text) }, small = true, onColor = C.Lime, tag = "short-keep") },
-        dismissButton = { Btn("Back to ${state.lib.shortOf(key)}", { state.renameShort(key, "") }, small = true, tier = Tier.Quiet, tag = "short-reset") },
-    )
+        }
+    }
 }
 
 /**
