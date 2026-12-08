@@ -16,18 +16,28 @@ import android.os.Build
 object ExitReports {
     private const val PREFS = "exit-seen"
 
+    /** One ending, as Android recorded it (kept plain so the test can build one). */
+    class Exit(val reason: Int, val importance: Int, val timestamp: Long, val description: String?, val pssKb: Long, val rssKb: Long, val anrTrace: String = "")
+
     /** The note for the last run's ending, or null when there is nothing worth sending. Marks it seen either way. */
     fun lastWorthSending(ctx: Context): Pair<String, String>? {
         if (Build.VERSION.SDK_INT < 30) return null
         val am = ctx.getSystemService(ActivityManager::class.java) ?: return null
         val list = try { am.getHistoricalProcessExitReasons(ctx.packageName, 0, 5) } catch (_: Throwable) { return null }
+        val e = list.maxByOrNull { it.timestamp } ?: return null
+        val trace = if (e.reason == ApplicationExitInfo.REASON_ANR) try {
+            e.traceInputStream?.bufferedReader()?.use { r -> r.lineSequence().take(400).joinToString("\n") }.orEmpty()
+        } catch (_: Throwable) { "" } else ""
+        return noteFor(ctx, Exit(e.reason, e.importance, e.timestamp, e.description, e.pss, e.rss, trace))
+    }
+
+    /** Decides and words the note for the newest ending; marks it seen. The first ending ever seen is history, not news. */
+    fun noteFor(ctx: Context, e: Exit): Pair<String, String>? {
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val seen = prefs.getLong("at", 0L)
-        val newest = list.maxByOrNull { it.timestamp } ?: return null
-        if (newest.timestamp <= seen) return null
-        prefs.edit().putLong("at", newest.timestamp).commit()
-        if (seen == 0L) return null  // the first start with this feature: older endings are history, not news
-        val e = newest
+        if (e.timestamp <= seen) return null
+        prefs.edit().putLong("at", e.timestamp).commit()
+        if (seen == 0L) return null
         val onScreen = e.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
         val what = when (e.reason) {
             ApplicationExitInfo.REASON_ANR -> "froze (Android's \"isn't responding\")"
@@ -43,17 +53,14 @@ object ExitReports {
             e.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE -> "visible"
             else -> "in the background"
         }
-        val trace = if (e.reason == ApplicationExitInfo.REASON_ANR) try {
-            e.traceInputStream?.bufferedReader()?.use { r -> r.lineSequence().take(400).joinToString("\n") }.orEmpty()
-        } catch (_: Throwable) { "" } else ""
         val build = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode.toString() } catch (_: Throwable) { "?" }
         val title = "[Bug] The app $what, build $build${if (BuildConfig.EXP) " EXP" else ""}"
         val body = buildString {
             append("Sent by itself at start: the last run $what, while $where (build $build, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}).\n\n")
             append("- Android's words: ${e.description ?: "(none)"}\n")
             append("- When: ${java.util.Date(e.timestamp)}\n")
-            append("- Memory: ${e.pss / 1024} MB pss, ${e.rss / 1024} MB rss\n")
-            if (trace.isNotEmpty()) append("\nWhat each thread was doing when it froze:\n\n```\n${trace.take(12000)}\n```\n")
+            append("- Memory: ${e.pssKb / 1024} MB pss, ${e.rssKb / 1024} MB rss\n")
+            if (e.anrTrace.isNotEmpty()) append("\nWhat each thread was doing when it froze:\n\n```\n${e.anrTrace.take(12000)}\n```\n")
         }
         return title to body
     }
