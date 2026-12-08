@@ -133,6 +133,9 @@ fun PanelKey(
     val src = androidx.compose.runtime.remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val res = Icons.all[icon]?.first
+    // MM-P15: the family's hue (tag first, then the icon), and the lamp's own colour for the word plate when on
+    val fam = keyFamily(null, tag, icon, text, tier)
+    val lamp = lampFor(tag, onColor, tier == Tier.Danger)
     androidx.compose.foundation.layout.Column(
         modifier.heightIn(min = Floor.KEY.rdp)
             .clickable(src, indication = null, enabled = enabled) { onClick() }.let { if (tag != null) it.tagged(tag) else it }
@@ -141,18 +144,18 @@ fun PanelKey(
     ) {
         androidx.compose.foundation.layout.Box(
             androidx.compose.ui.Modifier.widthIn(max = capW.dp).fillMaxWidth().height(capH.dp + UiLook.lip).offset(0.dp, if (pressed) 2.dp else 0.dp)
-                .bakelite(on, lampFor(tag, onColor, tier == Tier.Danger), pressed, danger = tier == Tier.Danger, brass = tier == Tier.Primary, lamped = lamped,
-                    tint = Icons.all[icon]?.second?.let { tileFill(it) } ?: capTint(icon), fill = Icons.all[icon] != null)
+                .bakelite(on, lamp, pressed, danger = tier == Tier.Danger, brass = tier == Tier.Primary, lamped = lamped,
+                    tint = fam?.color, fill = fam != null)
                 .padding(bottom = UiLook.lip),
             contentAlignment = androidx.compose.ui.Alignment.Center,
         ) {
             // the icon in its own colours (aged, crisp whole pixels), centred on the cap
             if (res != null) InlayIcon(res, (capH - 4f).dp, true, text)
-            else T((if (text.length <= 5) text else text.take(3)).uppercase(), size = 12.sp, color = if (on) lerp(Hw.Engrave, onColor, .5f) else Hw.Engrave, lines = 1, spacing = 0.em, family = Worn, weight = androidx.compose.ui.text.font.FontWeight.Normal)
+            else T((if (text.length <= 5) text else text.take(3)).uppercase(), size = 12.sp, color = if (fam != null) capInk(fam.color) else if (on) lerp(Hw.Engrave, lamp, .5f) else Hw.Engrave, lines = 1, spacing = 0.em, family = Worn, weight = androidx.compose.ui.text.font.FontWeight.Normal)
         }
         if (state.proWords && word != null) {
-            if (state.wordPlate) PlateWord(word, on, onColor)
-            else T(word.uppercase(), size = (8f * UiLook.big).sp, color = if (on) onColor else Hw.Engrave.copy(alpha = .8f), lines = 1, spacing = 0.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal,
+            if (state.wordPlate) PlateWord(word, on, lamp)
+            else T(word.uppercase(), size = (8f * UiLook.big).sp, color = if (on) lamp else Hw.Engrave.copy(alpha = .8f), lines = 1, spacing = 0.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal,
                 modifier = androidx.compose.ui.Modifier.padding(top = 2.dp))
         }
     }

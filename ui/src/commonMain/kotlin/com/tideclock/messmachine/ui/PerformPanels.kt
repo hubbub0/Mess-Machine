@@ -99,27 +99,12 @@ fun MasterThrows(state: AppState) {
 }
 
 /**
- * MM-P9 (Dec 4): the Automation switch, off by default. Its lamp is pink when on, the colour that means recording: with
- * it on, Rec writes moves into the loop.
+ * MM-P9 (Dec 4): the Automation switch, off by default. MM-P15 (Dec 7): a Record family key (red), and its lamp is red
+ * when on, the colour that means recording: with it on, Rec writes moves into the loop.
  */
 @Composable
 fun AutomationKey(state: AppState) {
-    Btn("Automation", { state.pickAutoRec(!state.autoRec) }, on = state.autoRec, small = true, onColor = C.Pink, tag = "auto-rec")
-}
-
-/**
- * MM-P12 (Dec 4): chord family stripe colours. Kept clear of the lamp colours (yellow on, pink recording, oxblood,
- * teal, amber), so a stripe never reads as a lamp.
- */
-val FAMILY_COLORS = listOf(Theory.FAM_HOME to Color(0xFF4F86E8), Theory.FAM_MOODY to Color(0xFF9A6AD8), Theory.FAM_PULL to Color(0xFF6FBF5A))
-val FAMILY_NAMES = listOf("Home", "Moody", "Pull")
-
-/** A thin stripe split between a chord's families (mask from Theory.families), left to right. */
-fun androidx.compose.ui.graphics.drawscope.DrawScope.familyStripe(mask: Int, x: Float, y: Float, w: Float, thick: Float) {
-    val cols = FAMILY_COLORS.filter { mask and it.first != 0 }.map { it.second }
-    if (cols.isEmpty()) return
-    val part = w / cols.size
-    for ((i, c) in cols.withIndex()) drawRect(c, topLeft = Offset(x + i * part, y), size = Size(part, thick))
+    Btn("Automation", { state.pickAutoRec(!state.autoRec) }, on = state.autoRec, small = true, onColor = C.Riot, tag = "auto-rec", family = Family.Record)
 }
 
 /** A worn metal plate with a brass trim and four screws: the master section's look. */
@@ -412,6 +397,8 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
         val rows = (n + perRow - 1) / perRow
         val rowH = listOf(52.dp, 68.dp, 88.dp, 120.dp, 150.dp)[state.padianoSize]
         val monoFace = Mono  // read here: a resource font can only be loaded while composing
+        // MM-P17: the slime's drips sway while a slot sounds
+        val sway = slimeSway(fingers.isNotEmpty() || held.isNotEmpty())
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -449,17 +436,27 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
         ) {
             val w = size.width / perRow
             val h = size.height / rows
+            val u = Slime.unitFor(h, w)
+            val band = Slime.bandDepth(u)
             for (j in 0 until n) {
                 val x = (j % perRow) * w
                 val y = (j / perRow) * h
                 val down = j in fingers || j in held
                 drawRect(if (down) col else lerp(C.Card2, col, .22f), topLeft = Offset(x + 3f, y + 3f), size = Size(w - 6f, h - 6f))
-                if (j in held) drawRect(C.Yellow, topLeft = Offset(x + 5f, y + 5f), size = Size(w - 10f, 8f))
+                if (j in held) drawRect(C.Yellow, topLeft = Offset(x + 5f, y + h - 13f), size = Size(w - 10f, 8f))
                 drawRect(C.Black, topLeft = Offset(x + 2f, y + 2f), size = Size(w - 4f, h - 4f), style = Stroke(width = 3f))
-                drawText(tm, Theory.slotName(state.chordMode, j, P.root), topLeft = Offset(x + 8f, y + h * .28f),
+                // the chord's name and number sit under the slime's band, in the lower half where the drips stay clear
+                drawText(tm, Theory.slotName(state.chordMode, j, P.root), topLeft = Offset(x + 8f, y + maxOf(h * .5f, band + 14f)),
                     style = TextStyle(color = if (down) ink(col) else C.Cream, fontSize = 15.sp, fontWeight = FontWeight.Black))
-                drawText(tm, "${j + 1}", topLeft = Offset(x + 8f, y + 6f), style = TextStyle(color = C.Dim, fontSize = 9.sp, fontFamily = monoFace))
-                familyStripe(Theory.families(0, j, state.chordMode, P.scale, P.root), x + 5f, y + h - 12f, w - 10f, 6f)
+                drawText(tm, "${j + 1}", topLeft = Offset(x + w - 18f, y + band + 2f), style = TextStyle(color = C.Dim, fontSize = 9.sp, fontFamily = monoFace))
+            }
+            // MM-P17: one run of slime along the top of each row of slots
+            for (r in 0 until rows) {
+                val cells = (r * perRow until minOf(n, (r + 1) * perRow)).map { j ->
+                    val x = (j % perRow) * w
+                    Slime.Cell(x + 3f, x + w - 3f, Theory.families(0, j, state.chordMode, P.scale, P.root), j in fingers || j in held)
+                }
+                with(Slime) { slimeRun(cells, r * h + 3f, u, seed = 7 + r, sway = sway.value, name = if (r == 0) "chord-slots-$pad" else null) }
             }
         }
     }
@@ -504,6 +501,8 @@ fun PadianoSquares(state: AppState, pad: Int, col: Color, base: Int) {
             return if (c < 0 || c >= inRow) null else b.getOrNull(line * perRow + c)
         }
         val monoFace = Mono  // read here: a resource font can only be loaded while composing
+        // MM-P17: the slime's drips sway while a chord sounds
+        val sway = slimeSway(fingers.isNotEmpty() && state.chordMode != "off")
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -524,6 +523,10 @@ fun PadianoSquares(state: AppState, pad: Int, col: Color, base: Int) {
             val L = NoteLook(state, pad, fingers, notes)
             val w = size.width / perRow
             val h = size.height / rows
+            // MM-P17: with chords on, each row of keys carries one run of slime along its top; the words sit below its band
+            val slimeOn = state.chordMode != "off"
+            val u = Slime.unitFor(h, w)
+            val nameY = if (slimeOn) Slime.bandDepth(u) + 2f else 5f
             for (r in 0 until rows) for (c in 0 until perRow) {
                 val p = noteAt(r, c) ?: continue
                 val i = (r % sub) * perRow + c
@@ -538,19 +541,26 @@ fun PadianoSquares(state: AppState, pad: Int, col: Color, base: Int) {
                     else -> if (inS) lerp(C.Cream, col, .18f) else lerp(C.Cream, C.Ink, .5f)
                 }
                 drawRect(fill, topLeft = Offset(x + 2f, y + 2f), size = Size(w - 4f, h - 4f))
-                // MM-P12: with chords on, the bar along the bottom shows the chord's families instead of the scale
-                val fam = if (state.chordMode == "off") 0 else Theory.families(p, Theory.setIndexOfKey(p, state.chordMode, P.scale, P.root), state.chordMode, P.scale, P.root)
-                if (fam != 0 && p !in L.down) familyStripe(fam, x + 4f, y + h - 10f, w - 8f, 6f)
-                else if (!L.chromatic && inS && p !in L.down) drawRect(col, topLeft = Offset(x + 4f, y + h - 9f), size = Size(w - 8f, 5f))
+                // the in-scale bar along the bottom (with chords on the slime above says the chord's families instead)
+                if (!slimeOn && !L.chromatic && inS && p !in L.down) drawRect(col, topLeft = Offset(x + 4f, y + h - 9f), size = Size(w - 8f, 5f))
                 if (L.isRoot(p)) drawCircle(C.Pink, radius = minOf(w, h) * .11f, center = Offset(x + w / 2, y + h * .62f))
                 // MM-P25: a held chord's other notes get the pink ring in Chords too (as Show did), so single notes can be picked out
                 if (p in L.chord) drawRect(C.Pink, topLeft = Offset(x + 3f, y + 3f), size = Size(w - 6f, h - 6f), style = Stroke(width = 5f))
                 if (p in L.holding) drawRect(C.Yellow, topLeft = Offset(x + 4f, y + 4f), size = Size(w - 8f, 8f))
                 drawRect(C.Black, topLeft = Offset(x + 1f, y + 1f), size = Size(w - 2f, h - 2f), style = Stroke(width = 2.5f))
                 if (Theory.pcOf(p) == 0 || L.isRoot(p) || i == 0) {
-                    drawText(tm, Theory.noteName(p), topLeft = Offset(x + 4f, y + 5f),
+                    drawText(tm, Theory.noteName(p), topLeft = Offset(x + 4f, y + nameY),
                         style = TextStyle(color = if (blk && p !in L.down) C.Cream else C.Ink, fontSize = 9.sp, fontFamily = monoFace, fontWeight = FontWeight.Bold))
                 }
+            }
+            if (slimeOn) for (r in 0 until rows) {
+                val cells = ArrayList<Slime.Cell>()
+                for (c in 0 until perRow) {
+                    val p = noteAt(r, c) ?: continue
+                    val fam = Theory.families(p, Theory.setIndexOfKey(p, state.chordMode, P.scale, P.root), state.chordMode, P.scale, P.root)
+                    cells.add(Slime.Cell(c * w + 2f, (c + 1) * w - 2f, fam, p in L.down))
+                }
+                if (cells.isNotEmpty()) with(Slime) { slimeRun(cells, r * h + 2f, u, seed = 7 + r, sway = sway.value, name = if (r == rows - 1) "piano-keys-$pad" else null) }
             }
         }
     }

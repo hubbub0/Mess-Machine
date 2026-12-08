@@ -82,8 +82,10 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
     MaterialTheme(colorScheme = darkColorScheme(primary = C.Pink, secondary = C.Teal, background = C.Paper, surface = C.Card)) {
         // the bar icons on a light skin, 60 frames a second unless Smooth screen, and pinning while locked (PlatformUi)
         WindowEffects(C.skin.light, state.smoothScreen, state.locked, state.lockPin)
-        // MM-P11: which controls draw swipe marks, and on which edges
-        SwipeMarks.dirs = state::swipeMarksFor
+        // MM-P16: which controls draw swipe washes, on which edges, in which family's colour
+        SwipeWash.edges = state::swipeWashFor
+        // MM-P16: after HotKeys change, every pad shows its washes for two seconds once the Settings sheet is closed
+        LaunchedEffect(state.washAll, state.overlay) { if (state.washAll && state.overlay == null) { delay(2000); state.washAll = false } }
         if (ticker) LaunchedEffect(Unit) {
             while (true) {
                 val t = if (UiFlags.tickMs > 0) { delay(UiFlags.tickMs.toLong()); state.nowMs() * 1_000_000L } else withFrameNanos { it }
@@ -170,21 +172,21 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                 label = "sheet",
             ) { o ->
                 when (o) {
-                    is Overlay.Picker -> Sheet(state, "Pick a sound for pad ${o.pad + 1}") { SoundsScreen(state, o.pad) }
-                    is Overlay.Doctor -> Sheet(state, "Sample") { DoctorScreen(state, o.key) }
-                    is Overlay.Xy -> Sheet(state, "XY for pad ${o.pad + 1}") { XyEditor(state, o.pad) }
-                    Overlay.Files -> Sheet(state, "Messes") { FilesScreen(state) }
+                    is Overlay.Picker -> Sheet(state, "Pick a sound for pad ${o.pad + 1}", Family.Source) { SoundsScreen(state, o.pad) }
+                    is Overlay.Doctor -> Sheet(state, "Sample", Family.Source) { DoctorScreen(state, o.key) }
+                    is Overlay.Xy -> Sheet(state, "XY for pad ${o.pad + 1}", Family.Shape) { XyEditor(state, o.pad) }
+                    Overlay.Files -> Sheet(state, "Messes", Family.Places) { FilesScreen(state) }
                     Overlay.Settings -> Sheet(state, "Settings") { SettingsScreen(state) }
                     Overlay.Tempo -> TempoDrop(state)
                     Overlay.Notes -> Sheet(state, "Notes for Claude") { NotesScreen(state) }
-                    Overlay.Start -> Sheet(state, "Welcome to the mess") { StartScreen(state) }
+                    Overlay.Start -> Sheet(state, "Welcome to the mess", Family.Places) { StartScreen(state) }
                     Overlay.AudioCheck -> Sheet(state, "Latency") { AudioCheckScreen(state) }
-                    Overlay.Packs -> Sheet(state, "Packs") { PacksScreen(state) }
-                    Overlay.Learn -> Sheet(state, "Learn") { LearnScreen(state) }
-                    Overlay.Mouth -> Sheet(state, "Mouth control") { MouthScreen(state) }
+                    Overlay.Packs -> Sheet(state, "Packs", Family.Source) { PacksScreen(state) }
+                    Overlay.Learn -> Sheet(state, "Learn", Family.Places) { LearnScreen(state) }
+                    Overlay.Mouth -> Sheet(state, "Mouth control", Family.Play) { MouthScreen(state) }
                     Overlay.Account -> Sheet(state, "Account") { AccountScreen(state) }
                     is Overlay.Share -> Sheet(state, "Share") { ShareScreen(state, o.cloudId) }
-                    is Overlay.Vault -> Sheet(state, "The Vault") { VaultScreen(state, o.key) }
+                    is Overlay.Vault -> Sheet(state, "The Vault", Family.Source) { VaultScreen(state, o.key) }
                     null -> Box(Modifier) {}
                 }
             }
@@ -215,9 +217,9 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                 // above the tabs, and above the bottom dock where it shows, so a message never covers Menu or the dock's Fold
                 val dockUp = state.tab == Tab.Pads || state.tab == Tab.Console || state.tab == Tab.Synth
                 Box(Modifier.align(Alignment.BottomCenter).padding(start = 76.dp, end = 16.dp, bottom = if (dockUp) 136.dp else 84.dp)) {
-                    Row(Modifier.sticker(C.Yellow, shadow = 5.dp).clickable { state.toast = null }.tagged("toast").padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    Row(Modifier.sticker(Family.Tools.color, shadow = 5.dp, borderColor = C.Ink, shadowColor = C.Black).clickable { state.toast = null }.tagged("toast").padding(start = 14.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        T(msg, color = C.Ink, size = 14.sp, modifier = Modifier.weight(1f, fill = false).padding(vertical = 3.dp))
+                        T(msg, color = ink(Family.Tools.color), size = 14.sp, modifier = Modifier.weight(1f, fill = false).padding(vertical = 3.dp))
                         // after a clear: Undo right here, so the clear buttons don't need to ask first
                         if (state.toastUndo) Btn("Undo", { state.undo(); state.toast = null }, small = true, color = C.Ink, tag = "toast-undo", modifier = Modifier.padding(start = 10.dp))
                     }
@@ -259,22 +261,23 @@ fun StartScreen(state: AppState) {
 }
 
 @Composable
-fun Sheet(state: AppState, title: String, content: @Composable () -> Unit) {
+fun Sheet(state: AppState, title: String, family: Family = Family.Tools, content: @Composable () -> Unit) {
     val page = "sheet:$title"
     androidx.compose.runtime.DisposableEffect(page) { onDispose { state.markHelpSeen(page) } }
-    CompositionLocalProvider(LocalHelp provides state.helpShows(page)) { SheetBody(state, title, content) }
+    CompositionLocalProvider(LocalHelp provides state.helpShows(page)) { SheetBody(state, title, family, content) }
 }
 
+/** MM-P15: a sheet's heading and top rule take the colour of the family that opened it (Settings bone, Sample lime, XY teal). */
 @Composable
-private fun SheetBody(state: AppState, title: String, content: @Composable () -> Unit) {
+private fun SheetBody(state: AppState, title: String, family: Family, content: @Composable () -> Unit) {
     // the dimmed backdrop only blocks taps to the page behind; it is not a button (a clickable here
     // swallowed the whole sheet into one node for screen readers and for the design check)
     Box(Modifier.fillMaxSize().background(C.Black.copy(alpha = .6f)).pointerInput(Unit) { detectTapGestures { } }) {
         Column(Modifier.fillMaxSize().padding(top = 18.dp).background(C.Paper).grit().drawBehind {
-            drawLine(C.Pink, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 4.dp.toPx())
+            drawLine(family.color, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 4.dp.toPx())
         }.tagged("sheet")) {
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Heading(title, size = 20.sp, modifier = Modifier.weight(1f))
+                Heading(title, size = 20.sp, color = family.color, modifier = Modifier.weight(1f))
                 CloseScrew({ state.overlay = null }, tag = "done")
             }
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
@@ -553,10 +556,10 @@ fun RecBtn(state: AppState, modifier: Modifier = Modifier) {
     @Suppress("UNUSED_VARIABLE") val lv = state.liveV
     val pulse = beatPulse(state)
     // MM-P10 (Dec 4, Tyler: "a downswipe to the record button that basically turns on and off all automation recording"):
-    // a quick swipe down flips Automation; the small pink lamp in Rec's corner shows it is on
+    // a quick swipe down flips Automation; the small red lamp in Rec's corner shows it is on (MM-P15: red, the Record family)
     Box(modifier.quickSwipeDown { state.pickAutoRec(!state.autoRec) }.tagged("rec-box")) {
         BarBtn(state, "● Rec", "Rec", { state.setLive { rec = !rec } }, on = state.live.rec, onColor = C.Riot, tag = "rec", tier = Tier.Primary, word = "Rec", modifier = Modifier.fillMaxWidth().recGlow(state, pulse))
-        if (state.autoRec) Box(Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 3.dp).size(7.dp).background(C.Pink, androidx.compose.foundation.shape.CircleShape).tagged("rec-auto-lamp"))
+        if (state.autoRec) Box(Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 3.dp).size(7.dp).background(Family.Record.color, androidx.compose.foundation.shape.CircleShape).tagged("rec-auto-lamp"))
     }
 }
 
@@ -706,13 +709,13 @@ fun TabSlot(state: AppState, modifier: Modifier) {
             ) {
                 val capH = 40.rdp.value * UiLook.big  // Nov 22 sizing: one size in real dp, not grown with the screen
                 Box(
-                    Modifier.fillMaxWidth().height(capH.dp).let { if (on) it.bakelite(true, C.Yellow, false, lamped = false, tint = tileFill("place"), fill = true).padding(bottom = UiLook.lip) else it },
+                    Modifier.fillMaxWidth().height(capH.dp).let { if (on) it.bakelite(true, C.Yellow, false, lamped = false, tint = Family.Places.color, fill = true).pickedOutline().padding(bottom = UiLook.lip) else it },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (res != null) Box(Modifier.alpha(if (on) 1f else .7f)) { InlayIcon(res, (capH - 6f).dp, true, word) }
                     else T(word.uppercase(), size = 10.sp, color = Hw.Engrave, lines = 1, family = Stencil)
                 }
-                if (state.proWords) { if (state.wordPlate) PlateWord(word, on, C.Yellow) else T(word.uppercase(), size = (8f * UiLook.big).sp, color = if (on) C.Yellow else Hw.Engrave.copy(alpha = .55f), lines = 1, family = Stencil, weight = FontWeight.Normal, modifier = Modifier.padding(top = 2.dp)) }
+                if (state.proWords) { if (state.wordPlate) PlateWord(word, on, C.Cream) else T(word.uppercase(), size = (8f * UiLook.big).sp, color = if (on) C.Cream else Hw.Engrave.copy(alpha = .55f), lines = 1, family = Stencil, weight = FontWeight.Normal, modifier = Modifier.padding(top = 2.dp)) }
             }
         }
     }
@@ -850,7 +853,7 @@ fun Modifier.watchTouches(state: AppState): Modifier = composed {
     this.onGloballyPositioned { origin = it.boundsInRoot().topLeft }.pointerInput(Unit) {
         awaitPointerEventScope {
             // Nov 22 review: each finger keeps its own start, so one finger moving never reads as another one's swipe
-            class Touch(val at: Offset, val t: Long, val tag: String?) { var cancelled = false }
+            class Touch(val at: Offset, val t: Long, val tag: String?, val wash: String?) { var cancelled = false }
             val touches = HashMap<androidx.compose.ui.input.pointer.PointerId, Touch>()
             while (true) {
                 val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
@@ -870,7 +873,7 @@ fun Modifier.watchTouches(state: AppState): Modifier = composed {
                     }
                 }
                 // a gesture cancelled without an up (the system took it) leaves no finger behind
-                if (e.changes.none { it.pressed || it.previousPressed }) touches.clear()
+                if (e.changes.none { it.pressed || it.previousPressed }) { touches.clear(); if (SwipeWash.live != null) SwipeWash.live = null }
                 for (c in e.changes) {
                     if (c.pressed && !c.previousPressed) {
                         // Nov 22 (Tyler: scrolling the notes sheet set off the pad under it): nothing under a sheet, or under
@@ -878,11 +881,17 @@ fun Modifier.watchTouches(state: AppState): Modifier = composed {
                         val at = c.position + origin
                         val covered = state.overlay != null || state.dockMoreOpen || (state.tray != null && TutHi.rects["tray"]?.contains(at) == true)
                         val tag = if (covered) null else settingsTagAt(at, state)
-                        touches[c.id] = Touch(c.position, c.uptimeMillis, tag)
+                        touches[c.id] = Touch(c.position, c.uptimeMillis, tag, if (covered) null else washTagAt(at))
                         state.noteTouch(tag)
                         continue
                     }
                     val t = touches[c.id] ?: continue
+                    if (c.pressed && c.previousPressed && t.wash != null) {
+                        // MM-P16: the wash on this control follows the finger (only one finger's swipe shows at a time)
+                        val d = c.position - t.at
+                        SwipeWash.live = SwipeWash.Live(t.wash, d.x, d.y, far)
+                    }
+                    if (!c.pressed && c.previousPressed && t.wash != null && SwipeWash.live?.tag == t.wash) SwipeWash.live = null
                     if (c.pressed && c.previousPressed) {
                         // Nov 22 (Tyler): a swipe cancels its own hit. The hit already sounded on touch (no added
                         // latency); the moment this finger has gone far enough to be a swipe, its hit fades out and
@@ -911,6 +920,11 @@ fun Modifier.watchTouches(state: AppState): Modifier = composed {
         }
     }
 }
+
+/** MM-P16: the smallest tagged control under a point that has a swipe wash, so the wash can follow the finger. */
+fun washTagAt(p: Offset): String? =
+    TutHi.rects.entries.filter { it.value.contains(p) && it.value.width > 1f && SwipeWash.edges(it.key).isNotEmpty() }
+        .minByOrNull { it.value.width * it.value.height }?.key
 
 /** The smallest tagged control under a point that has settings. */
 fun settingsTagAt(p: Offset, state: AppState): String? =
