@@ -99,7 +99,7 @@ fun Caterpillar(state: AppState, modifier: Modifier = Modifier) {
                 }
                 penInk(legs, pen)
                 val body = shakyPath(ellipsePts(cx, cy, rx, ry, 26), .6.dp.toPx(), i * 31)
-                if (used[i]) penStreak(body, C.Purple, 4.dp.toPx()) else drawPath(body, PenPaper.copy(alpha = .92f))
+                if (used[i]) penStreak(body, Family.Places.color, 4.dp.toPx()) else drawPath(body, PenPaper.copy(alpha = .92f))
                 penInk(body, pen)
                 creatureLabel(tm, Project.LETTERS[i].toString(), Offset(cx, cy), PenInk, if (used[i]) 14.sp else 11.sp, letterFace, FontWeight.Black)
             }
@@ -111,7 +111,7 @@ fun Caterpillar(state: AppState, modifier: Modifier = Modifier) {
             // the loop waiting for the bar line: a dashed yellow ring
             if (wait in 0 until n && wait != cur) {
                 val cx = head + slot * (wait + .5f)
-                drawOval(C.Yellow, topLeft = Offset(cx - rxOf(wait) - 3.dp.toPx(), cyOf(wait) - ryOf(wait) - 3.dp.toPx()),
+                drawOval(Family.Transport.color, topLeft = Offset(cx - rxOf(wait) - 3.dp.toPx(), cyOf(wait) - ryOf(wait) - 3.dp.toPx()),
                     size = androidx.compose.ui.geometry.Size((rxOf(wait) + 3.dp.toPx()) * 2f, (ryOf(wait) + 3.dp.toPx()) * 2f),
                     style = Stroke(width = 2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))))
             }
@@ -119,7 +119,7 @@ fun Caterpillar(state: AppState, modifier: Modifier = Modifier) {
             if (playSlot in 0 until n) {
                 val cx = head + slot * (playSlot + .5f)
                 val dy = cyOf(playSlot) - ryOf(playSlot) - 5.dp.toPx()
-                drawCircle(C.Yellow, radius = 3.2.dp.toPx(), center = Offset(cx, maxOf(3.5.dp.toPx(), dy)))
+                drawCircle(Family.Transport.color, radius = 3.2.dp.toPx(), center = Offset(cx, maxOf(3.5.dp.toPx(), dy)))
                 drawCircle(PenInk, radius = 3.2.dp.toPx(), center = Offset(cx, maxOf(3.5.dp.toPx(), dy)), style = Stroke(width = 1.dp.toPx()))
             }
             // the head: paper, antennae, two spiral eyes, a mouth full of teeth
@@ -224,13 +224,13 @@ fun Inchworm(state: AppState, segs: List<BarSeg>, rootTag: String, tagFor: (Int)
                     body = shakyPath(pts, .5.dp.toPx(), i * 41)
                     mid = { u -> Offset(x + pad + u * (sw - pad * 2), base - bh * .45f) }
                 }
-                if (s.viewing) penStreak(body, C.Purple, 4.dp.toPx()) else drawPath(body, PenPaper)
+                if (s.viewing) penStreak(body, Family.Places.color, 4.dp.toPx()) else drawPath(body, PenPaper)
                 if (s.viewing) penInk(body, 4.dp.toPx(), C.Cream)
                 penInk(body, pen)
                 for (j in 0 until 16) if (s.hits[j]) drawCircle(PenInk, radius = dotR, center = mid((j + .5f) / 16f))
                 if (playing) {
                     val at = mid((now % 16 + .5f) / 16f)
-                    drawCircle(C.Yellow, radius = 3.4.dp.toPx(), center = at)
+                    drawCircle(Family.Transport.color, radius = 3.4.dp.toPx(), center = at)
                     drawCircle(PenInk, radius = 3.4.dp.toPx(), center = at, style = Stroke(width = 1.dp.toPx()))
                 }
                 creatureLabel(tm, "${i + 1}", Offset(x + sw / 2f, base + 6.5.dp.toPx()), if (s.viewing) C.Cream else C.Dim, 9.sp, monoFace)
@@ -311,7 +311,7 @@ fun Earthworm(state: AppState, rootTag: String, tagFor: (Int) -> String, picked:
                 val ry = h * .33f
                 val dim = if (muted[b]) .45f else 1f
                 val ring = shakyPath(ellipsePts(cx, cy, rx, ry, 26), .5.dp.toPx(), 200 + b * 37)
-                if (b == picked) penStreak(ring, C.Purple.copy(alpha = dim), 3.5.dp.toPx()) else drawPath(ring, PenPaper.copy(alpha = .95f * dim))
+                if (b == picked) penStreak(ring, Family.Places.color.copy(alpha = dim), 3.5.dp.toPx()) else drawPath(ring, PenPaper.copy(alpha = .95f * dim))
                 penInk(ring, pen, PenInk.copy(alpha = dim))
                 if (b == picked) penInk(shakyPath(ellipsePts(cx, cy, rx + 3.dp.toPx(), ry + 2.5.dp.toPx(), 28), .4.dp.toPx(), 260 + b), 2.2.dp.toPx(), C.Cream)
                 if (loaded[b]) for ((fx, fy) in listOf(-.58f to -.42f, .62f to .3f, .42f to -.55f)) {

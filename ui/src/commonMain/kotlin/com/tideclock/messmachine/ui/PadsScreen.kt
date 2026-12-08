@@ -340,12 +340,12 @@ fun KeysPanel(state: AppState) {
             Btn(if (state.chordSmooth) "Smooth" else "From root", { state.switchChordSmooth(!state.chordSmooth) }, on = state.chordSmooth, small = true, tight = true,
                 onColor = C.Teal, icon = "Glide", tag = "chord-smooth")
         }
-        // MM-P12: what the stripes on the chord keys mean
-        if (state.chordMode != "off") Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).tagged("chord-families"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            T("STRIPES", size = 10.sp, color = C.Dim, spacing = .1.em)
-            for ((i, fc) in FAMILY_COLORS.withIndex()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Box(Modifier.width(14.dp).height(5.dp).background(fc.second))
-                T(FAMILY_NAMES[i], size = 11.sp, color = C.Cream)
+        // MM-P17: what the slime on the chord keys means: the three colours, each with its shapes
+        if (state.chordMode != "off") Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).tagged("chord-families"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            T("SLIME", size = 10.sp, color = C.Dim, spacing = .1.em)
+            for ((i, f) in Slime.FAMS.withIndex()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                SlimeSwatch(f)
+                T(Slime.NAMES[i], size = 11.sp, color = Slime.colorOf(f), lines = 1)
             }
         }
         HoldBar(state)
@@ -471,8 +471,8 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
                     drawLine(Hw.Oxblood, Offset(size.width * .12f, size.height * .88f), Offset(size.width * .88f, size.height * .12f), strokeWidth = 5.dp.toPx())
                 }
                 if (muteRim) drawRect(Hw.Oxblood, style = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx()))
-                // MM-P12: in Keys mode with chords on, each pad shows its chord's families along the bottom
-                if (keyFam != 0) familyStripe(keyFam, size.width * .12f, size.height - 9.dp.toPx(), size.width * .76f, 4.dp.toPx())
+                // MM-P17: in Keys mode with chords on, each pad wears its chord's slime along its top
+                if (keyFam != 0) with(Slime) { slimeRun(listOf(Slime.Cell(size.width * .1f, size.width * .9f, keyFam, pressed)), 0f, Slime.unitFor(size.height, size.width * .8f), seed = 7 + d) }
             }
             .tagged("pad-$d")
             .drawBehind {
@@ -506,13 +506,14 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
                             drawRoundRect(fill.copy(alpha = .7f), cornerRadius = r, style = Stroke(width = 2.dp.toPx()))
                         }
                         else -> {
-                            drawRoundRect(if (sel) C.Pink else C.Black, topLeft = Offset(sh, sh), size = size, cornerRadius = r)
+                            // MM-P15: the selected pad's edge is cream, not pink (pink is the Play family's)
+                            drawRoundRect(if (sel) C.Cream.copy(alpha = .8f) else C.Black, topLeft = Offset(sh, sh), size = size, cornerRadius = r)
                             drawRoundRect(Brush.verticalGradient(listOf(lerp(fill, C.Cream, .12f), lerp(fill, C.Ink, .18f))), cornerRadius = r)
                             // a hard highlight along the top, the "oomph"
                             drawRoundRect(Color.White.copy(alpha = .16f), topLeft = Offset(5.dp.toPx(), 4.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width - 10.dp.toPx(), 4.dp.toPx()), cornerRadius = CornerRadius(2.dp.toPx()))
                         }
                     }
-                    if (pressed) drawRoundRect(C.Pink, cornerRadius = r, style = Stroke(width = 6.dp.toPx()))
+                    if (pressed) drawRoundRect(C.Cream, cornerRadius = r, style = Stroke(width = 6.dp.toPx()))
                     if (state.swapFrom == i) drawRoundRect(C.Yellow, cornerRadius = r, style = Stroke(width = 5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 8f))))
                     if (!hasKeys && P.opt(i).pack.isNotEmpty()) {
                         // something is packed on this pad (zipped shut): a little zipper along its bottom edge
