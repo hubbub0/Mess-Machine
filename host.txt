@@ -1,0 +1,63 @@
+--- host at 06:33:18: start
+ 06:33:18 up 2 min,  0 users,  load average: 3.42, 1.44, 0.55
+               total        used        free      shared  buff/cache   available
+Mem:           15983        4274        5528          44        6569       11708
+Swap:           3071           0        3071
+runner      2397  0.2  0.4 1570140 66944 ?       Sl   06:31   0:00 /home/runner/actions-runner/cached/2.338.2/externals/node24/bin/node /home/runner/work/_actions/reactivecircus/android-emulator-runner/v2/lib/main.js
+runner      2878  233 20.8 5856068 3408924 ?     Sl   06:32   2:06 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headless -port 5554 -avd test -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+runner      2882  0.0  0.0 173076  4344 ?        Sl   06:32   0:00 /usr/local/lib/android/sdk/emulator/crashpad_handler --no-rate-limit --database=/tmp/android-runner/emu-crash-37.3.10.db --url=https://clients2.google.com/cr/report --annotation=prod=AndroidEmulator --annotation=ver=37.3.10-16970787 --initial-client-fd=4 --shared-client-connection
+runner      2943  1.1  0.1 1133012 25388 ?       Sl   06:32   0:00 /usr/local/lib/android/sdk/emulator/netsimd --host-dns=127.0.0.53
+--- host at 06:34:33: alive: emulator gone
+ 06:34:33 up 3 min,  0 users,  load average: 2.74, 1.73, 0.73
+               total        used        free      shared  buff/cache   available
+Mem:           15983        1180        9127          45        6064       14802
+Swap:           3071           0        3071
+runner      2397  0.1  0.4 1570140 66948 ?       Sl   06:31   0:00 /home/runner/actions-runner/cached/2.338.2/externals/node24/bin/node /home/runner/work/_actions/reactivecircus/android-emulator-runner/v2/lib/main.js
+--- host at 06:34:51: alive: emulator gone
+ 06:34:51 up 3 min,  0 users,  load average: 2.13, 1.64, 0.71
+               total        used        free      shared  buff/cache   available
+Mem:           15983         993        9314          45        6065       14989
+Swap:           3071           0        3071
+runner      2397  0.1  0.4 1570140 66948 ?       Sl   06:31   0:00 /home/runner/actions-runner/cached/2.338.2/externals/node24/bin/node /home/runner/work/_actions/reactivecircus/android-emulator-runner/v2/lib/main.js
+--- host at 06:34:58: alive: emulator gone
+ 06:34:58 up 3 min,  0 users,  load average: 1.96, 1.62, 0.72
+               total        used        free      shared  buff/cache   available
+Mem:           15983         987        9319          45        6066       14995
+Swap:           3071           0        3071
+runner      2397  0.1  0.4 1570140 67208 ?       Sl   06:31   0:00 /home/runner/actions-runner/cached/2.338.2/externals/node24/bin/node /home/runner/work/_actions/reactivecircus/android-emulator-runner/v2/lib/main.js
+--- host at 06:35:13: alive: emulator gone
+ 06:35:13 up 4 min,  0 users,  load average: 1.81, 1.60, 0.72
+               total        used        free      shared  buff/cache   available
+Mem:           15983         982        9323          45        6067       15000
+Swap:           3071           0        3071
+runner      2397  0.1  0.4 1570140 67208 ?       Sl   06:31   0:00 /home/runner/actions-runner/cached/2.338.2/externals/node24/bin/node /home/runner/work/_actions/reactivecircus/android-emulator-runner/v2/lib/main.js
+--- host at 06:35:26: alive: emulator gone
+ 06:35:26 up 4 min,  0 users,  load average: 1.41, 1.52, 0.71
+               total        used        free      shared  buff/cache   available
+Mem:           15983         973        9332          45        6067       15009
+Swap:           3071           0        3071
+runner      2397  0.1  0.4 1570140 67208 ?       Sl   06:31   0:00 /home/runner/actions-runner/cached/2.338.2/externals/node24/bin/node /home/runner/work/_actions/reactivecircus/android-emulator-runner/v2/lib/main.js
+--- host at 06:35:39: alive: emulator gone
+ 06:35:39 up 4 min,  0 users,  load average: 1.10, 1.45, 0.70
+               total        used        free      shared  buff/cache   available
+Mem:           15983         973        9331          45        6067       15009
+Swap:           3071           0        3071
+runner      2397  0.1  0.4 1570140 67208 ?       Sl   06:31   0:00 /home/runner/actions-runner/cached/2.338.2/externals/node24/bin/node /home/runner/work/_actions/reactivecircus/android-emulator-runner/v2/lib/main.js
+--- host at 06:35:51: alive: emulator gone
+ 06:35:51 up 4 min,  0 users,  load average: 0.93, 1.40, 0.69
+               total        used        free      shared  buff/cache   available
+Mem:           15983         975        9330          45        6067       15008
+Swap:           3071           0        3071
+runner      2397  0.1  0.4 1570140 67208 ?       Sl   06:31   0:00 /home/runner/actions-runner/cached/2.338.2/externals/node24/bin/node /home/runner/work/_actions/reactivecircus/android-emulator-runner/v2/lib/main.js
+--- host at 06:35:58: alive: emulator gone
+ 06:35:58 up 4 min,  0 users,  load average: 0.87, 1.37, 0.69
+               total        used        free      shared  buff/cache   available
+Mem:           15983         976        9328          45        6067       15006
+Swap:           3071           0        3071
+runner      2397  0.1  0.4 1570140 67208 ?       Sl   06:31   0:00 /home/runner/actions-runner/cached/2.338.2/externals/node24/bin/node /home/runner/work/_actions/reactivecircus/android-emulator-runner/v2/lib/main.js
+--- host at 06:36:19: alive: emulator gone
+ 06:36:19 up 5 min,  0 users,  load average: 0.69, 1.30, 0.68
+               total        used        free      shared  buff/cache   available
+Mem:           15983         986        9314          45        6071       14996
+Swap:           3071           0        3071
+runner      2397  0.1  0.4 1570140 67208 ?       Sl   06:31   0:00 /home/runner/actions-runner/cached/2.338.2/externals/node24/bin/node /home/runner/work/_actions/reactivecircus/android-emulator-runner/v2/lib/main.js

@@ -1,0 +1,37 @@
+screen 1080x2400
+first launch (fresh install, nothing compiled yet): TotalTime: 4143 ms
+first launch: NOT RUNNING
+guide closed: NOT IN FRONT
+cold start before the Baseline Profile is compiled:  ms
+cold start after the Baseline Profile is compiled:  ms
+relaunch: NOT RUNNING
+relaunch: NOT IN FRONT
+tab-Pads: NOT FOUND
+loop-open: NOT FOUND
+tab-Synth: NOT FOUND
+tab-Steps: NOT FOUND
+tab-Perform: NOT FOUND
+tab-Sounds: NOT FOUND
+loop-song: NOT FOUND
+loop-song: NOT RUNNING
+loop-song: NOT IN FRONT
+pad 6: NOT FOUND
+gestures: NOT RUNNING
+skin classic: chip NOT FOUND
+skin classic: NOT RUNNING
+skin stage: chip NOT FOUND
+skin stage: NOT RUNNING
+skin specimen: chip NOT FOUND
+skin specimen: NOT RUNNING
+edit tray: pad NOT FOUND
+skins and edit tray: NOT RUNNING
+gestures: NOT IN FRONT
+play button: NOT FOUND
+unfolded shape: 
+unfolded tab-Pads: NOT FOUND
+unfolded tab-Synth: NOT FOUND
+unfolded tab-Steps: NOT FOUND
+unfolded tab-Perform: NOT FOUND
+unfolded tab-Sounds: NOT FOUND
+fold and unfold: NOT RUNNING
+after unfolding: NOT IN FRONT
