@@ -41,6 +41,8 @@ fun NotesScreen(state: AppState) {
     var topic by remember { mutableStateOf("") }
     var text by remember { mutableStateOf(if (state.crash != null) "The app crashed. I was " else "") }
     var sureDel by remember { mutableStateOf<String?>(null) }
+    // MM-P29: a note box opened from the Sample sheet carries that sound until the box closes
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { state.sampleNoteKey = null } }
     val speak = rememberSpeechAsk("Say your note", { said -> text = if (text.isBlank()) said else text.trimEnd() + " " + said }) {
         state.say("No speech app on this phone. The keyboard's mic key works too.")
     }

@@ -102,7 +102,7 @@ fun PadsScreen(state: AppState) {
         if (state.showFx) FxPanel(state)
         if (!state.keysMode && state.keyboards.isEmpty()) {
             Help(
-                "Tap a pad to play it. On an empty pad, the top corner records and the bottom corner picks a sound. Edit, on the bar at the bottom, is the picked pad's menu. Pack opens its FannyPack under its row (one per row): the Padiano, live FX faders and XY, whichever you put in it. " +
+                "Tap a pad to play it. On an empty pad, the top corner records and the bottom corner picks a sound. Flick a pad up for its settings. Swipe a pad down for its Padiano, right for its FX. " +
                     "The key, by the bank numbers, sets the scale and chords. Repeat rolls whatever you hold, and with Rec on while playing, every hit lands in the loop.",
                 modifier = Modifier.padding(top = 14.dp),
             )
@@ -470,7 +470,7 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
     }
     val fill = if (pressed) lerp(base, C.Cream, .55f) else base
     // words on the pad: on the jar they take the pad's colour; on Specimen glass and the Stage body they are light
-    val onPad = if (C.skin.pad == "jar" || C.skin.pad == "felt") ink(fill) else C.Cream
+    val onPad = if (C.skin.pad == "jar") ink(fill) else C.Cream
     val onTop = if (C.skin.pad == "band") ink(fill) else onPad
     // Nov 21: muted (or left out by Drop) pads go dark with a slash; in Mute mode every loaded pad gets a red rim
     val muted = !keys && !lv && !empty && !state.padAudible(i)
@@ -520,14 +520,6 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
                             drawRect(fill, topLeft = Offset(0f, size.height * .11f), size = androidx.compose.ui.geometry.Size(size.width, size.height * .11f))
                             // an edge in the sound's colour, or the pad vanishes into the black page
                             drawRoundRect(fill.copy(alpha = .7f), cornerRadius = r, style = Stroke(width = 2.dp.toPx()))
-                        }
-                        // Felt and Paper: a flat felt square with a soft drop and a stitched edge
-                        "felt" -> {
-                            drawRoundRect(C.Black.copy(alpha = .22f), topLeft = Offset(sh * .5f, sh * .7f), size = size, cornerRadius = r)
-                            drawRoundRect(fill, cornerRadius = r)
-                            val inset = 4.dp.toPx()
-                            drawRoundRect(Color.White.copy(alpha = .35f), topLeft = Offset(inset, inset), size = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2),
-                                cornerRadius = CornerRadius(4.dp.toPx()), style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))))
                         }
                         else -> {
                             drawRoundRect(if (sel) C.Pink else C.Black, topLeft = Offset(sh, sh), size = size, cornerRadius = r)

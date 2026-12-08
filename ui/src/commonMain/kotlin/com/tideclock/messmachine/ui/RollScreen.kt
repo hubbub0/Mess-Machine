@@ -59,6 +59,14 @@ fun RollScreen(state: AppState) {
             )
             Btn("Sample", { state.overlay = com.tideclock.messmachine.Overlay.Doctor(k) }, small = true, tight = true, icon = "Sample", enabled = k.isNotEmpty(), tag = "roll-sample")
         }
+        // MM-P30 (Dec 7): the banks, as on Steps and the Mixer. Tap one for its first sound; hold it to mute the bank
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            T("BANK", size = 11.sp, color = C.Dim, spacing = .1.em)
+            for (b in 0 until 4) BankKey(state, b, "roll-bank-$b", Modifier.weight(1f), on = P.sel / Project.BANK == b) {
+                state.bank = b
+                loaded.firstOrNull { it / Project.BANK == b }?.let { state.selectPad(it, true) }
+            }
+        }
         Wrap(Modifier.padding(bottom = 8.dp)) {
             Select(Theory.NN[P.root], Theory.NN.mapIndexed { i, n -> i to n }, { state.setRoot(it) }, tag = "pick-root")
             Select(P.scale, Theory.SCALES.keys.map { it to it }, { state.setScale(it) }, tag = "pick-scale")

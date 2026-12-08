@@ -326,9 +326,10 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
             }
             PadianoExtras(state, pad)
             // a synth's Padiano on the grid: one tap to its knobs
-            if (synthBtn && com.tideclock.messmachine.engine.Project.isSynth(k)) Btn("◎", { state.selectPad(pad, false); state.tab = com.tideclock.messmachine.Tab.Synth }, small = true, tag = "piano-synth-$pad")
+            // MM-P28 (Dec 7): the Synth and settings keys wear the drawn Synth and gear icons
+            if (synthBtn && com.tideclock.messmachine.engine.Project.isSynth(k)) StripIconKey("◎", "Synth", { state.selectPad(pad, false); state.tab = com.tideclock.messmachine.Tab.Synth }, tag = "piano-synth-$pad")
             Btn("XY", { showXy = !showXy }, on = showXy, onColor = C.Pink, small = true, tag = "piano-xy-$pad")
-            Btn("⚙", { showSet = !showSet }, small = true, on = showSet, tag = "piano-set-$pad", tier = Tier.Quiet)
+            StripIconKey("⚙", "Settings", { showSet = !showSet }, on = showSet, tag = "piano-set-$pad", tier = Tier.Quiet)
             if (close) Btn("✕", { state.toggleKeyboard(pad) }, small = true, tag = "piano-close-$pad", tier = Tier.Quiet)
         }
         GlideRow(state, pad)
@@ -402,6 +403,8 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
     var fingers by remember(pad) { mutableStateOf(setOf<Int>()) }
     val held = state.heldPitches(pad).filter { it >= com.tideclock.messmachine.SLOT_P }.map { it - com.tideclock.messmachine.SLOT_P }.toSet()
     val tm = rememberTextMeasurer()
+    // MM-P34: the slot names come from the state, read here so a change of key, scale or set redraws them
+    val names = state.padianoChordNames()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // two rows of four on a phone, one row of eight when there is room for 56 dp boxes
         val perRow = if (maxWidth >= 56.dp * n) n else (n + 1) / 2
@@ -452,7 +455,7 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
                 drawRect(if (down) col else lerp(C.Card2, col, .22f), topLeft = Offset(x + 3f, y + 3f), size = Size(w - 6f, h - 6f))
                 if (j in held) drawRect(C.Yellow, topLeft = Offset(x + 5f, y + 5f), size = Size(w - 10f, 8f))
                 drawRect(C.Black, topLeft = Offset(x + 2f, y + 2f), size = Size(w - 4f, h - 4f), style = Stroke(width = 3f))
-                drawText(tm, Theory.slotName(state.chordMode, j, P.root), topLeft = Offset(x + 8f, y + h * .28f),
+                drawText(tm, names.getOrElse(j) { "" }, topLeft = Offset(x + 8f, y + h * .28f),
                     style = TextStyle(color = if (down) ink(col) else C.Cream, fontSize = 15.sp, fontWeight = FontWeight.Black))
                 drawText(tm, "${j + 1}", topLeft = Offset(x + 8f, y + 6f), style = TextStyle(color = C.Dim, fontSize = 9.sp, fontFamily = monoFace))
                 familyStripe(Theory.families(0, j, state.chordMode, P.scale, P.root), x + 5f, y + h - 12f, w - 10f, 6f)

@@ -241,11 +241,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
 fun StartScreen(state: AppState) {
     ScrollPane(hPad = 16.dp, vPad = 4.dp) {
         T("Three things to try:", size = 16.sp)
-        for ((n, line) in listOf(
-            "Tap a pad. It plays. Tap a few at once.",
-            "Press Play. The beat starts looping.",
-            "Flick a pad up (or tap Edit, then the pad) for its settings.",
-        ).withIndex()) {
+        for ((n, line) in START_LINES.withIndex()) {
             Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("${n + 1}", size = 26.sp, color = C.Yellow, family = Bungee, modifier = Modifier.padding(end = 12.dp))
                 T(line, size = 15.sp)
@@ -384,13 +380,15 @@ fun Modifier.closeStripOnTap(state: AppState): Modifier = this.pointerInput(Unit
 @Composable
 fun topClick(): Boolean = screenWidthDp() >= 560
 
-/** ☰: messes, settings, lessons and redo, so the top bar stays one row. Notes for Claude is the bug by the tabs. */
+/** ☰: messes, settings, lessons and redo, so the top bar stays one row. Notes for Claude: the ladybug on its corner (MM-P18). */
 @Composable
 fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     val free = !state.locked
-    Box(modifier) {
+    // MM-P18 (Dec 5): a quick swipe down on the Menu key opens a note too, like the ladybug in its corner
+    Box(modifier.quickSwipeDown { if (!state.locked || state.quickText != null) state.ladybugTap() }) {
         BarBtn(state, "☰", "Settings", { open = true }, enabled = free, color = if (state.crash != null) C.Riot else C.Ink, tag = "menu", tier = if (state.crash != null) Tier.Normal else Tier.Quiet, word = "Menu", modifier = Modifier.fillMaxWidth())
+        MenuLadybug(state, Modifier.align(Alignment.BottomStart), tag = "notes")
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream).tagged("topmenu")) {
             // accounts: the Account entry is there only on a build with a server (state.store is null otherwise)
             val store = state.store
@@ -632,30 +630,23 @@ fun Tabs(state: AppState) {
         if (UiLook.panel) drawLine(Hw.Brass, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 2.dp.toPx())
         else drawLine(C.Pink, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 3.dp.toPx())
     }.padding(horizontal = 4.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        // the bug button in the bottom left corner of every page (note #16). Note #20: tap, talk, tap again, and the
-        // note waits on the phone. Red while listening or when a crash waits (then it opens the note box)
-        val hot = state.crash != null || state.quickText != null
+        // MM-P18 (Dec 5, stage 1 Dec 7): NOTE left the bar for everyone (the ladybug on the Menu key opens notes now), so
+        // Play is the first key; the return-to-play key sits at the far right, past Sounds
         if (state.look == "panel" && state.tabSlot) {
-            BarBtn(state, "🐞", "Notes (bug)", { state.bugTap() }, on = hot, onColor = C.Riot, enabled = !state.locked || state.quickText != null, tag = "notes", word = if (state.quickText != null) "Talk" else "Note")
             TabSlot(state, Modifier.weight(1f))
+            HomePlayKey(state, Modifier.padding(start = 4.dp))
             return@Row
         }
         if (state.look != "classic") {
-            // the Pro looks: icon tiles (the bug is red while listening or when a crash waits)
-            BarBtn(state, "🐞", "Notes (bug)", { state.bugTap() }, on = hot, onColor = C.Riot, enabled = !state.locked || state.quickText != null, tag = "notes", word = if (state.quickText != null) "Talk" else "Note")
             for (t in com.tideclock.messmachine.BAR_TABS) {
                 val play = t == Tab.Pads
                 val on = state.tab == t || (play && state.tab == Tab.Console) || (t == Tab.Steps && state.tab == Tab.Roll)
                 val icon = when (t) { Tab.Pads -> "Play tab"; Tab.Synth -> "Synth"; Tab.Steps -> "Steps"; Tab.Roll -> "Roll"; Tab.Song -> "Song"; Tab.Perform -> "FX"; else -> "Sounds" }
                 BarBtn(state, t.label, icon, { if (play) state.openPlay() else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}", word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label, modifier = Modifier.weight(1f))
             }
+            HomePlayKey(state)
             return@Row
         }
-        Box(
-            Modifier.width(34.dp).height(34.dp).background(if (hot) C.Riot else C.Ink).border(2.dp, if (hot) C.Cream else C.Card2)
-                .clickable(enabled = !state.locked || state.quickText != null) { state.bugTap() }.tagged("notes"),
-            contentAlignment = Alignment.Center,
-        ) { T(if (state.quickText != null) "●" else "🐞", size = 16.sp, color = C.Cream) }
         // Pads and Desk share one Play tab: its views (Pads, Keys, My Desk) switch at the top of the page
         for (t in com.tideclock.messmachine.BAR_TABS) {
             val play = t == Tab.Pads
@@ -673,6 +664,7 @@ fun Tabs(state: AppState) {
                 T(if (play) "PLAY" else if (t == Tab.Steps) "SEQ" else t.label.uppercase(), size = 11.sp, color = if (on) C.Ink else if (state.locked) C.Empty else C.Dim, spacing = .02.em, lines = 1)
             }
         }
+        HomePlayKey(state)
     }
 }
 
@@ -930,7 +922,7 @@ fun BoxScope.MenuLayer(state: AppState) {
                     val menu = TutHi.rects["open-padmenu"]
                     if (menu != null && menu.contains(p)) { state.menuTap(); return@detectTapGestures }
                     val tag = settingsTagAt(p, state)
-                    if (tag == null || !state.openSettingsFor(tag)) { state.menuArmed = false; state.say("That has no settings. Edit, then tap a pad, a strip, a fader or a perform row button.") }
+                    if (tag == null || !state.openSettingsFor(tag)) { state.menuArmed = false; state.say("That has no settings. Try a pad, a strip, a fader or a perform row key.") }
                 }
             },
     ) {

@@ -73,6 +73,32 @@ class Project {
         @JvmStatic
         fun fourBars(p: Project): Project { for (P in p.pats) P.repeatTo(FRESH_LEN); return p }
 
+        /**
+         * MM-P2 (Dec 7, Tyler): a new mess fills bank 1's pads 9 to 16 too, with bundled sounds: an open hat, a rim, a
+         * shaker, an 808-style bass, a chord stab, two loops that follow the tempo, and a riser. starter() and demo()
+         * keep their 8 pads (the engine tests and the lessons build on them); the app's New mess and first launch go
+         * through here. Saved messes never pass through it, so old messes do not change.
+         */
+        @JvmField val STARTER_BANK: Array<String> = arrayOf(
+            "samples/trash-can-crash.wav",  // open hat (a long washy hat)
+            "samples/bottle-rim.wav",  // rim
+            "samples/hydraulic-sigh.wav",  // shaker (a short hiss)
+            "samples/bw-bass-note.wav",  // 808-style bass
+            "samples/bw-chord-stab.wav",  // chord stab
+            "loop:1-9-driving-bass-whimsy-1",  // loop (follows the tempo)
+            "loop:nether-ether-eal-1",  // loop (follows the tempo)
+            "samples/servo-whine.wav",  // riser
+        )
+
+        @JvmStatic
+        fun fullBank(p: Project): Project {
+            for (i in STARTER_BANK.indices) {
+                val pad = DEFAULT_KIT.size + i
+                if (pad < SLOTS && p.kit[pad].isEmpty() && p.padOf(STARTER_BANK[i]) < 0) p.kit[pad] = STARTER_BANK[i]
+            }
+            return p
+        }
+
         private fun editWith(f: EditFn): SoundEdit { val e = SoundEdit(); f.apply(e); return e }
 
         @JvmStatic

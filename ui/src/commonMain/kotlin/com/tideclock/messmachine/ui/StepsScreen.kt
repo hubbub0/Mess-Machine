@@ -73,9 +73,8 @@ fun StepsScreen(state: AppState) {
         SlotBar(state, tools = true)
         Row(Modifier.fillMaxWidth().padding(bottom = 12.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             T("BANK", size = 11.sp, color = C.Dim, spacing = .1.em)
-            for (b in 0 until 4) {
-                Btn("${b + 1}", modifier = Modifier.weight(1f), onClick = { state.bank = b }, on = state.bank == b, small = true, tag = "steps-bank-$b")
-            }
+            // MM-P30 (Dec 7): hold a bank number to mute or unmute the whole bank, as on the Play page
+            for (b in 0 until 4) BankKey(state, b, "steps-bank-$b", Modifier.weight(1f))
         }
         Wrap(Modifier.padding(bottom = 12.dp)) {
             Btn("Random drums", { state.randomDrums() }, small = true, tag = "random")
