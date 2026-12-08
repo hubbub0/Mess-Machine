@@ -82,7 +82,7 @@ fun HomePlayKey(state: AppState, modifier: Modifier = Modifier) {
                 .clickable(enabled = free) { state.homeToPlay() }.tagged("home-play").then(desc).alpha(if (free) 1f else .45f),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Canvas(Modifier.padding(top = 3.dp).size(16.dp)) { homePlayGlyph(C.Pink, null) }
+            Canvas(Modifier.padding(top = 3.dp).size(16.dp)) { homePlayGlyph(Family.Places.color, null) }
             T(HOME_WORD.uppercase(), size = 8.sp, color = C.Dim, lines = 1, spacing = .04.em)
         }
         else -> Column(
@@ -92,14 +92,14 @@ fun HomePlayKey(state: AppState, modifier: Modifier = Modifier) {
             val capH = 40.rdp.value * UiLook.big
             Box(
                 Modifier.widthIn(max = (64.rdp.value * UiLook.big).dp).fillMaxWidth().height(capH.dp + UiLook.lip)
-                    .bakelite(false, C.Purple, false, lamped = false, tint = C.Purple, fill = true).padding(bottom = UiLook.lip),
+                    .bakelite(false, Family.Places.color, false, lamped = false, tint = Family.Places.color, fill = true).padding(bottom = UiLook.lip),
                 contentAlignment = Alignment.Center,
             ) {
                 // dark ink with a pale edge: cream on the light purple cap was too faint (first screenshot)
                 Canvas(Modifier.size((capH * .62f).dp)) { homePlayGlyph(Color(0xFF1A1613), Color.White.copy(alpha = .35f)) }
             }
             if (state.proWords) {
-                if (state.wordPlate) PlateWord(HOME_WORD, false, C.Purple)
+                if (state.wordPlate) PlateWord(HOME_WORD, false, Family.Places.color)
                 else T(HOME_WORD.uppercase(), size = (8f * UiLook.big).sp, color = Hw.Engrave.copy(alpha = .8f), lines = 1, spacing = 0.em, family = Stencil,
                     weight = FontWeight.Normal, modifier = Modifier.padding(top = 2.dp))
             }
@@ -111,7 +111,7 @@ fun HomePlayKey(state: AppState, modifier: Modifier = Modifier) {
 fun DrawScope.ladybug(hot: Boolean) {
     val r = size.minDimension / 2f
     val c = Offset(size.width / 2f, size.height / 2f + r * .12f)
-    if (hot) drawCircle(Color(0xFFFFD23F), radius = r * 1.0f, center = c, style = Stroke(width = r * .22f))
+    if (hot) drawCircle(C.Riot, radius = r * 1.0f, center = c, style = Stroke(width = r * .22f))  // MM-P15: listening is recording, red
     // head and feelers
     drawCircle(Color(0xFF151311), radius = r * .34f, center = Offset(c.x, c.y - r * .62f))
     drawLine(Color(0xFF151311), Offset(c.x - r * .12f, c.y - r * .85f), Offset(c.x - r * .38f, c.y - r * 1.1f), strokeWidth = r * .1f, cap = StrokeCap.Round)
@@ -159,7 +159,7 @@ fun StripIconKey(glyph: String, icon: String, onClick: () -> Unit, tag: String, 
 fun BankKey(state: AppState, b: Int, tag: String, modifier: Modifier = Modifier, on: Boolean = state.bank == b, onTap: () -> Unit = { state.bank = b }) {
     val muted = state.bankMuted(b)
     Box(modifier.holdFor(b) { if (!state.locked) state.toggleBankMute(b) }, contentAlignment = Alignment.Center) {
-        Btn("${b + 1}", onTap, Modifier.fillMaxWidth().alpha(if (muted) .45f else 1f), on = on, small = true, tight = true, tag = tag)
+        Btn("${b + 1}", onTap, Modifier.fillMaxWidth().alpha(if (muted) .45f else 1f), on = on, small = true, tight = true, tag = tag, family = Family.Places)
         if (muted) Canvas(Modifier.matchParentSize()) { mutedCross() }
     }
 }

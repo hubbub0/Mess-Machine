@@ -16,7 +16,7 @@ object Icons {
     val all: Map<String, Pair<org.jetbrains.compose.resources.DrawableResource, String>> = mapOf(
         "Play" to (Res.drawable.ic_play to "transport"),
         "Stop" to (Res.drawable.ic_stop to "transport"),
-        "Rec" to (Res.drawable.ic_rec to "transport"),
+        "Rec" to (Res.drawable.ic_rec to "record"),
         "Undo" to (Res.drawable.ic_undo to "transport"),
         "Redo" to (Res.drawable.ic_redo to "transport"),
         "Tempo" to (Res.drawable.ic_tempo to "transport"),
@@ -25,55 +25,55 @@ object Icons {
         "Steps" to (Res.drawable.ic_steps to "place"),
         "Roll" to (Res.drawable.ic_roll to "place"),
         "Song" to (Res.drawable.ic_song to "place"),
-        "Sounds" to (Res.drawable.ic_sounds to "place"),
+        "Sounds" to (Res.drawable.ic_sounds to "source"),
         "Pads" to (Res.drawable.ic_pads to "place"),
-        "Keys" to (Res.drawable.ic_keys to "place"),
+        "Keys" to (Res.drawable.ic_keys to "play"),
         "Step mode" to (Res.drawable.ic_step_mode to "place"),
-        "Desk" to (Res.drawable.ic_desk to "place"),
+        "Desk" to (Res.drawable.ic_desk to "shape"),
         "Learn" to (Res.drawable.ic_learn to "place"),
         "Messes" to (Res.drawable.ic_messes to "place"),
         "MIDI map" to (Res.drawable.ic_midi_map to "place"),
-        "Notes (bug)" to (Res.drawable.ic_notes_bug to "place"),
-        "Menu" to (Res.drawable.ic_menu to "perform"),
-        "Edit" to (Res.drawable.ic_edit to "perform"),
-        "Pack" to (Res.drawable.ic_pack to "perform"),
-        "Hold" to (Res.drawable.ic_hold to "perform"),
-        "Chords" to (Res.drawable.ic_chords to "perform"),
-        "Repeat" to (Res.drawable.ic_repeat to "perform"),
-        "Glide" to (Res.drawable.ic_glide to "perform"),
-        "Lock" to (Res.drawable.ic_lock to "perform"),
-        "Pitch wheel" to (Res.drawable.ic_pitch_wheel to "perform"),
-        "Mouth" to (Res.drawable.ic_mouth to "perform"),
-        "Octave up" to (Res.drawable.ic_octave_up to "perform"),
-        "Octave down" to (Res.drawable.ic_octave_down to "perform"),
-        "Key and scale" to (Res.drawable.ic_key_and_scale to "perform"),
-        "Record to pad" to (Res.drawable.ic_record_to_pad to "perform"),
-        "FX" to (Res.drawable.ic_fx to "sound"),
-        "LFO" to (Res.drawable.ic_lfo to "sound"),
-        "Filter" to (Res.drawable.ic_filter to "sound"),
-        "Resonance" to (Res.drawable.ic_resonance to "sound"),
-        "XY square" to (Res.drawable.ic_xy_square to "sound"),
-        "XY sphere" to (Res.drawable.ic_xy_sphere to "sound"),
-        "Reverb" to (Res.drawable.ic_reverb to "sound"),
-        "Echo" to (Res.drawable.ic_echo to "sound"),
-        "Dirt" to (Res.drawable.ic_dirt to "sound"),
-        "Crush" to (Res.drawable.ic_crush to "sound"),
-        "Chorus" to (Res.drawable.ic_chorus to "sound"),
-        "Pump" to (Res.drawable.ic_pump to "sound"),
-        "Tape" to (Res.drawable.ic_tape to "sound"),
-        "Phaser" to (Res.drawable.ic_phaser to "sound"),
-        "Freeze" to (Res.drawable.ic_freeze to "sound"),
-        "Sine" to (Res.drawable.ic_sine to "sound"),
-        "Triangle" to (Res.drawable.ic_triangle to "sound"),
-        "Saw up" to (Res.drawable.ic_saw_up to "sound"),
-        "Saw down" to (Res.drawable.ic_saw_down to "sound"),
-        "Square" to (Res.drawable.ic_square to "sound"),
-        "Random steps" to (Res.drawable.ic_random_steps to "sound"),
-        "Sample" to (Res.drawable.ic_sample to "sound"),
+        "Notes (bug)" to (Res.drawable.ic_notes_bug to "tool"),
+        "Menu" to (Res.drawable.ic_menu to "tool"),
+        "Edit" to (Res.drawable.ic_edit to "tool"),
+        "Pack" to (Res.drawable.ic_pack to "tool"),
+        "Hold" to (Res.drawable.ic_hold to "play"),
+        "Chords" to (Res.drawable.ic_chords to "play"),
+        "Repeat" to (Res.drawable.ic_repeat to "play"),
+        "Glide" to (Res.drawable.ic_glide to "play"),
+        "Lock" to (Res.drawable.ic_lock to "tool"),
+        "Pitch wheel" to (Res.drawable.ic_pitch_wheel to "play"),
+        "Mouth" to (Res.drawable.ic_mouth to "play"),
+        "Octave up" to (Res.drawable.ic_octave_up to "play"),
+        "Octave down" to (Res.drawable.ic_octave_down to "play"),
+        "Key and scale" to (Res.drawable.ic_key_and_scale to "play"),
+        "Record to pad" to (Res.drawable.ic_record_to_pad to "record"),
+        "FX" to (Res.drawable.ic_fx to "shape"),
+        "LFO" to (Res.drawable.ic_lfo to "shape"),
+        "Filter" to (Res.drawable.ic_filter to "shape"),
+        "Resonance" to (Res.drawable.ic_resonance to "shape"),
+        "XY square" to (Res.drawable.ic_xy_square to "shape"),
+        "XY sphere" to (Res.drawable.ic_xy_sphere to "shape"),
+        "Reverb" to (Res.drawable.ic_reverb to "shape"),
+        "Echo" to (Res.drawable.ic_echo to "shape"),
+        "Dirt" to (Res.drawable.ic_dirt to "shape"),
+        "Crush" to (Res.drawable.ic_crush to "shape"),
+        "Chorus" to (Res.drawable.ic_chorus to "shape"),
+        "Pump" to (Res.drawable.ic_pump to "shape"),
+        "Tape" to (Res.drawable.ic_tape to "shape"),
+        "Phaser" to (Res.drawable.ic_phaser to "shape"),
+        "Freeze" to (Res.drawable.ic_freeze to "shape"),
+        "Sine" to (Res.drawable.ic_sine to "shape"),
+        "Triangle" to (Res.drawable.ic_triangle to "shape"),
+        "Saw up" to (Res.drawable.ic_saw_up to "shape"),
+        "Saw down" to (Res.drawable.ic_saw_down to "shape"),
+        "Square" to (Res.drawable.ic_square to "shape"),
+        "Random steps" to (Res.drawable.ic_random_steps to "shape"),
+        "Sample" to (Res.drawable.ic_sample to "source"),
         "Settings" to (Res.drawable.ic_settings to "tool"),
         "Copy" to (Res.drawable.ic_copy to "tool"),
         "Paste" to (Res.drawable.ic_paste to "tool"),
-        "Clear" to (Res.drawable.ic_clear to "tool"),
+        "Clear" to (Res.drawable.ic_clear to "record"),
         "Share" to (Res.drawable.ic_share to "tool"),
         "Star" to (Res.drawable.ic_star to "tool"),
         "Move" to (Res.drawable.ic_move to "tool"),
@@ -84,63 +84,63 @@ object Icons {
         "What the FAQ" to (Res.drawable.ic_what_the_faq to "tool"),
         "Close" to (Res.drawable.ic_close to "tool"),
         "Drop" to (Res.drawable.ic_drop to "tool"),
-        "Bake" to (Res.drawable.ic_bake to "tool"),
-        "Bottle it" to (Res.drawable.ic_bottle_it to "tool"),
+        "Bake" to (Res.drawable.ic_bake to "source"),
+        "Bottle it" to (Res.drawable.ic_bottle_it to "source"),
         "Random" to (Res.drawable.ic_random to "tool"),
-        "Auto" to (Res.drawable.ic_auto to "tool"),
+        "Auto" to (Res.drawable.ic_auto to "record"),
         // Nov 22 (Tyler: "if they're not in, put them in"): the synth, the waves and filter shapes, the loop strip,
         // the throws, the edit tray's tabs
-        "Analog" to (Res.drawable.ic_analog to "synth"),
-        "FM" to (Res.drawable.ic_fm to "synth"),
-        "Wavetable" to (Res.drawable.ic_wavetable to "synth"),
-        "Granular" to (Res.drawable.ic_granular to "synth"),
-        "Drums" to (Res.drawable.ic_drums to "synth"),
-        "Pluck" to (Res.drawable.ic_pluck to "synth"),
-        "Poly" to (Res.drawable.ic_poly to "synth"),
-        "Mono" to (Res.drawable.ic_mono to "synth"),
-        "Acid" to (Res.drawable.ic_acid to "synth"),
-        "Simple" to (Res.drawable.ic_simple to "synth"),
-        "Full" to (Res.drawable.ic_full to "synth"),
-        "Wobble" to (Res.drawable.ic_wobble to "sound"),
-        "Low pass" to (Res.drawable.ic_low_pass to "sound"),
-        "High pass" to (Res.drawable.ic_high_pass to "sound"),
-        "Band pass" to (Res.drawable.ic_band_pass to "sound"),
-        "Wait bar" to (Res.drawable.ic_wait_bar to "loop"),
-        "Now" to (Res.drawable.ic_now to "loop"),
-        "Count in" to (Res.drawable.ic_count_in to "loop"),
-        "Click" to (Res.drawable.ic_click to "loop"),
-        "Bar plus" to (Res.drawable.ic_bar_plus to "loop"),
-        "Bar minus" to (Res.drawable.ic_bar_minus to "loop"),
-        "Double" to (Res.drawable.ic_double to "loop"),
-        "Stutter" to (Res.drawable.ic_stutter to "throw"),
-        "Tape stop" to (Res.drawable.ic_tape_stop to "throw"),
-        "Gate" to (Res.drawable.ic_gate to "throw"),
-        "Ring mod" to (Res.drawable.ic_ring_mod to "throw"),
-        "Reverse" to (Res.drawable.ic_reverse to "throw"),
+        "Analog" to (Res.drawable.ic_analog to "source"),
+        "FM" to (Res.drawable.ic_fm to "source"),
+        "Wavetable" to (Res.drawable.ic_wavetable to "source"),
+        "Granular" to (Res.drawable.ic_granular to "source"),
+        "Drums" to (Res.drawable.ic_drums to "source"),
+        "Pluck" to (Res.drawable.ic_pluck to "source"),
+        "Poly" to (Res.drawable.ic_poly to "play"),
+        "Mono" to (Res.drawable.ic_mono to "play"),
+        "Acid" to (Res.drawable.ic_acid to "source"),
+        "Simple" to (Res.drawable.ic_simple to "place"),
+        "Full" to (Res.drawable.ic_full to "place"),
+        "Wobble" to (Res.drawable.ic_wobble to "shape"),
+        "Low pass" to (Res.drawable.ic_low_pass to "shape"),
+        "High pass" to (Res.drawable.ic_high_pass to "shape"),
+        "Band pass" to (Res.drawable.ic_band_pass to "shape"),
+        "Wait bar" to (Res.drawable.ic_wait_bar to "transport"),
+        "Now" to (Res.drawable.ic_now to "transport"),
+        "Count in" to (Res.drawable.ic_count_in to "transport"),
+        "Click" to (Res.drawable.ic_click to "transport"),
+        "Bar plus" to (Res.drawable.ic_bar_plus to "transport"),
+        "Bar minus" to (Res.drawable.ic_bar_minus to "transport"),
+        "Double" to (Res.drawable.ic_double to "transport"),
+        "Stutter" to (Res.drawable.ic_stutter to "shape"),
+        "Tape stop" to (Res.drawable.ic_tape_stop to "shape"),
+        "Gate" to (Res.drawable.ic_gate to "shape"),
+        "Ring mod" to (Res.drawable.ic_ring_mod to "shape"),
+        "Reverse" to (Res.drawable.ic_reverse to "shape"),
         // Nov 24 (Tyler's video): the loops as block letters and Rest as a bed, for the song painter
-        "Loop A" to (Res.drawable.ic_loop_a to "loop"), "Loop B" to (Res.drawable.ic_loop_b to "loop"), "Loop C" to (Res.drawable.ic_loop_c to "loop"),
-        "Loop D" to (Res.drawable.ic_loop_d to "loop"), "Loop E" to (Res.drawable.ic_loop_e to "loop"), "Loop F" to (Res.drawable.ic_loop_f to "loop"),
-        "Loop G" to (Res.drawable.ic_loop_g to "loop"), "Loop H" to (Res.drawable.ic_loop_h to "loop"), "Rest" to (Res.drawable.ic_rest to "loop"),
+        "Loop A" to (Res.drawable.ic_loop_a to "content"), "Loop B" to (Res.drawable.ic_loop_b to "content"), "Loop C" to (Res.drawable.ic_loop_c to "content"),
+        "Loop D" to (Res.drawable.ic_loop_d to "content"), "Loop E" to (Res.drawable.ic_loop_e to "content"), "Loop F" to (Res.drawable.ic_loop_f to "content"),
+        "Loop G" to (Res.drawable.ic_loop_g to "content"), "Loop H" to (Res.drawable.ic_loop_h to "content"), "Rest" to (Res.drawable.ic_rest to "content"),
         // Nov 29 (Tyler's review: the Sample sheet "feels undone ... please build a pack"): its own icons, on review
-        "Pizza 2" to (Res.drawable.ic_pizza_2 to "tool"), "Pizza 4" to (Res.drawable.ic_pizza_4 to "tool"),
-        "Pizza 8" to (Res.drawable.ic_pizza_8 to "tool"), "Pizza 16" to (Res.drawable.ic_pizza_16 to "tool"),
-        "Cleaver" to (Res.drawable.ic_cleaver to "tool"), "Sausage" to (Res.drawable.ic_sausage to "tool"),
-        "Finger" to (Res.drawable.ic_finger to "tool"), "Chop to pads" to (Res.drawable.ic_chop_to_pads to "perform"),
-        "Join" to (Res.drawable.ic_join to "perform"), "Tuning fork" to (Res.drawable.ic_tuning_fork to "sound"),
-        "Taffy" to (Res.drawable.ic_taffy to "sound"), "Snake" to (Res.drawable.ic_snake to "tool"),
-        "Rat tail" to (Res.drawable.ic_rat_tail to "tool"), "Match" to (Res.drawable.ic_match to "tool"),
-        "Ghost" to (Res.drawable.ic_ghost to "tool"), "Coffin" to (Res.drawable.ic_coffin to "tool"),
-        "Steamroller" to (Res.drawable.ic_steamroller to "tool"), "Cork" to (Res.drawable.ic_cork to "tool"),
-        "Fang" to (Res.drawable.ic_fang to "sound"), "Balloon" to (Res.drawable.ic_balloon to "sound"),
-        "Side eye" to (Res.drawable.ic_side_eye to "sound"), "Ear" to (Res.drawable.ic_ear to "tool"),
+        "Pizza 2" to (Res.drawable.ic_pizza_2 to "source"), "Pizza 4" to (Res.drawable.ic_pizza_4 to "source"),
+        "Pizza 8" to (Res.drawable.ic_pizza_8 to "source"), "Pizza 16" to (Res.drawable.ic_pizza_16 to "source"),
+        "Cleaver" to (Res.drawable.ic_cleaver to "source"), "Sausage" to (Res.drawable.ic_sausage to "source"),
+        "Finger" to (Res.drawable.ic_finger to "source"), "Chop to pads" to (Res.drawable.ic_chop_to_pads to "source"),
+        "Join" to (Res.drawable.ic_join to "source"), "Tuning fork" to (Res.drawable.ic_tuning_fork to "source"),
+        "Taffy" to (Res.drawable.ic_taffy to "source"), "Snake" to (Res.drawable.ic_snake to "source"),
+        "Rat tail" to (Res.drawable.ic_rat_tail to "source"), "Match" to (Res.drawable.ic_match to "source"),
+        "Ghost" to (Res.drawable.ic_ghost to "source"), "Coffin" to (Res.drawable.ic_coffin to "source"),
+        "Steamroller" to (Res.drawable.ic_steamroller to "shape"), "Cork" to (Res.drawable.ic_cork to "source"),
+        "Fang" to (Res.drawable.ic_fang to "shape"), "Balloon" to (Res.drawable.ic_balloon to "shape"),
+        "Side eye" to (Res.drawable.ic_side_eye to "shape"), "Ear" to (Res.drawable.ic_ear to "tool"),
         "Magnifier" to (Res.drawable.ic_magnifier to "tool"), "Magnet" to (Res.drawable.ic_magnet to "tool"),
-        "Toss" to (Res.drawable.ic_toss to "tool"), "Skull" to (Res.drawable.ic_skull to "tool"), "Clay" to (Res.drawable.ic_clay to "tool"),
+        "Toss" to (Res.drawable.ic_toss to "record"), "Skull" to (Res.drawable.ic_skull to "record"), "Clay" to (Res.drawable.ic_clay to "source"),
         // Nov 29: note values for the Roll's note length
-        "Note 16th" to (Res.drawable.ic_note_16th to "tool"), "Note 8th" to (Res.drawable.ic_note_8th to "tool"),
-        "Note quarter" to (Res.drawable.ic_note_quarter to "tool"), "Note half" to (Res.drawable.ic_note_half to "tool"),
-        "Note whole" to (Res.drawable.ic_note_whole to "tool"),
-        "Sound" to (Res.drawable.ic_sound to "edit"),
-        "More" to (Res.drawable.ic_more to "edit"),
+        "Note 16th" to (Res.drawable.ic_note_16th to "play"), "Note 8th" to (Res.drawable.ic_note_8th to "play"),
+        "Note quarter" to (Res.drawable.ic_note_quarter to "play"), "Note half" to (Res.drawable.ic_note_half to "play"),
+        "Note whole" to (Res.drawable.ic_note_whole to "play"),
+        "Sound" to (Res.drawable.ic_sound to "tool"),
+        "More" to (Res.drawable.ic_more to "tool"),
     )
     /** Short names the app shows for things whose icon has a longer name (the vials, waves, throws, tabs). */
     val alias: Map<String, String> = mapOf(
@@ -162,11 +162,54 @@ object Icons {
     fun res(name: String): org.jetbrains.compose.resources.DrawableResource? = all[name]?.first
 }
 
-/** Tile colors by button type (the Pro looks use these too). */
-fun tileColor(group: String): androidx.compose.ui.graphics.Color = when (group) {
-    "transport" -> C.Yellow
-    "place" -> androidx.compose.ui.graphics.Color(0xFFA070E0)
-    "perform" -> C.Pink
-    "sound" -> C.Teal
-    else -> androidx.compose.ui.graphics.Color(0xFF5C5668)
+/**
+ * MM-P15 (Dec 5, reaffirmed Dec 7): one meaning per colour. Every control belongs to one of seven families and wears
+ * its hue, in the skin's own shade of it. The amber lamp under a key says on or off; picked is brighter with a cream
+ * outline. Content (pad faces, loop letters, chord slime) keeps its own colours and is never a family.
+ *
+ * This is the one place the families live: [Icons.all] gives every icon its family key, [familyOfTag] names the keys
+ * that have no icon, and [Btn], [PanelKey] and [PickSlider] read [familyOf] so most keys pick up their colour by
+ * themselves. A call site states a family by hand only when neither its icon nor its tag says it.
+ */
+enum class Family(val key: String, val word: String) {
+    Transport("transport", "Transport"), Record("record", "Record"), Play("play", "Play"), Source("source", "Source"),
+    Shape("shape", "Shape"), Places("place", "Places"), Tools("tool", "Tools");
+
+    /** The skin's shade of this family (Tools is bone: the skin's cream, or its card on a light skin, where cream is the ink). */
+    val color: androidx.compose.ui.graphics.Color get() = when (this) {
+        Transport -> C.Yellow; Record -> C.Riot; Play -> C.Pink; Source -> C.Lime; Shape -> C.Teal; Places -> C.Purple
+        Tools -> if (C.skin.light) C.Card else C.Cream
+    }
+
+    companion object {
+        fun byKey(key: String?): Family? = if (key == null) null else Family.entries.firstOrNull { it.key == key }
+    }
 }
+
+/** The family of an icon by name or by a key's words (through the short names); null when there is none. */
+fun familyOf(name: String?): Family? = Family.byKey(Icons.groupOf(name))
+
+/**
+ * The keys whose family their icon does not say (no icon, or an icon shared with another family). Read by [Btn] and
+ * [PanelKey] before the icon, so a tag listed here wins.
+ */
+fun familyOfTag(tag: String?): Family? {
+    val t = tag ?: return null
+    return when {
+        t.startsWith("tab-") || t.startsWith("bank-") || t.startsWith("seq-") || t == "midi-key" || t == "song-open" -> Family.Places
+        t == "rec" || t == "auto-rec" || t.startsWith("clear") || t.contains("-clear") || t.startsWith("row-clear") || t.contains("delete") ||
+            t.contains("replace") || t == "moves-erase" || t == "record-pad" -> Family.Record
+        t == "loop-open" || t == "loop-click" || t == "loop-countin" || t == "play" || t == "stop" || t == "undo" || t == "redo" || t == "bpm" -> Family.Transport
+        t == "keysbar-open" || t == "roll-key" || t.startsWith("pmode-") || t.startsWith("roll-mode-") || t.startsWith("piano-octopus") ||
+            t == "roll-octopus" || t in PLAY_TAGS -> Family.Play
+        t.startsWith("synthkind-") || t.startsWith("scratchkind-") || t.contains("sample") || t == "repitch-key" || t == "bottle" -> Family.Source
+        t == "mixer-key" || t.startsWith("fx") || t.startsWith("lfo") || t.startsWith("xy") || t.contains("-xy") || t.startsWith("knob-") || t.startsWith("obj-") -> Family.Shape
+        t == "open-padmenu" || t == "pack-toggle" || t == "dock-more" || t == "mute-key" || t == "drop-key" || t.startsWith("settings") ||
+            t.contains("-set-") || t.endsWith("-gear") || t.contains("solo") || t == "perform-edit" || t == "faq" || t == "note" -> Family.Tools
+        else -> null
+    }
+}
+private val PLAY_TAGS = setOf("hold-toggle", "chords-toggle", "repeat-toggle", "dock-repeat", "dock-mouth", "mouth-toggle")
+
+/** Tile colors by icon group (the Pro looks use these too): the family's shade in this skin. */
+fun tileColor(group: String): androidx.compose.ui.graphics.Color = Family.byKey(group)?.color ?: Hw.Bake
