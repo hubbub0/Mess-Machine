@@ -1,24 +1,31 @@
 {
-  "title": "Automation switch, your own chord sets",
+  "title": "The big night build: Bail key, creatures, Perform sides",
   "thisBuild": [
-    "Rec no longer records your moves unless you want it to. Perform page, MASTER · THROWS: the Automation key (off to start). A quick swipe down on Rec flips it too, and a small pink light on Rec shows it is on.",
-    "Your own chord sets: key panel, chord list, Make your own. Tap a slot, pick its chord (only chords in key), Save set. A mess you play with it carries it to a friend's phone.",
-    "Chord keys have colored stripes for the chords that go together: Home (blue), Moody (violet), Pull (green). The key panel says which is which.",
-    "Small brass arrows on keys that do something when you swipe them, one on each edge that works, now tucked tight to the edge so they clear pad names. Pads show only the directions your HotKeys use.",
-    "New messes start with 4-bar loops. Your saved messes keep their length.",
-    "Mixer: all 16 faders of a bank, in two rows of 8. Re-pitch now reads the note at the start of a long chop that runs into other sounds.",
-    "Fixed a crash when Play and Stop are tapped very fast, one after the other."
+    "BAIL, far right of the bottom bar: one tap closes every panel, sheet and menu and takes you back to Play. Your Padiano, playback, Rec and a running lesson stay.",
+    "The bug key left the bar. Tap the ladybug on the Menu key's corner, or swipe down on Menu, to send a note.",
+    "Loops are a caterpillar, bars an inchworm, banks an earthworm. Hold a bank ring to mute that bank on Play, Steps, Roll or the Mixer.",
+    "Steps and Roll show every bar of the loop. Rows say how many hits sit in other bars. Clear asks: this bar or the whole loop.",
+    "Roll header in three rows, with an octopus for octaves (also on every Padiano). Notes / In key / Chords is one switch on the Padiano and the Roll.",
+    "Chords now follow a scale or chord type change. A chord set that does not fit the new scale moves to one that does.",
+    "Re-pitch says what it heard (\"Heard A3, sure\"). When it is not sure, it leaves the sound alone.",
+    "Perform has two sides: Master (throws, Mud, Automation) and Pad (one pad's XY and FX), with a pad row along the bottom.",
+    "Short names on pads and faders (pad menu, Short name to type your own). The scratch synth plays like pad 65.",
+    "Sounds are jars, all one size. FX, Edit, Padiano settings and the key panel have pull bars: strip, half or full.",
+    "Synth Simple view: a Mouth, an Eye and a Letter instead of seven knobs.",
+    "Skins: Classic, Specimen (default) and Stage. Looks: Panel and Classic. New messes fill pads 9 to 16."
   ],
   "watch": [
-    "Play some XY or filter moves with Rec on and Automation off: nothing should land in the loop. Then turn Automation on.",
-    "Swipe down on Rec: does the light come on without arming Rec?",
-    "Make a chord set and play it: do the stripes help you pick chords that go together?",
-    "Are the swipe arrows easy to see but not in the way on the pads?",
-    "Re-pitch a long chop that starts on a note: does it find the note?"
+    "Open a few panels, then tap BAIL: did it land on Play with your Padiano still up?",
+    "Change scale with a chord set on, then play the Padiano: do the chords change?",
+    "Put hits in bar 3 and view bar 1: does the row say +N in bar 3? Does Clear bar 1 leave bar 3 alone?",
+    "Drag the octopus up and down on the Roll and a Padiano.",
+    "Pull the FX sheet down to a strip and back up.",
+    "Any word cut off or label overlapping? Tell me where."
   ],
   "limits": [
-    "Re-pitch still picks a key over the opening note when the whole chop clearly has one.",
-    "The swipe arrows are smaller and sit right at the edge; tell me if one still covers a word.",
-    "A friend on an older build plays your own set's mess with chords off; the recorded notes still play the same."
+    "Colours are not regrouped yet (MM-P15), and the swipe glow and chord slime are still to come. That is the next build.",
+    "This build had lighter testing than usual, so a cut word or an overlapping label may slip through.",
+    "The synth objects have no long press to type a value yet (the old knobs did).",
+    "The settings that open inside a Padiano (its gear key) have no pull bar yet; the settings tray does."
   ]
 }
