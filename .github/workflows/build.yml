@@ -32,6 +32,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash tools/precheck.sh
 
+      # Dec 8 (Tyler: "skip the portions of test that passed"): a commit marked [same app] that changes only the
+      # phone test, docs or the workflow builds the same app as the commit before it, so the engine tests and the big
+      # test (which that app already passed) are skipped. Anything else in the commit runs them as always.
+      - name: Same app as the last build?
+        id: same
+        run: |
+          msg=$(git log -1 --format=%B)
+          other=$(git diff --name-only HEAD^ HEAD | grep -v -E '^(tools/phone-test\.sh|docs/|\.github/)' || true)
+          case "$msg" in *"[same app]"*) if [ -z "$other" ]; then echo "same=true" >> $GITHUB_OUTPUT; echo "same app: engine tests and big test skipped"; else echo "marked [same app] but changes: $other"; fi ;; esac
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -44,6 +54,7 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.ref != 'refs/heads/cmp' }}
 
       - name: Engine tests (the Kotlin engine in core/ on the JVM, no phone needed)
+        if: steps.same.outputs.same != 'true'
         run: ./gradlew :core:engineTest :core:roundTrip --stacktrace
 
       # CMP step 5 (docs/CMP-PLAN.md): the shared module's common code (AppState, the widgets) must stay common, so it
@@ -55,6 +66,7 @@ jobs:
       # Nov 25: run 201 lost its whole big test to one refused download of Robolectric's Android. Fetch it first, with
       # retries, into the local Maven folder Robolectric reads before it tries the network.
       - name: Fetch Robolectric's Android (with retries)
+        if: steps.same.outputs.same != 'true'
         run: |
           v=14-robolectric-10818077-i6; d=~/.m2/repository/org/robolectric/android-all-instrumented/$v; mkdir -p $d
           u=https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v
@@ -62,6 +74,7 @@ jobs:
           ls -la $d
 
       - name: The big test (every screen, with screenshots)
+        if: steps.same.outputs.same != 'true'
         id: bigtest
         continue-on-error: true
         env:
@@ -72,7 +85,7 @@ jobs:
         run: set -o pipefail; ./gradlew testDebugUnitTest --stacktrace 2>&1 | tee -a gradle.log
 
       - name: Publish the test screenshots
-        if: always()
+        if: always() && steps.same.outputs.same != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
