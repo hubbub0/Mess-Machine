@@ -206,6 +206,8 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             // Menu, then tap: a clear layer catches the next tap and opens that control's settings
             MenuLayer(state)
             state.tray?.let { SettingsTray(state, it, Modifier.align(Alignment.BottomCenter)) }
+            // MM-P19: typing a sound's short name (from the pad menu)
+            if (state.shortFor != null) ShortNameDialog(state)
             // What the FAQ goes over everything: while it is on, a tap explains instead of pressing
             FaqOverlay(state)
             if (state.quickText != null) QuickNoteBar(state, Modifier.align(Alignment.BottomStart))
@@ -961,19 +963,28 @@ fun SettingsTray(state: AppState, kind: String, modifier: Modifier = Modifier) {
         }
         return
     }
+    // MM-P33 (Dec 7): the FX sheet, the Edit tray and the Padiano settings get the pull bar: strip, half or full
+    val sheet = when (kind.substringBefore(':')) { "fx" -> "fx"; "edit" -> "edit"; "padiano" -> "padiano"; else -> null }
+    @Suppress("UNUSED_VARIABLE") val shv = state.sheetV
+    val size = if (sheet != null) state.sheetSize(sheet) else 1
+    val halfCap = if (kind.startsWith("edit:")) 470.dp else 380.dp
     Column(
-        modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = if (dockUp) 100.dp else 52.dp).trayFrame()
-            .heightIn(max = if (kind.startsWith("edit:")) 470.dp else 380.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp).tagged("tray"),
+        modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = if (dockUp) 100.dp else 52.dp).trayFrame().tagged("tray"),
     ) {
+        if (sheet != null) PullBar(state, sheet, when (sheet) { "fx" -> "FX"; "edit" -> "Edit"; else -> "Padiano" })
+        Column((if (size == 0) Modifier else Modifier.heightIn(max = if (sheet != null) sheetMax(state, size, halfCap) else halfCap).verticalScroll(rememberScrollState()))
+            .padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T(title, size = 12.sp, color = C.Yellow, spacing = .1.em, lines = 1, modifier = Modifier.weight(1f))
+            // the strip: the sheet's name and its main control, on one line
+            if (size == 0) TrayStripControl(state, kind.substringBefore(':'), pad)
             // the deep layer: the sound's own Sample sheet (its FX page and the rest)
-            if (kind.startsWith("fx:") && state.project.kit.getOrNull(pad).orEmpty().isNotEmpty()) Btn("Sample sheet", {  // Nov 24: "More" read as a stray button; say where it goes
+            else if (kind.startsWith("fx:") && state.project.kit.getOrNull(pad).orEmpty().isNotEmpty()) Btn("Sample sheet", {  // Nov 24: "More" read as a stray button; say where it goes
                 state.tray = null; state.overlay = Overlay.Doctor(state.project.kit[pad])
             }, small = true, tight = true, tier = Tier.Quiet, tag = "tray-more")
             CloseScrew({ state.tray = null }, tag = "tray-done", modifier = Modifier.padding(start = 6.dp))
         }
-        Column(Modifier.padding(top = 8.dp)) {
+        if (size > 0) Column(Modifier.padding(top = 8.dp)) {
             when (kind.substringBefore(':')) {
                 "glide" -> GlideTray(state, pad)
                 "lfo" -> LfoTray(state, pad)
@@ -992,6 +1003,19 @@ fun SettingsTray(state: AppState, kind: String, modifier: Modifier = Modifier) {
                 else -> T("Nothing to set here yet.", size = 13.sp, color = C.Dim)
             }
         }
+        }
+    }
+}
+
+/** MM-P33: the one control a sheet keeps when it is pulled down to a strip. */
+@Composable
+private fun TrayStripControl(state: AppState, base: String, pad: Int) {
+    val k = state.project.kit.getOrNull(pad).orEmpty()
+    when (base) {
+        "fx" -> if (k.isNotEmpty()) Btn("FX off", { state.fxSendsOff(pad); state.openPadFilter(pad) }, small = true, tight = true, tag = "strip-fx-off")
+        "edit" -> if (k.isNotEmpty()) Btn("Hear it", { state.preview(k) }, small = true, tight = true, tag = "strip-edit-hear")
+        "padiano" -> Btn(if (state.padianoKeys) "Keyboard" else "Squares", { state.switchPadianoKeys(!state.padianoKeys) }, small = true, tight = true, onColor = C.Teal, tag = "strip-padiano-keys")
+        else -> {}
     }
 }
 

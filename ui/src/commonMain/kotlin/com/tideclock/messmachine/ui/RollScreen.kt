@@ -37,10 +37,14 @@ import com.tideclock.messmachine.engine.Theory
 
 @Composable
 fun RollScreen(state: AppState) {
+    @Suppress("UNUSED_VARIABLE") val sv = state.selV
     val P = state.project
     val pat = P.pat()
-    val k = state.selKey()
-    val loaded = (0 until Project.NPADS).filter { P.kit[it].isNotEmpty() }
+    // MM-P32 (Dec 7): the Roll can show the scratch synth (pad 65) instead of the picked pad
+    val pad = state.rollPad()
+    val k = state.rollKey()
+    val loaded = (0 until Project.NPADS).filter { P.kit[it].isNotEmpty() } + (if (P.kit[Project.SCRATCH].isNotEmpty()) listOf(Project.SCRATCH) else emptyList())
+    fun padName(i: Int) = (if (i == Project.SCRATCH) "Synth 65" else "Pad ${i + 1}") + " · " + state.shortOf(P.kit[i])
     ScrollPane {
         SeqSwitch(state)
         SlotBar(state)
@@ -48,12 +52,12 @@ fun RollScreen(state: AppState) {
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (k.isNotEmpty()) Swatch(padColor(Color(state.lib.colorOf(k))))
             Select(
-                if (k.isEmpty()) "Pick a pad" else "Pad ${P.sel + 1} · ${state.lib.titleOf(k)}",
-                loaded.map { it to "Pad ${it + 1} · ${state.lib.titleOf(P.kit[it])}" },
-                { state.selectPad(it, true); state.bank = it / Project.BANK },
+                if (k.isEmpty()) "Pick a pad" else padName(pad),
+                loaded.map { it to padName(it) },
+                { state.pickRollPad(it) },
                 color = C.Teal, modifier = Modifier.weight(1f), tag = "roll-pad",
             )
-            if (k.isNotEmpty()) Box { PadMenu(state, P.sel) }
+            if (k.isNotEmpty() && pad < Project.NPADS) Box { PadMenu(state, pad) }
             Btn("Sample", { state.overlay = com.tideclock.messmachine.Overlay.Doctor(k) }, small = true, tight = true, icon = "Sample", enabled = k.isNotEmpty(), tag = "roll-sample")
         }
         // Row 2: one key chip that opens the key panel, the octopus for octave, and Clear
@@ -99,7 +103,7 @@ fun RollScreen(state: AppState) {
 fun Roll(state: AppState) {
     val P = state.project
     val pat = P.pat()
-    val k = state.selKey()
+    val k = state.rollKey()
     val lo = state.rollLo.coerceIn(Theory.ROLL_LO, Theory.ROLL_HI - 24)
     // MM-P25: In key (the shared Notes / In key / Chords switch) hides the rows out of the key; it took over from Fold
     val folded = state.noteMode == "inkey" && P.scale != "Chromatic"

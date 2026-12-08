@@ -329,11 +329,22 @@ fun BottomDock(state: AppState) {
 fun KeysPanel(state: AppState) {
     val P = state.project
     // clear of the rail's screws at the edges (the HOLD word sat on one)
-    Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 8.dp).tagged("keys-panel")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    // MM-P33 (Dec 7): the key panel has the pull bar too: strip (the key alone), half or full
+    @Suppress("UNUSED_VARIABLE") val shv = state.sheetV
+    val sheet = state.sheetSize("keys")
+    Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 4.dp).tagged("keys-panel")) {
+        PullBar(state, "keys", "The key")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             T("THE KEY", size = 11.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
+            if (sheet == 0) {
+                Btn("‹", { state.setRoot((P.root + 11) % 12) }, small = true, tight = true, tag = "strip-root-down")
+                T(Theory.NN[P.root] + " " + P.scale.lowercase(), size = 14.sp, color = if (UiLook.panel) Hw.Amber else C.Yellow, lines = 1)
+                Btn("›", { state.setRoot((P.root + 1) % 12) }, small = true, tight = true, tag = "strip-root-up")
+            }
             CloseScrew({ state.switchKeysBar(false) }, tag = "keys-close", label = "Close the key")
         }
+        // making your own chord set needs the room: it opens the panel to full
+        if (sheet > 0) Column(Modifier.heightIn(max = sheetMax(state, if (state.setDraft != null) 2 else sheet, 420.dp)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
         // Nov 29 (Tyler's review: the chords panel looked like plain text buttons): the key as a big readout you step
         // with ‹ ›, the scale and chord set beside it, and Play / Show and Smooth as drawn switches
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -372,6 +383,7 @@ fun KeysPanel(state: AppState) {
         if (UiLook.panel) Box(Modifier.padding(top = 8.dp).lcd().padding(horizontal = 10.dp, vertical = 6.dp)) {
             T(readout.uppercase(), size = 14.sp, color = Hw.Amber, family = Lcd, weight = androidx.compose.ui.text.font.FontWeight.Normal)
         } else Note(readout, color = C.Yellow, size = 13.sp, modifier = Modifier.padding(top = 6.dp))
+        }
     }
 }
 
@@ -466,7 +478,8 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
         main = "${d + 1}"
     } else {
         top = if (empty) "${i + 1} ●" else "${i + 1}"
-        main = if (empty) "+" else state.lib.titleOf(key).uppercase()
+        // MM-P19 (Dec 7): the short name ("Tape Wobble Chord" reads WOBBLE CHORD)
+        main = if (empty) "+" else state.shortOf(key).uppercase()
     }
     val fill = if (pressed) lerp(base, C.Cream, .55f) else base
     // words on the pad: on the jar they take the pad's colour; on Specimen glass and the Stage body they are light
@@ -623,8 +636,10 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
         if (!keys && (1000 + i) in state.latched) T("H", size = 12.sp, color = onPad, family = Mono, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomEnd))
         if (empty && !keys) T("+", size = 22.sp, color = C.Empty, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomEnd).tagged("pad-pick-$d"))
         // Nov 21 video: with a sheet over the bottom of the grid (the key, a tray) the names go to the top, where they still show
-        else T(main, size = if (keys) 18.sp else padFont(main, state.dockOpen, padDp), color = if (empty) C.Empty else onPad, weight = FontWeight.Black, lines = 3,
-            modifier = if (!keys && !empty && (state.keysBarOpen || state.tray != null)) Modifier.align(Alignment.TopStart).padding(top = 18.dp) else Modifier.align(Alignment.BottomStart))
+        // MM-P19: two short lines; a name that would be cut off drops one size step first
+        else if (keys) T(main, size = 18.sp, color = onPad, weight = FontWeight.Black, lines = 3, modifier = Modifier.align(Alignment.BottomStart))
+        else FitT(main, size = padFont(main, state.dockOpen, padDp), color = if (empty) C.Empty else onPad, weight = FontWeight.Black, lines = 2,
+            modifier = if (!empty && (state.keysBarOpen || state.tray != null)) Modifier.align(Alignment.TopStart).padding(top = 18.dp) else Modifier.align(Alignment.BottomStart))
     }
 }
 
@@ -693,6 +708,8 @@ fun PadMenu(state: AppState, i: Int) {
             group("PLAY")
             item(if (i in state.keyboards) "Zip the FannyPack" else if (state.packOf(i).isEmpty()) "FannyPack: Padiano under this row" else "Open the FannyPack (${state.packOf(i).size})", "menu-piano") { state.selectPad(i, false); state.togglePack(i) }
             item("Hear it", "menu-hear") { state.preview(k) }
+            // MM-P19: what pads, faders and the Synth page call it
+            item("Short name: ${state.shortOf(k)}", "menu-short") { state.shortFor = k }
             item(if (state.levelsPad == i) "16 Levels: off" else "16 Levels: play it soft to hard", "menu-levels") { state.switchLevels(i) }
             item(if (P.mutes.contains(k)) "Unmute" else "Mute", "menu-mute-$i") { state.toggleMute(k) }
             item(if (P.solos.contains(k)) "Unsolo" else "Solo", "menu-solo-$i") { state.toggleSolo(k) }

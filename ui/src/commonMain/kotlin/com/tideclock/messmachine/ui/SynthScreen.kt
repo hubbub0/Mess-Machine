@@ -72,7 +72,8 @@ fun SynthScreen(state: AppState) {
                     // which synth this page shows: the scratch one or any pad's (note #12)
                     Select(
                         if (scratch) "Scratch" else "Pad ${pad + 1}",
-                        listOf(-1 to "Scratch synth") + state.synthPads().map { it to "Pad ${it + 1} · ${state.lib.titleOf(P.kit[it])}" },
+                        // MM-P19: the short names
+                        listOf(-1 to "Scratch synth") + state.synthPads().map { it to "Pad ${it + 1} · ${state.shortOf(P.kit[it])}" },
                         { if (it < 0) state.synthScratch = true else { state.synthScratch = false; state.selectPad(it, false) } },
                         modifier = Modifier.weight(1f), tag = "synth-pad",
                     )
