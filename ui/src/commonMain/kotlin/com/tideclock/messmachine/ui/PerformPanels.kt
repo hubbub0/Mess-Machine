@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -321,8 +322,10 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
             Swatch(col)
             T(if (pad == com.tideclock.messmachine.engine.Project.SCRATCH) " SCRATCH ${state.synthOn(pad)?.name?.uppercase().orEmpty()}" else " ${pad + 1} ${state.lib.titleOf(k).uppercase()}", size = 11.sp, color = C.Yellow, lines = 2, spacing = .04.em, modifier = Modifier.weight(1f))
             if (squares || slots) {
-                Btn("Oct−", { state.shiftPadiano(pad, -12) }, small = true, tight = true, enabled = base > -36, tag = "piano-down-$pad")
-                Btn("Oct+", { state.shiftPadiano(pad, 12) }, small = true, tight = true, enabled = base < 24, tag = "piano-up-$pad")
+                // MM-P24 (Dec 7): the octopus took over from the Oct− / Oct+ pair: drag or tap its top or bottom half
+                val span = state.padianoSpan(pad)
+                Octopus("${Theory.noteName(span.first)} to ${Theory.noteName(span.second)}", base < 24, base > -36, { state.padianoOctave(pad, it) },
+                    Modifier.width(66.dp).height(46.dp), tag = "piano-octopus-$pad")
             }
             PadianoExtras(state, pad)
             // a synth's Padiano on the grid: one tap to its knobs
@@ -332,6 +335,8 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
             if (close) Btn("✕", { state.toggleKeyboard(pad) }, small = true, tag = "piano-close-$pad", tier = Tier.Quiet)
         }
         GlideRow(state, pad)
+        // MM-P25 (Dec 7): Notes / In key / Chords, one setting shared with the Roll and every other Padiano
+        NoteModeSwitch(state, listOf("pmode-notes-$pad", "pmode-inkey-$pad", "pmode-chords-$pad"), Modifier.padding(bottom = 6.dp, end = 6.dp), tag = "pmode-$pad")
         if (showSet) PadianoSettings(state)
         if (slots) ChordSlots(state, pad, col, base.floorDiv(12))
         else if (squares) PadianoSquares(state, pad, col, base)
@@ -370,7 +375,6 @@ fun PadianoSettings(state: AppState) {
         Wrap(gap = 6.dp) {
             Btn("Squares", { state.switchPadianoKeys(false) }, on = !state.padianoKeys, onColor = C.Teal, small = true, tag = "pset-squares")
             Btn("Keyboard", { state.switchPadianoKeys(true) }, on = state.padianoKeys, onColor = C.Teal, small = true, tag = "pset-keys")
-            Btn("In key only", { state.switchInKey(!state.inKeyOnly) }, on = state.inKeyOnly, onColor = C.Yellow, small = true, tag = "pset-inkey")
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
             T("NOTES", size = 11.sp, color = C.Dim, spacing = .1.em)
@@ -539,7 +543,8 @@ fun PadianoSquares(state: AppState, pad: Int, col: Color, base: Int) {
                 if (fam != 0 && p !in L.down) familyStripe(fam, x + 4f, y + h - 10f, w - 8f, 6f)
                 else if (!L.chromatic && inS && p !in L.down) drawRect(col, topLeft = Offset(x + 4f, y + h - 9f), size = Size(w - 8f, 5f))
                 if (L.isRoot(p)) drawCircle(C.Pink, radius = minOf(w, h) * .11f, center = Offset(x + w / 2, y + h * .62f))
-                if (p in L.chord && !L.playsChord) drawRect(C.Pink, topLeft = Offset(x + 3f, y + 3f), size = Size(w - 6f, h - 6f), style = Stroke(width = 5f))
+                // MM-P25: a held chord's other notes get the pink ring in Chords too (as Show did), so single notes can be picked out
+                if (p in L.chord) drawRect(C.Pink, topLeft = Offset(x + 3f, y + 3f), size = Size(w - 6f, h - 6f), style = Stroke(width = 5f))
                 if (p in L.holding) drawRect(C.Yellow, topLeft = Offset(x + 4f, y + 4f), size = Size(w - 8f, 8f))
                 drawRect(C.Black, topLeft = Offset(x + 1f, y + 1f), size = Size(w - 2f, h - 2f), style = Stroke(width = 2.5f))
                 if (Theory.pcOf(p) == 0 || L.isRoot(p) || i == 0) {
@@ -551,7 +556,7 @@ fun PadianoSquares(state: AppState, pad: Int, col: Color, base: Int) {
     }
     Note(
         "${Theory.NN[P.root]} ${P.scale.lowercase()} · " + (if (state.chordMode == "off") "single notes" else chordName(state.chordMode).lowercase() + if (state.chordPlay) ", playing" else ", showing") +
-            " · ${Theory.noteName(run.first())} to ${Theory.noteName(run.last())}" + (if (octs > 1) " · $octs rows" else "") + if (state.inKeyOnly) " · in key only" else "",
+            " · ${Theory.noteName(run.first())} to ${Theory.noteName(run.last())}" + (if (octs > 1) " · $octs rows" else "") + if (state.inKeyOnly) " · in key" else "",
         modifier = Modifier.padding(top = 4.dp),
     )
 }
@@ -639,8 +644,8 @@ fun PadianoKeys(state: AppState, pad: Int, col: Color, keysHeight: Dp) {
                         if (panel) drawRect(Color.Black.copy(alpha = .3f), topLeft = Offset(x, size.height - 5.dp.toPx()), size = Size(ww, 5.dp.toPx()))
                         if (!L.chromatic && inS && p !in L.down) drawRect(Brush.verticalGradient(listOf(Color.Transparent, col.copy(alpha = .55f)), startY = size.height * .55f, endY = size.height), topLeft = Offset(x, size.height * .55f), size = Size(ww, size.height * .45f))
                         if (root) drawCircle(C.Pink, radius = ww * .13f, center = Offset(x + ww / 2, size.height - ww * .55f))
-                        if (p in L.chord && !L.playsChord) {
-                            drawRect(C.Pink.copy(alpha = .28f), topLeft = Offset(x, 0f), size = Size(ww, size.height))
+                        if (p in L.chord) {
+                            if (!L.playsChord) drawRect(C.Pink.copy(alpha = .28f), topLeft = Offset(x, 0f), size = Size(ww, size.height))
                             drawRect(C.Pink, topLeft = Offset(x + 3f, 3f), size = Size(ww - 6f, size.height - 6f), style = Stroke(width = 5f))
                         }
                         if (p in L.holding) drawRect(C.Yellow, topLeft = Offset(x + 3f, 3f), size = Size(ww - 6f, 10f))
@@ -668,7 +673,7 @@ fun PadianoKeys(state: AppState, pad: Int, col: Color, keysHeight: Dp) {
                         if (b in L.holding) drawRect(C.Yellow, topLeft = Offset(x + 3f, 3f), size = Size(bw - 6f, 10f))
                         if (!L.chromatic && inS && b !in L.down) drawRect(col, topLeft = Offset(x + 3f, bh - 8f), size = Size(bw - 6f, 5f))
                         if (L.isRoot(b)) drawCircle(C.Pink, radius = bw * .16f, center = Offset(x + bw / 2, bh - bw * .45f))
-                        if (b in L.chord && !L.playsChord) drawRect(C.Pink, topLeft = Offset(x + 2f, 2f), size = Size(bw - 4f, bh - 4f), style = Stroke(width = 5f))
+                        if (b in L.chord) drawRect(C.Pink, topLeft = Offset(x + 2f, 2f), size = Size(bw - 4f, bh - 4f), style = Stroke(width = 5f))
                         drawRect(if (!L.chromatic && !inS) C.Empty else C.Black, topLeft = Offset(x, 0f), size = Size(bw, bh), style = Stroke(width = 3f))
                     }
                 }

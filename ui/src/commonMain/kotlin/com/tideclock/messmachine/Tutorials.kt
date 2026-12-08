@@ -96,7 +96,7 @@ object Tutorials {
         )),
         Tutorial("padiano", "Playing", "Padiano", "Any pad's sound as a keyboard, dropped right under its row.", listOf(
             TutStep("Swipe down on the first pad: its FannyPack opens with the Padiano in it.", t("pad-0")) { s, _ -> s.keyboards.isNotEmpty() },
-            TutStep("Play some keys. In key only keeps every key in the mess's key.", { s -> s.keyboards.firstOrNull()?.let { "piano-keys-$it" } }) { s, c -> played(s, c, 4) },
+            TutStep("Play some keys. In key (on the Padiano's Notes, In key, Chords switch) keeps every key in the mess's key.", { s -> s.keyboards.firstOrNull()?.let { "piano-keys-$it" } }) { s, c -> played(s, c, 4) },
             TutStep("Swipe down on the pad again to zip the pack shut.", t("pad-0")) { s, _ -> s.keyboards.isEmpty() },
         )),
         Tutorial("sphere", "Playing", "XY sphere", "Draw a circle on a pad and it becomes a ball you push around to bend the sound.", listOf(

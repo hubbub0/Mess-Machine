@@ -1035,13 +1035,13 @@ class BigTest {
         at("steps-7").performTouchInput { click(Offset(width * (4.5f / 16f), height / 2f)) }
         settle()
         assertFalse("tapping a dot clears it", state.project.pat().hasNoteAt(k, 4) || state.project.pat().step(k, 4))
-        // and Clear notes takes every pitch and roll note out of the loop
+        // and Clear loop (MM-P22, Dec 7: it was Clear notes) takes every hit and note out of the loop
         state.setStepPitch(k, 2, 3); state.setStepPitch(state.project.kit[0], 6, 0)
         settle()
-        at("clear-all-notes").performClick()
+        at("clear-loop").performClick()
         settle()
         assertTrue(state.project.pat().notes.values.all { it.isEmpty() })
-        assertTrue("plain hits stay", state.project.pat().used())
+        assertFalse("hits go too", state.project.pat().used())
     }
 
     /* ---------- build A: fixes and safety ---------- */
@@ -1110,10 +1110,10 @@ class BigTest {
         state.switchHold(false)
         // In key only: every square on the Padiano is in the scale
         state.setRoot(0); state.setScale("Major"); state.pickChordMode("off")
-        // In key only lives in the Padiano's settings now (its one home, BT-1)
+        // In key is on the Padiano's Notes / In key / Chords switch now (MM-P25, Dec 7)
         rule.onNodeWithTag("piano-set-7").performScrollTo().performClick()
         settle()
-        rule.onNodeWithTag("pset-inkey").performScrollTo().performClick()
+        rule.onNodeWithTag("pmode-inkey-7").performScrollTo().performClick()
         settle()
         assertTrue(state.inKeyOnly)
         rule.onNodeWithTag("piano-7").performScrollTo()
@@ -1127,7 +1127,7 @@ class BigTest {
             assertTrue("in key only plays only C major notes (got $name at $f)", name.isNotEmpty() && '#' !in name)
         }
         // Padiano settings: fewer notes, the Keys layout
-        rule.onNodeWithTag("pset-inkey").performScrollTo().performClick()
+        rule.onNodeWithTag("pmode-notes-7").performScrollTo().performClick()
         settle()
         repeat(4) { rule.onNodeWithTag("pset-n-down").performClick() }
         settle()
@@ -2047,7 +2047,7 @@ class BigTest {
         at("chord-slots-0").performTouchInput { down(Offset(width * .3f, height * .25f)); up() }
         settle(); state.engine.render(FloatArray(512), 256)
         assertTrue("a slot plays its chord (${state.lastChord})", state.engine.triggers > t0 && state.lastChord.contains(" · "))
-        at("piano-up-0").performClick(); settle()
+        at("piano-octopus-0").performTouchInput { click(Offset(width / 2f, height * .2f)) }; settle()
         state.slotDown(0, 0, 1); state.slotUp(0, 0)
         assertTrue("an octave up, slot 1 is C an octave up (${state.lastChord})", state.lastChord.startsWith("C ·") && state.lastChord.contains("C5"))
         // Smooth (Nov 22): C then F on the slots plays C F A, the hand barely moves
@@ -2057,7 +2057,7 @@ class BigTest {
         state.toggleKeyboard(0); state.pickChordMode("off"); settle()
         // the Roll reaches C1 to C6, two octaves at a time
         tab("Roll")
-        at("roll-octup").performClick(); settle()
+        at("roll-octopus").performTouchInput { click(Offset(width / 2f, height * .2f)) }; settle()
         assertEquals(0, state.rollLo)
         at("roll-range").assertExists()
         shot("62-roll-octave-up")

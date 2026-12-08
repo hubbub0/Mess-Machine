@@ -5545,6 +5545,154 @@ class AppState(
         }
     }
 
+    // ---- Night Dec 7, stage 3 ----
+
+    /* MM-P22: the bars of a loop on Steps and Roll, and clears that say their scope */
+
+    /** How many bars the current loop has (1 to 8). */
+    fun barCount(): Int = maxOf(1, project.pat().len / 16)
+
+    /** The bar Steps and Roll show, kept inside the loop. */
+    fun viewBar(): Int = page.coerceIn(0, barCount() - 1)
+
+    /** View bar b on Steps and Roll (not a change to the mess, so no undo). */
+    fun pickBar(b: Int) { page = b.coerceIn(0, barCount() - 1); notes.trail("bar ${page + 1}") }
+
+    /** One sound's hits, off-grid hits, roll notes and per-step extras in steps a until z, off. */
+    private fun wipeRange(pt: Project.Pattern, k: String, a: Int, z: Int) {
+        val st = pt.steps[k]
+        if (st != null) for (j in a until minOf(z, st.size)) st[j] = false
+        pt.notes[k]?.removeAll { it.s in a until z }
+        pt.offs[k]?.removeAll { (it / Project.TICKS) in a until z }
+        pt.acc[k]?.let { x -> for (j in a until minOf(z, x.size)) x[j] = 1.toByte() }
+        pt.chance[k]?.let { x -> for (j in a until minOf(z, x.size)) x[j] = 100.toByte() }
+        for (e in pt.locks.entries) if (e.key.startsWith("$k@")) for (j in a until minOf(z, e.value.size)) e.value[j] = Float.NaN
+    }
+
+    /** Every sound this loop has anything for. */
+    private fun soundKeys(pt: Project.Pattern): Set<String> = pt.steps.keys + pt.notes.keys + pt.offs.keys
+
+    /** A row's Clear, one bar: that sound's hits and notes in bar b only. One undo. */
+    fun clearRowBar(pad: Int, b: Int) {
+        val k = project.kit.getOrNull(pad).orEmpty()
+        if (k.isEmpty()) return
+        notes.trail("row ${pad + 1} clear bar ${b + 1}")
+        edit { wipeRange(pat(), k, b * 16, b * 16 + 16) }
+        sayUndo("Pad ${pad + 1} cleared from bar ${b + 1}.")
+    }
+
+    /** A row's Clear, the whole loop: that sound's hits and notes in every bar. One undo. */
+    fun clearRowAll(pad: Int) {
+        val k = project.kit.getOrNull(pad).orEmpty()
+        if (k.isEmpty()) return
+        val n = barCount()
+        notes.trail("row ${pad + 1} clear all")
+        edit { wipeRange(pat(), k, 0, pat().len) }
+        sayUndo(if (n > 1) "Pad ${pad + 1} cleared from all $n bars." else "Row cleared.")
+    }
+
+    /** The top Clear bar: every sound's hits and notes in bar b of this loop. Moves (Auto) stay. One undo. */
+    fun clearLoopBar(b: Int) {
+        notes.trail("clear bar ${b + 1}")
+        edit { val pt = pat(); for (k in soundKeys(pt)) wipeRange(pt, k, b * 16, b * 16 + 16) }
+        sayUndo("Bar ${b + 1} of loop ${Project.LETTERS[project.cur]} cleared.")
+    }
+
+    /** The top Clear loop: every hit and note in this loop, all bars. Moves (Auto) stay. One undo. */
+    fun clearLoopHits() {
+        notes.trail("clear loop hits")
+        edit { val pt = pat(); for (k in soundKeys(pt)) wipeRange(pt, k, 0, pt.len) }
+        sayUndo("Hits and notes cleared from loop ${Project.LETTERS[project.cur]}.")
+    }
+
+    /** Does bar b have any hit or note at all (every sound)? */
+    fun barUsed(b: Int): Boolean {
+        val pt = project.pat()
+        for (k in soundKeys(pt)) for (j in b * 16 until b * 16 + 16) if (pt.step(k, j) || pt.hasNoteAt(k, j) || pt.offsIn(k, j) > 0) return true
+        return false
+    }
+
+    /** One sound's hits (steps, notes and off-grid hits) outside the bar being viewed: how many, and in which bars. */
+    fun hiddenHits(k: String): Pair<Int, List<Int>> {
+        val pt = project.pat()
+        val vb = viewBar()
+        var n = 0
+        val bars = ArrayList<Int>()
+        for (b in 0 until barCount()) {
+            if (b == vb) continue
+            var here = 0
+            for (j in b * 16 until b * 16 + 16) {
+                if (pt.step(k, j) || pt.hasNoteAt(k, j)) here++
+                here += pt.offsIn(k, j)
+            }
+            if (here > 0) { n += here; bars.add(b) }
+        }
+        return n to bars
+    }
+
+    /* MM-P24: the octopus moves an octave */
+
+    /** The Roll an octave up (+1) or down (-1), two octaves on screen, C1 to C6. */
+    fun rollOctave(dir: Int) {
+        val v = (rollLo + 12 * dir).coerceIn(Theory.ROLL_LO, Theory.ROLL_HI - 24)
+        if (v == rollLo) { say(if (dir > 0) "The Roll is as high as it goes." else "The Roll is as low as it goes."); return }
+        rollLo = v
+        notes.trail("roll octave ${Theory.noteName(v)}")
+    }
+
+    /** The lowest and highest note a Padiano shows now (squares and rows, In key counted), for the octopus. */
+    fun padianoSpan(pad: Int): Pair<Int, Int> {
+        val base = padianoBase[pad] ?: 0
+        if (chordMode.startsWith("set:")) return base to base + 12
+        fun shows(p: Int) = !inKeyOnly || project.scale == "Chromatic" || Theory.inScale(p, project.scale, project.root)
+        val one = (base until base + padianoN).count { shows(it) }
+        if (one == 0) return base to base
+        val want = one * padianoRows
+        var n = base
+        var got = 0
+        var first = Int.MIN_VALUE
+        var last = base
+        while (got < want && n <= Theory.ROLL_HI) {
+            if (shows(n)) { if (first == Int.MIN_VALUE) first = n; last = n; got++ }
+            n++
+        }
+        return (if (first == Int.MIN_VALUE) base else first) to last
+    }
+
+    /** The Padiano an octave up (+1) or down (-1); says so when it is already at the end. */
+    fun padianoOctave(pad: Int, dir: Int) {
+        val base = padianoBase[pad] ?: 0
+        if ((dir > 0 && base >= 24) || (dir < 0 && base <= -36)) { say(if (dir > 0) "The Padiano is as high as it goes." else "The Padiano is as low as it goes."); return }
+        shiftPadiano(pad, 12 * dir)
+        notes.trail("padiano ${pad + 1} octave ${if (dir > 0) "up" else "down"}")
+    }
+
+    /* MM-P25: one Notes / In key / Chords switch for the Padiano and the Roll */
+
+    /**
+     * "notes" (every key one note, all 12), "inkey" (one note a key, out-of-key keys and Roll rows hidden) or "chords"
+     * (each key plays its chord). One setting, read from the two it rides on (chordMode and inKeyOnly), so the bottom
+     * bar's Chords key and the key panel stay in step with it, and both are saved already.
+     */
+    val noteMode: String get() = if (chordMode != "off") "chords" else if (inKeyOnly) "inkey" else "notes"
+
+    fun pickNoteMode(m: String) {
+        notes.trail("note mode $m")
+        when (m) {
+            "notes", "inkey" -> {
+                // leaving Chords remembers the chord set, so Chords comes back to it
+                if (chordMode != "off") { lastChordMode = chordMode; prefs.edit().putString("chordLast", chordMode).apply(); pickChordMode("off") }
+                if (inKeyOnly != (m == "inkey")) switchInKey(m == "inkey")
+            }
+            "chords" -> {
+                if (inKeyOnly) switchInKey(false)
+                if (!chordPlay) switchChordPlay(true)
+                if (chordMode == "off") pickChordMode(if (lastChordMode == "off" || lastChordMode == "make") "triad" else lastChordMode)
+            }
+        }
+        version++
+    }
+
     companion object {
         /** How the review account's password travels through the store's code step (never typed by anyone else). */
         const val REVIEW_MARK = "pw:"

@@ -1,0 +1,27 @@
+package com.tideclock.messmachine.ui
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import com.tideclock.messmachine.AppState
+
+/**
+ * MM-P25 (Dec 7, Tyler approved): one Notes / In key / Chords switch, the same setting on every Padiano and on the
+ * Roll. Notes: every key one note, all twelve. In key: one note a key, the keys and rows out of the key hidden. Chords:
+ * each key plays its chord (the chord set picked in the key panel). Play colour (pink), as a pick-one slider.
+ * tags: one per stop, in the order Notes, In key, Chords.
+ */
+@Composable
+fun NoteModeSwitch(state: AppState, tags: List<String>, modifier: Modifier = Modifier, tag: String? = null) {
+    @Suppress("UNUSED_VARIABLE") val v = state.version
+    val modes = listOf("notes", "inkey", "chords")
+    PickSlider(
+        listOf("Notes" to null, "In key" to null, "Chords" to null),
+        modes.indexOf(state.noteMode).coerceAtLeast(0),
+        { state.pickNoteMode(modes[it]) },
+        modifier,
+        tags = tags,
+        tag = tag,
+        onColor = C.Pink,
+        icons = false,
+    )
+}

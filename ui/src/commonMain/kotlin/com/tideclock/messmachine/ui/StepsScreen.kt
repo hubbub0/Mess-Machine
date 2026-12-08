@@ -79,8 +79,13 @@ fun StepsScreen(state: AppState) {
         }
         Wrap(Modifier.padding(bottom = 12.dp)) {
             Btn("Random drums", { state.randomDrums() }, small = true, tag = "random")
-            Btn("Clear notes", { state.clearAllNotes() }, small = true, tier = Tier.Danger, enabled = pat.notes.values.any { it.isNotEmpty() }, tag = "clear-all-notes")
+            // MM-P22 (Dec 7): the clears say their scope, and both take hits and notes together
+            val vb = state.viewBar()
+            if (state.barCount() > 1) Btn("Clear bar ${vb + 1}", { state.clearLoopBar(vb) }, small = true, tier = Tier.Danger, enabled = state.barUsed(vb), tag = "clear-bar")
+            Btn("Clear loop ${Project.LETTERS[P.cur]}", { state.clearLoopHits() }, small = true, tier = Tier.Danger, enabled = pat.used(), tag = "clear-loop")
         }
+        // MM-P22: every bar of the loop, right above the grid; tap one to view it
+        BarStrip(state)
         val rows = (0 until Project.BANK).map { state.bank * Project.BANK + it }.filter { P.kit[it].isNotEmpty() }
         if (rows.isEmpty()) Note("Bank ${state.bank + 1} is empty.", color = C.Yellow)
         for (i in rows) {
@@ -113,6 +118,10 @@ fun StepsScreen(state: AppState) {
                     }
                     Box(Modifier.weight(1f).alpha(if (audible) 1f else .45f).tagged("steps-$i")) { StepRow(state, k, col, off, state.version) }
                 }
+                // MM-P22: hits this row has in bars that are off screen, by its name
+                val (more, inBars) = state.hiddenHits(k)
+                if (more > 0) T("+$more in ${barsWord(inBars)}", size = 9.sp, color = C.Yellow, family = Mono, weight = FontWeight.Bold, lines = 1,
+                    modifier = Modifier.padding(start = 8.dp, top = 1.dp).tagged("steps-more-$i"))
                 if (state.stepStrip == i) { RowTools(state, i); StepPitchStrip(state, i, k, col) }
                 val sheetAt = state.stepSheet
                 if (sheetAt != null && sheetAt.first == k) StepSheet(state, k, sheetAt.second)
@@ -281,6 +290,7 @@ fun StepSheet(state: AppState, k: String, j: Int) {
 @Composable
 fun RowTools(state: AppState, pad: Int) {
     var spread by remember(pad) { mutableIntStateOf(3) }
+    var askClear by remember(pad) { androidx.compose.runtime.mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(top = 8.dp).tagged("rowtools-$pad")) {
         Wrap(Modifier.padding(bottom = 6.dp).tagged("rowtools-chips"), gap = 6.dp) {
             Btn("Every 2", { state.rowTool(pad, "every2") }, small = true, tight = true, tag = "row-every2")
@@ -293,8 +303,15 @@ fun RowTools(state: AppState, pad: Int) {
             Btn("▶", { state.rowTool(pad, "right") }, small = true, tag = "row-right")
             Btn("Copy", { state.rowTool(pad, "copy") }, small = true, tight = true, tag = "row-copy")
             Btn("Paste", { state.rowTool(pad, "paste") }, small = true, tight = true, enabled = state.rowClip != null, tag = "row-paste")
-            Btn("Clear", { state.rowTool(pad, "clear") }, small = true, tight = true, tier = Tier.Danger, tag = "row-clear")
+            // MM-P22: with more than one bar, Clear asks which: this bar or every bar
+            Btn("Clear", { if (state.barCount() > 1) askClear = !askClear else state.clearRowAll(pad) }, on = if (state.barCount() > 1) askClear else null,
+                onColor = C.Riot, small = true, tight = true, tier = Tier.Danger, tag = "row-clear")
             CloseScrew({ state.stepStrip = -1 }, tag = "rowtools-close", label = "Close the row tools")
+        }
+        if (askClear && state.barCount() > 1) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).tagged("row-clear-ask"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            val vb = state.viewBar()
+            Btn("Clear bar ${vb + 1}", { askClear = false; state.clearRowBar(pad, vb) }, small = true, tight = true, tier = Tier.Danger, tag = "row-clear-bar", modifier = Modifier.weight(1f))
+            Btn("Clear all ${state.barCount()} bars", { askClear = false; state.clearRowAll(pad) }, small = true, tight = true, tier = Tier.Danger, tag = "row-clear-all", modifier = Modifier.weight(1f))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             T("SPREAD", size = 11.sp, color = C.Dim, spacing = .1.em)

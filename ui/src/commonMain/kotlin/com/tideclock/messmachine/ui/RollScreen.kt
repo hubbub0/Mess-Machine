@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -43,51 +44,51 @@ fun RollScreen(state: AppState) {
     ScrollPane {
         SeqSwitch(state)
         SlotBar(state)
-        if (k.isNotEmpty()) Row(Modifier.padding(bottom = 8.dp).tapOrHold(P.sel, { state.preview(k) }, { if (!state.locked) state.padMenu = P.sel }).tagged("roll-name"), verticalAlignment = Alignment.CenterVertically) {
-            Swatch(padColor(Color(state.lib.colorOf(k))))
-            T("  PAD ${P.sel + 1} · ${state.lib.titleOf(k).uppercase()}", size = 13.sp, color = C.Yellow, lines = 1, spacing = .04.em)
-            Box { PadMenu(state, P.sel) }
-        }
-        // Nov 29 (Tyler's review: the Roll's keys in the panel look): pad and sound, then key, scale and chords, then
-        // drawn keys for Fold, the octave pair and Clear, then the note length as drawn note values
+        // MM-P24 (Dec 7, Tyler approved): the header in three rows. Row 1: the pad (its colour and name, once) and Sample
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (k.isNotEmpty()) Swatch(padColor(Color(state.lib.colorOf(k))))
             Select(
                 if (k.isEmpty()) "Pick a pad" else "Pad ${P.sel + 1} · ${state.lib.titleOf(k)}",
                 loaded.map { it to "Pad ${it + 1} · ${state.lib.titleOf(P.kit[it])}" },
                 { state.selectPad(it, true); state.bank = it / Project.BANK },
                 color = C.Teal, modifier = Modifier.weight(1f), tag = "roll-pad",
             )
+            if (k.isNotEmpty()) Box { PadMenu(state, P.sel) }
             Btn("Sample", { state.overlay = com.tideclock.messmachine.Overlay.Doctor(k) }, small = true, tight = true, icon = "Sample", enabled = k.isNotEmpty(), tag = "roll-sample")
         }
-        Wrap(Modifier.padding(bottom = 8.dp)) {
-            Select(Theory.NN[P.root], Theory.NN.mapIndexed { i, n -> i to n }, { state.setRoot(it) }, tag = "pick-root")
-            Select(P.scale, Theory.SCALES.keys.map { it to it }, { state.setScale(it) }, tag = "pick-scale")
-            Select(chordName(state.chordMode), chordOptions(P.scale, P.root), { state.pickChordMode(it) }, tag = "pick-chord")
-        }
+        // Row 2: one key chip that opens the key panel, the octopus for octave, and Clear
+        val lo = state.rollLo.coerceIn(Theory.ROLL_LO, Theory.ROLL_HI - 24)
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn(if (P.fold) "Unfold" else "Fold", { state.edit { fold = !fold } }, on = P.fold, small = true, tight = true, icon = "Key and scale", tag = "roll-fold")
-            // two octaves on screen at a time, anywhere from C1 to C6 (build 84: chords no longer fold into C3 to C5)
-            // Nov 29: the same Oct− / Oct+ pair as the Padiano and the keyboard, lower first
-            Btn("Oct−", { state.rollLo = (state.rollLo - 12).coerceAtLeast(Theory.ROLL_LO) }, small = true, tight = true, icon = "Octave down", enabled = state.rollLo > Theory.ROLL_LO, tag = "roll-octdown")
-            Btn("Oct+", { state.rollLo = (state.rollLo + 12).coerceAtMost(Theory.ROLL_HI - 24) }, small = true, tight = true, icon = "Octave up", enabled = state.rollLo + 24 < Theory.ROLL_HI, tag = "roll-octup")
-            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+            val keyText = "${Theory.NN[P.root]} ${P.scale.lowercase()}" + (if (state.chordMode != "off") " · " + chordName(state.chordMode) else "") + if (state.keysBarOpen) " ▴" else " ▾"
+            Btn(keyText, { state.switchKeysBar() }, on = state.keysBarOpen, onColor = C.Pink, small = true, tight = true, tag = "roll-key", modifier = Modifier.weight(1f))
+            Octopus("${Theory.noteName(lo)} to ${Theory.noteName(lo + 24)}", lo + 24 < Theory.ROLL_HI, lo > Theory.ROLL_LO, { state.rollOctave(it) },
+                Modifier.width(78.dp).height(54.dp), tag = "roll-octopus")
             Btn("Clear", { state.clearNotes() }, small = true, tight = true, icon = "Clear", tier = Tier.Danger, enabled = k.isNotEmpty() && pat.notes(k).isNotEmpty(), tag = "roll-clear")
         }
+        // the key panel opens right here on the Roll (the bottom bar it lives on is not shown on Seq)
+        if (state.keysBarOpen) KeysPanel(state)
+        // Row 3: Notes / In key / Chords (MM-P25), and the note length as drawn note values
         val lens = listOf(1 to "Note 16th", 2 to "Note 8th", 4 to "Note quarter", 8 to "Note half", 16 to "Note whole")
-        PickSlider(listOf("1 step" to "Note 16th", "2 steps" to "Note 8th", "Beat" to "Note quarter", "Half bar" to "Note half", "Bar" to "Note whole"),
-            lens.indexOfFirst { it.first == state.noteLen }.coerceAtLeast(0), { state.noteLen = lens[it].first },
-            Modifier.padding(bottom = 12.dp), tags = lens.map { "notelen-${it.first}" }, tag = "notelen-chips", onColor = C.Teal)
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            NoteModeSwitch(state, listOf("roll-mode-notes", "roll-mode-inkey", "roll-mode-chords"), Modifier.weight(1f), tag = "roll-mode")
+            PickSlider(listOf("1 step" to "Note 16th", "2 steps" to "Note 8th", "Beat" to "Note quarter", "Half bar" to "Note half", "Bar" to "Note whole"),
+                lens.indexOfFirst { it.first == state.noteLen }.coerceAtLeast(0), { state.noteLen = lens[it].first },
+                Modifier.weight(1f), tags = lens.map { "notelen-${it.first}" }, tag = "notelen-chips", onColor = C.Teal)
+        }
         if (k.isEmpty()) {
             Note("Pick a pad with a sound.", color = C.Yellow)
         } else {
+            // MM-P22: every bar of the loop, right above the grid
+            BarStrip(state)
             Roll(state)
-            val lo = state.rollLo
             val above = pat.notes(k).count { it.p > lo + 24 }
             val below = pat.notes(k).count { it.p < lo }
-            Note("${Theory.noteName(lo)} to ${Theory.noteName(lo + 24)}" + (if (above > 0) " · $above notes higher up (Oct+)" else "") + if (below > 0) " · $below notes lower down (Oct−)" else "",
-                color = if (above + below > 0) C.Yellow else C.Dim, modifier = Modifier.padding(top = 6.dp).tagged("roll-range"))
+            val (more, inBars) = state.hiddenHits(k)
+            Note("${Theory.noteName(lo)} to ${Theory.noteName(lo + 24)}" + (if (above > 0) " · $above notes higher up" else "") + (if (below > 0) " · $below notes lower down" else "") +
+                if (more > 0) " · +$more in ${barsWord(inBars)}" else "",
+                color = if (above + below + more > 0) C.Yellow else C.Dim, modifier = Modifier.padding(top = 6.dp).tagged("roll-range"))
             Help(
-                "Tap a square to drop a note, tap it again to pull it. With chords on, one tap drops the whole chord. Tap a note name to hear it.",
+                "Tap a square to drop a note, tap it again to pull it. With Chords on, one tap drops the whole chord. Tap a note name to hear it.",
                 modifier = Modifier.padding(top = 10.dp),
             )
         }
@@ -100,7 +101,9 @@ fun Roll(state: AppState) {
     val pat = P.pat()
     val k = state.selKey()
     val lo = state.rollLo.coerceIn(Theory.ROLL_LO, Theory.ROLL_HI - 24)
-    val rows = (lo + 24 downTo lo).filter { !P.fold || Theory.inScale(it, P.scale, P.root) }
+    // MM-P25: In key (the shared Notes / In key / Chords switch) hides the rows out of the key; it took over from Fold
+    val folded = state.noteMode == "inkey" && P.scale != "Chromatic"
+    val rows = (lo + 24 downTo lo).filter { !folded || Theory.inScale(it, P.scale, P.root) }
     val off = state.page.coerceIn(0, pat.len / 16 - 1) * 16
     val notes = pat.notes(k).map { Triple(it.s, it.p, it.l) }
     val tm = rememberTextMeasurer()
@@ -139,7 +142,7 @@ fun Roll(state: AppState) {
             }
             drawRect(bg, topLeft = Offset(kw, y), size = Size(size.width - kw, rh))
             drawRect(if (black) C.Ink else lerp(C.Cream, pcColor(p - P.root), .25f), topLeft = Offset(0f, y), size = Size(kw - 2, rh - 1))
-            if (Theory.pcOf(p) == 0 || p == lo + 24 || P.fold) {
+            if (Theory.pcOf(p) == 0 || p == lo + 24 || folded) {
                 drawText(tm, Theory.noteName(p), topLeft = Offset(5f, y + rh * .22f),
                     style = TextStyle(color = if (black) C.Cream else C.Ink, fontSize = 11.sp, fontFamily = archivoFace, fontWeight = FontWeight.ExtraBold))
             }
