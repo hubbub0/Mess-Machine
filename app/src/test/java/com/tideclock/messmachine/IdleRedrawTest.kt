@@ -64,15 +64,33 @@ class IdleRedrawTest {
      */
     private fun idleDraws(where: String, limit: Int = 30): Int {
         rule.mainClock.autoAdvance = false
-        repeat(60) { rule.mainClock.advanceTimeByFrame(); ShadowLooper.idleMainLooper() }
+        repeat(60) { frame() }
         TutHi.draws.clear()
-        repeat(120) { rule.mainClock.advanceTimeByFrame(); ShadowLooper.idleMainLooper() }
+        repeat(120) { frame() }
         val total = TutHi.draws.values.sum()
         val top = TutHi.draws.entries.sortedByDescending { it.value }.take(8).joinToString { "${it.key}=${it.value}" }
         println("IDLE $where: $total draws in 2 s ($top)")
         rule.mainClock.autoAdvance = true
         settle()
         assertTrue("$where keeps redrawing while idle: $total draws of tagged controls in 2 s ($top)", total <= limit)
+        return total
+    }
+
+    /** One frame: Compose's clock and Android's own (the view draws on Android's frame, which runs on its clock). */
+    private fun frame() {
+        rule.mainClock.advanceTimeByFrame()
+        ShadowLooper.idleMainLooper(16, java.util.concurrent.TimeUnit.MILLISECONDS)
+    }
+
+    /** The control: the same counting sees draws when something does change (a pad picked back and forth). */
+    private fun busyDraws(): Int {
+        rule.mainClock.autoAdvance = false
+        TutHi.draws.clear()
+        repeat(120) { i -> if (i % 10 == 0) rule.runOnUiThread { state.selectPad(if (i % 20 == 0) 1 else 0, false) }; frame() }
+        val total = TutHi.draws.values.sum()
+        println("BUSY control: $total draws in 2 s")
+        rule.mainClock.autoAdvance = true
+        settle()
         return total
     }
 
@@ -89,6 +107,8 @@ class IdleRedrawTest {
         rule.runOnUiThread { state.bank = 0; state.selectPad(0, false) }; settle()
         assertTrue("pad 1 wears its washes", state.swipeWashFor("pad-0").isNotEmpty())
         idleDraws("the Play tab")
+        assertTrue("the draw count works: picking pads back and forth draws", busyDraws() > 10)
+        rule.runOnUiThread { state.selectPad(0, false) }; settle()
 
         // the Padiano open with chords on: slime on the squares and the chord slots, nothing held
         rule.runOnUiThread {
