@@ -1,0 +1,34 @@
+screen 1080x2400
+first launch (fresh install, nothing compiled yet): TotalTime: 3186 ms
+first launch: running
+guide closed: in front
+cold start before the Baseline Profile is compiled: TotalTime: 2806 ms
+cold start after the Baseline Profile is compiled: TotalTime: 3015 ms
+relaunch: running
+relaunch: in front
+tab-Pads: in front
+loop-open: in front
+tab-Synth: in front
+tab-Steps: in front
+tab-Perform: in front
+tab-Sounds: in front
+loop-song: in front
+pad menu: opened
+after pad menu: in front
+gestures: running
+skin classic: picked
+skin stage: picked
+skin specimen: picked
+edit tray: Back closed it
+after the edit tray: in front
+skins and edit tray: running
+gestures: in front
+sound while playing: underruns=51 buffer=7936 burst=1024 1% average, 27% peak out=21.0ms long=2 cpu=on path=aaudio
+frames while playing: Total frames rendered: 259;Janky frames: 259 (100.00%);Janky frames (legacy): 259 (100.00%);
+quick play and stop: running
+unfolded shape: 1856x2160
+fold and unfold: running
+after unfolding: in front
+monkey 11: clean
+monkey 2026: clean
+after everything: running
