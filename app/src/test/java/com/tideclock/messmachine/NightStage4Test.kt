@@ -216,6 +216,7 @@ class NightStage4Test {
         rule.runOnUiThread { state.openTray("fx:0") }; settle()
         assertEquals("half by default", 1, state.sheetSize("fx"))
         val halfH = rule.onNodeWithTag("tray").fetchSemanticsNode().boundsInRoot.height
+        rule.runOnUiThread { state.toast = null }; settle()
         rule.onNodeWithTag("pull-fx").performTouchInput { swipe(center, center + Offset(0f, px(48f)), 200) }; settle()
         assertEquals("dragged down: the strip", 0, state.sheetSize("fx"))
         rule.onNodeWithTag("strip-fx-off").assertExists()
@@ -228,8 +229,10 @@ class NightStage4Test {
         rule.onNodeWithTag("pad-4").performTouchInput { down(center) }; settle()
         rule.onNodeWithTag("pad-4").performTouchInput { up() }; settle()
         assertEquals("the tap reached pad 5", 4, state.project.sel)
+        rule.runOnUiThread { state.toast = null }; settle()
         rule.onNodeWithTag("pull-fx").performTouchInput { swipe(center, center - Offset(0f, px(48f)), 200) }; settle()
         assertEquals("dragged up: half", 1, state.sheetSize("fx"))
+        rule.runOnUiThread { state.toast = null }; settle()
         rule.onNodeWithTag("pull-fx").performTouchInput { swipe(center, center - Offset(0f, px(48f)), 200) }; settle()
         assertEquals("dragged up again: full", 2, state.sheetSize("fx"))
         shot("s4-fx-full")
