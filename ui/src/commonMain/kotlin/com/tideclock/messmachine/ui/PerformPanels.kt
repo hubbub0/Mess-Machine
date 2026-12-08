@@ -317,10 +317,13 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
     Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp).tagged("piano-$pad")) {
         // one thin header so the keys get the room: name, octave, Glide, XY, settings, close.
         // Hold lives on the dock and the keys bar now; the pad filter is the dock's (aim it at this pad) or a desk piece.
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 4.dp)) {
+        // MM-P19 (Dec 7): the name gets its own line over the keys, so the buttons never squeeze it to nothing; the short
+        // name, dropping a size step before it would be cut off
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 2.dp)) {
             Swatch(col)
-            // MM-P19: the short name, dropping a size step before it would be cut off
             FitT(if (pad == com.tideclock.messmachine.engine.Project.SCRATCH) " SCRATCH ${state.synthOn(pad)?.name?.uppercase().orEmpty()}" else " ${pad + 1} ${state.shortOf(k).uppercase()}", size = 11.sp, color = C.Yellow, lines = 2, spacing = .04.em, modifier = Modifier.weight(1f))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End), modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
             if (squares || slots) {
                 Btn("Oct−", { state.shiftPadiano(pad, -12) }, small = true, tight = true, enabled = base > -36, tag = "piano-down-$pad")
                 Btn("Oct+", { state.shiftPadiano(pad, 12) }, small = true, tight = true, enabled = base < 24, tag = "piano-up-$pad")
