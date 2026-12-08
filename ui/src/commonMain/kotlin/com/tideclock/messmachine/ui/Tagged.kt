@@ -26,6 +26,8 @@ object TutHi {
     /** Which node last placed each tag: a node going away only clears its own record, never a newer copy's. */
     val owners = HashMap<String, Any>()
     fun forget(t: String, who: Any) { if (owners[t] === who) { owners.remove(t); rects.remove(t) } }
+    /** Dec 8 (tests only): how many times each tagged control drew, so a test can catch a screen that redraws while idle. */
+    val draws = HashMap<String, Int>()
 }
 
 /**
@@ -102,6 +104,7 @@ private class TutNode(var t: String) : Modifier.Node(), GlobalPositionAwareModif
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) { TutHi.owners[t] = this; TutHi.rects[t] = coordinates.boundsInRoot() }
     override fun ContentDrawScope.draw() {
         drawContent()
+        if (UiFlags.testing) TutHi.draws[t] = (TutHi.draws[t] ?: 0) + 1
         if (UiFlags.s2Wash) with(SwipeWash) { drawWashes(t) }
     }
     override fun onDetach() { TutHi.forget(t, this) }
