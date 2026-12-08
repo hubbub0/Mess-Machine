@@ -15,7 +15,8 @@ Branch `night/stage1`. Claims are tagged [Certain], [Likely] or [Guessing].
    Menu-armed layer, pad menu, loop menu, song bar menu, step sheet and strip, Moves, MIDI map, set maker, key panel,
    loop strip (and its song side), perform row, More, the throws panel, What the FAQ, and every full sheet; then
    `openPlay()`. Keeps the Padiano (`keyboards`), playback, Rec, the Play view (Pads or My Desk) and a running lesson.
-   Locked: does nothing. [Certain]
+   Locked: does nothing. The key is also reachable with everything open (see "Found on the way"). A full sheet covers
+   the bar, so for sheets the key's reach is in code (`homeToPlay`) and Back. [Certain]
 4. **MM-P18.** NOTE left the bottom bar; Play is the first key. A small drawn ladybug sits at the bottom-left corner
    of the Menu key (tag `notes`, same as before, so the quick-note flow and the tests keep working). Tap it, or swipe
    down on the Menu key, for a quick note (`ladybugTap` = the old `bugTap`). It is ringed yellow while listening or
@@ -58,19 +59,25 @@ Branch `night/stage1`. Claims are tagged [Certain], [Likely] or [Guessing].
     it. `starter()` and `demo()` are unchanged on purpose: the engine tests, the lessons and BigTest's fixture build on
     their 8 pads, and many BigTest flows rely on empty pads 9 to 16. Old messes never pass through it. [Certain]
 12. **Mixer fader test.** `nightStage1Flow` drags pad 1's Mixer fader down: its level drops and the engine plays it
-    quieter; dragged up, it rises again. [Certain once the run is green]
+    quieter; dragged up, it rises again. [Certain] (run 275)
 
 ## MM-P34 proof
 
-- Run on commit `023c04f` (the test, without the fix): RESULT_BEFORE
-- Run on the fix commit: RESULT_AFTER
+- Run 268, commit `023c04f` (the test `chordsFollowEveryScaleAndChordType`, without the fix): failed with 981
+  problems. The first 25 printed were all the readout ("triad in Major: the readout still says "C · C4 E4 G4"", in
+  every scale); 135 of the 981 can be readout lines (15 chord types times 9 scales), so the other 846 are chord set
+  slots shown and played out of the scale after a scale change. [Certain]
+- Run 271, commit `8ee321e` (with the fix): one problem left, and it was the test's own mistake (1-4-5 is C F G in
+  both C major and C minor, so it cannot change); that check was taken out. Everything else in the test passed. [Certain]
+- Run 275, commit `eda6eb8`: `apk success`, every test green, the MM-P34 test included. [Certain]
 
 ## Files changed heavily
 
 - `ui/.../AppState.kt`: one block at the end (`// ---- Night Dec 7, stage 1 ----`), plus small edits: `look` and
   `pickLook`, `skin` default, `PERFORM_SKIP`, `setScale`/`setRoot`/`pickChordMode` call `keyChanged`, `listenPitch`
   (not sure leaves alone), `noteDetails` (+ `sampleNoteLine()`), `newMess` and `loadCurrent` (fullBank), one say().
-- `ui/.../ui/App.kt`: `Tabs` (NOTE out, `HomePlayKey` in), `TopMenu` (ladybug, swipe down), start card lines.
+- `ui/.../ui/App.kt`: `Tabs` (NOTE out, `HomePlayKey` in), `TopMenu` (ladybug, swipe down), start card lines, and the
+  main Column (everything between the top bar and the tabs now sits in one weighted, clipped Column).
 - New: `ui/.../NightStage1.kt` (`keptLook`), `ui/.../ui/NightStage1Ui.kt` (glyph, `HomePlayKey`, ladybug,
   `StripIconKey`, `BankKey`, `START_LINES`), `app/src/test/.../NightStage1Test.kt`.
 - Smaller: `Widgets.kt` (skins), `FilesScreen.kt` (look chips), `PadsScreen.kt` (felt face, help), `PerformPanels.kt`
@@ -100,5 +107,9 @@ Branch `night/stage1`. Claims are tagged [Certain], [Likely] or [Guessing].
 
 ## Not done
 
-- Nothing left out. Accepted risk tonight: the ladybug is a 26 dp target on the Menu key and may overlap the left
-  edge of its MENU plate.
+- Nothing left out.
+- Found on the way and fixed: with the loop strip, perform row and key panel all open, the tab bar was pushed off the
+  bottom of the screen (so Bail could not be reached). Everything between the top bar and the tabs now shares the space
+  left, clipped, and the tabs always show (`ui/App.kt`, the inner Column). [Certain on the test screen size]
+- Accepted risk: the ladybug is small (20 dp) and hangs half off the Menu key's left edge so it never covers the key's
+  middle (a tap there opens the menu; the key is about 38 dp wide on a phone).
