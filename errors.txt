@@ -1,0 +1,82 @@
+> Task :ui:compileDebugKotlinAndroid FAILED
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:52:13 Unresolved reference 'locked'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:53:9 Unresolved reference 'menuArmed'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:54:9 Unresolved reference 'tray'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:55:9 Unresolved reference 'padMenu'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:56:9 Unresolved reference 'slotMenu'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:57:9 Unresolved reference 'barMenu'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:58:9 Unresolved reference 'stepSheet'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:59:9 Unresolved reference 'stepStrip'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:60:9 Unresolved reference 'stepPick'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:61:9 Unresolved reference 'movesOpen'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:62:13 Unresolved reference 'midiMapOn'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:62:24 Unresolved reference 'switchMidiMap'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:63:9 Unresolved reference 'setDraft'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:64:13 Unresolved reference 'keysBarOpen'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:64:26 Unresolved reference 'switchKeysBar'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:65:9 Unresolved reference 'loopStripOpen'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:66:9 Unresolved reference 'songOpen'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:67:13 Unresolved reference 'performOpen'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:67:26 Unresolved reference 'switchPerform'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:68:9 Unresolved reference 'dockMoreOpen'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:69:9 Unresolved reference 'showFx'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:70:13 Unresolved reference 'faqOn'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:70:20 Unresolved reference 'switchFaq'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:71:9 Unresolved reference 'overlay'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:72:9 Unresolved reference 'openPlay'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:73:9 Unresolved reference 'notes'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:78:13 Unresolved reference 'locked'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:78:23 Unresolved reference 'quickText'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:79:9 Unresolved reference 'bugTap'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:83:69 Unresolved reference 'chordMode'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:83:103 Unresolved reference 'chordMode'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:83:118 Unresolved reference 'project'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:83:118 Argument type mismatch: actual type is 'File', but 'Int' was expected.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:94:9 Unresolved reference 'lastChord'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:95:9 Unresolved reference 'lastVoiced'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:96:27 Unresolved reference 'chordMode'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:97:40 Unresolved reference 'chordMode'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:98:53 Unresolved reference 'project'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:99:107 Unresolved reference 'project'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:100:81 Unresolved reference 'project'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:102:17 Unresolved reference 'chordMode'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:103:17 Unresolved reference 'prefs'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:103:53 Cannot infer type for this parameter. Specify it explicitly.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:104:17 Unresolved reference 'notes'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:104:59 Unresolved reference 'project'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:105:17 Unresolved reference 'say'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:105:67 Unresolved reference 'project'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:105:67 Argument type mismatch: actual type is 'File', but 'Int' was expected.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:105:89 Unresolved reference 'project'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:108:9 Unresolved reference 'version'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:108:16 Unresolved reference 'version'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:112:50 Unresolved reference 'pitchFound'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:112:142 Unresolved reference 'pitchFound'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:112:142 Argument type mismatch: actual type is 'MatchGroup?', but 'AutoPitch.Found?' was expected.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:120:9 Unresolved reference 'bugTap'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:123:13 Unresolved reference 'quickText'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:128:18 Unresolved reference 'overlay'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:128:78 Unresolved reference 'overlay'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:128:106 Unresolved reference 'quickText'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:129:33 Unresolved reference 'lib'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:1780:9 Unresolved reference 'keyChanged'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:2089:70 Unresolved reference 'keyChanged'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:2090:59 Unresolved reference 'keyChanged'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/AppState.kt:2549:13 Unresolved reference 'sampleNoteLine'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/App.kt:398:87 Unresolved reference 'ladybugTap'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/DoctorScreen.kt:218:34 Unresolved reference 'repitchLine'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/DoctorScreen.kt:222:87 Unresolved reference 'noteFromSample'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/NightStage1Ui.kt:82:52 Unresolved reference 'homeToPlay'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/NightStage1Ui.kt:89:77 Unresolved reference 'homeToPlay'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/NightStage1Ui.kt:136:93 Unresolved reference 'ladybugTap'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/NotesScreen.kt:45:73 Unresolved reference 'sampleNoteKey'.
+e: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/PerformPanels.kt:415:23 Unresolved reference 'padianoChordNames'.
+* What went wrong:
+* Exception is:
+org.gradle.api.tasks.TaskExecutionException: Execution failed for task ':ui:compileDebugKotlinAndroid'.
+	at org.gradle.api.internal.tasks.execution.CatchExceptionTaskExecuter.execute(CatchExceptionTaskExecuter.java:36)
+Caused by: org.gradle.workers.internal.DefaultWorkerExecutor$WorkExecutionException: A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+	at org.gradle.api.internal.tasks.execution.CatchExceptionTaskExecuter.execute(CatchExceptionTaskExecuter.java:36)
+Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilation error. See log for more details
+	at org.jetbrains.kotlin.gradle.tasks.TasksUtilsKt.throwExceptionIfCompilationFailed(tasksUtils.kt:21)
+BUILD FAILED in 19s
