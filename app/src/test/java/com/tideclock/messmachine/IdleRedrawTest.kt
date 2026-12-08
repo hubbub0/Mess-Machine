@@ -11,6 +11,7 @@ import com.tideclock.messmachine.ui.TutHi
 import com.tideclock.messmachine.ui.UiFlags
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -99,6 +100,10 @@ class IdleRedrawTest {
         rule.onNodeWithTag("tab-$label").performClick(); settle()
     }
 
+    // Dec 8 (run 314): the busy control counted 0 draws, so this test environment never runs the draw pass and a
+    // zero here proves nothing. Kept off until it can count real draws; the phone test's 20 s sampler (frames drawn,
+    // host-mem.txt) is the real check for a screen that keeps redrawing.
+    @Ignore("Robolectric here does not run the draw pass (busy control: 0 draws)")
     @Test fun idleScreensStopDrawing() {
         rule.runOnUiThread { state.pickSkin("specimen") }; settle()
 
