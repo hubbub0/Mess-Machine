@@ -1,0 +1,300 @@
+12-08 06:42:28.175  7634  7673 W BugleRcs: 	at csaw.run(PG:64)
+12-08 06:42:28.176  7634  7667 I BugleRcsEngine: AvailabilityObserver.onUpdate : Notify RcsAvailabilityListener brtj@c47a60 onRcsAvailabilityUpdate, SIM = redacted-pii:sim_id[chars:20,last3:897], availability = 10 [CONTEXT log_prefix="RcsProvisioningManager" thread_id=54 ]
+12-08 06:42:28.178  7634  7703 I BugleRcsEngine: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897] [CONTEXT log_prefix="ProvisioningEngineDataRetriever" thread_id=76 ]
+12-08 06:42:28.179  7634  7703 I BugleRcsProvisioning: RcsProvisioningTrigger: onRcsAvailabilityUpdate : isPreviousDisabled = true, isCurrentDisabled = false, config[simId:redacted-pii:sim_id[chars:20,last3:897]] = [Type: 0, Version: 0, Validity: 0, Last updated: 0, Remaining validity: 0, Reconfiguration requested: false, Messaging technology: SIMPLE_IM, rcsVolteSingleRegistration: false], hasToken: false, isValidAndUpdated: false
+12-08 06:42:28.179  7634  7703 I BugleRcsProvisioning: RcsProvisioningTrigger: Schedule KEEP provision when trigger configuration not valid
+12-08 06:42:28.179  7634  7703 I BugleRcsProvisioning: scheduleProvisioningForRcsProvisioningId rcsProvisioningId: redacted-pii:sim_id[chars:35,last3:97)], provisioningTriggerEvent: 0
+12-08 06:42:28.180  7634  7705 I afym    : scheduleProvisioningForRcsProvisioningId: rcsProvisioningId: SimId(idValue=89860318640220133897) operationTrigger: 6 bugle trigger event: 0
+12-08 06:42:28.180  7634  7682 W BugleRcs: getAvailableProvisioningIds: accessing uninitialized provisioning identities.
+12-08 06:42:28.180  7634  7682 W BugleRcs: dncp: FULL
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at cjmd.i(PG:53)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at cjvb.q(PG:89)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at brts.a(PG:27)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at brsg.b(PG:24)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at brsg.a(PG:13)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at efhn.a(PG:14)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at eerl.a(PG:10)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at dlmg.b(PG:84)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at eegr.w(PG:11)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at eerz.run(PG:109)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at djfc.run(PG:3)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at dkqk.run(PG:21)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at crzm.run(PG:3)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at cryq.run(PG:6)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at java.lang.Thread.run(Thread.java:1012)
+12-08 06:42:28.180  7634  7682 W BugleRcs: 	at csaw.run(PG:64)
+12-08 06:42:28.180  7634  7705 I BugleRcsEngine: [SR]: Single Registration is disabled. Skipping Single Registration capability check for subId: 1, OS.isAtLeastS:[true], enableSingleRegistrationProvisioning:[false] [CONTEXT thread_id=78 ]
+12-08 06:42:28.181  7634  7705 I afym    : RcsProvisioningTrigger: DR is active, initializing DR provisioning. DUAL_REG
+12-08 06:42:28.181  7634  7703 I BugleRcsEngine: [SR]: Single Registration is disabled. Skipping Single Registration capability check for subId: 1, OS.isAtLeastS:[true], enableSingleRegistrationProvisioning:[false] [CONTEXT thread_id=76 ]
+12-08 06:42:28.191  7634  7673 I BugleRcsEngine: CommonRcsProvisioningChangeListenerHandler.notifyListener : Notify RcsProvisioningChangeListener bjbz@7318b19 onRcsProvisioningChange, SIM = redacted-pii:sim_id[chars:35,last3:97)], available rcs provisioning ids  =  [CONTEXT log_prefix="RcsProvisioningManager" thread_id=58 ]
+12-08 06:42:28.191  7634  7704 I BugleRcsEngine: CommonRcsProvisioningChangeListenerHandler.notifyListener : Notify RcsProvisioningChangeListener bjbz@7318b19 onRcsProvisioningChange, SIM = redacted-pii:sim_id[chars:35,last3:97)], available rcs provisioning ids  =  [CONTEXT log_prefix="RcsProvisioningManager" thread_id=77 ]
+12-08 06:42:28.192  7634  7672 I BugleRcsEngine: CommonRcsProvisioningChangeListenerHandler.notifyListener : Notify RcsProvisioningChangeListener bjbz@7318b19 onRcsProvisioningChange, SIM = redacted-pii:sim_id[chars:35,last3:97)], available rcs provisioning ids  =  [CONTEXT log_prefix="RcsProvisioningManager" thread_id=57 ]
+12-08 06:42:28.192   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:28.192   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:28.192  7634  7682 I BugleRcsEngine: Calculating availability [CONTEXT log_prefix="RcsProvisioningManager" thread_id=65 ]
+12-08 06:42:28.193   360  7706 I resolv  : GetAddrInfoHandler::run: {100 100 100 983140 10209 0}
+12-08 06:42:28.193  7634  7703 I BugleRcsEngine: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897] [CONTEXT log_prefix="ProvisioningEngineDataRetriever" thread_id=76 ]
+12-08 06:42:28.194   360  7707 I resolv  : res_nmkquery: (QUERY, IN, AAAA)
+12-08 06:42:28.194   360  7707 I resolv  : resolv_cache_lookup: FOUND IN CACHE entry=0x703bbc029590
+12-08 06:42:28.194   360  7707 I resolv  : doQuery: rcode=0, ancount=0, return value=97
+12-08 06:42:28.195  7634  7682 I BugleRcsEngine: Computing availability for all sims. [CONTEXT log_prefix="RcsProvisioningManager" thread_id=65 ]
+12-08 06:42:28.195  7634  7682 I BugleRcsEngine: qualifiedProvisioningEngineAdapter is present: true [CONTEXT log_prefix="RcsProvisioningManager" thread_id=65 ]
+12-08 06:42:28.196  7634  7682 I BugleRcsEngine: getAvailabilityForRcsProvisioningIdSync: RcsAvailability{mAvailability=CARRIER_SETUP_PENDING (Carrier RCS is not set up)} [CONTEXT log_prefix="RcsProvisioningManager" thread_id=65 ]
+12-08 06:42:28.196  7634  7703 I BugleRcsEngine: Scheduled provisioning task with 0 seconds delay, KEEP policy, trigger is UNDEFINED_TRIGGER_EVENT, workerId is d8558aaa-c612-41d3-8628-32cb82fd3fac, simId is redacted-pii:sim_id[chars:20,last3:897] [CONTEXT log_prefix="provisioning" thread_id=76 ]
+12-08 06:42:28.197  7634  7682 I BugleRcsEngine: Receive onRcsAvailabilityUpdate, SIM = redacted-pii:sim_id[chars:20,last3:897], availability = RcsAvailability{mAvailability=CARRIER_SETUP_PENDING (Carrier RCS is not set up)} [CONTEXT log_prefix="RcsProvisioningManager" thread_id=65 ]
+12-08 06:42:28.199  7634  7682 W BugleRcs: getAvailableProvisioningIds: accessing uninitialized provisioning identities.
+12-08 06:42:28.199  7634  7682 W BugleRcs: dncp: FULL
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at cjmd.i(PG:53)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at cjvb.q(PG:169)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at brts.a(PG:27)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at brsg.b(PG:24)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at brsg.a(PG:13)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at efhn.a(PG:14)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at eerl.a(PG:10)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at dlmg.b(PG:84)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at eegr.w(PG:11)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at eerz.run(PG:109)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at djfc.run(PG:3)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at dkqk.run(PG:21)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at crzm.run(PG:3)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at cryq.run(PG:6)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at java.lang.Thread.run(Thread.java:1012)
+12-08 06:42:28.199  7634  7682 W BugleRcs: 	at csaw.run(PG:64)
+12-08 06:42:28.199  7634  7703 W BugleRcs: getAvailableProvisioningIds: accessing uninitialized provisioning identities.
+12-08 06:42:28.199  7634  7703 W BugleRcs: dncp: FULL
+12-08 06:42:28.199  7634  7703 W BugleRcs: 	at cjmd.i(PG:53)
+12-08 06:42:28.199  7634  7703 W BugleRcs: 	at cjuu.a(PG:3)
+12-08 06:42:28.199  7634  7703 W BugleRcs: 	at cjux.a(PG:17)
+12-08 06:42:28.199  7634  7703 W BugleRcs: 	at cknu.run(PG:9)
+12-08 06:42:28.199  7634  7703 W BugleRcs: 	at dkqk.run(PG:21)
+12-08 06:42:28.199  7634  7703 W BugleRcs: 	at crzm.run(PG:3)
+12-08 06:42:28.199  7634  7703 W BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-08 06:42:28.199  7634  7703 W BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-08 06:42:28.199  7634  7703 W BugleRcs: 	at cryq.run(PG:6)
+12-08 06:42:28.199  7634  7703 W BugleRcs: 	at java.lang.Thread.run(Thread.java:1012)
+12-08 06:42:28.199  7634  7703 W BugleRcs: 	at csaw.run(PG:64)
+12-08 06:42:28.200  7634  7705 I BugleRcsEngine: AvailabilityObserver.onUpdate : Notify RcsAvailabilityListener brtj@c47a60 onRcsAvailabilityUpdate, SIM = redacted-pii:sim_id[chars:20,last3:897], availability = 10 [CONTEXT log_prefix="RcsProvisioningManager" thread_id=78 ]
+12-08 06:42:28.200  7634  7682 I BugleTransport: Retrieved RCS available simIds: []
+12-08 06:42:28.200  7634  7703 I BugleRcsEngine: CommonRcsProvisioningChangeListenerHandler.notifyListener : Notify RcsProvisioningChangeListener bjbz@7318b19 onRcsProvisioningChange, SIM = redacted-pii:sim_id[chars:35,last3:97)], available rcs provisioning ids  =  [CONTEXT log_prefix="RcsProvisioningManager" thread_id=76 ]
+12-08 06:42:28.202  7634  7672 I BugleTransport: Deregister all SIMs except for SIMs with subIds: [] from chat transport: DUAL_REGISTRATION.
+12-08 06:42:28.203  7634  7705 I BugleTransport: Deregister all SIMs except for SIMs with subIds: [] from chat transport: TACHYGRAM.
+12-08 06:42:28.205  7634  7703 I BugleTransport: Deregister all SIMs except for SIMs with subIds: [] from chat transport: SINGLE_REGISTRATION.
+12-08 06:42:28.205  7634  7682 I RcsClientLib: Connecting RcsEngineLifecycleServiceV2
+12-08 06:42:28.207  7634  7682 W RcsClientLib: No CS.apk RCS service found. Is RCS running in Bugle?
+12-08 06:42:28.209  7634  7672 I RcsClientLib: Connecting RcsEngineLifecycleServiceV2
+12-08 06:42:28.209  7634  7672 W RcsClientLib: No CS.apk RCS service found. Is RCS running in Bugle?
+12-08 06:42:28.210  7634  7682 I RcsClientLib: shouldUseCarrierServicesJibeService: false, CarrierServices rcs service found: false
+12-08 06:42:28.210  7634  7672 I RcsClientLib: shouldUseCarrierServicesJibeService: false, CarrierServices rcs service found: false
+12-08 06:42:28.240   360  7708 I resolv  : res_nmkquery: (QUERY, IN, A)
+12-08 06:42:28.252  3508  3508 I BugleRcsEngine: onBind in state STARTED, intent action = com.google.android.ims.rcs.engine.IRcsEngineController [CONTEXT log_prefix="JibeService" thread_id=2 ]
+12-08 06:42:28.292   360  7708 I resolv  : res_nsend: used send_dg 48 terrno: 0
+12-08 06:42:28.292   360  7708 I resolv  : doQuery: rcode=0, ancount=1, return value=48
+12-08 06:42:28.295  7590  7698 D TrafficStats: tagSocket(121) with statsTag=0xffffffff, statsUid=-1
+12-08 06:42:28.295   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:28.295   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:28.296  7634  7672 I RcsClientLib: com.google.android.rcs.client.lifecycle.RcsEngineLifecycleServiceV2 connected
+12-08 06:42:28.297   561   585 D OomAdjuster: Not killing cached processes
+12-08 06:42:28.300  7634  7672 I RcsClientLib: com.google.android.rcs.client.lifecycle.RcsEngineLifecycleServiceV2 connected
+12-08 06:42:28.312  3508  3519 I BugleRcsEngine: stopAllRcsTransportsExcept: ignoring stopping the RcsEngine. RcsEngine is still running [CONTEXT log_prefix="RcsEngineProxyImpl:[d39cc25a-c4b0]" thread_id=39 ]
+12-08 06:42:28.312  3508  3854 I BugleRcsEngine: stopAllRcsTransportsExcept: ignoring stopping the RcsEngine. RcsEngine is still running [CONTEXT log_prefix="RcsEngineProxyImpl:[d39cc25a-c4b0]" thread_id=73 ]
+12-08 06:42:28.313  7634  7683 I RcsClientLib: Disconnecting RcsEngineLifecycleServiceV2
+12-08 06:42:28.318  7634  7681 I RcsClientLib: Disconnecting RcsEngineLifecycleServiceV2
+12-08 06:42:28.361  7634  7682 W BugleRcs: getAvailableProvisioningIds: accessing uninitialized provisioning identities.
+12-08 06:42:28.361  7634  7682 W BugleRcs: dncp: FULL
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at cjmd.i(PG:53)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at cjvb.q(PG:169)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at brts.a(PG:27)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at brsg.b(PG:24)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at brsg.a(PG:13)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at efhn.a(PG:14)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at eerl.a(PG:10)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at dlmg.b(PG:84)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at eegr.w(PG:11)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at eerz.run(PG:109)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at djfc.run(PG:3)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at dkqk.run(PG:21)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at crzm.run(PG:3)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at cryq.run(PG:6)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at java.lang.Thread.run(Thread.java:1012)
+12-08 06:42:28.361  7634  7682 W BugleRcs: 	at csaw.run(PG:64)
+12-08 06:42:28.363   426   529 D AudioFlinger: mixer(0x72f8c20638e0) throttle end: throttle time(10)
+12-08 06:42:28.363  7634  7682 I BugleTransport: Retrieved RCS available simIds: []
+12-08 06:42:28.364  7634  7672 I BugleTransport: Deregister all SIMs except for SIMs with subIds: [] from chat transport: SINGLE_REGISTRATION.
+12-08 06:42:28.365  7634  7704 I BugleTransport: Deregister all SIMs except for SIMs with subIds: [] from chat transport: TACHYGRAM.
+12-08 06:42:28.367  7634  7703 I RcsClientLib: Connecting RcsEngineLifecycleServiceV2
+12-08 06:42:28.369  7634  7672 I BugleTransport: Deregister all SIMs except for SIMs with subIds: [] from chat transport: DUAL_REGISTRATION.
+12-08 06:42:28.370  7634  7703 W RcsClientLib: No CS.apk RCS service found. Is RCS running in Bugle?
+12-08 06:42:28.371  7634  7682 I RcsClientLib: Connecting RcsEngineLifecycleServiceV2
+12-08 06:42:28.375  7634  7703 I RcsClientLib: shouldUseCarrierServicesJibeService: false, CarrierServices rcs service found: false
+12-08 06:42:28.377  7634  7682 W RcsClientLib: No CS.apk RCS service found. Is RCS running in Bugle?
+12-08 06:42:28.379  7634  7704 I RcsClientLib: com.google.android.rcs.client.lifecycle.RcsEngineLifecycleServiceV2 connected
+12-08 06:42:28.383  7634  7682 I RcsClientLib: shouldUseCarrierServicesJibeService: false, CarrierServices rcs service found: false
+12-08 06:42:28.384  3508  3519 I BugleRcsEngine: stopAllRcsTransportsExcept: ignoring stopping the RcsEngine. RcsEngine is still running [CONTEXT log_prefix="RcsEngineProxyImpl:[d39cc25a-c4b0]" thread_id=39 ]
+12-08 06:42:28.385  7634  7681 I RcsClientLib: Disconnecting RcsEngineLifecycleServiceV2
+12-08 06:42:28.393  7634  7705 I RcsClientLib: com.google.android.rcs.client.lifecycle.RcsEngineLifecycleServiceV2 connected
+12-08 06:42:28.405   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:28.405   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:28.406  3508  3519 I BugleRcsEngine: stopAllRcsTransportsExcept: ignoring stopping the RcsEngine. RcsEngine is still running [CONTEXT log_prefix="RcsEngineProxyImpl:[d39cc25a-c4b0]" thread_id=39 ]
+12-08 06:42:28.406  7634  7681 I RcsClientLib: Disconnecting RcsEngineLifecycleServiceV2
+12-08 06:42:28.413  7634  7704 W BugleRcs: getAvailableProvisioningIds: accessing uninitialized provisioning identities.
+12-08 06:42:28.413  7634  7704 W BugleRcs: dncp: FULL
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at cjmd.i(PG:53)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at cjvb.q(PG:169)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at brts.a(PG:27)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at brsg.b(PG:24)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at brsg.a(PG:13)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at efhn.a(PG:14)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at eerl.a(PG:10)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at dlmg.b(PG:84)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at eegr.w(PG:11)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at eerz.run(PG:109)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at djfc.run(PG:3)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at dkqk.run(PG:21)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at crzm.run(PG:3)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at cryq.run(PG:6)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at java.lang.Thread.run(Thread.java:1012)
+12-08 06:42:28.413  7634  7704 W BugleRcs: 	at csaw.run(PG:64)
+12-08 06:42:28.413  7634  7704 I BugleTransport: Retrieved RCS available simIds: []
+12-08 06:42:28.415  7634  7703 I BugleTransport: Deregister all SIMs except for SIMs with subIds: [] from chat transport: SINGLE_REGISTRATION.
+12-08 06:42:28.421  7634  7682 I BugleTransport: Deregister all SIMs except for SIMs with subIds: [] from chat transport: DUAL_REGISTRATION.
+12-08 06:42:28.422  7634  7703 I BugleTransport: Deregister all SIMs except for SIMs with subIds: [] from chat transport: TACHYGRAM.
+12-08 06:42:28.422  7634  7705 I RcsClientLib: Connecting RcsEngineLifecycleServiceV2
+12-08 06:42:28.426  7634  7704 I RcsClientLib: Connecting RcsEngineLifecycleServiceV2
+12-08 06:42:28.427  7634  7705 W RcsClientLib: No CS.apk RCS service found. Is RCS running in Bugle?
+12-08 06:42:28.427  7634  7704 W RcsClientLib: No CS.apk RCS service found. Is RCS running in Bugle?
+12-08 06:42:28.427  7634  7705 I RcsClientLib: shouldUseCarrierServicesJibeService: false, CarrierServices rcs service found: false
+12-08 06:42:28.428  7634  7704 I RcsClientLib: shouldUseCarrierServicesJibeService: false, CarrierServices rcs service found: false
+12-08 06:42:28.431   426   529 D AudioFlinger: mixer(0x72f8c20638e0) throttle end: throttle time(35)
+12-08 06:42:28.432  7634  7703 I RcsClientLib: com.google.android.rcs.client.lifecycle.RcsEngineLifecycleServiceV2 connected
+12-08 06:42:28.434  3508  3519 I BugleRcsEngine: stopAllRcsTransportsExcept: ignoring stopping the RcsEngine. RcsEngine is still running [CONTEXT log_prefix="RcsEngineProxyImpl:[d39cc25a-c4b0]" thread_id=39 ]
+12-08 06:42:28.435  7634  7681 I RcsClientLib: Disconnecting RcsEngineLifecycleServiceV2
+12-08 06:42:28.441  7634  7703 I RcsClientLib: com.google.android.rcs.client.lifecycle.RcsEngineLifecycleServiceV2 connected
+12-08 06:42:28.442  3508  3519 I BugleRcsEngine: stopAllRcsTransportsExcept: ignoring stopping the RcsEngine. RcsEngine is still running [CONTEXT log_prefix="RcsEngineProxyImpl:[d39cc25a-c4b0]" thread_id=39 ]
+12-08 06:42:28.444  7634  7681 I RcsClientLib: Disconnecting RcsEngineLifecycleServiceV2
+12-08 06:42:28.464  7634  7703 W BugleRcs: getAvailableProvisioningIds: accessing uninitialized provisioning identities.
+12-08 06:42:28.464  7634  7703 W BugleRcs: dncp: FULL
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at cjmd.i(PG:53)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at cjvb.q(PG:169)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at brts.a(PG:27)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at brsg.b(PG:24)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at brsg.a(PG:13)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at efhn.a(PG:14)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at eerl.a(PG:10)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at dlmg.b(PG:84)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at eegr.w(PG:11)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at eerz.run(PG:109)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at djfc.run(PG:3)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at dkqk.run(PG:21)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at crzm.run(PG:3)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at cryq.run(PG:6)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at java.lang.Thread.run(Thread.java:1012)
+12-08 06:42:28.464  7634  7703 W BugleRcs: 	at csaw.run(PG:64)
+12-08 06:42:28.464  7634  7703 I BugleTransport: Retrieved RCS available simIds: []
+12-08 06:42:28.465  7634  7705 I BugleTransport: Deregister all SIMs except for SIMs with subIds: [] from chat transport: SINGLE_REGISTRATION.
+12-08 06:42:28.472  7634  7682 I BugleTransport: Deregister all SIMs except for SIMs with subIds: [] from chat transport: DUAL_REGISTRATION.
+12-08 06:42:28.477  7634  7704 I BugleTransport: Deregister all SIMs except for SIMs with subIds: [] from chat transport: TACHYGRAM.
+12-08 06:42:28.477  7634  7703 I RcsClientLib: Connecting RcsEngineLifecycleServiceV2
+12-08 06:42:28.478  7634  7703 W RcsClientLib: No CS.apk RCS service found. Is RCS running in Bugle?
+12-08 06:42:28.478  7634  7703 I RcsClientLib: shouldUseCarrierServicesJibeService: false, CarrierServices rcs service found: false
+12-08 06:42:28.483  7634  7704 I RcsClientLib: Connecting RcsEngineLifecycleServiceV2
+12-08 06:42:28.484  7634  7704 W RcsClientLib: No CS.apk RCS service found. Is RCS running in Bugle?
+12-08 06:42:28.484  7634  7704 I RcsClientLib: shouldUseCarrierServicesJibeService: false, CarrierServices rcs service found: false
+12-08 06:42:28.496  7634  7682 I RcsClientLib: com.google.android.rcs.client.lifecycle.RcsEngineLifecycleServiceV2 connected
+12-08 06:42:28.497  3508  3854 I BugleRcsEngine: stopAllRcsTransportsExcept: ignoring stopping the RcsEngine. RcsEngine is still running [CONTEXT log_prefix="RcsEngineProxyImpl:[d39cc25a-c4b0]" thread_id=73 ]
+12-08 06:42:28.498  7634  7683 I RcsClientLib: Disconnecting RcsEngineLifecycleServiceV2
+12-08 06:42:28.501  7634  7704 I RcsClientLib: com.google.android.rcs.client.lifecycle.RcsEngineLifecycleServiceV2 connected
+12-08 06:42:28.502  3508  3854 I BugleRcsEngine: stopAllRcsTransportsExcept: ignoring stopping the RcsEngine. RcsEngine is still running [CONTEXT log_prefix="RcsEngineProxyImpl:[d39cc25a-c4b0]" thread_id=73 ]
+12-08 06:42:28.503  7634  7681 I RcsClientLib: Disconnecting RcsEngineLifecycleServiceV2
+12-08 06:42:28.507   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:28.507   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:28.611   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:28.611   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:28.715   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:28.715   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:28.819   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:28.819   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:28.923   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:28.923   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:29.027   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:29.027   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:29.122  7590  7711 D ProfileInstaller: Installing profile for app.shotgunstudio.messmachine
+12-08 06:42:29.135   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:29.135   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:29.176  7590  7603 D EGL_emulation: app_time_stats: avg=223.49ms min=110.81ms max=620.28ms count=8
+12-08 06:42:29.239   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:29.239   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:29.343   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:29.343   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:29.447   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:29.447   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:29.551   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:29.551   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:29.636   360   360 I netd    : tetherGetStats() -> {[]} <0.36ms>
+12-08 06:42:29.659   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:29.659   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:29.751   561   672 D ActivityManager: freezing 1501 com.android.providers.calendar
+12-08 06:42:29.752   561   838 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-08 06:42:29.752   561   838 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-08 06:42:29.752   561   838 D InetDiagMessage: Destroyed live tcp sockets for uids={10101} in 1ms
+12-08 06:42:29.767   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:29.767   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:29.871   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:29.871   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:29.979   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:29.979   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:30.023   561   561 I ImeTracker: com.google.android.apps.nexuslauncher:4d5b8ec1: setFinished at PHASE_CLIENT_SHOW_INSETS with STATUS_TIMEOUT
+12-08 06:42:30.083   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:30.083   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:30.187   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:30.187   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:30.291   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:30.291   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:30.395   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:30.395   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:30.497  7590  7603 D EGL_emulation: app_time_stats: avg=1320.25ms min=1320.25ms max=1320.25ms count=1
+12-08 06:42:30.503   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:30.503   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:30.593   561  1752 D ShortcutService: Getting shortcuts for launcher= com.google.android.asuser=0 pkg=com.google.android.apps.messaging
+12-08 06:42:30.593   561  1752 D ShortcutService: Getting shortcuts for launcher= com.google.android.asuser=0 pkg=com.google.android.apps.messaging
+12-08 06:42:30.607   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:30.607   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:30.711   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:30.711   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:30.758  7716  7716 W BpBinder: Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-08 06:42:30.758  7716  7716 W ProcessState: Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-08 06:42:30.776   149   149 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-08 06:42:30.776  7716  7717 I Gralloc4: mapper 4.x is not supported
+12-08 06:42:30.940     0     0 I servicemanager: Caller(pid=7716,uid=2000,sid=u:r:shell:s0) Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest. No alternative instances declared in VINTF.
+12-08 06:42:30.815   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:30.816   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:30.919   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:30.919   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:30.931   561   838 W IPCThreadState: Sending oneway calls to frozen process.
+12-08 06:42:30.932   561   838 W IPCThreadState: Sending oneway calls to frozen process.
+12-08 06:42:30.934  3508  3559 I BugleRcsEngine: Connected state: [1], networkType: [WIFI] [CONTEXT thread_id=61 ]
+12-08 06:42:30.934  3508  3672 I BugleRcsEngine: handleMessage processing message:[NOTIFY_UPTIME_IGNORE_STATE_CHANGED] with [non-null]:RcsEngineImpl reference [CONTEXT log_prefix="RcsEngineImpl[DUAL_REG]:[a6142f0b-cf52]>Handler" thread_id=66 ]
+12-08 06:42:30.938  3508  3672 I BugleRcsEngine: No RCS Configuration was found in Bugle for simID: redacted-pii:sim_id[chars:20,last3:897] [CONTEXT log_prefix="ProvisioningEngineDataRetriever" thread_id=66 ]
+12-08 06:42:30.938  1212  2033 I ChimeraSrvcProxy: NullBinder for android.net.action.RECOMMEND_NETWORKS triggering remote TransactionTooLargeException due to Service without Chimera impl
+12-08 06:42:30.938  1212  2033 W .gms.persistent: Large reply transaction of 1056768 bytes, interface descriptor , code 1
+12-08 06:42:31.023   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:31.023   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:31.093  1336  1563 I ProtoXDBBufferWrapper: ProtoXDBBufferWrapper.flushToStorage():158 Flushed 5 data item(s) to storage.
+12-08 06:42:31.127   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:31.127   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:31.231   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:31.231   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:31.403     0     0 I logd    : logdr: UID=2000 GID=2000 PID=7718 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+12-08 06:42:31.335   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:31.335   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-08 06:42:31.443   372  7608 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-08 06:42:31.443   372  7608 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
