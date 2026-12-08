@@ -8,7 +8,7 @@ ACT=com.tideclock.messmachine.MainActivity   # the store ID changed, the code pa
 OUT=phone-out
 mkdir -p $OUT
 fail=0
-shot() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
+shot() { timeout 30 adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
 # Nov 25: asked twice, 2 s apart (run 202 said "not running" while the log shows the app alive until the next step),
 # and a no is written down with the process list so the next one can be read
 alive() {
@@ -18,6 +18,10 @@ alive() {
   return 1
 }
 note() { echo "PHONE: $*"; echo "$*" >> $OUT/steps.txt; }
+# Dec 8 (run 293): the test sat 40 minutes on one adb call during the play step and the job ran out of time with no
+# word of where. Calls that wait on the app now give up after a limit, and a give-up is written down with the
+# process state and a screenshot, so the next run says where it stuck.
+lim() { local t=$1; shift; timeout $t "$@"; local r=$?; if [ $r -eq 124 ]; then note "TIMED OUT (${t}s): $*"; fail=1; { echo "--- timed out at $(date -u +%T): $*"; timeout 20 adb shell top -b -n 1 | head -15; timeout 20 adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"; } >> $OUT/timeouts.txt 2>&1; timeout 20 adb exec-out screencap -p > "$OUT/timeout-$(date +%s).png" 2>/dev/null; fi; return $r; }
 # is Mess Machine the app in front? (a running process alone is not enough: it can sit behind the home screen)
 infront() {
   if adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | grep -q $PKG; then note "$1: in front"
@@ -41,8 +45,8 @@ clear_dialogs() {
 # is saved as ui-<tag>.xml so a miss can be read afterwards)
 centre() {
   clear_dialogs
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb shell cat /sdcard/ui.xml > $OUT/ui-now.xml
+  lim 60 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  lim 30 adb shell cat /sdcard/ui.xml > $OUT/ui-now.xml
   grep -q "resource-id=\"$1\"" $OUT/ui-now.xml || cp $OUT/ui-now.xml "$OUT/ui-$1.xml"
   cat $OUT/ui-now.xml | python3 -c "
 import sys,re
@@ -152,8 +156,8 @@ alive && note "gestures: running" || { note "gestures: NOT RUNNING"; fail=1; adb
 # 3d. the overhaul on the release APK: every colour skin on the Play tab, then the Edit tray's five drawers
 #     (R8 shrinks the release build; this is where a stripped class or a bad colour would show)
 textc() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb shell cat /sdcard/ui.xml > $OUT/ui-now.xml
+  lim 60 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  lim 30 adb shell cat /sdcard/ui.xml > $OUT/ui-now.xml
   python3 - "$1" "$OUT/ui-now.xml" <<'PY'
 import sys,re
 t=open(sys.argv[2],encoding='utf-8',errors='ignore').read()
@@ -193,20 +197,21 @@ infront "gestures"
 #     (reported, not failed on: the emulator has no real audio device or graphics chip)
 close_sheets
 adb shell input tap $(centre tab-Pads); sleep 1
-adb shell dumpsys gfxinfo $PKG reset >/dev/null 2>&1
+lim 60 adb shell dumpsys gfxinfo $PKG reset >/dev/null 2>&1
 pl=$(centre play)
 if [ -n "$pl" ]; then
-  adb shell input tap $pl
+  lim 30 adb shell input tap $pl
   sleep 30
-  adb shell input tap $pl; sleep 1
-  a=$(adb logcat -d -s MessAudio:I | tail -1 | sed 's/.*MessAudio: //')
+  shot "12-playing"
+  lim 30 adb shell input tap $pl; sleep 1
+  a=$(lim 60 adb logcat -d -s MessAudio:I | tail -1 | sed 's/.*MessAudio: //')
   note "sound while playing: ${a:-no audio log}"
-  j=$(adb shell dumpsys gfxinfo $PKG | grep -E "Total frames rendered|Janky frames" | tr -s ' ' | tr '\n' ';' | tr -d '\r')
+  j=$(lim 60 adb shell dumpsys gfxinfo $PKG | grep -E "Total frames rendered|Janky frames" | tr -s ' ' | tr '\n' ';' | tr -d '\r')
   note "frames while playing: $j"
   # Dec 5 (run 257's monkey): Play then Stop in a blink killed the app (the background-play service was stopped
   # before it could show its notification). Ten quick pairs in one shell, then wait out Android's 10 s limit.
   x=${pl% *}; y=${pl#* }
-  adb shell "for k in 1 2 3 4 5 6 7 8 9 10; do input tap $x $y; input tap $x $y; done"
+  lim 120 adb shell "for k in 1 2 3 4 5 6 7 8 9 10; do input tap $x $y; input tap $x $y; done"
   sleep 12
   alive && note "quick play and stop: running" || { note "quick play and stop: NOT RUNNING"; fail=1; adb shell am start -n $PKG/$ACT; sleep 5; }
 else note "play button: NOT FOUND"; fail=1; fi
