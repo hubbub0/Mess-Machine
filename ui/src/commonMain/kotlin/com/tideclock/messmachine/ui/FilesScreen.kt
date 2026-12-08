@@ -242,13 +242,11 @@ fun LookSettings(state: AppState) {
                 Btn(k.name, { state.pickSkin(k.id) }, on = state.skin == k.id, onColor = androidx.compose.ui.graphics.Color(k.pink), small = true, tight = true, tag = "skin-${k.id}")
             }
         }
-        // the looks (Nov 18): Classic, or the Pro looks with icon tiles on printed rails, dark or light
+        // the looks: Panel (the hardware keys) or Classic (Dec 7: the two Pro looks are gone)
         SetLabel("BUTTONS")
         Wrap(Modifier.tagged("look-chips"), gap = 6.dp) {
             Btn("Panel", { state.pickLook("panel") }, on = state.look == "panel", onColor = C.Yellow, small = true, tight = true, tag = "look-panel")
             Btn("Classic", { state.pickLook("classic") }, on = state.look == "classic", small = true, tight = true, tag = "look-classic")
-            Btn("Pro dark", { state.pickLook("dark") }, on = state.look == "dark", onColor = C.Teal, small = true, tight = true, tag = "look-dark")
-            Btn("Pro light", { state.pickLook("light") }, on = state.look == "light", onColor = C.Pink, small = true, tight = true, tag = "look-light")
         }
         if (state.look != "classic") SwitchLine("Words under icons", state.proWords, { state.switchProWords() }, "look-words")
         if (state.look == "panel") SwitchLine("Tabs in a slot (off: keys)", state.tabSlot, { state.switchTabSlot() }, "look-tabslot")

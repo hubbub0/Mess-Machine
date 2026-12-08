@@ -60,6 +60,13 @@ fun RollScreen(state: AppState) {
             if (k.isNotEmpty() && pad < Project.NPADS) Box { PadMenu(state, pad) }
             Btn("Sample", { state.overlay = com.tideclock.messmachine.Overlay.Doctor(k) }, small = true, tight = true, icon = "Sample", enabled = k.isNotEmpty(), tag = "roll-sample")
         }
+        // MM-P30 (Dec 7): the banks on the Roll too, as the earthworm (stage 5). Tap a ring for its first sound; hold it to mute the bank
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Earthworm(state, "roll-banks", { "roll-bank-$it" }, if (pad < Project.NPADS) pad / Project.BANK else -1, !LocalLocked.current, Modifier.weight(1f)) { b ->
+                state.bank = b
+                loaded.firstOrNull { it / Project.BANK == b }?.let { state.pickRollPad(it) }
+            }
+        }
         // Row 2: one key chip that opens the key panel, the octopus for octave, and Clear
         val lo = state.rollLo.coerceIn(Theory.ROLL_LO, Theory.ROLL_HI - 24)
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

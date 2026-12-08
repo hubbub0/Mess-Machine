@@ -163,7 +163,7 @@ PY
 }
 close_sheets
 adb shell input tap $(centre tab-Pads); sleep 1
-for sk in specimen stage felt rust classic; do
+for sk in classic stage specimen; do  # Dec 7: Felt and Paper and Rust are gone; Specimen (the default) last
   m=$(centre menu); [ -n "$m" ] && { adb shell input tap $m; sleep 1; }
   st=$(textc "SETTINGS"); [ -n "$st" ] && { adb shell input tap $st; sleep 2; }
   k=""; for i in 1 2 3 4 5; do k=$(centre skin-$sk); [ -n "$k" ] && break; adb shell input swipe $(( W / 2 )) $(( H * 3 / 4 )) $(( W / 2 )) $(( H / 3 )) 300; sleep 1; done

@@ -31,6 +31,12 @@ object AutoPitch {
         @JvmField var key: KeyFinder.Key? = null
         @JvmField var chroma = DoubleArray(12)
         @JvmField var drift = 0.0
+        /**
+         * MM-P29 (Dec 7): whether Re-pitch trusts this. A note most frames agree on, a key that clears KeyFinder's bar
+         * or the library's own key are sure; a key taken on the looser match (a short loop slice) is not, and the app
+         * leaves a sound alone when it is not sure.
+         */
+        @JvmField var sure = true
         /** "G#, 18 cents sharp" or "D minor": what the Sample sheet shows. */
         fun label(): String {
             if (kind == "key") return key!!.name()
@@ -83,8 +89,22 @@ object AutoPitch {
         }
         if (sureKey) return Found("key").also { it.key = k; it.chroma = t!!.chroma.copyOf(); it.drift = t.drift }
         if (kn != null) return Found("key").also { it.key = kn; it.chroma = KeyFinder.shape(kn); it.drift = if (t != null && t.frames > 0) t.drift else 0.0 }
-        if (k != null && k.match >= LOOSE && t!!.tonal >= KeyFinder.TONAL) return Found("key").also { it.key = k; it.chroma = t.chroma.copyOf(); it.drift = t.drift }
+        if (k != null && k.match >= LOOSE && t!!.tonal >= KeyFinder.TONAL) return Found("key").also { it.key = k; it.chroma = t.chroma.copyOf(); it.drift = t.drift; it.sure = false }
         return null
+    }
+
+    /**
+     * MM-P29 (Dec 7, Tyler): the one line the Sample sheet shows after Re-pitch, the note it heard (with its octave)
+     * or the key, then "sure" or "not sure". "Heard A3, sure", "Heard D minor, not sure", "Heard no clear note, not sure".
+     */
+    @JvmStatic
+    fun heardLine(f: Found?): String {
+        if (f == null) return "Heard no clear note, not sure"
+        val what = if (f.kind == "key") f.key!!.name() else {
+            val n = round(f.midi).toInt()
+            KeyFinder.NAMES[((n % 12) + 12) % 12] + (n.floorDiv(12) - 1)
+        }
+        return "Heard " + what + if (f.sure) ", sure" else ", not sure"
     }
 
     /** Semitones (with cents) to add so the sound sits in the mess: root 0..11, scale a Theory scale name. */

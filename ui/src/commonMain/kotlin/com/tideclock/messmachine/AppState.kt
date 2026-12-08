@@ -39,6 +39,96 @@ data class Module(
     val x: Int = -1, val y: Int = 0, val w: Int = 12, val h: Int = 4, val pinned: Boolean = false,
 ) {
     fun code() = "$type,$pad,$size,${if (half) 1 else 0},$x,$y,$w,$h,${if (pinned) 1 else 0}"
+    // ---- Night Dec 7, stage 1 ----
+
+    /**
+     * The return-to-play key (home-play, decided Dec 5, reaffirmed Dec 7): one tap closes everything that is open and
+     * lands on the Play surface. It closes every panel, sheet, tray and menu (the same layers Back closes one at a time),
+     * the perform row, the MIDI map, the loop strip, the step sheet and strip, Moves, the key panel, the set maker, the
+     * pad and loop menus, the throws panel, What the FAQ, and every full sheet. It keeps the Padiano, playback, Rec,
+     * whichever Play view was showing, and a running lesson. Locked, it does nothing.
+     */
+    fun homeToPlay() {
+        if (locked) return
+        menuArmed = false
+        tray = null
+        padMenu = -1
+        slotMenu = -1
+        barMenu = -1
+        stepSheet = null
+        stepStrip = -1
+        stepPick = -1
+        movesOpen = false
+        if (midiMapOn) switchMidiMap(false)
+        setDraft = null
+        if (keysBarOpen) switchKeysBar(false)
+        loopStripOpen = false
+        songOpen = false
+        if (performOpen) switchPerform(false)
+        dockMoreOpen = false
+        showFx = false
+        if (faqOn) switchFaq(false)
+        overlay = null
+        openPlay()
+        notes.trail("home to play")
+    }
+
+    /** MM-P18: the ladybug on the Menu key (and a swipe down on Menu) does what the old NOTE key did. */
+    fun ladybugTap() {
+        if (locked && quickText == null) return
+        bugTap()
+    }
+
+    /** MM-P34: the names the Padiano's chord slots draw, slot by slot (empty with no chord set on). */
+    fun padianoChordNames(): List<String> = (0 until Theory.setSize(chordMode)).map { Theory.slotName(chordMode, it, project.root) }
+
+    /**
+     * MM-P34 (Dec 7, Tyler: "chords aren't always changing ... it'll just show the same ones in the piano"): after the
+     * root, the scale or the chord type changes, the key readout stops showing the last chord played (it kept it until
+     * the next key, so a change looked like nothing), smooth voicing starts fresh, and a chord set that no longer fits
+     * the new scale gives way to one that does (a set is twelve fixed chords: kept on, it showed and played the same
+     * chords in every scale, some of them out of key). The set picked is the first built-in one written in the new
+     * scale, else any set that fits it, else Triads, which follow every scale.
+     */
+    fun keyChanged(scaleMoved: Boolean) {
+        lastChord = ""
+        lastVoiced.clear()
+        if (scaleMoved && chordMode.startsWith("set:")) {
+            val set = Theory.CHORDSETS[chordMode.substring(4)]
+            if (set != null && !Theory.setFits(set, project.scale)) {
+                val home = Theory.CHORDSETS.values.firstOrNull { it.name in Theory.BUILT_IN && it.home == project.scale }
+                    ?: Theory.CHORDSETS.values.firstOrNull { Theory.setFits(it, project.scale) }
+                val to = if (home != null) "set:" + home.name else "triad"
+                chordMode = to
+                prefs.edit().putString("chord", to).apply()
+                notes.trail("chords " + to + " (scale " + project.scale + ")")
+                say(set.name + " has chords outside " + Theory.NN[project.root] + " " + project.scale.lowercase() + ", so the chords moved to " + com.tideclock.messmachine.ui.chordName(to) + ".")
+            }
+        }
+        version++
+    }
+
+    /** MM-P29: the one line the Sample sheet shows after Re-pitch ("Heard A3, sure"), or null before it listened. */
+    fun repitchLine(key: String): String? = if (!pitchFound.containsKey(key)) null else com.tideclock.messmachine.engine.AutoPitch.heardLine(pitchFound[key])
+
+    /** MM-P29: the sound a note was started from on the Sample sheet, so the note carries its name and Re-pitch line. */
+    var sampleNoteKey: String? = null
+
+    /** MM-P29: a note from the Sample sheet's ladybug: a quick note (or the note box) that carries the sound and its line. */
+    fun noteFromSample(key: String) {
+        sampleNoteKey = key
+        bugTap()
+        // a quick note took the line into its details as it started (noteDetails, with this sheet open); the note box
+        // keeps the key until it closes
+        if (quickText != null) sampleNoteKey = null
+    }
+
+    /** The line a note from the Sample sheet carries: the sound's name and what Re-pitch heard. Empty elsewhere. */
+    fun sampleNoteLine(): String {
+        val k = (overlay as? Overlay.Doctor)?.key ?: sampleNoteKey?.takeIf { overlay == Overlay.Notes || quickText != null } ?: return ""
+        return "**Sample:** " + lib.titleOf(k) + " (" + k + "), re-pitch: " + (repitchLine(k) ?: "not run") + "\n"
+    }
+
     companion object {
         fun parse(c: String): Module? = try {
             val f = c.split(",")
@@ -80,7 +170,8 @@ val DOCK_TYPES = listOf(
 
 /** Build 107: Hold and Rec are already on the bottom bar and the transport, so the perform row does not offer them.
  *  Nov 22 (second video): the beat light ("what is that dot even") is gone from it too. */
-val PERFORM_SKIP = setOf("hold", "rec", "beat")
+// MM-P5 (Dec 7): Repeat is on the bottom bar in the New and Side layouts, so the perform row and its picker leave it out too
+val PERFORM_SKIP = setOf("hold", "rec", "beat", "repeat")
 
 /** Nov 22: keys on the bottom bar and the perform row whose settings a quick swipe up opens, whatever Settings says. */
 val DOCK_FLICK = setOf("pack-toggle", "hold-toggle", "chords-toggle", "repeat-toggle", "keysbar-open", "dock-repeat", "dock-mouth", "dock-xy")
@@ -581,7 +672,7 @@ class AppState(
         for (f in listOf(currentFile, File(currentFile.path + ".bak"))) {
             try { if (f.exists()) return Project.fromJson(f.readText(), lib::has).project } catch (_: Exception) {}
         }
-        return Project.fourBars(Project.demo())
+        return Project.fourBars(Project.fullBank(Project.demo()))
     }
 
     /** Writes a file whole or not at all: a new file next to it, the old one kept as .bak, then a rename. */
@@ -1686,6 +1777,7 @@ class AppState(
         chordMode = m
         prefs.edit().putString("chord", m).apply()
         version++
+        keyChanged(false)
     }
 
     fun switchPlayOnTap(v: Boolean) { playOnTap = v; prefs.edit().putBoolean("poc", v).apply() }
@@ -1993,8 +2085,9 @@ class AppState(
         if (!playing) audition(ps)
     }
 
-    fun setScale(name: String) { edit { scale = name }; refitKeys() }
-    fun setRoot(r: Int) { edit { root = r }; refitKeys() }
+    // MM-P34 (Dec 7): keyChanged clears the stale chord readout and keeps a chord set in the new scale
+    fun setScale(name: String) { edit { scale = name }; refitKeys(); keyChanged(true) }
+    fun setRoot(r: Int) { edit { root = r }; refitKeys(); keyChanged(false) }
 
     /* ---------------- loops and the song ---------------- */
 
@@ -2246,9 +2339,9 @@ class AppState(
     }
 
     fun newMess() {
-        replaceProject(Project.fourBars(Project.starter()), null)
+        replaceProject(Project.fourBars(Project.fullBank(Project.starter())), null)
         overlay = null
-        say("A clean mess. The default eight pads are loaded.")
+        say("A clean mess. All sixteen pads of bank 1 are loaded.")
     }
 
     /** A mess in the site's JSON, from a file or a share. */
@@ -2452,7 +2545,8 @@ class AppState(
             "**Screen:** $uiPerf\n" +
             (if (cat != "bug" && !crashed) "" else "**Mess:** ${p.bpm} BPM, swing ${p.swing}%, ${p.loadedCount()} pads, $loops loops, " +
             (if (p.songMode) "song mode (${p.songLen()} bars)" else "loop ${Project.LETTERS[p.cur]}") +
-            ", keys ${if (keysMode) "on" else "off"}, chords $chordMode, repeat ${if (live.nr) "on (${live.arp})" else "off"}\n")
+            ", keys ${if (keysMode) "on" else "off"}, chords $chordMode, repeat ${if (live.nr) "on (${live.arp})" else "off"}\n") +
+            sampleNoteLine()
     }
 
     fun saveNote(cat: String, topic: String, text: String, send: Boolean) {
@@ -2579,18 +2673,19 @@ class AppState(
     // Nov 21: the hardware panel is the Look for everyone, once (Tyler's call); after that, whatever is picked stays
     var look by mutableStateOf(run {
         if (!prefs.getBoolean("panelLook", false)) prefs.edit().putBoolean("panelLook", true).putString("look", "panel").apply()
-        prefs.getString("look", "panel") ?: "panel"
+        // Dec 7 (stage 1): the button looks are Panel and Classic; a saved Pro dark or Pro light comes back as Panel
+        keptLook(prefs.getString("look", "panel"))
     })
         private set
     init { com.tideclock.messmachine.ui.UiLook.id = look }
-    fun pickLook(v: String) { look = v; com.tideclock.messmachine.ui.UiLook.id = v; prefs.edit().putString("look", v).apply(); notes.trail("look $v") }
+    fun pickLook(v: String) { val k = keptLook(v); look = k; com.tideclock.messmachine.ui.UiLook.id = k; prefs.edit().putString("look", k).apply(); notes.trail("look $k") }
     /** Large keys (Nov 21): every key about a quarter bigger, for playing at 70 to 80 percent view size */
     var largeKeys by mutableStateOf(prefs.getBoolean("largeKeys", false))
         private set
     init { com.tideclock.messmachine.ui.UiLook.large = largeKeys }
     fun switchLargeKeys(v: Boolean) { largeKeys = v; com.tideclock.messmachine.ui.UiLook.large = v; prefs.edit().putBoolean("largeKeys", v).apply(); notes.trail("large keys $v") }
     /** build 5 of the overhaul: the colour skin, separate from the Look (the button skin) */
-    var skin by mutableStateOf(com.tideclock.messmachine.ui.Skins.byId(prefs.getString("skin", "classic")).id)
+    var skin by mutableStateOf(com.tideclock.messmachine.ui.Skins.byId(prefs.getString("skin", "specimen")).id)
     init { com.tideclock.messmachine.ui.C.skin = com.tideclock.messmachine.ui.Skins.byId(skin) }
     fun pickSkin(v: String) {
         val k = com.tideclock.messmachine.ui.Skins.byId(v)
@@ -2815,7 +2910,7 @@ class AppState(
     fun heldPadHint(pad: Int) {
         if (heldHintSaid) return
         heldHintSaid = true
-        say("Pad ${pad + 1} plays for as long as you hold it, so a hold opens no menu. Flick it up, or tap Edit and then the pad.")
+        say("Pad ${pad + 1} plays for as long as you hold it, so a hold opens no menu. Flick it up for its settings.")
     }
 
     /** Pads with a synth on them, for the Synth tab's pad picker (note #12). */
@@ -4109,6 +4204,12 @@ class AppState(
                 pitchFound[key] = f
                 if (f == null) {
                     if (!quiet) say("No clear note or key in that sound (drums and noise have none), so it stays as it is.")
+                    done(); return@post
+                }
+                // MM-P29 (Dec 7): not sure, it says so and leaves the sound alone
+                if (!f.sure) {
+                    notes.trail("re-pitch ${lib.titleOf(key)}: ${f.label()} not sure, left alone")
+                    if (!quiet) say("${com.tideclock.messmachine.engine.AutoPitch.heardLine(f)}. It stays as it is.")
                     done(); return@post
                 }
                 val e = project.edit(key).copy()

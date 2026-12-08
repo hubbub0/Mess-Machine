@@ -269,7 +269,7 @@ fun Inchworm(state: AppState, segs: List<BarSeg>, rootTag: String, tagFor: (Int)
  * bank key tags. [picked] is -1 when no bank shows as picked.
  */
 @Composable
-fun Earthworm(state: AppState, rootTag: String, tagFor: (Int) -> String, picked: Int, enabled: Boolean, modifier: Modifier = Modifier) {
+fun Earthworm(state: AppState, rootTag: String, tagFor: (Int) -> String, picked: Int, enabled: Boolean, modifier: Modifier = Modifier, onPick: (Int) -> Unit = { state.bank = it }) {
     @Suppress("UNUSED_VARIABLE") val v = state.version
     val kit = state.project.kit
     val loaded = BooleanArray(4) { b -> (0 until Project.BANK).any { kit.getOrElse(b * Project.BANK + it) { "" }.isNotEmpty() } }
@@ -335,7 +335,7 @@ fun Earthworm(state: AppState, rootTag: String, tagFor: (Int) -> String, picked:
                 Box(
                     Modifier.weight(1f).fillMaxHeight()
                         .holdFor(b) { state.toggleBankMute(b) }
-                        .clickable(enabled = enabled) { state.bank = b }
+                        .clickable(enabled = enabled) { onPick(b) }
                         .tagged(tagFor(b))
                         .semantics { contentDescription = "${b + 1}" },  // the number alone, as the old key read (the design check groups short labels)
                 )
