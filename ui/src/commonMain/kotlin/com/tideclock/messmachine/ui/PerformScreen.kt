@@ -79,8 +79,8 @@ fun MixerScreen(state: AppState) {
         SeqSwitch(state)
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             T("BANK", size = 11.sp, color = C.Dim, spacing = .1.em)
-            for (b in 0 until 4) Btn("${b + 1}", { state.bank = b }, on = state.bank == b, small = true, tight = true, tag = "mixer-bank-$b",
-                modifier = Modifier.weight(1f), color = if (state.bankMuted(b)) C.Riot else C.Ink)
+            // MM-P23 (Dec 7): the banks as the earthworm, as on the Play page (tap picks, hold mutes)
+            Earthworm(state, "mixer-banks", { "mixer-bank-$it" }, state.bank, !LocalLocked.current, Modifier.weight(1f))
         }
         val pads = (state.bank * 16 until state.bank * 16 + 16).filter { P.kit.getOrNull(it).orEmpty().isNotEmpty() }
         if (pads.isEmpty()) Note("Bank ${state.bank + 1} has no sounds yet.")

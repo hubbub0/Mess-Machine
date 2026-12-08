@@ -73,9 +73,8 @@ fun StepsScreen(state: AppState) {
         SlotBar(state, tools = true)
         Row(Modifier.fillMaxWidth().padding(bottom = 12.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             T("BANK", size = 11.sp, color = C.Dim, spacing = .1.em)
-            for (b in 0 until 4) {
-                Btn("${b + 1}", modifier = Modifier.weight(1f), onClick = { state.bank = b }, on = state.bank == b, small = true, tag = "steps-bank-$b")
-            }
+            // MM-P23 (Dec 7): the banks as the earthworm, as on the Play page (tap picks, hold mutes)
+            Earthworm(state, "steps-banks", { "steps-bank-$it" }, state.bank, !LocalLocked.current, Modifier.weight(1f))
         }
         Wrap(Modifier.padding(bottom = 12.dp)) {
             Btn("Random drums", { state.randomDrums() }, small = true, tag = "random")

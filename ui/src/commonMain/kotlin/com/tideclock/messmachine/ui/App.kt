@@ -785,9 +785,8 @@ fun LoopStrip(state: AppState) {
 private fun LoopSide(state: AppState, bars: Int) {
     val P = state.project
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (i in 0 until com.tideclock.messmachine.engine.Project.NSLOTS) LoopPad(state, i, Modifier.weight(1f))
-        }
+        // MM-P23 (Dec 7): the loops A to H as Tyler's caterpillar (Creatures.kt), same taps, holds and tags as the old keys
+        Caterpillar(state)
         Wrap(gap = 4.dp, modifier = Modifier.tagged("loop-keys")) {
             Btn(if (state.loopAtBar) "Wait bar" else "Now", { state.switchLoopAtBar() }, small = true, tight = true, on = state.loopAtBar, onColor = C.Teal, tag = "loop-when", modifier = Modifier.widthIn(min = Floor.KEY.rdp), icon = if (state.loopAtBar) "Wait bar" else "Now")
             Box(Modifier.height(Floor.KEY.rdp), contentAlignment = Alignment.Center) {
@@ -802,39 +801,9 @@ private fun LoopSide(state: AppState, bars: Int) {
             if (P.pat().hasMotion()) Btn("Clear auto", { state.clearMoves() }, small = true, tight = true, tag = "clear-moves")
             Btn("Bottle it", { state.bottleIt() }, small = true, tight = true, color = C.Pink, enabled = P.pat().used(), tag = "bottle", icon = "Bottle it")
         }
-        // the bars of this loop: pick the one Steps and Roll show
-        if (bars > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            T("BAR", size = 11.sp, color = C.Dim, spacing = .1.em)
-            for (b in 0 until bars) Btn("${b + 1}", { state.page = b }, on = state.page == b, small = true, tight = true, tag = if (b == 1) "page2" else "page-${b + 1}", modifier = Modifier.weight(1f))
-        }
+        // the bars of this loop: pick the one Steps and Roll show. MM-P23: drawn as the inchworm, keeping the old keys' tags
+        if (bars > 1) Inchworm(state, barStripModel(state), "loopstrip-bars", { b -> if (b == 1) "page2" else "page-${b + 1}" }, { state.pickBar(it) })
         if (state.movesOpen) MovesPanel(state)
-    }
-}
-
-/** One loop in the strip, pad sized: tap picks it (at the bar line while playing), hold for its menu. */
-@Composable
-fun LoopPad(state: AppState, i: Int, modifier: Modifier) {
-    val P = state.project
-    val used = P.pats[i].used(); val cur = P.cur == i; val wait = state.pendingSlot == i
-    val playingHere = state.playing && state.heardPat == i
-    val L = com.tideclock.messmachine.engine.Project.LETTERS[i]
-    Box(
-        modifier.height(54.dp)
-            .sticker(if (cur) C.Yellow else if (wait) C.Pink else if (used) C.Card2 else C.Ink, shadow = if (cur) 1.dp else 3.dp, border = if (playingHere) 4.dp else 2.5.dp, borderColor = if (playingHere) C.Pink else C.Cream)
-            .tapOrHold(i, { state.pickLoop(i) }, { if (!state.locked) state.slotMenu = i })
-            .tagged("loop-$i"),
-        contentAlignment = Alignment.Center,
-    ) {
-        T(L.toString(), size = 18.sp, weight = FontWeight.Black, color = if (cur || wait) C.Ink else if (used) C.Cream else C.Empty)
-        if (used && !cur) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(6.dp).background(C.Letters[i]))
-        val n = P.pats[i].len / 16
-        if (n > 1) T("$n", size = 9.sp, color = if (cur || wait) C.Ink else C.Dim, family = Mono, weight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopEnd).padding(end = 4.dp, top = 2.dp))
-        HoldMenu(state.slotMenu == i, "Loop $L", { state.slotMenu = -1 }, listOfNotNull(
-            Triple("Play loop $L", "slotmenu-pick") { state.selectSlot(i) },
-            Triple("Copy to the next empty loop", "slotmenu-copy") { state.copySlotToNextEmpty(i) },
-            Triple("Clear loop $L", "slotmenu-clear") { state.clearSlotAt(i) },
-            if (P.pats[i].hasMotion()) Triple("Clear its auto", "slotmenu-moves") { state.edit { pats[i].motion.clear() } } else null,
-        ))
     }
 }
 
