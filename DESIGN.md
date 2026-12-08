@@ -146,6 +146,13 @@ One line each, dated, with the reason and who decided (BT-2). Older decisions li
   New: a return-to-play key at the dock's bottom right, right of Sounds: one tap closes every panel, sheet, tray, menu
   and the perform row and lands on the Play surface; the Padiano stays. Skins cut to Specimen and Stage (Classic, Felt
   and Paper, Rust go). Short names are MM-P19, still open.
+- 2026-12-07 Tyler's Dec 7 answers, then "proceed with the full build" as one night run (multi-agent, lighter testing,
+  "okay with the potential cutoff word or overlapping label"): skins are Classic, Specimen (default) and Stage (Felt
+  and Paper, Rust cut; this reverses Dec 5's "Classic goes"); looks are Panel and Classic (Pro dark and light cut);
+  all three layouts stay; a lesson keeps running when the return-to-play key is tapped; pull bars and resizable sheets
+  yes (MM-P33); the Re-pitch trouble is chords not following a scale or chord change (MM-P34, reproduce both); old
+  messes stay as they are. Built in the run: MM-P2, P4, P5, P15 to P20, P22 to P34 and the return-to-play key. Held:
+  MM-P21 and MM-P3.
 - 2026-12-03 Recorded notes on a sound play the whole sound, like live; Stop on let go makes them stop at the note's
   end; synth notes keep their length (Tyler). Stability before launch (Tyler): Beta and Stable channels; crash reports
   through our own Supabase function; Google Play and a direct download; launch January 1, 2027.
