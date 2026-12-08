@@ -191,7 +191,7 @@ class NightStage2Test {
         Slime.drawn.clear()
         rule.runOnUiThread {
             state.setRoot(0); state.setScale("Major"); state.switchPadianoKeys(false)
-            state.pickChordMode("set:Plain Major"); state.setPadOpt(0, commit = false) { pack = "keys" }; if (0 !in state.keyboards) state.toggleKeyboard(0)
+            state.pickChordMode("set:Plain Major"); state.setPadOpt(0, commit = false) { pack = "keys" }; state.packHidden.remove(0); if (0 !in state.keyboards) state.toggleKeyboard(0)
         }
         settle()
         val mode = state.chordMode

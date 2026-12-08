@@ -502,7 +502,8 @@ fun Btn(
         var keyW by remember { mutableFloatStateOf(0f) }
         val iconRes = if (icon != null) Icons.named(icon) else if (tight) null else Icons.forLabel(text)
         val side = keyShapeSide(keyW, minH, tight)
-        val padV = if (iconRes != null) 3.dp else if (small) 5.dp else 7.dp
+        // a long key with an icon has no padding above and below: the icon fills the cap to its edges without making the key taller
+        val padV = if (iconRes != null) (if (side) 0.dp else 3.dp) else if (small) 5.dp else 7.dp
         Box(
             modifier
                 .heightIn(min = minH.dp)
@@ -535,7 +536,7 @@ fun Btn(
                     family = Worn, weight = FontWeight.Normal, modifier = Modifier.padding(top = 1.dp))
             } else Row(verticalAlignment = Alignment.CenterVertically) {
                 // long: the icon on the left as tall as the key, the word beside it
-                if (iconRes != null) InlayIcon(iconRes, (inner * 1.1f).dp, true, text, Modifier.padding(end = 6.dp))
+                if (iconRes != null) InlayIcon(iconRes, inner.dp, true, text, Modifier.padding(end = 6.dp))
                 T(words.uppercase(), color = wordColor, size = ((if (small) 13f else 15f) * UiLook.big).sp, lines = 1,
                     spacing = if (tight) 0.em else .03.em, family = Worn, weight = FontWeight.Normal)
             }

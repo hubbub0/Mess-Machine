@@ -90,10 +90,11 @@ Built, in `Btn` (panel button style).
   as tall (1.9) or more is side by side (icon left, word right); otherwise stacked (icon on top). Before it is measured a
   tight key starts stacked, any other side by side. Height is the key's nominal height, so the choice never flips back
   and forth.
-- Sizes: side by side, the icon is 1.1 times the key's inner height and the word 15 sp (13 sp small, was 13 and 12);
-  the key's padding is trimmed so the icon fills it. Icons still snap to whole multiples of their 40 pixels (crisp), so on
-  a 2.625 density phone normal long keys go from 30 to 46 dp icons; small long keys stay at 30 dp there (the next whole
-  step does not fit) and get 40 dp at the test's density.
+- Sizes: side by side, the icon is as tall as the key's cap (no padding above or below it), so it fills the key without
+  making it taller, and the word is 15 sp (13 sp small, was 13 and 12). Icons still snap to whole multiples of their 40
+  pixels (crisp): at the test's density long keys go from 20 to 40 dp icons; on a 2.625 density phone from 30 to 46 dp
+  (a small long key there is about 6 dp taller for it). A first try with padding grew small keys in the tests and pushed
+  the Padiano's keys under the key sheet in BigTest's In key check.
 - Stacked (square) keys: the icon takes what the key's own height leaves over the word, never less than before, and the
   word grows with the key's width (10 to 13 sp). Because of the whole-pixel rule this is today's icon size on a narrow
   square key: the next whole step (46 dp on the phone) made every square key about 15 dp taller, which broke BigTest's
