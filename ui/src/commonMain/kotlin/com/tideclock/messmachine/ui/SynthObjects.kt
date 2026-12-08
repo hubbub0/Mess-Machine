@@ -1,0 +1,492 @@
+package com.tideclock.messmachine.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.tideclock.messmachine.AppState
+import com.tideclock.messmachine.MidiTarget
+import com.tideclock.messmachine.engine.Synth
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.math.sin
+
+/*
+ * MM-P20 (Dec 7, Tyler approved the look on a live mockup): the Analog synth's Simple view as three objects you pull
+ * to fill, drawn in Tyler's own style (shaky black pen on a cream paper sticker, spiral pupils, packed teeth, drips,
+ * stipple, Sharpie colour only where it shows a value).
+ *  - Mouth (oscillator): the lips are Wave; the lower lip is the waveform and the lower teeth sit on it.
+ *  - Eye (filter): lid Cutoff, spiral iris Resonance, hairy brow Env amount (both ways), red veins and the bag
+ *    under the eye Drive.
+ *  - Letter (amp envelope): left of the page Attack, right Release; the page's top edge is the envelope.
+ * Each part is the same control as the knob it replaces: the same setSynth, the same knob curve and feel (the whole
+ * range over about 200 dp of drag), double tap for the default, a tap aims the MIDI map at it. Geometry is the
+ * mockup's, in its 160 by 150 drawing units, scaled to the object's width.
+ */
+
+private val INK = Color(0xFF141215)
+private val PAPER = Color(0xFFF3EAD6)
+private val GUM = Color(0xFF2A0C12)
+private val TONGUE = Color(0xFFC2375A)
+private val VEIN = Color(0xFFD8283A)
+private val DROOL = Color(0xFFD9F2FF)
+private val STAMP = Color(0xFFFFF4E2)
+private val SHUT = Color(0xFF6B6255)
+
+/** The seven Simple controls of the Analog synth, in the order the objects show them. */
+val OBJ_IDS = listOf("w1", "cut", "res", "fenv", "drive", "aa", "ar")
+
+/** A part's tagged spot, in drawing units (what a test or the FAQ finds; the touch itself goes by objHit). */
+private class ObjPart(val id: String, val box: Rect)
+
+private fun partsOf(kind: String): List<ObjPart> = when (kind) {
+    "mouth" -> listOf(ObjPart("w1", Rect(8f, 22f, 152f, 138f)))
+    "eye" -> listOf(
+        ObjPart("fenv", Rect(40f, 6f, 120f, 42f)), ObjPart("cut", Rect(35f, 48f, 125f, 74f)),
+        ObjPart("res", Rect(62f, 79f, 98f, 115f)), ObjPart("drive", Rect(40f, 120f, 120f, 138f)),
+    )
+    else -> listOf(ObjPart("aa", Rect(14f, 26f, 80f, 144f)), ObjPart("ar", Rect(80f, 26f, 146f, 144f)))
+}
+
+/** Which part a touch at (x, y) in drawing units lands on. */
+private fun objHit(kind: String, x: Float, y: Float): String = when (kind) {
+    "mouth" -> "w1"
+    "eye" -> when {
+        y < 44f -> "fenv"
+        hypot(x - 80f, y - 97f) <= 24f -> "res"
+        y < 97f -> "cut"
+        else -> "drive"
+    }
+    else -> if (x < 80f) "aa" else "ar"
+}
+
+/** What the gestures call; rebuilt each composition and read through rememberUpdatedState. */
+private class ObjCtl(
+    val param: (String) -> Synth.Param?, val value: (String) -> Double,
+    val put: (String, Double, Boolean) -> Unit, val aim: (String) -> Unit, val hold: (String) -> Unit,
+)
+
+/** The Simple view of the Analog synth: Mouth, Eye and Letter in a row, and the readout under them. */
+@Composable
+fun SynthObjects(state: AppState, pad: Int, sp: Synth.Patch) {
+    @Suppress("UNUSED_VARIABLE") val v = state.version
+    var held by remember { mutableStateOf("") }
+    var last by remember { mutableStateOf("cut") }
+    fun param(id: String): Synth.Param? = sp.kind.params.firstOrNull { it.id == id }
+    val ks = OBJ_IDS.associateWith { id -> (param(id)?.toKnob(sp.get(id)) ?: 0.0).toFloat() }
+    val ctl = ObjCtl(
+        param = { id -> param(id) },
+        value = { id -> sp.get(id) },
+        // the knob's own wiring: aim the MIDI map at it, then turn it (drags commit when the finger lifts)
+        put = { id, x, c -> state.midiAim(MidiTarget("knob", pad, 0, id)); state.setSynth(pad, id, x, c) },
+        aim = { id -> state.midiAim(MidiTarget("knob", pad, 0, id)) },
+        hold = { id -> held = id; if (id.isNotEmpty()) last = id },
+    )
+    val lime = C.Lime
+    val teal = C.Teal
+    Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp, end = 4.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ObjCell("mouth", "Mouth", "oscillator", lime, ctl, Modifier.weight(1f)) { mouth(sp.get("w1").toFloat(), ks.getValue("w1"), lime) }
+            ObjCell("eye", "Eye", "filter", teal, ctl, Modifier.weight(1f)) {
+                eye(ks.getValue("cut"), ks.getValue("res"), ks.getValue("fenv"), sp.get("fenv").toFloat(), sp.get("drive").toFloat(), ks.getValue("drive"), teal)
+            }
+            ObjCell("letter", "Letter", "envelope", teal, ctl, Modifier.weight(1f)) { letter(ks.getValue("aa"), ks.getValue("ar"), teal) }
+        }
+        // while a part is held: its name and value, the same words the knob shows; otherwise the last one, dimmed
+        val id = held.ifEmpty { last }
+        val pm = param(id)
+        val shape = RoundedCornerShape(10.dp)
+        Row(
+            Modifier.fillMaxWidth().padding(top = 8.dp).height(40.dp).background(C.Well, shape).border(1.dp, C.Card2, shape)
+                .padding(horizontal = 12.dp).tagged("obj-readout"),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+        ) {
+            if (pm != null) {
+                val on = held.isNotEmpty()
+                val here = MidiTarget("knob", pad, 0, id)
+                val badge = if (!state.midiMapOn) "" else if (state.midiCursor == here) "turn a knob" else state.midiMappedTo(here)
+                T(pm.name, size = 14.sp, color = if (on) (if (id == "w1") lime else teal) else C.Dim, lines = 1)
+                if (badge.isEmpty()) T(pm.show(sp.get(id)), size = 14.sp, color = if (on) C.Cream else C.Dim, lines = 1, family = Mono, weight = FontWeight.Bold)
+                else T(badge.uppercase(), size = 12.sp, color = C.Yellow, lines = 1, family = Mono)
+            }
+        }
+    }
+}
+
+/** One object: its drawing, its parts' tagged spots, its name. Drag a part up or down; double tap resets it. */
+@Composable
+private fun ObjCell(kind: String, name: String, sub: String, color: Color, ctl: ObjCtl, modifier: Modifier, art: DrawScope.() -> Unit) {
+    val now by rememberUpdatedState(ctl)
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().aspectRatio(160f / 150f).tagged("obj-$kind").pointerInput(kind) {
+                var tapId = ""
+                var tapUp = 0L
+                awaitEachGesture {
+                    val d = awaitFirstDown(requireUnconsumed = false)
+                    val u = size.width / 160f
+                    val id = objHit(kind, d.position.x / u, d.position.y / u)
+                    val pm = now.param(id) ?: return@awaitEachGesture
+                    now.hold(id)
+                    var k = pm.toKnob(now.value(id))
+                    var lastY = d.position.y
+                    var moved = false
+                    var lifted = false
+                    var upAt = d.uptimeMillis
+                    val span = 200.dp.toPx()
+                    val slop = 6.dp.toPx()
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val c = ev.changes.firstOrNull { it.id == d.id } ?: break
+                        if (!c.pressed) { lifted = true; upAt = c.uptimeMillis; break }
+                        if (!moved && abs(c.position.y - d.position.y) + abs(c.position.x - d.position.x) < slop) continue
+                        moved = true
+                        k = (k + ((lastY - c.position.y) / span).toDouble()).coerceIn(0.0, 1.0)
+                        lastY = c.position.y
+                        now.put(id, pm.fromKnob(k), false)
+                        c.consume()
+                    }
+                    now.hold("")
+                    if (moved) now.put(id, pm.fromKnob(k), true)
+                    else if (lifted) {
+                        val gap = d.uptimeMillis - tapUp
+                        if (id == tapId && gap in 0..viewConfiguration.doubleTapTimeoutMillis) { now.put(id, pm.def, true); tapId = "" }
+                        else { now.aim(id); tapId = id; tapUp = upAt }
+                    }
+                }
+            },
+        ) {
+            val s = maxWidth / 160f
+            Canvas(Modifier.fillMaxSize()) {
+                val k = size.width / 160f
+                withTransform({ scale(k, k, Offset.Zero) }) { art() }
+            }
+            for (p in partsOf(kind)) Box(Modifier.offset(x = s * p.box.left, y = s * p.box.top).size(s * p.box.width, s * p.box.height).tagged("obj-${p.id}"))
+        }
+        T(name, size = 14.sp, color = color, lines = 1, family = Bungee, weight = FontWeight.Normal)
+        T(sub, size = 10.sp, color = C.Dim, lines = 1, weight = FontWeight.Medium)
+    }
+}
+
+/* ---------------- the pen ---------------- */
+
+/** The same pseudo-random numbers the mockup used, so the teeth and hairs land where Tyler saw them. */
+private class Rnd(private var s: Long) {
+    fun next(): Float { s = s * 16807 % 2147483647; return (s.toDouble() / 2147483647).toFloat() }
+}
+
+/** Smooth noise from a position: a shaky pen that never changes from frame to frame. */
+private fun wob(x: Float, y: Float, k: Int): Float {
+    val a = k * 2.399f
+    return sin(x * .21f + y * .13f + a) * .55f + sin(x * .07f - y * .19f + a * 1.7f) * .3f + sin(x * .53f + y * .47f + a * 3.1f) * .15f
+}
+
+/** A sketch in drawing units: lines and curves flattened to points, so the pen can shake them. */
+private class Sk {
+    private val subs = ArrayList<MutableList<Offset>>()
+    private val shut = ArrayList<Boolean>()
+    private var px = 0f
+    private var py = 0f
+
+    fun m(x: Float, y: Float): Sk { subs.add(mutableListOf(Offset(x, y))); shut.add(false); px = x; py = y; return this }
+    fun l(x: Float, y: Float): Sk { subs.last().add(Offset(x, y)); px = x; py = y; return this }
+    fun lr(dx: Float, dy: Float): Sk = l(px + dx, py + dy)
+    fun q(x1: Float, y1: Float, x: Float, y: Float): Sk {
+        val x0 = px; val y0 = py
+        for (i in 1..10) { val t = i / 10f; val u = 1 - t; subs.last().add(Offset(u * u * x0 + 2 * u * t * x1 + t * t * x, u * u * y0 + 2 * u * t * y1 + t * t * y)) }
+        px = x; py = y; return this
+    }
+    fun c(x1: Float, y1: Float, x2: Float, y2: Float, x: Float, y: Float): Sk {
+        val x0 = px; val y0 = py
+        for (i in 1..14) {
+            val t = i / 14f; val u = 1 - t
+            subs.last().add(Offset(u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x, u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y))
+        }
+        px = x; py = y; return this
+    }
+    fun z(): Sk { shut[shut.size - 1] = true; return this }
+
+    /** The path, each point pushed by the noise up to [shake] units (long lines are cut into short steps first). */
+    fun path(shake: Float): Path {
+        val p = Path()
+        for ((n, pts) in subs.withIndex()) {
+            if (pts.isEmpty()) continue
+            val all = if (shut[n] && pts.size > 1) pts + pts[0] else pts
+            fun put(o: Offset, first: Boolean) {
+                val x = o.x + shake * wob(o.x, o.y, 1)
+                val y = o.y + shake * wob(o.x, o.y, 2)
+                if (first) p.moveTo(x, y) else p.lineTo(x, y)
+            }
+            put(all[0], true)
+            for (i in 1 until all.size) {
+                val a = all[i - 1]; val b = all[i]
+                val steps = maxOf(1, ceil((b - a).getDistance() / 4f).toInt())
+                for (j in 1..steps) { val t = j / steps.toFloat(); put(Offset(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t), false) }
+            }
+            if (shut[n]) p.close()
+        }
+        return p
+    }
+}
+
+private fun spiral(cx: Float, cy: Float, r: Float, turns: Float): Sk {
+    val sk = Sk()
+    val n = maxOf(2, (60 * turns).roundToInt())
+    for (i in 0..n) {
+        val a = i.toFloat() / n * turns * 2 * PI.toFloat(); val rr = r * i / n
+        if (i == 0) sk.m(cx + cos(a) * rr, cy + sin(a) * rr) else sk.l(cx + cos(a) * rr, cy + sin(a) * rr)
+    }
+    return sk
+}
+
+private fun DrawScope.ink(sk: Sk, w: Float = 2.4f, color: Color = INK, dash: FloatArray? = null) =
+    drawPath(sk.path(1.4f), color, style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = dash?.let { PathEffect.dashPathEffect(it, 0f) }))
+
+private fun DrawScope.fill(sk: Sk, c: Color, alpha: Float = 1f) = drawPath(sk.path(0f), c, alpha)
+
+/** The paper sticker under an object: the shape, grown by a fat paper edge. */
+private fun DrawScope.sticker(sk: Sk, w: Float) {
+    val p = sk.path(0f)
+    drawPath(p, PAPER, style = Stroke(w, join = StrokeJoin.Round))
+    drawPath(p, PAPER)
+}
+
+/** Sharpie streaks: diagonal stripes, a solid band and a half-strength one, tilted like the mockup's marker. */
+private fun stripes(c: Color): Brush {
+    val a = -32.0 * PI / 180.0
+    return Brush.linearGradient(
+        0f to c, .68f to c, .69f to c.copy(alpha = .5f), 1f to c.copy(alpha = .5f),
+        start = Offset.Zero, end = Offset((5 * cos(a)).toFloat(), (5 * sin(a)).toFloat()), tileMode = TileMode.Repeated,
+    )
+}
+
+/** The marker fill: rises from the bottom of [box] to [k] of its height, inside a wobblier copy of the shape. */
+private fun DrawScope.marker(sk: Sk, box: Rect, k: Float, c: Color) {
+    if (k <= 0f) return
+    val top = box.top + box.height * (1 - k.coerceIn(0f, 1f))
+    clipRect(box.left - 8f, top, box.right + 8f, box.bottom + 8f) {
+        clipPath(sk.path(3f)) { drawRect(stripes(c), Offset(box.left - 12f, box.top - 12f), Size(box.width + 24f, box.height + 24f)) }
+    }
+}
+
+/** A part: paper, then the colour rising to its value, then the ink outline. */
+private fun DrawScope.part(sk: Sk, box: Rect, k: Float, c: Color, paper: Color = PAPER, outline: Boolean = true) {
+    fill(sk, paper)
+    marker(sk, box, k, c)
+    if (outline) ink(sk)
+}
+
+private fun DrawScope.stip(vararg d: Float) { var i = 0; while (i + 2 < d.size) { drawCircle(INK, d[i + 2], Offset(d[i], d[i + 1])); i += 3 } }
+
+/* ---------------- the Mouth ---------------- */
+
+/** The waveform 0..1 at t (0..1) for a Wave value w (0 sine, 1 triangle, 2 saw, 3 square), morphing in between. */
+private fun waveAt(t: Float, w: Float): Float {
+    val sh = floatArrayOf(sin(PI.toFloat() * t), 1 - abs(2 * t - 1), .25f + .75f * ((t * 4) % 1f), if (t > .08f && t < .92f) 1f else 0f)
+    val i = floor(w).toInt().coerceIn(0, 2); val f = (w - i).coerceIn(0f, 1f)
+    return sh[i] * (1 - f) + sh[i + 1] * f
+}
+
+/** One lower tooth's outline, 13 points from left to right: a round nub, a V, a fang or a block. */
+private fun tooth(kind: Int, h: Float): List<Offset> = List(13) { j ->
+    val u = j / 12f
+    when (kind) {
+        0 -> Offset(-4.5f + 9 * u, -3.2f * h * u * (1 - u))
+        1 -> { val up = 3.5f / 9f; Offset(-4.5f + 9 * u, -h * (if (u <= up) u / up else (1 - u) / (1 - up))) }
+        2 -> Offset(-4.5f + 9 * u, -(h + 5) * (1 - abs(2 * u - 1)))
+        else -> when (j) { 0 -> Offset(-4.5f, 0f); 12 -> Offset(4.5f, 0f); else -> Offset(-4.5f + 9f * (j - 1) / 10f, -h) }
+    }
+}
+
+private fun DrawScope.mouth(w: Float, k: Float, lime: Color) {
+    val rnd = Rnd(21)
+    val x0 = 26f; val x1 = 134f; val y0 = 60f; val dd = 42f
+    fun lipY(t: Float) = y0 + 8 + dd * waveAt(t, w)
+    val open = Sk().m(x0, y0).q(80f, y0 - 12, x1, y0)
+    for (i in 44 downTo 0) { val t = i / 44f; open.l(x0 + (x1 - x0) * t, lipY(t)) }
+    open.z()
+    val lips = Sk().m(x0 - 12, y0 + 2).c(x0 - 6, y0 - 22, x0 + 30, y0 - 34, 80f, y0 - 28).c(x1 - 30, y0 - 34, x1 + 6, y0 - 22, x1 + 12, y0 + 2)
+        .c(x1 + 18, y0 + 44, x1 - 14, y0 + 70, 80f, y0 + 72).c(x0 + 14, y0 + 70, x0 - 18, y0 + 44, x0 - 12, y0 + 2).z()
+    val upper = ArrayList<Sk>()
+    for (i in 0 until 11) {
+        val a = x0 + 6 + i * 9.4f; val h = 8 + rnd.next() * 6; val yy = y0 - 5 + abs(i - 5) * .9f
+        upper.add(Sk().m(a, yy).l(a, yy + h).q(a + 4, yy + h + 3, a + 8, yy + h).l(a + 8, yy))
+    }
+    // the lower teeth stand on the wave, and change shape with it
+    val ka = floor(w).toInt().coerceIn(0, 2); val kf = (w - ka).coerceIn(0f, 1f)
+    val lower = ArrayList<Sk>()
+    for (i in 0 until 9) {
+        val t = .08f + i * .105f; val x = x0 + (x1 - x0) * t; val y = lipY(t); val h = 7 + rnd.next() * 4
+        val pa = tooth(ka, h); val pb = tooth(ka + 1, h)
+        val sk = Sk()
+        for (j in pa.indices) {
+            val px = x + pa[j].x + (pb[j].x - pa[j].x) * kf; val py = y + pa[j].y + (pb[j].y - pa[j].y) * kf
+            if (j == 0) sk.m(px, py) else sk.l(px, py)
+        }
+        lower.add(sk)
+    }
+    val tongue = Sk().m(58f, y0 + 40).c(60f, y0 + 22, 100f, y0 + 22, 104f, y0 + 40).c(100f, y0 + 52, 62f, y0 + 52, 58f, y0 + 40).z()
+    val drool = Sk().m(x1 - 2, y0 + 14).c(x1 + 2, y0 + 26, x1 - 1, y0 + 40, x1 + 1, y0 + 50).c(x1 + 7, y0 + 56, x1 - 5, y0 + 60, x1 - 3, y0 + 50)
+        .c(x1 - 3, y0 + 40, x1 - 6, y0 + 26, x1 - 2, y0 + 14).z()
+
+    sticker(lips, 10f)
+    part(lips, Rect(x0 - 18, y0 - 34, x1 + 18, y0 + 72), k, lime)
+    fill(open, GUM)
+    clipPath(open.path(0f)) {
+        fill(tongue, TONGUE)
+        stip(70f, y0 + 38, 1.2f, 78f, y0 + 33, 1.1f, 88f, y0 + 37, 1.3f, 95f, y0 + 42, 1f, 82f, y0 + 44, 1f)
+        for (t in upper + lower) { fill(t, PAPER); ink(t, 1.6f) }
+    }
+    ink(open)
+    fill(drool, DROOL, .85f)
+    ink(drool, 1.6f)
+    stip(30f, 40f, 1.1f, 40f, 34f, .9f, 118f, 34f, 1f, 128f, 42f, 1.2f, 22f, 72f, 1f, 140f, 76f, .9f, 60f, 124f, 1f, 100f, 126f, 1.1f)
+}
+
+/* ---------------- the Eye ---------------- */
+
+private fun DrawScope.eye(kCut: Float, kRes: Float, kEnv: Float, env: Float, drv: Float, kDrive: Float, teal: Color) {
+    val cx = 80f; val cy = 92f; val r = 45f
+    val ball = Sk().m(cx - r, cy).c(cx - r, cy - r * .6f, cx - r * .55f, cy - r - 2, cx + 2, cy - r).c(cx + r * .6f, cy - r + 1, cx + r + 2, cy - r * .5f, cx + r, cy + 2)
+        .c(cx + r - 1, cy + r * .6f, cx + r * .5f, cy + r + 1, cx - 1, cy + r).c(cx - r * .6f, cy + r, cx - r - 1, cy + r * .5f, cx - r, cy).z()
+    // the lid: shut is low and dark, wide open is a thin fold at the top
+    val lidE = cy - r + (1 - kCut) * r * 1.55f
+    val lid = Sk().m(cx - r - 6, lidE).q(cx, lidE + r * .42f, cx + r + 6, lidE).l(cx + r + 6, cy - r - 8).l(cx - r - 6, cy - r - 8).z()
+    val lashes = Sk(); val r1 = Rnd(33)
+    for (i in 0 until 9) {
+        val t = i / 8f; val x = cx - r + 4 + t * (2 * r - 8); val y = lidE + r * .42f * (1 - (2 * t - 1) * (2 * t - 1)) * .5f
+        lashes.m(x, y).lr((t - .5f) * 10, 7 + r1.next() * 5)
+    }
+    // red veins: more of them, the dirtier it gets
+    val veins = Sk(); val r2 = Rnd(34); val nv = (drv * 8).roundToInt()
+    for (i in 0 until 8) {
+        val j1 = r2.next() * 6 - 3; val j2 = r2.next() * 6 - 3
+        if (i >= nv) continue
+        val a = i / 8f * 2 * PI.toFloat() + .4f
+        veins.m(cx + cos(a) * r * .95f, cy + sin(a) * r * .95f).q(cx + cos(a + .25f) * r * .62f, cy + sin(a + .25f) * r * .62f, cx + cos(a) * r * .5f, cy + sin(a) * r * .5f).lr(j1, j2)
+    }
+    // the bag under the eye, which fills with Drive
+    val bag = Sk().m(cx - r * .75f, cy + r * .5f).q(cx, cy + r * .92f, cx + r * .75f, cy + r * .5f).q(cx, cy + r * 1.3f, cx - r * .75f, cy + r * .5f).z()
+    val ix = cx; val iy = cy + 5; val ir = 20f
+    val iris = Sk().m(ix - ir, iy).c(ix - ir, iy - ir * .55f, ix - ir * .55f, iy - ir, ix, iy - ir).c(ix + ir * .55f, iy - ir, ix + ir, iy - ir * .55f, ix + ir, iy)
+        .c(ix + ir, iy + ir * .55f, ix + ir * .55f, iy + ir, ix, iy + ir).c(ix - ir * .55f, iy + ir, ix - ir, iy + ir * .55f, ix - ir, iy).z()
+    // the brow: raised for plus, furrowed for minus
+    val by = 24 - env * 9; val tilt = env * -6
+    val brow = Sk().m(cx - 40, by + 8 + tilt).c(cx - 24, by - 6, cx + 24, by - 6, cx + 40, by + 8 - tilt).l(cx + 38, by + 16 - tilt)
+        .c(cx + 20, by + 3, cx - 20, by + 3, cx - 38, by + 16 + tilt).z()
+    val hair = Sk(); val r3 = Rnd(35)
+    for (i in 0 until 26) {
+        val t = i / 25f; val x = cx - 38 + t * 76; val yb = by + 10 + tilt * (1 - 2 * t) - sin(PI.toFloat() * t) * 10
+        hair.m(x, yb + 4).lr(2 + r3.next() * 4, -8 - r3.next() * 6)
+    }
+
+    sticker(ball, 11f)
+    fill(ball, PAPER)
+    ink(veins, 1.4f, VEIN)
+    part(iris, Rect(ix - ir, iy - ir, ix + ir, iy + ir), kRes, teal)
+    ink(spiral(ix, iy, ir * .8f, 1.4f + kRes * 3.6f), 2.2f)
+    drawCircle(Color.White, 3f, Offset(ix + 6, iy - 7))
+    clipPath(ball.path(0f)) {
+        part(bag, Rect(cx - r * .75f, cy + r * .5f, cx + r * .75f, cy + r * .9f), kDrive, teal, outline = false)
+        part(lid, Rect(cx - r, cy - r, cx + r, cy + r * .7f), kCut, teal, paper = lerp(PAPER, SHUT, (1 - kCut) * .75f))
+    }
+    ink(ball)
+    ink(lashes)
+    ink(Sk().m(cx - r * .75f, cy + r * .5f).q(cx, cy + r * .92f, cx + r * .75f, cy + r * .5f))
+    // the brow and its hairs sit off the ball, so they get their own scrap of paper (black pen on a dark skin vanishes)
+    sticker(Sk().m(cx - 45, by + 19 + tilt).c(cx - 26, by - 24, cx + 26, by - 24, cx + 45, by + 19 - tilt).q(cx, by + 12, cx - 45, by + 19 + tilt).z(), 8f)
+    part(brow, Rect(cx - 40, by - 8, cx + 40, by + 18), kEnv, teal)
+    ink(hair, 1.5f)
+    stip(30f, 120f, 1f, 132f, 118f, 1.1f, 120f, 56f, .9f)
+}
+
+/* ---------------- the Letter ---------------- */
+
+private fun DrawScope.letter(a: Float, rel: Float, teal: Color) {
+    val rnd = Rnd(55)
+    val l = 26f; val rr = 134f; val top = 30f; val base = 98f; val sus = 48f
+    val ax = l + 4 + a * 44; val rx = rr - 4 - rel * 44
+    // the page's top edge is the envelope: up for Attack, down to the hold, down again for Release
+    val page = Sk().m(l, base).l(l, base - 4).l(ax, top + 4).q(ax + 4, top, ax + 10, sus).l(rx, sus).q(rx + 6, sus + 2, rr, base - 6).l(rr, base).z()
+    val left = Sk().m(l, base).l(l, base - 4).l(ax, top + 4).q(ax + 4, top, ax + 10, sus).l(80f, sus).l(80f, base).z()
+    val right = Sk().m(80f, base).l(80f, sus).l(rx, sus).q(rx + 6, sus + 2, rr, base - 6).l(rr, base).z()
+    val writing = Sk()
+    for (i in 0 until 4) {
+        val y = sus + 10 + i * 8
+        writing.m(l + 12, y)
+        var x = l + 12
+        while (x < rr - 14) { writing.q(x + 3, y + rnd.next() * 4 - 2, x + 6, y); x += 6 }
+    }
+    val body = Sk().m(16f, 92f).l(144f, 90f).l(146f, 142f).l(14f, 141f).z()
+    val teeth = ArrayList<Sk>()
+    for (i in 0 until 10) {
+        val t = (i + .5f) / 10; val x = 16 + t * 128; val y = 92 + (if (t < .5f) t * 2 else 2 - t * 2) * 30
+        teeth.add(Sk().m(x - 5, y - 2).l(x, y + 6).l(x + 5, y - 2))
+    }
+    val seal = Sk().m(74f, 120f).c(70f, 112f, 90f, 112f, 86f, 120f).c(88f, 126f, 84f, 128f, 83f, 134f).c(82f, 140f, 79f, 140f, 79f, 134f).c(78f, 129f, 72f, 126f, 74f, 120f).z()
+
+    sticker(page, 9f)
+    sticker(body, 10f)
+    part(left, Rect(l, top, 80f, base), a, teal, outline = false)
+    part(right, Rect(80f, top, rr, base), rel, teal, outline = false)
+    ink(page)
+    ink(Sk().m(80f, sus + 4).l(80f, base - 2), 1.4f, dash = floatArrayOf(3f, 4f))
+    ink(writing, 1.2f)
+    fill(body, PAPER)
+    for (t in teeth) { fill(t, PAPER); ink(t, 1.6f) }
+    ink(body)
+    ink(Sk().m(16f, 92f).l(80f, 122f).l(144f, 90f))
+    ink(Sk().m(14f, 141f).l(62f, 114f).m(146f, 142f).l(98f, 114f))
+    drawRect(STAMP, Offset(112f, 98f), Size(22f, 24f))
+    ink(spiral(123f, 110f, 7f, 2.4f), 1.4f)
+    ink(Sk().m(112f, 98f).l(134f, 98f).l(134f, 122f).l(112f, 122f).z(), 1.4f, dash = floatArrayOf(2f, 2f))
+    fill(seal, VEIN)
+    ink(seal, 1.4f)
+}
