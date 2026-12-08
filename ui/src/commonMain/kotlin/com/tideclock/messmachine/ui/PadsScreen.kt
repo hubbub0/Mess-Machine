@@ -102,40 +102,12 @@ fun PadsScreen(state: AppState) {
         if (state.showFx) FxPanel(state)
         if (!state.keysMode && state.keyboards.isEmpty()) {
             Help(
-                "Tap a pad to play it. On an empty pad, the top corner records and the bottom corner picks a sound. Edit, on the bar at the bottom, is the picked pad's menu. Pack opens its FannyPack under its row (one per row): the Padiano, live FX faders and XY, whichever you put in it. " +
+                "Tap a pad to play it. On an empty pad, the top corner records and the bottom corner picks a sound. Flick a pad up for its settings. Swipe a pad down for its Padiano, right for its FX. " +
                     "The key, by the bank numbers, sets the scale and chords. Repeat rolls whatever you hold, and with Rec on while playing, every hit lands in the loop.",
                 modifier = Modifier.padding(top = 14.dp),
             )
         }
     }
-    }
-}
-
-/**
- * Nov 29 (Tyler's review: banks slimmer): a slim chip, about half a key tall, its number on the left and a dot for
- * each loaded pad row under it. Picked: purple (MM-P15, Places), brighter, cream outline. A muted bank goes dark with its number struck.
- */
-@Composable
-private fun BankChip(state: AppState, b: Int, modifier: Modifier) {
-    val on = state.bank == b && !state.keysMode
-    val muted = state.bankMuted(b)
-    val loaded = (0 until 4).map { r -> (0 until 4).any { c -> state.project.kit.getOrElse(b * Project.BANK + r * 4 + c) { "" }.isNotEmpty() } }
-    Box(
-        modifier.height(32.dp)
-            // MM-P15: banks are Places (purple); the picked one is brighter with a cream outline
-            .background(if (on) Family.Places.color else if (muted) C.Black else lerp(C.Well, Family.Places.color, .18f), androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-            .border(2.dp, if (on) C.Cream else C.Card2, androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-            .clickable(enabled = !state.keysMode && !LocalLocked.current) { state.bank = b }
-            .tagged("bank-$b"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            T("${b + 1}", size = 13.sp, color = if (on) ink(Family.Places.color) else if (muted) C.Dim else C.Cream, family = Mono, weight = FontWeight.Bold,
-                modifier = if (muted) Modifier.drawWithContent { drawContent(); drawLine(C.Riot, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 2.dp.toPx()) } else Modifier)
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                for (l in loaded) Box(Modifier.size(4.dp).background(if (l) (if (on) ink(Family.Places.color) else C.Cream.copy(alpha = .7f)) else (if (on) C.Ink.copy(alpha = .25f) else C.Card2), androidx.compose.foundation.shape.CircleShape))
-            }
-        }
     }
 }
 
@@ -187,10 +159,8 @@ private fun RowScope.BankButtons(state: AppState) {
     // liveV makes this redraw when one changes (Click toggled, but its key only showed it on the next redraw)
     @Suppress("UNUSED_VARIABLE") val lvBump = state.liveV
     T("BANK", size = 11.sp, color = C.Dim, spacing = .1.em)
-    for (b in 0 until 4) {
-        // hold a bank number: the whole bank muted, or back in (Nov 21)
-        BankChip(state, b, Modifier.weight(1f).holdFor(b) { state.toggleBankMute(b) })
-    }
+    // MM-P23 (Dec 7): the four banks as Tyler's earthworm (Creatures.kt). Tap a ring picks, hold mutes (Nov 21), as the chips did
+    Earthworm(state, "banks", { "bank-$it" }, if (state.keysMode) -1 else state.bank, !state.keysMode && !LocalLocked.current, Modifier.weight(1f))
     // Nov 22 (Tyler: "click and count should be just on the main screen"): in the room the Sample key left
     // Nov 24: on a wide screen they moved up to the top bar, on every page
     if (!topClick()) {
@@ -330,11 +300,22 @@ fun BottomDock(state: AppState) {
 fun KeysPanel(state: AppState) {
     val P = state.project
     // clear of the rail's screws at the edges (the HOLD word sat on one)
-    Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 8.dp).tagged("keys-panel")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    // MM-P33 (Dec 7): the key panel has the pull bar too: strip (the key alone), half or full
+    @Suppress("UNUSED_VARIABLE") val shv = state.sheetV
+    val sheet = state.sheetSize("keys")
+    Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 4.dp).tagged("keys-panel")) {
+        PullBar(state, "keys", "The key")
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             T("THE KEY", size = 11.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
+            if (sheet == 0) {
+                Btn("‹", { state.setRoot((P.root + 11) % 12) }, small = true, tight = true, tag = "strip-root-down")
+                T(Theory.NN[P.root] + " " + P.scale.lowercase(), size = 14.sp, color = if (UiLook.panel) Hw.Amber else C.Yellow, lines = 1)
+                Btn("›", { state.setRoot((P.root + 1) % 12) }, small = true, tight = true, tag = "strip-root-up")
+            }
             CloseScrew({ state.switchKeysBar(false) }, tag = "keys-close", label = "Close the key")
         }
+        // making your own chord set needs the room: it opens the panel to full
+        if (sheet > 0) Column(Modifier.heightIn(max = sheetMax(state, if (state.setDraft != null) 2 else sheet, 420.dp)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
         // Nov 29 (Tyler's review: the chords panel looked like plain text buttons): the key as a big readout you step
         // with ‹ ›, the scale and chord set beside it, and Play / Show and Smooth as drawn switches
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -373,6 +354,7 @@ fun KeysPanel(state: AppState) {
         if (UiLook.panel) Box(Modifier.padding(top = 8.dp).lcd().padding(horizontal = 10.dp, vertical = 6.dp)) {
             T(readout.uppercase(), size = 14.sp, color = Hw.Amber, family = Lcd, weight = androidx.compose.ui.text.font.FontWeight.Normal)
         } else Note(readout, color = C.Yellow, size = 13.sp, modifier = Modifier.padding(top = 6.dp))
+        }
     }
 }
 
@@ -467,11 +449,12 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
         main = "${d + 1}"
     } else {
         top = if (empty) "${i + 1} ●" else "${i + 1}"
-        main = if (empty) "+" else state.lib.titleOf(key).uppercase()
+        // MM-P19 (Dec 7): the short name ("Tape Wobble Chord" reads WOBBLE CHORD)
+        main = if (empty) "+" else state.shortOf(key).uppercase()
     }
     val fill = if (pressed) lerp(base, C.Cream, .55f) else base
     // words on the pad: on the jar they take the pad's colour; on Specimen glass and the Stage body they are light
-    val onPad = if (C.skin.pad == "jar" || C.skin.pad == "felt") ink(fill) else C.Cream
+    val onPad = if (C.skin.pad == "jar") ink(fill) else C.Cream
     val onTop = if (C.skin.pad == "band") ink(fill) else onPad
     // Nov 21: muted (or left out by Drop) pads go dark with a slash; in Mute mode every loaded pad gets a red rim
     val muted = !keys && !lv && !empty && !state.padAudible(i)
@@ -521,14 +504,6 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
                             drawRect(fill, topLeft = Offset(0f, size.height * .11f), size = androidx.compose.ui.geometry.Size(size.width, size.height * .11f))
                             // an edge in the sound's colour, or the pad vanishes into the black page
                             drawRoundRect(fill.copy(alpha = .7f), cornerRadius = r, style = Stroke(width = 2.dp.toPx()))
-                        }
-                        // Felt and Paper: a flat felt square with a soft drop and a stitched edge
-                        "felt" -> {
-                            drawRoundRect(C.Black.copy(alpha = .22f), topLeft = Offset(sh * .5f, sh * .7f), size = size, cornerRadius = r)
-                            drawRoundRect(fill, cornerRadius = r)
-                            val inset = 4.dp.toPx()
-                            drawRoundRect(Color.White.copy(alpha = .35f), topLeft = Offset(inset, inset), size = androidx.compose.ui.geometry.Size(size.width - inset * 2, size.height - inset * 2),
-                                cornerRadius = CornerRadius(4.dp.toPx()), style = Stroke(width = 1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 5f))))
                         }
                         else -> {
                             // MM-P15: the selected pad's edge is cream, not pink (pink is the Play family's)
@@ -625,8 +600,10 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
         if (!keys && (1000 + i) in state.latched) T("H", size = 12.sp, color = onPad, family = Mono, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomEnd))
         if (empty && !keys) T("+", size = 22.sp, color = C.Empty, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomEnd).tagged("pad-pick-$d"))
         // Nov 21 video: with a sheet over the bottom of the grid (the key, a tray) the names go to the top, where they still show
-        else T(main, size = if (keys) 18.sp else padFont(main, state.dockOpen, padDp), color = if (empty) C.Empty else onPad, weight = FontWeight.Black, lines = 3,
-            modifier = if (!keys && !empty && (state.keysBarOpen || state.tray != null)) Modifier.align(Alignment.TopStart).padding(top = 18.dp) else Modifier.align(Alignment.BottomStart))
+        // MM-P19: two short lines; a name that would be cut off drops one size step first
+        else if (keys) T(main, size = 18.sp, color = onPad, weight = FontWeight.Black, lines = 3, modifier = Modifier.align(Alignment.BottomStart))
+        else FitT(main, size = padFont(main, state.dockOpen, padDp), color = if (empty) C.Empty else onPad, weight = FontWeight.Black, lines = 2,
+            modifier = if (!empty && (state.keysBarOpen || state.tray != null)) Modifier.align(Alignment.TopStart).padding(top = 18.dp) else Modifier.align(Alignment.BottomStart))
     }
 }
 
@@ -695,6 +672,8 @@ fun PadMenu(state: AppState, i: Int) {
             group("PLAY")
             item(if (i in state.keyboards) "Zip the FannyPack" else if (state.packOf(i).isEmpty()) "FannyPack: Padiano under this row" else "Open the FannyPack (${state.packOf(i).size})", "menu-piano") { state.selectPad(i, false); state.togglePack(i) }
             item("Hear it", "menu-hear") { state.preview(k) }
+            // MM-P19: what pads, faders and the Synth page call it
+            item("Short name: ${state.shortOf(k)}", "menu-short") { state.shortFor = k }
             item(if (state.levelsPad == i) "16 Levels: off" else "16 Levels: play it soft to hard", "menu-levels") { state.switchLevels(i) }
             item(if (P.mutes.contains(k)) "Unmute" else "Mute", "menu-mute-$i") { state.toggleMute(k) }
             item(if (P.solos.contains(k)) "Unsolo" else "Solo", "menu-solo-$i") { state.toggleSolo(k) }

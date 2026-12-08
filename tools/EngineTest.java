@@ -31,6 +31,18 @@ public class EngineTest {
     Project f4b = Project.fromJson(f4.toJson(), lib::has).project;
     check(f4b.pats[0].len == 64 && f4b.pats[3].len == 64, "fresh mess: 4 bars survive a save");
     check(Project.fromJson("{\"kit\":[],\"pats\":[{\"steps\":{}}]}", lib::has).project.pats[0].len == 16, "a mess file with no length still opens as 1 bar");
+    // MM-P2 (Dec 7): a new mess fills pads 9 to 16 with bundled sounds; the first 8 pads and the beat stay as they were
+    Project full = Project.fourBars(Project.fullBank(Project.demo()));
+    boolean fullOk = true; String fullMiss = "";
+    for (int fi = 0; fi < 16; fi++) { String fk = full.kit[fi]; if (fk.isEmpty() || !lib.has(fk) || lib.load(fk) == null) { fullOk = false; fullMiss += " pad " + (fi + 1) + "=" + fk; } }
+    check(fullOk, "starter bank: all 16 pads of bank 1 hold a bundled sound that loads" + fullMiss);
+    boolean firstSame = true; Project dm = Project.demo(); for (int fi = 0; fi < 8; fi++) if (!full.kit[fi].equals(dm.kit[fi])) firstSame = false;
+    check(firstSame && full.pats[0].step(full.kit[0], 0) && full.pats[0].notes(full.kit[7]).size() == 8, "starter bank: today's 8 pads and beat are kept");
+    int fullLoops = 0; for (int fi = 8; fi < 16; fi++) if (lib.sound(full.kit[fi]).bpm > 0) fullLoops++;
+    check(fullLoops == 2, "starter bank: two of the new pads are loops that follow the tempo: " + fullLoops);
+    int demoLoaded = 0; for (String dk : Project.demo().kit) if (!dk.isEmpty()) demoLoaded++;
+    check(demoLoaded == 8 && Project.starter().kit[8].isEmpty(), "starter bank: starter() and demo() keep their 8 pads (tests and lessons build on them)");
+    check(Project.fromJson(dm.toJson(), lib::has).project.kit[8].isEmpty(), "starter bank: an old mess opens unchanged (pad 9 stays empty)");
     // MM-P12 (Dec 4): chord families in Plain Major on C. Home C F G Am, Moody Dm Em F Am, Pull Dm G Bdim
     int H = Theory.FAM_HOME, M = Theory.FAM_MOODY, PU = Theory.FAM_PULL;
     int[] wantFam = {H, M | PU, M, H | M, H | PU, H | M, PU, H};
@@ -427,6 +439,35 @@ public class EngineTest {
         check(cm != null && Math.abs(AutoPitch.shift(cm, 2, "Major") - 2) < .1, "Re-pitch: a C major tune moves up 2 for D major");
         check(AutoPitch.detect(hiss, ksr, 0, 1) == null, "Re-pitch: noise gets nothing");
         check(AutoPitch.detect(note.apply(60.0, .03), ksr, 0, 1) == null, "Re-pitch: a sound under 0.04 s gets nothing");
+        // MM-P34 (Dec 7, Tyler suspected Re-pitch behind "chords aren't always changing"): notes of known pitch, every
+        // semitone from C2 to C6, in tune and off by up to 40 cents, as a plucked tone, a bright saw and a held sine, at
+        // 44.1 and 48 kHz. Each must read as its own note, sure, and the move must land it on a C, never more than 6.
+        {
+          int kpOk = 0, kpAll = 0; String kpMiss = "";
+          for (int kr0 : new int[] {44100, 48000}) for (int shape = 0; shape < 3; shape++) for (int m = 36; m <= 84; m++) for (double cents : new double[] {0, .3, -.4}) {
+            kpAll++;
+            double midi = m + cents, f = 440 * Math.pow(2, (midi - 69) / 12.0), sec = shape == 2 ? 1.2 : .5;
+            float[] x = new float[(int) (kr0 * sec)];
+            for (int i = 0; i < x.length; i++) {
+              double t = i / (double) kr0, env = Math.min(1, i / (kr0 * .004)) * (shape == 2 ? 1 : Math.exp(-t * 4)), v = 0;
+              if (shape == 0) v = .5 * Math.sin(2 * Math.PI * f * t) + .3 * Math.sin(4 * Math.PI * f * t) + .15 * Math.sin(6 * Math.PI * f * t);
+              else if (shape == 1) { for (int h = 1; h <= 8; h++) v += .45 / h * Math.sin(2 * Math.PI * f * h * t); }
+              else v = .6 * Math.sin(2 * Math.PI * f * t);
+              x[i] = (float) (env * v);
+            }
+            AutoPitch.Found kf = AutoPitch.detect(x, kr0, 0, 1);
+            double sh = kf == null ? 99 : AutoPitch.shift(kf, 0, "Major");
+            double pcOff = kf == null ? 99 : Math.abs(((kf.midi - midi) % 12 + 18) % 12 - 6);
+            double landed = kf == null ? 99 : Math.abs(((midi + sh) % 12 + 18) % 12 - 6);
+            if (kf != null && "note".equals(kf.kind) && kf.sure && pcOff < .15 && landed < .15 && Math.abs(sh) <= 6.01) kpOk++;
+            else if (kpMiss.length() < 400) kpMiss += " " + kr0 + "/" + shape + "/" + midi + "=" + (kf == null ? "nothing" : kf.kind + " " + kf.midi + " move " + sh);
+          }
+          check(kpOk == kpAll, "Re-pitch: notes of known pitch (C2 to C6, three tones, two rates, off by up to 40 cents) read as themselves and land on C: " + kpOk + "/" + kpAll + kpMiss);
+          // the line the Sample sheet shows (MM-P29): the note with its octave, then sure
+          AutoPitch.Found a3 = AutoPitch.detect(note.apply(57.0, .6), ksr, 0, 1);
+          check(a3 != null && "Heard A3, sure".equals(AutoPitch.heardLine(a3)), "Re-pitch: an A3 says \"Heard A3, sure\": " + (a3 == null ? "nothing" : AutoPitch.heardLine(a3)));
+          check("Heard no clear note, not sure".equals(AutoPitch.heardLine(null)), "Re-pitch: nothing clear says not sure");
+        }
         // Nov 28, Tyler: "the repitch still doesnt work on short sounds". Short, fast-dying, clicky hits at 48 kHz.
         java.util.function.Function<double[], float[]> blip = bp -> {
           int r = (int) bp[3]; float[] x = new float[(int) (r * bp[1])];

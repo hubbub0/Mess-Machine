@@ -477,7 +477,8 @@ class BigTest {
 
     @Test fun skinsChangeColoursNotButtons() {
         // build 5 of the overhaul: a colour skin is separate from the Look (the button skin)
-        assertEquals("classic", state.skin)
+        // Dec 7 (stage 1): Specimen is the default; Classic, Specimen and Stage are the skins left
+        assertEquals("specimen", state.skin)
         state.overlay = Overlay.Settings; settle()
         at("skin-stage").performClick(); settle()
         assertEquals("stage", state.skin)
@@ -488,21 +489,25 @@ class BigTest {
         tab("Steps"); settle(); shot("92-skin-stage-steps")
         tab("Pads"); settle()
         state.overlay = Overlay.Settings; settle()
-        at("skin-specimen").performClick(); settle()
-        at("look-dark").performClick(); settle()
+        at("skin-classic").performClick(); settle()
+        at("look-classic").performClick(); settle()
         state.overlay = null; settle()
-        assertEquals("specimen", state.skin); assertEquals("dark", state.look)
-        shot("93-skin-specimen-pro-dark")
+        assertEquals("classic", state.skin); assertEquals("classic", state.look)
+        shot("93-skin-classic-look-classic")
         // the skin is kept for the next launch
-        assertEquals("specimen", ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("mess", 0).getString("skin", null))
-        // the daylight skin: dark words on paper, and words on a pad still read
+        assertEquals("classic", ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("mess", 0).getString("skin", null))
+        state.pickLook("panel"); settle()
+        // Felt and Paper and Rust are gone: no chip, and a saved one comes back as Specimen
+        state.overlay = Overlay.Settings; settle()
+        for (g in listOf("felt", "rust")) assertTrue("no $g chip", rule.onAllNodesWithTag(gone("skin", g)).fetchSemanticsNodes().isEmpty())
+        state.overlay = null; settle()
         state.pickSkin("felt"); settle()
-        assertTrue("Felt and Paper is light", com.tideclock.messmachine.ui.C.Paper.luminance() > .6f)
-        assertTrue("words on paper are dark", com.tideclock.messmachine.ui.ink(com.tideclock.messmachine.ui.C.Paper).luminance() < .2f)
-        shot("96-skin-felt"); tab("Steps"); settle(); shot("97-skin-felt-steps"); tab("Pads"); settle()
-        state.pickSkin("rust"); settle(); shot("98-skin-rust")
+        assertEquals("a removed skin falls back to Specimen", "specimen", state.skin)
+        state.pickSkin("rust"); settle()
+        assertEquals("specimen", state.skin)
         state.pickSkin("nonsense"); settle()
-        assertEquals("an unknown skin falls back to Classic", "classic", state.skin)
+        assertEquals("an unknown skin falls back to Specimen", "specimen", state.skin)
+        shot("96-skin-specimen")
     }
 
     @Test fun holdAStepForItsChance() {
@@ -1884,30 +1889,31 @@ class BigTest {
         tab("Pads")
     }
 
-    /** Build 99 (Nov 18): the Pro looks, dark and light, with an icon on every bar control. */
+    /**
+     * Build 99 (Nov 18) brought the Pro looks; Dec 7 (stage 1) cut the button looks to Panel and Classic. Panel draws an
+     * icon on the bar keys; a saved Pro look comes back as Panel; Classic has no bar icons.
+     */
     @Test fun build99ProLooks() {
         state.pickLayout("classic"); settle()
         state.overlay = Overlay.Settings; settle()
-        at("look-dark").performClick(); settle()
+        for (g in listOf("dark", "light")) assertTrue("no Pro $g chip", rule.onAllNodesWithTag(gone("look", g)).fetchSemanticsNodes().isEmpty())
+        at("look-panel").assertExists(); at("look-classic").assertExists()
         state.overlay = null; settle()
-        assertEquals("dark", state.look)
-        // every control on the bars is an icon tile now (its icon carries the control's name)
-        // (Nov 22 sizing: a key that doesn't fit this screen is behind More, and More has its icon)
-        for (n in listOf("Play", "Stop", "Rec", "Undo", "What the FAQ", "Settings", "Menu", "Pack", "Hold", "Chords", "FX", "Notes (bug)", "Play tab", "Synth", "Steps", "Sounds"))
-            if (n.lowercase() + "-toggle" !in state.dockOverflow) assertTrue("$n has its icon", rule.onAllNodesWithContentDescription(n).fetchSemanticsNodes().isNotEmpty())
-        if (state.dockOverflow.isNotEmpty()) assertTrue("More has its icon", rule.onAllNodesWithContentDescription("More").fetchSemanticsNodes().isNotEmpty())
-        // the new layout's bar: MIDI took Edit's place (Nov 29) and has its icon too
-        state.pickLayout("new"); settle()
-        assertTrue("MIDI has its icon", rule.onAllNodesWithContentDescription("MIDI map").fetchSemanticsNodes().isNotEmpty())
-        state.pickLayout("classic"); settle()
-        shot("84-pro-dark")
-        at("tab-Steps").performClick(); settle()
-        assertEquals("the tabs still work as icons", Tab.Steps, state.tab)
-        tab("Pads")
+        state.pickLook("dark"); settle()
+        assertEquals("a removed look falls back to Panel", "panel", state.look)
         state.pickLook("light"); settle()
-        shot("85-pro-light")
+        assertEquals("panel", state.look)
+        // the panel's bar keys are there, and Undo wears its drawn icon (an inlay labelled with the key's glyph)
+        for (t in listOf("play", "stop", "rec", "undo", "help-toggle", "menu")) at(t).assertExists()
+        assertTrue("Undo has its icon in Panel", rule.onAllNodesWithContentDescription("↶").fetchSemanticsNodes().isNotEmpty())
+        shot("84-panel-classic-layout")
+        at("tab-Steps").performClick(); settle()
+        assertEquals("the tabs still work", Tab.Steps, state.tab)
+        tab("Pads")
         state.pickLook("classic"); settle()
-        assertTrue("Classic has no bar icons", rule.onAllNodesWithContentDescription("Undo").fetchSemanticsNodes().isEmpty())
+        assertTrue("Classic has no bar icons", rule.onAllNodesWithContentDescription("↶").fetchSemanticsNodes().isEmpty())
+        shot("85-look-classic")
+        state.pickLook("panel"); state.pickLayout("new"); settle()
     }
 
     /** Build 97 (Nov 18): Menu, then tap; Menu twice; the settings tray; Auto from a fader; flick behind a setting. */

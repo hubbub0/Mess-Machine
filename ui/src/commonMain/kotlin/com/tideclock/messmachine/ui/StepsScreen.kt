@@ -73,9 +73,8 @@ fun StepsScreen(state: AppState) {
         SlotBar(state, tools = true)
         Row(Modifier.fillMaxWidth().padding(bottom = 12.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             T("BANK", size = 11.sp, color = C.Dim, spacing = .1.em)
-            for (b in 0 until 4) {
-                Btn("${b + 1}", modifier = Modifier.weight(1f), onClick = { state.bank = b }, on = state.bank == b, small = true, tag = "steps-bank-$b")
-            }
+            // MM-P23 (Dec 7): the banks as the earthworm, as on the Play page (tap picks, hold mutes)
+            Earthworm(state, "steps-banks", { "steps-bank-$it" }, state.bank, !LocalLocked.current, Modifier.weight(1f))
         }
         Wrap(Modifier.padding(bottom = 12.dp)) {
             Btn("Random drums", { state.randomDrums() }, small = true, tag = "random")
@@ -86,8 +85,10 @@ fun StepsScreen(state: AppState) {
         }
         // MM-P22: every bar of the loop, right above the grid; tap one to view it
         BarStrip(state)
-        val rows = (0 until Project.BANK).map { state.bank * Project.BANK + it }.filter { P.kit[it].isNotEmpty() }
-        if (rows.isEmpty()) Note("Bank ${state.bank + 1} is empty.", color = C.Yellow)
+        val bankRows = (0 until Project.BANK).map { state.bank * Project.BANK + it }.filter { P.kit[it].isNotEmpty() }
+        if (bankRows.isEmpty()) Note("Bank ${state.bank + 1} is empty.", color = C.Yellow)
+        // MM-P32 (Dec 7): the scratch synth is pad 65, in no bank: its row sits under every bank's rows
+        val rows = bankRows + (if (P.kit[Project.SCRATCH].isNotEmpty()) listOf(Project.SCRATCH) else emptyList())
         for (i in rows) {
             val k = P.kit[i]
             val col = padColor(Color(state.lib.colorOf(k)))
@@ -102,7 +103,7 @@ fun StepsScreen(state: AppState) {
                     // same 30 dp as the steps beside it, its pad number and name on one plate
                     Row(
                         Modifier.width(84.dp).height(30.dp).padding(end = 3.dp).background(if (i == P.sel) C.Card2 else C.Well).alpha(if (audible) 1f else .45f)
-                            .tapOrHold(i, { state.openStepStrip(i) }, { if (!state.locked) state.padMenu = i }).tagged("steps-name-$i"),
+                            .tapOrHold(i, { state.openStepStrip(i) }, { if (!state.locked) { if (i == Project.SCRATCH) state.openTray("edit:$i") else state.padMenu = i } }).tagged("steps-name-$i"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(Modifier.width(4.dp).fillMaxHeight().background(col))
@@ -111,10 +112,10 @@ fun StepsScreen(state: AppState) {
                             size = 9.sp, color = if (muted) C.Riot else if (solo) C.Yellow else C.Dim, family = Mono, weight = FontWeight.Bold, lines = 1,
                             modifier = Modifier.padding(start = 4.dp, end = 3.dp),
                         )
-                        // two short lines, so a name like KICK BASEMENT reads whole (Nov 14 test pass)
-                        T(state.lib.titleOf(k).uppercase() + if (state.stepStrip == i) " ▾" else "", size = 8.5.sp, lines = 2, spacing = .02.em, color = if (i == P.sel) C.Yellow else C.Cream,
+                        // two short lines, so a name like KICK BASEMENT reads whole (Nov 14 test pass); MM-P19: the short name
+                        FitT(state.shortOf(k).uppercase() + if (state.stepStrip == i) " ▾" else "", size = 8.5.sp, lines = 2, spacing = .02.em, color = if (i == P.sel) C.Yellow else C.Cream,
                             modifier = Modifier.weight(1f).padding(end = 2.dp))
-                        Box { PadMenu(state, i) }
+                        if (i < Project.NPADS) Box { PadMenu(state, i) }
                     }
                     Box(Modifier.weight(1f).alpha(if (audible) 1f else .45f).tagged("steps-$i")) { StepRow(state, k, col, off, state.version) }
                 }

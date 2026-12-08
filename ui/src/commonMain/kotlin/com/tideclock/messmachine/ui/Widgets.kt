@@ -131,14 +131,10 @@ object Skins {
     /** Stage: for dark rooms. Pure black, white text, loud colours, no grit and no shadows */
     val stage = Skin("stage", "Stage", 0xFF0D0D0D, 0xFF000000, 0xFF000000, 0xFF1A1A1A, 0xFF4A4A4A, 0xFFFFFFFF, 0xFFC8C8C8,
         0xFFFF2FA0, 0xFF00E5FF, 0xFFFFE600, 0xFFFF6A00, 0xFFB48CFF, 0xFFA6FF00, 0xFF5AC8FF, 0xFFFF8A00, grit = 0f, shadow = 0x00000000, pad = "band")
-    /** Felt and Paper: daylight. Warm paper, ink words, pads like felt squares. Cream is the words colour, so it is dark here */
-    val felt = Skin("felt", "Felt and Paper", 0xFFDCD3BF, 0xFFE9E2D0, 0xFFF3EEE2, 0xFFD8CDB6, 0xFFA89F8C, 0xFF2A2522, 0xFF6B6358,
-        0xFFC9356F, 0xFF12857B, 0xFFA87A06, 0xFFBE3D1C, 0xFF6A4CC4, 0xFF5A8A10, 0xFF2F7FB0, 0xFFC0661A, grit = 0f, shadow = 0x40000000, pad = "felt", light = true)
-    /** Rust: a machine left out in the rain. Oxide browns, verdigris, chalky words */
-    val rust = Skin("rust", "Rust", 0xFF1C1411, 0xFF140E0B, 0xFF231915, 0xFF33241D, 0xFF4A372D, 0xFFEADBC8, 0xFFB09A86,
-        0xFFD9572B, 0xFF4FA392, 0xFFD9A441, 0xFFB8361E, 0xFFB08BC9, 0xFF9FBF4A, 0xFF6FA3B8, 0xFFE07B2E, grit = 2f, shadow = 0xFF5A2A14, pad = "jar")
-    val all = listOf(classic, specimen, stage, felt, rust)
-    fun byId(id: String?) = all.firstOrNull { it.id == id } ?: classic
+    // Dec 7 (stage 1, Tyler's Dec 5 cut): Classic, Specimen and Stage stay; Felt and Paper and Rust are gone. Specimen is
+    // the default, and a saved skin that is gone (or unknown) comes back as Specimen
+    val all = listOf(classic, specimen, stage)
+    fun byId(id: String?) = all.firstOrNull { it.id == id } ?: specimen
 }
 
 
@@ -247,7 +243,7 @@ fun CloseScrew(onClick: () -> Unit, tag: String, modifier: Modifier = Modifier, 
 
 /** The colours of the chosen skin. Every screen reads these, so a new skin changes the whole app at once. */
 object C {
-    var skin by mutableStateOf(Skins.classic)
+    var skin by mutableStateOf(Skins.specimen)
     val Ink get() = Color(skin.ink)
     val Paper get() = Color(skin.paper)
     val Card get() = Color(skin.card)

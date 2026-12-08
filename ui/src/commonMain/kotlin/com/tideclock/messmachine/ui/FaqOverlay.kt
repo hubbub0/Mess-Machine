@@ -121,12 +121,13 @@ val SPEED_STOPS = listOf(
     "tab-Pads" to "The tabs: Play, Synth, Steps, Roll, Song and Sounds.",
     "loop-open" to "The loop: where the music is. Tap it for loops A to H from any page; while playing, a pick waits for the bar line.",
     "pad-0" to "Pads: tap to play, hold to keep playing, draw a circle for the pad's XY. Empty pads: top corner records, bottom corner picks a sound.",
-    "open-padmenu" to "The bottom bar stays under the page. Edit, then tap anything: its settings (a pad opens its Edit tray; so does a flick up off it). Then Pack, Hold, Repeat, Chords and the key.",
+    "open-padmenu" to "The bottom bar stays under the page. Classic layout: Menu, then tap anything for its settings (a flick up off a pad opens its Edit tray). Then Pack, Hold, Repeat, Chords and the key.",
     "pack-toggle" to "Pack opens the picked pad's FannyPack under its row: the Padiano, live FX faders, an LFO and XY, whichever you packed.",
     "dock-open" to "The side dock (Classic layout): Lock, Hold, the pitch wheel, the filter, Repeat and whatever else you put on it.",
     "perform-handle" to "The perform row: swipe it up for Lock, the pitch wheel, the filter, Repeat's rate and pattern, Toss and whatever else you put on it. The Perform tab has the whole set.",
     "tab-Steps" to "Steps: tap or slide to paint steps; tap a sound's name for row tools; Auto shows recorded moves as lanes you can draw.",
-    "notes" to "The bug: tap it, talk, tap it again, and a note for Claude waits on the phone. Notes and replies are in the menu.",
+    "notes" to "The ladybug on the Menu key: tap it, talk, tap it again, and a note for Claude waits on the phone. Notes and replies are in the menu.",
+    "home-play" to "Bail: one tap closes everything open and lands on Play.",
 )
 
 /**

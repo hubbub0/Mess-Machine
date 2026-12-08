@@ -45,9 +45,9 @@ import kotlin.math.floor
 
 /** Hold-to-use effects and the filter pad, like the site's Perform tab. */
 @Composable
-fun FxPanel(state: AppState) {
+fun FxPanel(state: AppState, xyHeight: Dp = 180.dp) {
     val names = com.tideclock.messmachine.FX_NAMES
-    if (UiLook.panel) { MasterThrows(state); return }
+    if (UiLook.panel) { MasterThrows(state, xyHeight); return }
     Card(Modifier.fillMaxWidth().padding(top = 18.dp)) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -68,7 +68,7 @@ fun FxPanel(state: AppState) {
                 Btn("Low pass", { state.switchXyHP(false) }, on = !state.xyHP, small = true, onColor = C.Teal)
                 Btn("High pass", { state.switchXyHP(true) }, on = state.xyHP, small = true, onColor = C.Teal)
             }
-            XyPad(state)
+            XyPad(state, xyHeight)
         }
     }
 }
@@ -78,7 +78,7 @@ fun FxPanel(state: AppState) {
  * their own colour), with a row of vials and the Mud filter under glass.
  */
 @Composable
-fun MasterThrows(state: AppState) {
+fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
     val names = com.tideclock.messmachine.FX_NAMES
     Column(Modifier.fillMaxWidth().padding(top = 14.dp).masterPlate().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp).tagged("master-throws")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -94,7 +94,7 @@ fun MasterThrows(state: AppState) {
             Btn("Low pass", { state.switchXyHP(false) }, on = !state.xyHP, small = true, onColor = C.Teal)
             Btn("High pass", { state.switchXyHP(true) }, on = state.xyHP, small = true, onColor = C.Teal)
         }
-        XyPad(state)
+        XyPad(state, xyHeight)
     }
 }
 
@@ -303,9 +303,13 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
     Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp).tagged("piano-$pad")) {
         // one thin header so the keys get the room: name, octave, Glide, XY, settings, close.
         // Hold lives on the dock and the keys bar now; the pad filter is the dock's (aim it at this pad) or a desk piece.
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 4.dp)) {
+        // MM-P19 (Dec 7): the name gets its own line over the keys, so the buttons never squeeze it to nothing; the short
+        // name, dropping a size step before it would be cut off
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 2.dp)) {
             Swatch(col)
-            T(if (pad == com.tideclock.messmachine.engine.Project.SCRATCH) " SCRATCH ${state.synthOn(pad)?.name?.uppercase().orEmpty()}" else " ${pad + 1} ${state.lib.titleOf(k).uppercase()}", size = 11.sp, color = C.Yellow, lines = 2, spacing = .04.em, modifier = Modifier.weight(1f))
+            FitT(if (pad == com.tideclock.messmachine.engine.Project.SCRATCH) " SCRATCH ${state.synthOn(pad)?.name?.uppercase().orEmpty()}" else " ${pad + 1} ${state.shortOf(k).uppercase()}", size = 11.sp, color = C.Yellow, lines = 2, spacing = .04.em, modifier = Modifier.weight(1f))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End), modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
             if (squares || slots) {
                 // MM-P24 (Dec 7): the octopus took over from the Oct− / Oct+ pair: drag or tap its top or bottom half
                 val span = state.padianoSpan(pad)
@@ -314,9 +318,10 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
             }
             PadianoExtras(state, pad)
             // a synth's Padiano on the grid: one tap to its knobs
-            if (synthBtn && com.tideclock.messmachine.engine.Project.isSynth(k)) Btn("◎", { state.selectPad(pad, false); state.tab = com.tideclock.messmachine.Tab.Synth }, small = true, tag = "piano-synth-$pad")
+            // MM-P28 (Dec 7): the Synth and settings keys wear the drawn Synth and gear icons
+            if (synthBtn && com.tideclock.messmachine.engine.Project.isSynth(k)) StripIconKey("◎", "Synth", { state.selectPad(pad, false); state.tab = com.tideclock.messmachine.Tab.Synth }, tag = "piano-synth-$pad")
             Btn("XY", { showXy = !showXy }, on = showXy, onColor = C.Pink, small = true, tag = "piano-xy-$pad")
-            Btn("⚙", { showSet = !showSet }, small = true, on = showSet, tag = "piano-set-$pad", tier = Tier.Quiet)
+            StripIconKey("⚙", "Settings", { showSet = !showSet }, on = showSet, tag = "piano-set-$pad", tier = Tier.Quiet)
             if (close) Btn("✕", { state.toggleKeyboard(pad) }, small = true, tag = "piano-close-$pad", tier = Tier.Quiet)
         }
         GlideRow(state, pad)
@@ -391,6 +396,8 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
     var fingers by remember(pad) { mutableStateOf(setOf<Int>()) }
     val held = state.heldPitches(pad).filter { it >= com.tideclock.messmachine.SLOT_P }.map { it - com.tideclock.messmachine.SLOT_P }.toSet()
     val tm = rememberTextMeasurer()
+    // MM-P34: the slot names come from the state, read here so a change of key, scale or set redraws them
+    val names = state.padianoChordNames()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // two rows of four on a phone, one row of eight when there is room for 56 dp boxes
         val perRow = if (maxWidth >= 56.dp * n) n else (n + 1) / 2
@@ -446,7 +453,7 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
                 if (j in held) drawRect(C.Yellow, topLeft = Offset(x + 5f, y + h - 13f), size = Size(w - 10f, 8f))
                 drawRect(C.Black, topLeft = Offset(x + 2f, y + 2f), size = Size(w - 4f, h - 4f), style = Stroke(width = 3f))
                 // the chord's name and number sit under the slime's band, in the lower half where the drips stay clear
-                drawText(tm, Theory.slotName(state.chordMode, j, P.root), topLeft = Offset(x + 8f, y + maxOf(h * .5f, band + 14f)),
+                drawText(tm, names.getOrElse(j) { "" }, topLeft = Offset(x + 8f, y + maxOf(h * .5f, band + 14f)),
                     style = TextStyle(color = if (down) ink(col) else C.Cream, fontSize = 15.sp, fontWeight = FontWeight.Black))
                 drawText(tm, "${j + 1}", topLeft = Offset(x + w - 18f, y + band + 2f), style = TextStyle(color = C.Dim, fontSize = 9.sp, fontFamily = monoFace))
             }

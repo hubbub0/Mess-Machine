@@ -105,7 +105,8 @@ fun SoundsScreen(state: AppState, pickFor: Int?) {
             }
             "jar" -> Row(Modifier.fadeScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 12.dp).tagged("jar-chips"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (c in state.lib.cabs) {
-                    JarTab(c.id, c.name, Color(c.color), c.id == cab && q.isBlank(), jarArt(c.id)) { state.soundsCab = c.id; q = "" }
+                    // MM-P31 (Dec 7): jars shaped like jars, all one size
+                    JarKey(c.id, c.name, Color(c.color), c.id == cab && q.isBlank(), jarArt(c.id)) { state.soundsCab = c.id; q = "" }
                 }
             }
             else -> Note("No stars yet.", color = C.Yellow, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
@@ -120,12 +121,12 @@ fun SoundsScreen(state: AppState, pickFor: Int?) {
         )
         if (mode == "jar" && cab == "mine" && q.isBlank()) {
             Wrap(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
-                Btn("Import sounds", { importer(arrayOf("audio/*")) }, small = true, color = C.Teal, tag = "import")
+                Btn("Import sounds", { importer(arrayOf("audio/*")) }, small = true, color = C.Teal, tag = "import", family = Family.Source)
                 Btn(if (state.micOn) "■ Stop recording" else "● Sample the mic", {
                     if (state.micOn) state.toggleMic()
                     else if (micPerm.granted) state.toggleMic()
                     else micPerm.ask()
-                }, small = true, on = state.micOn, onColor = C.Riot, tag = "mic")
+                }, small = true, on = state.micOn, onColor = C.Riot, tag = "mic", family = Family.Source)
             }
         }
         if (list.isEmpty()) Note(
@@ -155,24 +156,6 @@ fun SoundsScreen(state: AppState, pickFor: Int?) {
         }
         LazyScrollBar(ls, list.size, Modifier.align(Alignment.CenterEnd))
         }
-    }
-}
-
-@Composable
-private fun JarTab(id: String, name: String, col: Color, on: Boolean, art: org.jetbrains.compose.resources.DrawableResource?, onClick: () -> Unit) {
-    Column(
-        Modifier
-            .width(104.dp)
-            .padding(end = 4.dp, bottom = 4.dp)
-            .sticker(if (on) col else C.Ink, shadow = if (on) 2.dp else 4.dp)
-            .clickable { onClick() }
-            .tagged("jar-$id")
-            .padding(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        if (art != null) Image(painterResource(art), contentDescription = null, modifier = Modifier.height(64.dp), contentScale = ContentScale.Fit)
-        else Box(Modifier.height(64.dp), contentAlignment = Alignment.Center) { T("★", size = 40.sp, color = if (on) C.Ink else C.Yellow) }
-        T(name.uppercase(), size = 10.sp, color = if (on) ink(col) else C.Cream, lines = 2)
     }
 }
 
@@ -225,7 +208,7 @@ fun SoundRow(state: AppState, s: Library.Sound, target: Int, picking: Boolean) {
             else Btn("Pad ${target + 1}", {
                 state.putOnPad(target, s.key)
                 if (picking) state.overlay = null
-            }, small = true, color = C.Pink, tag = "put-${s.key}")
+            }, small = true, color = C.Pink, tag = "put-${s.key}", family = Family.Source)
         }
         Dashed()
     }

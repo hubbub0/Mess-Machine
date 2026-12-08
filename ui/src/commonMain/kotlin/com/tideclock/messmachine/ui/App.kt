@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.graphics.graphicsLayer
@@ -136,6 +138,10 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             PulseBackdrop(state)
             Column(Modifier.fillMaxSize()) {
                 Transport(state)
+                // Dec 7 (stage 1): everything between the top bar and the tabs shares what is left, so with the loop
+                // strip, the perform row and the key panel all open the tabs (and Bail, the return-to-play key) stay on
+                // screen; before, they were pushed off the bottom
+                Column(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 // Nov 22 review: the strip shows on every page, Perform included (Click, Count, - + 2x live only here)
                 if (state.loopStripOpen) LoopStrip(state)
                 if (state.micOn) RecordingBanner(state)
@@ -163,6 +169,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                 if (state.layout == "new") PerformRow(state)
                 // Edit, Hold and chords stay under whatever page you play on (build 84)
                 if (state.tab == Tab.Pads || state.tab == Tab.Console || state.tab == Tab.Synth) BottomDock(state)
+                }
                 Tabs(state)
             }
             // sheets slide up a little and fade, instead of snapping in
@@ -208,6 +215,8 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             // Menu, then tap: a clear layer catches the next tap and opens that control's settings
             MenuLayer(state)
             state.tray?.let { SettingsTray(state, it, Modifier.align(Alignment.BottomCenter)) }
+            // MM-P19: typing a sound's short name (from the pad menu)
+            if (state.shortFor != null) ShortNameDialog(state)
             // What the FAQ goes over everything: while it is on, a tap explains instead of pressing
             FaqOverlay(state)
             if (state.quickText != null) QuickNoteBar(state, Modifier.align(Alignment.BottomStart))
@@ -243,11 +252,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
 fun StartScreen(state: AppState) {
     ScrollPane(hPad = 16.dp, vPad = 4.dp) {
         T("Three things to try:", size = 16.sp)
-        for ((n, line) in listOf(
-            "Tap a pad. It plays. Tap a few at once.",
-            "Press Play. The beat starts looping.",
-            "Flick a pad up (or tap Edit, then the pad) for its settings.",
-        ).withIndex()) {
+        for ((n, line) in START_LINES.withIndex()) {
             Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("${n + 1}", size = 26.sp, color = C.Yellow, family = Bungee, modifier = Modifier.padding(end = 12.dp))
                 T(line, size = 15.sp)
@@ -297,9 +302,9 @@ fun Transport(state: AppState) {
             // the line under the top bar flashes on every beat, brighter on the one
             val v = pulse.value
             val down = state.heardStep >= 0 && state.heardStep % 16 < 4
-            if (v > .01f) drawRect(Brush.verticalGradient(listOf(Color.Transparent, (if (down) C.Pink else C.Yellow).copy(alpha = .35f * v)), startY = size.height * .5f, endY = size.height), topLeft = Offset(0f, size.height * .5f))
+            if (v > .01f) drawRect(Brush.verticalGradient(listOf(Color.Transparent, (if (down) C.Cream else C.Yellow).copy(alpha = .35f * v)), startY = size.height * .5f, endY = size.height), topLeft = Offset(0f, size.height * .5f))
             // Nov 22 look spec: in the panel Look the frame's rule is brass, lighting up on the beat (pink is for recording)
-            drawLine(lerp(if (UiLook.panel) Hw.Brass else C.Pink, if (down) C.Cream else C.Yellow, v), Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = (if (UiLook.panel) 2 + 4 * v else 3 + 4 * v).dp.toPx())
+            drawLine(lerp(if (UiLook.panel) Hw.Brass else C.Yellow, if (down) C.Cream else C.Yellow, v), Offset(0f, size.height), Offset(size.width, size.height), strokeWidth = (if (UiLook.panel) 2 + 4 * v else 3 + 4 * v).dp.toPx())
         }.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 9.dp).tagged("topbar"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -387,13 +392,18 @@ fun Modifier.closeStripOnTap(state: AppState): Modifier = this.pointerInput(Unit
 @Composable
 fun topClick(): Boolean = screenWidthDp() >= 560
 
-/** ☰: messes, settings, lessons and redo, so the top bar stays one row. Notes for Claude is the bug by the tabs. */
+/** ☰: messes, settings, lessons and redo, so the top bar stays one row. Notes for Claude: the ladybug on its corner (MM-P18). */
 @Composable
 fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     val free = !state.locked
-    Box(modifier) {
+    // MM-P18 (Dec 5): a quick swipe down on the Menu key opens a note too, like the ladybug in its corner
+    Box(modifier.quickSwipeDown { if (!state.locked || state.quickText != null) state.ladybugTap() }) {
         BarBtn(state, "☰", "Settings", { open = true }, enabled = free, color = if (state.crash != null) C.Riot else C.Ink, tag = "menu", tier = if (state.crash != null) Tier.Normal else Tier.Quiet, word = "Menu", modifier = Modifier.fillMaxWidth())
+        // on the cap's bottom-left corner in the panel Look (clear of the MENU plate under it), else the key's corner;
+        // hung half off the edge so it never covers the key's middle, where a tap opens the menu (the key can be 38 dp wide)
+        if (state.look == "panel") MenuLadybug(state, Modifier.align(Alignment.TopStart).offset(x = (-8).dp, y = (40.rdp.value * UiLook.big).dp + UiLook.lip - 12.dp), size = 20.dp, tag = "notes")
+        else MenuLadybug(state, Modifier.align(Alignment.BottomStart).offset(x = (-6).dp, y = 6.dp), size = 18.dp, tag = "notes")
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream).tagged("topmenu")) {
             // accounts: the Account entry is there only on a build with a server (state.store is null otherwise)
             val store = state.store
@@ -485,7 +495,7 @@ fun TwoPhonesBanner(state: AppState, t: com.tideclock.messmachine.cloud.TwoPhone
 fun RecordingBanner(state: AppState) {
     val pulse = beatPulse(state)
     Box(
-        Modifier.fillMaxWidth().background(lerp(C.Riot, C.Pink, pulse.value * .5f)).clickable { if (state.micPad >= 0) state.recordToPad(state.micPad) else state.toggleMic() }
+        Modifier.fillMaxWidth().background(lerp(C.Riot, C.Cream, pulse.value * .3f)).clickable { if (state.micPad >= 0) state.recordToPad(state.micPad) else state.toggleMic() }
             .tagged("rec-banner").padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         T("● RECORDING" + (if (state.micPad >= 0) " ONTO PAD ${state.micPad + 1}" else "") + " · TAP TO STOP", size = 14.sp, color = C.Cream, spacing = .06.em, lines = 1)
@@ -502,7 +512,7 @@ fun PulseBackdrop(state: AppState) {
     // frame of every beat redrew the whole screen behind it (every key, pad and vial), 120 times a second on a Fold
     Box(Modifier.fillMaxSize().tagged("pulse").graphicsLayer { alpha = pulse.value.coerceIn(0f, 1f) }.drawBehind {
         val down = state.heardStep >= 0 && state.heardStep % 16 < 4
-        val c = if (down) C.Pink else C.Yellow
+        val c = if (down) C.Cream else C.Yellow
         drawRect(c.copy(alpha = strength * .35f))
         drawRect(Brush.radialGradient(listOf(c.copy(alpha = strength), Color.Transparent), center = center, radius = size.maxDimension * .7f))
     })
@@ -542,7 +552,7 @@ fun BeatLight(state: AppState, pulse: Animatable<Float, AnimationVector1D>) {
     Canvas(Modifier.size(26.dp).graphicsLayer().tagged("beatlight")) {
         val v = pulse.value
         val down = state.heardStep >= 0 && state.heardStep % 16 < 4
-        val c = if (down) C.Pink else C.Yellow
+        val c = if (down) C.Cream else C.Yellow
         val r = size.minDimension / 2
         if (v > .01f) drawCircle(c.copy(alpha = .35f * v), radius = r)
         drawCircle(lerp(C.Card2, c, v), radius = r * (.55f + .2f * v))
@@ -633,32 +643,25 @@ fun position(state: AppState): String {
 fun Tabs(state: AppState) {
     Row(Modifier.fillMaxWidth().rail(state).drawBehind {
         if (UiLook.panel) drawLine(Hw.Brass, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 2.dp.toPx())
-        else drawLine(C.Pink, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 3.dp.toPx())
+        else drawLine(Family.Places.color, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 3.dp.toPx())
     }.padding(horizontal = 4.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        // the bug button in the bottom left corner of every page (note #16). Note #20: tap, talk, tap again, and the
-        // note waits on the phone. Red while listening or when a crash waits (then it opens the note box)
-        val hot = state.crash != null || state.quickText != null
+        // MM-P18 (Dec 5, stage 1 Dec 7): NOTE left the bar for everyone (the ladybug on the Menu key opens notes now), so
+        // Play is the first key; the return-to-play key sits at the far right, past Sounds
         if (state.look == "panel" && state.tabSlot) {
-            BarBtn(state, "🐞", "Notes (bug)", { state.bugTap() }, on = hot, onColor = C.Riot, enabled = !state.locked || state.quickText != null, tag = "notes", word = if (state.quickText != null) "Talk" else "Note")
             TabSlot(state, Modifier.weight(1f))
+            HomePlayKey(state, Modifier.padding(start = 4.dp))
             return@Row
         }
         if (state.look != "classic") {
-            // the Pro looks: icon tiles (the bug is red while listening or when a crash waits)
-            BarBtn(state, "🐞", "Notes (bug)", { state.bugTap() }, on = hot, onColor = C.Riot, enabled = !state.locked || state.quickText != null, tag = "notes", word = if (state.quickText != null) "Talk" else "Note")
             for (t in com.tideclock.messmachine.BAR_TABS) {
                 val play = t == Tab.Pads
                 val on = state.tab == t || (play && state.tab == Tab.Console) || (t == Tab.Steps && state.tab == Tab.Roll)
                 val icon = when (t) { Tab.Pads -> "Play tab"; Tab.Synth -> "Synth"; Tab.Steps -> "Steps"; Tab.Roll -> "Roll"; Tab.Song -> "Song"; Tab.Perform -> "FX"; else -> "Sounds" }
                 BarBtn(state, t.label, icon, { if (play) state.openPlay() else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}", word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label, modifier = Modifier.weight(1f))
             }
+            HomePlayKey(state)
             return@Row
         }
-        Box(
-            Modifier.width(34.dp).height(34.dp).background(if (hot) C.Riot else C.Ink).border(2.dp, if (hot) C.Cream else C.Card2)
-                .clickable(enabled = !state.locked || state.quickText != null) { state.bugTap() }.tagged("notes"),
-            contentAlignment = Alignment.Center,
-        ) { T(if (state.quickText != null) "●" else "🐞", size = 16.sp, color = C.Cream) }
         // Pads and Desk share one Play tab: its views (Pads, Keys, My Desk) switch at the top of the page
         for (t in com.tideclock.messmachine.BAR_TABS) {
             val play = t == Tab.Pads
@@ -676,6 +679,7 @@ fun Tabs(state: AppState) {
                 T(if (play) "PLAY" else if (t == Tab.Steps) "SEQ" else t.label.uppercase(), size = 11.sp, color = if (on) C.Ink else if (state.locked) C.Empty else C.Dim, spacing = .02.em, lines = 1)
             }
         }
+        HomePlayKey(state)
     }
 }
 
@@ -788,9 +792,8 @@ fun LoopStrip(state: AppState) {
 private fun LoopSide(state: AppState, bars: Int) {
     val P = state.project
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (i in 0 until com.tideclock.messmachine.engine.Project.NSLOTS) LoopPad(state, i, Modifier.weight(1f))
-        }
+        // MM-P23 (Dec 7): the loops A to H as Tyler's caterpillar (Creatures.kt), same taps, holds and tags as the old keys
+        Caterpillar(state)
         Wrap(gap = 4.dp, modifier = Modifier.tagged("loop-keys")) {
             Btn(if (state.loopAtBar) "Wait bar" else "Now", { state.switchLoopAtBar() }, small = true, tight = true, on = state.loopAtBar, onColor = C.Teal, tag = "loop-when", modifier = Modifier.widthIn(min = Floor.KEY.rdp), icon = if (state.loopAtBar) "Wait bar" else "Now")
             Box(Modifier.height(Floor.KEY.rdp), contentAlignment = Alignment.Center) {
@@ -805,39 +808,9 @@ private fun LoopSide(state: AppState, bars: Int) {
             if (P.pat().hasMotion()) Btn("Clear auto", { state.clearMoves() }, small = true, tight = true, tag = "clear-moves")
             Btn("Bottle it", { state.bottleIt() }, small = true, tight = true, color = C.Pink, enabled = P.pat().used(), tag = "bottle", icon = "Bottle it")
         }
-        // the bars of this loop: pick the one Steps and Roll show
-        if (bars > 1) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            T("BAR", size = 11.sp, color = C.Dim, spacing = .1.em)
-            for (b in 0 until bars) Btn("${b + 1}", { state.page = b }, on = state.page == b, small = true, tight = true, tag = if (b == 1) "page2" else "page-${b + 1}", modifier = Modifier.weight(1f))
-        }
+        // the bars of this loop: pick the one Steps and Roll show. MM-P23: drawn as the inchworm, keeping the old keys' tags
+        if (bars > 1) Inchworm(state, barStripModel(state), "loopstrip-bars", { b -> if (b == 1) "page2" else "page-${b + 1}" }, { state.pickBar(it) })
         if (state.movesOpen) MovesPanel(state)
-    }
-}
-
-/** One loop in the strip, pad sized: tap picks it (at the bar line while playing), hold for its menu. */
-@Composable
-fun LoopPad(state: AppState, i: Int, modifier: Modifier) {
-    val P = state.project
-    val used = P.pats[i].used(); val cur = P.cur == i; val wait = state.pendingSlot == i
-    val playingHere = state.playing && state.heardPat == i
-    val L = com.tideclock.messmachine.engine.Project.LETTERS[i]
-    Box(
-        modifier.height(54.dp)
-            .sticker(if (cur) C.Yellow else if (wait) C.Pink else if (used) C.Card2 else C.Ink, shadow = if (cur) 1.dp else 3.dp, border = if (playingHere) 4.dp else 2.5.dp, borderColor = if (playingHere) C.Pink else C.Cream)
-            .tapOrHold(i, { state.pickLoop(i) }, { if (!state.locked) state.slotMenu = i })
-            .tagged("loop-$i"),
-        contentAlignment = Alignment.Center,
-    ) {
-        T(L.toString(), size = 18.sp, weight = FontWeight.Black, color = if (cur || wait) C.Ink else if (used) C.Cream else C.Empty)
-        if (used && !cur) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp).size(6.dp).background(C.Letters[i]))
-        val n = P.pats[i].len / 16
-        if (n > 1) T("$n", size = 9.sp, color = if (cur || wait) C.Ink else C.Dim, family = Mono, weight = FontWeight.Bold, modifier = Modifier.align(Alignment.TopEnd).padding(end = 4.dp, top = 2.dp))
-        HoldMenu(state.slotMenu == i, "Loop $L", { state.slotMenu = -1 }, listOfNotNull(
-            Triple("Play loop $L", "slotmenu-pick") { state.selectSlot(i) },
-            Triple("Copy to the next empty loop", "slotmenu-copy") { state.copySlotToNextEmpty(i) },
-            Triple("Clear loop $L", "slotmenu-clear") { state.clearSlotAt(i) },
-            if (P.pats[i].hasMotion()) Triple("Clear its auto", "slotmenu-moves") { state.edit { pats[i].motion.clear() } } else null,
-        ))
     }
 }
 
@@ -944,7 +917,7 @@ fun BoxScope.MenuLayer(state: AppState) {
                     val menu = TutHi.rects["open-padmenu"]
                     if (menu != null && menu.contains(p)) { state.menuTap(); return@detectTapGestures }
                     val tag = settingsTagAt(p, state)
-                    if (tag == null || !state.openSettingsFor(tag)) { state.menuArmed = false; state.say("That has no settings. Edit, then tap a pad, a strip, a fader or a perform row button.") }
+                    if (tag == null || !state.openSettingsFor(tag)) { state.menuArmed = false; state.say("That has no settings. Try a pad, a strip, a fader or a perform row key.") }
                 }
             },
     ) {
@@ -975,19 +948,28 @@ fun SettingsTray(state: AppState, kind: String, modifier: Modifier = Modifier) {
         }
         return
     }
+    // MM-P33 (Dec 7): the FX sheet, the Edit tray and the Padiano settings get the pull bar: strip, half or full
+    val sheet = when (kind.substringBefore(':')) { "fx" -> "fx"; "edit" -> "edit"; "padiano" -> "padiano"; else -> null }
+    @Suppress("UNUSED_VARIABLE") val shv = state.sheetV
+    val size = if (sheet != null) state.sheetSize(sheet) else 1
+    val halfCap = if (kind.startsWith("edit:")) 470.dp else 380.dp
     Column(
-        modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = if (dockUp) 100.dp else 52.dp).trayFrame()
-            .heightIn(max = if (kind.startsWith("edit:")) 470.dp else 380.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp).tagged("tray"),
+        modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = if (dockUp) 100.dp else 52.dp).trayFrame().tagged("tray"),
     ) {
+        if (sheet != null) PullBar(state, sheet, when (sheet) { "fx" -> "FX"; "edit" -> "Edit"; else -> "Padiano" })
+        Column((if (size == 0) Modifier else Modifier.heightIn(max = if (sheet != null) sheetMax(state, size, halfCap) else halfCap).verticalScroll(rememberScrollState()))
+            .padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T(title, size = 12.sp, color = C.Yellow, spacing = .1.em, lines = 1, modifier = Modifier.weight(1f))
+            // the strip: the sheet's name and its main control, on one line
+            if (size == 0) TrayStripControl(state, kind.substringBefore(':'), pad)
             // the deep layer: the sound's own Sample sheet (its FX page and the rest)
-            if (kind.startsWith("fx:") && state.project.kit.getOrNull(pad).orEmpty().isNotEmpty()) Btn("Sample sheet", {  // Nov 24: "More" read as a stray button; say where it goes
+            else if (kind.startsWith("fx:") && state.project.kit.getOrNull(pad).orEmpty().isNotEmpty()) Btn("Sample sheet", {  // Nov 24: "More" read as a stray button; say where it goes
                 state.tray = null; state.overlay = Overlay.Doctor(state.project.kit[pad])
             }, small = true, tight = true, tier = Tier.Quiet, tag = "tray-more")
             CloseScrew({ state.tray = null }, tag = "tray-done", modifier = Modifier.padding(start = 6.dp))
         }
-        Column(Modifier.padding(top = 8.dp)) {
+        if (size > 0) Column(Modifier.padding(top = 8.dp)) {
             when (kind.substringBefore(':')) {
                 "glide" -> GlideTray(state, pad)
                 "lfo" -> LfoTray(state, pad)
@@ -1006,6 +988,19 @@ fun SettingsTray(state: AppState, kind: String, modifier: Modifier = Modifier) {
                 else -> T("Nothing to set here yet.", size = 13.sp, color = C.Dim)
             }
         }
+        }
+    }
+}
+
+/** MM-P33: the one control a sheet keeps when it is pulled down to a strip. */
+@Composable
+private fun TrayStripControl(state: AppState, base: String, pad: Int) {
+    val k = state.project.kit.getOrNull(pad).orEmpty()
+    when (base) {
+        "fx" -> if (k.isNotEmpty()) Btn("FX off", { state.fxSendsOff(pad); state.openPadFilter(pad) }, small = true, tight = true, tag = "strip-fx-off")
+        "edit" -> if (k.isNotEmpty()) Btn("Hear it", { state.preview(k) }, small = true, tight = true, tag = "strip-edit-hear")
+        "padiano" -> Btn(if (state.padianoKeys) "Keyboard" else "Squares", { state.switchPadianoKeys(!state.padianoKeys) }, small = true, tight = true, onColor = C.Teal, tag = "strip-padiano-keys")
+        else -> {}
     }
 }
 

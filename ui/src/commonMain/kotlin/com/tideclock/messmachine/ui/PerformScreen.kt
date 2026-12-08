@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,33 +26,51 @@ import com.tideclock.messmachine.AppState
 import com.tideclock.messmachine.Tab
 
 /**
- * The Perform tab (Nov 21 note): the whole performance surface on one page. The throws and the Mud filter for the
- * mix, then the picked pad's XY square and its FX faders. The perform row stays the quick strip; this is the full one.
+ * The Perform tab. MM-P26 (Dec 7, Tyler): a switch at the top. Master is the mix: the throws (vials), the Mud filter
+ * and Automation. Pad is one pad: its XY sphere and its own FX. Each side gets the full height, and one slim row of
+ * the bank's pads stays along the bottom to play (tap plays, hold makes it the pad on the Pad side).
  */
 @Composable
 fun PerformScreen(state: AppState) {
-    val P = state.project
-    val pad = P.sel
-    val k = P.kit.getOrNull(pad).orEmpty()
-    ScrollPane {
-        // Nov 22 (second video): no row of loops here; the loop readout and the strip it pulls down are on every page
-        FxPanel(state)
-        Card(Modifier.fillMaxWidth().padding(top = 14.dp).tagged("perform-pad")) {
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Heading(if (k.isEmpty()) "Pad ${pad + 1}" else "Pad ${pad + 1} · " + state.lib.titleOf(k), size = 18.sp, modifier = Modifier.weight(1f))
-                }
-                if (k.isEmpty()) {
-                } else {
-                    val col = padColor(Color(state.lib.colorOf(k)))
-                    T("XY SQUARE · " + state.xyOf(pad).name.uppercase(), size = 11.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
-                    PadXy(state, pad, Modifier.fillMaxWidth(), tag = "perform-xy")
-                    T("FX FADERS", size = 11.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
-                    FxStrip(state, pad, col)
-                }
+    @Suppress("UNUSED_VARIABLE") val sv = state.selV
+    @Suppress("UNUSED_VARIABLE") val v = state.version
+    Column(Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 26.dp, top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            T("PERFORM", size = 11.sp, color = C.Dim, spacing = .12.em)
+            PickSlider(listOf("Master" to "FX", "Pad" to "XY square"), state.performSide, { state.pickPerformSide(it) }, Modifier.weight(1f),
+                tags = listOf("perform-master", "perform-pad"), tag = "perform-switch", onColor = C.Pink)
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            // Nov 22 (second video): no row of loops here; the loop readout and the strip it pulls down are on every page
+            val room = maxHeight
+            if (state.performSide == 0) ScrollPane(vPad = 4.dp, tag = "perform-master-page") {
+                FxPanel(state, xyHeight = (room - 290.dp).coerceIn(180.dp, 460.dp))
+            } else ScrollPane(vPad = 4.dp, tag = "perform-pad-page") {
+                PerformPadSide(state, room)
             }
         }
+        PerformPadRow(state)
     }
+}
+
+/** The Pad side: the pad's name, its XY sphere as big as the page allows, then its FX. */
+@Composable
+private fun PerformPadSide(state: AppState, room: androidx.compose.ui.unit.Dp) {
+    val P = state.project
+    val pad = state.performPad()
+    val k = P.kit.getOrNull(pad).orEmpty()
+    val scratch = pad == com.tideclock.messmachine.engine.Project.SCRATCH
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp).tagged("perform-padname")) {
+        T(if (scratch) "SYNTH 65" else "PAD ${pad + 1}", size = 12.sp, color = C.Yellow, spacing = .1.em, lines = 1, modifier = Modifier.padding(end = 8.dp))
+        FitT(state.shortOf(k).uppercase().ifEmpty { "EMPTY" }, size = 16.sp, color = C.Cream, lines = 2, modifier = Modifier.weight(1f))
+    }
+    if (k.isEmpty()) { Note("This pad is empty. Hold a pad in the row below to bring it here."); return }
+    val col = padColor(Color(state.lib.colorOf(k)))
+    T("XY · " + state.xyOf(pad).name.uppercase(), size = 11.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+    PadXy(state, pad, Modifier.fillMaxWidth(), tag = "perform-xy", edge = (room - 300.dp).coerceIn(160.dp, 420.dp))
+    T("FX", size = 11.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+    FxStrip(state, pad, col)
 }
 
 /** Steps and Roll are one Sequence tab (Nov 21 note): two views of the same loop, switched at the top. */
@@ -79,12 +99,40 @@ fun MixerScreen(state: AppState) {
         SeqSwitch(state)
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             T("BANK", size = 11.sp, color = C.Dim, spacing = .1.em)
-            for (b in 0 until 4) Btn("${b + 1}", { state.bank = b }, on = state.bank == b, small = true, tight = true, tag = "mixer-bank-$b",
-                modifier = Modifier.weight(1f), color = if (state.bankMuted(b)) C.Riot else C.Ink)
+            // MM-P23 (Dec 7): the banks as the earthworm, as on the Play page (tap picks, hold mutes)
+            Earthworm(state, "mixer-banks", { "mixer-bank-$it" }, state.bank, !LocalLocked.current, Modifier.weight(1f))
         }
         val pads = (state.bank * 16 until state.bank * 16 + 16).filter { P.kit.getOrNull(it).orEmpty().isNotEmpty() }
         if (pads.isEmpty()) Note("Bank ${state.bank + 1} has no sounds yet.")
         else MixerFaders(state, pads)
+        // MM-P32: the scratch synth (pad 65) has its own fader, in no bank
+        ScratchFader(state)
+    }
+}
+
+/** MM-P32: the scratch synth's fader and mute, under the bank's faders. */
+@Composable
+private fun ScratchFader(state: AppState) {
+    val P = state.project
+    val sc = com.tideclock.messmachine.engine.Project.SCRATCH
+    val k = P.kit.getOrNull(sc).orEmpty()
+    if (k.isEmpty()) return
+    val col = padColor(Color(state.lib.colorOf(k)))
+    val vol = P.edit(k).vol.toFloat()
+    val muted = P.mutes.contains(k)
+    Row(Modifier.fillMaxWidth().padding(top = 14.dp).tagged("mixer-scratch"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.width(44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            T("${(vol * 100).roundToInt()}", size = 10.sp, color = C.Dim, family = Mono, lines = 1)
+            Vial(vol / 2f, col, true, "mixer-$sc", height = 112.dp) { x, on ->
+                if (on) { val e = P.edit(k).copy(); e.vol = (x * 2f).toDouble().coerceIn(0.0, 2.0); state.setEdit(k, e, false) }
+                else state.edit { }
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            T("SYNTH 65", size = 11.sp, color = C.Cream, spacing = .1.em, lines = 1)
+            FitT(state.shortOf(k).uppercase(), size = 10.sp, color = C.Dim, lines = 2)
+            Btn(if (muted) "Unmute" else "Mute", { state.toggleMute(k) }, on = muted, onColor = C.Riot, small = true, tight = true, tag = "mixer-scratch-mute")
+        }
     }
 }
 
@@ -115,7 +163,8 @@ private fun MixerFaders(state: AppState, pads: List<Int>) {
                         else state.edit { }
                     }
                     T("${pd + 1}", size = 11.sp, color = C.Cream, lines = 1, modifier = Modifier.padding(top = 2.dp))
-                    T(state.lib.titleOf(k).take(7).uppercase(), size = 8.sp, color = C.Dim, lines = 1)
+                    // MM-P19: the short name, on two lines
+                    FitT(state.shortOf(k).uppercase(), size = 8.sp, color = C.Dim, lines = 2, center = true)
                 }
             }
             // a short row keeps the same fader width as a full one

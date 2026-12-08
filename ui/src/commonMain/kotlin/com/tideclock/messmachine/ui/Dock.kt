@@ -247,13 +247,16 @@ fun Dock(state: AppState) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        for (t in state.dockItems.toList()) DockItem(state, t)
+        // MM-P5 (Dec 7): in the Side layout Repeat is on the bottom bar, so the side row and its picker leave it out
+        // (a saved row that has it keeps it for Classic, where this dock is the only Repeat besides the tray)
+        val sideSkip = if (state.layout == "side") setOf("repeat") else emptySet()
+        for (t in state.dockItems.toList()) if (t !in sideSkip) DockItem(state, t)
         var pick by remember { mutableStateOf(false) }
         Box {
             DockBtn("⋯", { pick = true }, tag = "dock-edit", enabled = !state.locked)
             DropdownMenu(expanded = pick, onDismissRequest = { pick = false }, modifier = Modifier.background(C.Ink)) {
                 T("ON THE DOCK", size = 11.sp, color = C.Yellow, spacing = .08.em, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
-                for ((id, name) in DOCK_TYPES) {
+                for ((id, name) in DOCK_TYPES) if (id !in sideSkip) {
                     DropdownMenuItem(
                         text = { T((if (id in state.dockItems) "✓ " else "    ") + name, size = 14.sp, weight = FontWeight.Medium) },
                         onClick = { state.toggleDockItem(id) },

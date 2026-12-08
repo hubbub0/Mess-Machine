@@ -213,13 +213,13 @@ fun DoctorScreen(state: AppState, key: String) {
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Btn(if (e.apKind.isEmpty()) "Re-pitch" else "Again", { state.repitch(key) { e = state.project.edit(key).copy() } }, color = C.Pink, small = true, icon = "Tuning fork", tag = "repitch")
                 if (e.apKind.isNotEmpty()) Btn("Undo", { state.unpitch(key); e = state.project.edit(key).copy() }, small = true, tight = true, icon = "Undo", tag = "unpitch")
-                val heard = state.pitchHeard(key)
-                val said = when {
-                    e.apKind.isNotEmpty() -> (heard ?: if (e.apKind == "note") "Its note" else "Its key") + " · ${if (e.ap > 0) "+" else ""}${fmt(e.ap, 2)} st" + if (e.apKind == "note") " to C" else " to the key"
-                    heard != null -> heard
-                    else -> ""
-                }
-                if (said.isNotEmpty()) T(said, size = 12.sp, color = C.Dim, lines = 2, modifier = Modifier.weight(1f))
+                // MM-P29 (Dec 7, Tyler): one line, the note it heard and whether it is sure ("Heard A3, sure"); a sound it
+                // was not sure of stays as it was. Before it listened this session, the move that is on the sound.
+                val said = state.repitchLine(key) ?: if (e.apKind.isNotEmpty()) "${if (e.apKind == "note") "Its note" else "Its key"} · ${if (e.ap > 0) "+" else ""}${fmt(e.ap, 2)} st" else ""
+                if (said.isNotEmpty()) T(said, size = 12.sp, color = C.Dim, lines = 2, modifier = Modifier.weight(1f).tagged("repitch-heard"))
+                else androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                // a note from here carries this line and the sound's name
+                MenuLadybug(state, size = 32.dp, tag = "sample-note", onTap = { state.noteFromSample(key) })
             }
             // SE-1: Stretch or Grain
             val pitches = listOf("auto" to ("Auto" to "Auto"), "stretch" to ("Stretch" to "Taffy"), "grain" to ("Grain" to "Granular"))

@@ -32,7 +32,7 @@ class Project {
         const val V = 3
         @JvmField val TOP_KEYS: Set<String> = LinkedHashSet(listOf(
             "name", "bpm", "v", "kit", "sel", "steps", "pats", "song", "swing", "squash", "level", "banks", "mutes", "solos", "scale",
-            "root", "fold", "edits", "synths", "padOpts", "at", "app", "mode", "cur", "csets"))
+            "root", "fold", "edits", "synths", "padOpts", "at", "app", "mode", "cur", "csets", "shorts"))
         @JvmField val PAT_KEYS: Set<String> = LinkedHashSet(listOf(
             "len", "steps", "notes", "inst", "motion", "offs", "acc", "chance", "locks"))
 
@@ -73,6 +73,32 @@ class Project {
         @JvmStatic
         fun fourBars(p: Project): Project { for (P in p.pats) P.repeatTo(FRESH_LEN); return p }
 
+        /**
+         * MM-P2 (Dec 7, Tyler): a new mess fills bank 1's pads 9 to 16 too, with bundled sounds: an open hat, a rim, a
+         * shaker, an 808-style bass, a chord stab, two loops that follow the tempo, and a riser. starter() and demo()
+         * keep their 8 pads (the engine tests and the lessons build on them); the app's New mess and first launch go
+         * through here. Saved messes never pass through it, so old messes do not change.
+         */
+        @JvmField val STARTER_BANK: Array<String> = arrayOf(
+            "samples/trash-can-crash.wav",  // open hat (a long washy hat)
+            "samples/bottle-rim.wav",  // rim
+            "samples/hydraulic-sigh.wav",  // shaker (a short hiss)
+            "samples/bw-bass-note.wav",  // 808-style bass
+            "samples/bw-chord-stab.wav",  // chord stab
+            "loop:1-9-driving-bass-whimsy-1",  // loop (follows the tempo)
+            "loop:nether-ether-eal-1",  // loop (follows the tempo)
+            "samples/servo-whine.wav",  // riser
+        )
+
+        @JvmStatic
+        fun fullBank(p: Project): Project {
+            for (i in STARTER_BANK.indices) {
+                val pad = DEFAULT_KIT.size + i
+                if (pad < SLOTS && p.kit[pad].isEmpty() && p.padOf(STARTER_BANK[i]) < 0) p.kit[pad] = STARTER_BANK[i]
+            }
+            return p
+        }
+
         private fun editWith(f: EditFn): SoundEdit { val e = SoundEdit(); f.apply(e); return e }
 
         @JvmStatic
@@ -93,6 +119,8 @@ class Project {
                 val n = Json.str(m["name"], "").trim().take(32); val h = Json.str(m["home"], ""); val c = Json.str(m["chords"], "")
                 if (n.isNotEmpty() && h.isNotEmpty() && c.isNotEmpty()) p.chordSets[n] = OwnSet(n, h, c)
             }
+            // MM-P19 (Dec 7): short names you gave sounds in this mess, by sound key
+            for (e in Json.map(q["shorts"]).entries) { val v = Json.str(e.value, "").trim().take(24); if (v.isNotEmpty()) p.shorts[e.key] = v }
             val newer = Json.num(q["v"], V.toDouble()) > V
             for (e in Json.map(q["padOpts"]).entries) {
                 try { val k = e.key.toInt(); if (k >= 0 && k < SLOTS) p.opts[k] = PadOpts.fromMap(Json.map(e.value)) } catch (ignored: NumberFormatException) {}
@@ -113,7 +141,7 @@ class Project {
             }
             val ed = Json.map(q["edits"])
             for (e in ed.entries) {
-                if (p.padOf(e.key) < 0) continue
+                if (p.slotOf(e.key) < 0) continue
                 val se = SoundEdit.fromMap(Json.map(e.value))
                 if (!se.isDefault()) p.edits[e.key] = se
             }
@@ -166,8 +194,9 @@ class Project {
             } else decSteps(p.pats[0], Json.map(q["steps"]))
             // drop anything that points at a sound that is not on a pad
             for (P in p.pats) {
-                P.steps.keys.removeAll { k -> p.padOf(k) < 0 }
-                P.notes.keys.removeAll { k -> p.padOf(k) < 0 }
+                // MM-P32 (Dec 7): the scratch synth (slot 64) is a full pad now, so its rows stay too
+                P.steps.keys.removeAll { k -> p.slotOf(k) < 0 }
+                P.notes.keys.removeAll { k -> p.slotOf(k) < 0 }
             }
             p.swing = SoundEdit.clamp(Json.num(q["swing"], 0.0), 0.0, 100.0).toInt()
             p.squash = SoundEdit.clamp(Json.num(q["squash"], .5), 0.0, 1.0)
@@ -620,6 +649,12 @@ class Project {
 
     fun padOf(k: String): Int { for (k2 in 0 until NPADS) if (kit[k2] == k) return k2; return -1 }
 
+    /** MM-P32 (Dec 7): like padOf, but the scratch synth's slot (SCRATCH) counts too: what a loop row may belong to. */
+    fun slotOf(k: String): Int { for (k2 in 0 until SLOTS) if (kit[k2] == k) return k2; return -1 }
+
+    /** MM-P19 (Dec 7): short names given in this mess, by sound key (the library's short name is the default). */
+    @JvmField val shorts: MutableMap<String, String> = LinkedHashMap()
+
     fun loadedCount(): Int { var n = 0; for (k in 0 until NPADS) if (!kit[k].isEmpty()) n++; return n }
 
     /** Put a sound on a pad. A sound lives on one pad at a time, like the site. */
@@ -675,7 +710,7 @@ class Project {
             x["steps"] = encSteps(p)
             val nm: MutableMap<String, Any?> = LinkedHashMap()
             for (e in p.notes.entries) {
-                if (e.value.isEmpty() || padOf(e.key) < 0) continue
+                if (e.value.isEmpty() || slotOf(e.key) < 0) continue
                 val b = StringBuilder()
                 for (n in e.value) { if (b.length > 0) b.append(','); b.append(n.s).append('.').append(n.p).append('.').append(n.l) }
                 nm[e.key] = b.toString()
@@ -694,7 +729,7 @@ class Project {
             if (!p.offs.isEmpty()) {
                 val om: MutableMap<String, Any?> = LinkedHashMap()
                 for (e in p.offs.entries) {
-                    if (e.value.isEmpty() || padOf(e.key) < 0) continue
+                    if (e.value.isEmpty() || slotOf(e.key) < 0) continue
                     val b = StringBuilder()
                     for (t in e.value) { if (b.length > 0) b.append(','); b.append(t) }
                     om[e.key] = b.toString()
@@ -704,7 +739,7 @@ class Project {
             if (!p.acc.isEmpty()) {
                 val am: MutableMap<String, Any?> = LinkedHashMap()
                 for (e in p.acc.entries) {
-                    if (padOf(e.key) < 0) continue
+                    if (slotOf(e.key) < 0) continue
                     val b = StringBuilder()
                     var any = false
                     for (j in 0 until p.len) { val v = e.value[j].toInt(); b.append(if (v == 0) 'g' else if (v == 2) 'a' else '.'); if (v != 1) any = true }
@@ -715,7 +750,7 @@ class Project {
             if (!p.chance.isEmpty()) {
                 val cm: MutableMap<String, Any?> = LinkedHashMap()
                 for (e in p.chance.entries) {
-                    if (padOf(e.key) < 0) continue
+                    if (slotOf(e.key) < 0) continue
                     val b = StringBuilder()
                     var any = false
                     for (j in 0 until p.len) { if (j > 0) b.append(','); val v = e.value[j].toInt(); if (v != 100) { b.append(v); any = true } }
@@ -727,7 +762,7 @@ class Project {
                 val lm: MutableMap<String, Any?> = LinkedHashMap()
                 for (e in p.locks.entries) {
                     val k = e.key; val at = k.lastIndexOf('@')
-                    if (at < 0 || padOf(k.substring(0, at)) < 0) continue
+                    if (at < 0 || slotOf(k.substring(0, at)) < 0) continue
                     val b = StringBuilder()
                     for (j in 0 until p.len) { if (j > 0) b.append(','); val v = e.value[j]; if (!v.isNaN()) b.append((v * 1000).roundToInt() / 1000f) }
                     lm[k] = b.toString()
@@ -764,6 +799,9 @@ class Project {
         o["app"] = "android"
         o["mode"] = if (songMode) "song" else "loop"
         o["cur"] = cur.toDouble()
+        val sh = LinkedHashMap<String, Any?>()
+        for (e in shorts.entries) if (e.value.isNotEmpty() && slotOf(e.key) >= 0) sh[e.key] = e.value
+        if (sh.isNotEmpty()) o["shorts"] = sh
         if (chordSets.isNotEmpty()) o["csets"] = chordSets.values.map { linkedMapOf<String, Any?>("name" to it.name, "home" to it.home, "chords" to it.chords) }
         for (e in extra.entries) if (!o.containsKey(e.key)) o[e.key] = e.value
         return Json.write(o)

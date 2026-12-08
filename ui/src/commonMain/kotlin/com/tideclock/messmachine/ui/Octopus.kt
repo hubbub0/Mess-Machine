@@ -43,9 +43,6 @@ private val PAPER = Color(0xFFF3EAD6)
 private val MARKER = Color(0xFFFF4FA3)
 private val MARKER_DARK = Color(0xFFC46A9A)
 
-/** A small steady wobble for pen lines, the same every frame so the drawing never shimmers. */
-private fun wob(i: Int, amt: Float): Float = (sin(i * 12.9898f + 1.7f) * 43758.5453f).let { (it - kotlin.math.floor(it) - .5f) * 2f * amt }
-
 @Composable
 fun Octopus(range: String, canUp: Boolean, canDown: Boolean, onMove: (Int) -> Unit, modifier: Modifier = Modifier, tag: String) {
     val move by rememberUpdatedState(onMove)
@@ -97,7 +94,7 @@ fun Octopus(range: String, canUp: Boolean, canDown: Boolean, onMove: (Int) -> Un
             for (s in 1..segs) {
                 val y1 = y0 + len * s / segs
                 val ym = y0 + len * (s - .5f) / segs
-                p.quadraticBezierTo(x0 + dir * (if (s % 2 == 1) 4f else -4f).dp.toPx() + wob(t * 7 + s, 1.5f), ym, x0 + dir * (s * .8f).dp.toPx(), y1)
+                p.quadraticBezierTo(x0 + dir * (if (s % 2 == 1) 4f else -4f).dp.toPx() + penWob(t * 7 + s, 1.5f), ym, x0 + dir * (s * .8f).dp.toPx(), y1)
             }
             drawPath(p, INK, style = Stroke(width = 5.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             drawPath(p, MARKER_DARK, style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
@@ -108,8 +105,8 @@ fun Octopus(range: String, canUp: Boolean, canDown: Boolean, onMove: (Int) -> Un
         for (i in 0..n) {
             val a = (i % n) / n.toFloat() * 2f * PI.toFloat()
             val sy = sin(a)
-            val x = cx + rx * cos(a) + wob(i, .9f)
-            val y = cy + ry * sy * (if (sy > 0) .62f else 1f) + wob(i + 50, .9f)
+            val x = cx + rx * cos(a) + penWob(i, .9f)
+            val y = cy + ry * sy * (if (sy > 0) .62f else 1f) + penWob(i + 50, .9f)
             if (i == 0) head.moveTo(x, y) else head.lineTo(x, y)
         }
         head.close()
@@ -124,8 +121,8 @@ fun Octopus(range: String, canUp: Boolean, canDown: Boolean, onMove: (Int) -> Un
         }
         drawPath(head, INK, style = Stroke(width = pen, join = StrokeJoin.Round))
         // two spiral eyes, the right one a little bigger
-        eye(cx - rx * .36f, cy + ry * .2f, min(w, h) * .1f, pen)
-        eye(cx + rx * .34f, cy + ry * .18f, min(w, h) * .12f, pen)
+        penEye(cx - rx * .36f, cy + ry * .2f, min(w, h) * .1f, pen)
+        penEye(cx + rx * .34f, cy + ry * .18f, min(w, h) * .12f, pen)
         // the forehead: a paper label with the range
         val lay = tm.measure(range.uppercase(), TextStyle(color = INK, fontSize = 7.5.sp, fontFamily = monoFace, fontWeight = FontWeight.Bold))
         val lw = lay.size.width + 6.dp.toPx()
@@ -142,21 +139,4 @@ fun Octopus(range: String, canUp: Boolean, canDown: Boolean, onMove: (Int) -> Un
         drawPath(up, C.Cream.copy(alpha = if (canUp) .9f else .25f), style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         drawPath(dn, C.Cream.copy(alpha = if (canDown) .9f else .25f), style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
-}
-
-/** One eye: paper, a spiral pupil, a pen ring. */
-private fun DrawScope.eye(x: Float, y: Float, r: Float, pen: Float) {
-    drawCircle(PAPER, radius = r, center = Offset(x, y))
-    val s = Path()
-    val n = 40
-    val turns = 2.3f
-    for (i in 0..n) {
-        val a = i / n.toFloat() * turns * 2f * PI.toFloat()
-        val rr = r * .78f * i / n
-        val px = x + cos(a) * rr
-        val py = y + sin(a) * rr
-        if (i == 0) s.moveTo(px, py) else s.lineTo(px, py)
-    }
-    drawPath(s, INK, style = Stroke(width = pen * .8f, cap = StrokeCap.Round))
-    drawCircle(INK, radius = r, center = Offset(x, y), style = Stroke(width = pen))
 }

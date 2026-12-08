@@ -26,6 +26,8 @@ class Library @Throws(Exception::class) constructor(private val files: SoundFile
         /** The sound's musical key when it could be measured for sure, like "A# minor" (KeyFinder); else empty. */
         @JvmField var mkey: String = ""
         @JvmField var tags: MutableList<String> = ArrayList()
+        /** MM-P19 (Dec 7): a short name for pads and faders, from library.json's "short"; empty = use the title. */
+        @JvmField var shortName: String = ""
         fun sliced(): Boolean { return d > 0 }
     }
 
@@ -61,6 +63,7 @@ class Library @Throws(Exception::class) constructor(private val files: SoundFile
             snd.bpm = Json.num(s["bpm"], 0.0)
             snd.beats = Json.num(s["beats"], 0.0).toInt()
             snd.mkey = Json.str(s["mkey"], "")
+            snd.shortName = Json.str(s["short"], "")
             sounds.add(snd)
             byKey[snd.key] = snd
         }
@@ -83,6 +86,17 @@ class Library @Throws(Exception::class) constructor(private val files: SoundFile
     fun colorOf(key: String): Int { val s = byKey[key]; return if (s == null) 0xFF3A3440.toInt() else cab(s.cab).color }
     /** Nov 23: a pad whose sound this phone does not have (a site or pack sound) keeps its key and reads "Missing". */
     fun titleOf(key: String?): String { val s = if (key == null) null else byKey[key]; return if (s != null) s.title else if (key == null || key.isEmpty() || key.startsWith("synth:")) "" else "Missing" }
+
+    /**
+     * MM-P19 (Dec 7): the name a pad, a fader or the Synth page shows. A bundled sound's hand-picked short name, else
+     * (your own sounds) the title without filler words and pad numbers, else the title.
+     */
+    fun shortOf(key: String?): String {
+        val s = if (key == null) null else byKey[key]
+        if (s == null) return titleOf(key)
+        if (s.shortName.isNotEmpty()) return s.shortName
+        return if (s.cab == "mine" || s.file.startsWith("/")) autoShort(s.title) else s.title
+    }
 
     fun inCab(cab: String): List<Sound> {
         val l: MutableList<Sound> = ArrayList()
@@ -206,6 +220,27 @@ class Library @Throws(Exception::class) constructor(private val files: SoundFile
 
         /** How many sounds are being read from storage right now, so the Audio check can tell a slow block was loading (MM-3). */
         private val DECODING = AtomicCounter()
+        private val FILLER = setOf("the", "of", "a", "an")
+
+        /**
+         * MM-P19: a recording's short name: the title without "the", "of", "a" and the pad number ("Pad 3 take of the
+         * day" reads "take day"). Falls back to the title when nothing is left.
+         */
+        @JvmStatic fun autoShort(title: String): String {
+            val words = title.split(" ").filter { it.isNotEmpty() }
+            val out = ArrayList<String>()
+            var i = 0
+            while (i < words.size) {
+                val w = words[i]
+                val lw = w.lowercase()
+                if (lw == "pad" && i + 1 < words.size && words[i + 1].all { it.isDigit() }) { i += 2; continue }
+                if (lw in FILLER) { i++; continue }
+                out.add(w); i++
+            }
+            val r = out.joinToString(" ")
+            return if (r.isEmpty()) title else r
+        }
+
         @JvmStatic fun decoding(): Int { return DECODING.get() }
 
         private fun SILENCE(key: String): Sample { return Sample(key, FloatArray(64), 44100) }
