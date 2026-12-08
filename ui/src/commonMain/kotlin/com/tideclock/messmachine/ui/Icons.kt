@@ -203,7 +203,7 @@ fun familyOfTag(tag: String?): Family? {
         t == "keysbar-open" || t == "roll-key" || t.startsWith("pmode-") || t.startsWith("roll-mode-") || t.startsWith("piano-octopus") ||
             t == "roll-octopus" || t in PLAY_TAGS -> Family.Play
         t.startsWith("synthkind-") || t.startsWith("scratchkind-") || t.contains("sample") || t == "repitch-key" || t == "bottle" -> Family.Source
-        t == "mixer-key" || t.startsWith("fx") || t.startsWith("lfo") || t.startsWith("xy") || t.startsWith("knob-") || t.startsWith("obj-") -> Family.Shape
+        t == "mixer-key" || t.startsWith("fx") || t.startsWith("lfo") || t.startsWith("xy") || t.contains("-xy") || t.startsWith("knob-") || t.startsWith("obj-") -> Family.Shape
         t == "open-padmenu" || t == "pack-toggle" || t == "dock-more" || t == "mute-key" || t == "drop-key" || t.startsWith("settings") ||
             t.contains("-set-") || t.endsWith("-gear") || t.contains("solo") || t == "perform-edit" || t == "faq" || t == "note" -> Family.Tools
         else -> null

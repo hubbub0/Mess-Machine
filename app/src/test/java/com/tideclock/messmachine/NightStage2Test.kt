@@ -200,16 +200,17 @@ class NightStage2Test {
         assertEquals("Plain Major in C: C, Dm, Em, F, G, Am, B dim have 11 families between them", 11, seven)
         for (j in 0 until Theory.setSize(mode)) assertTrue("one to three drips a chord", Integer.bitCount(Theory.families(0, j, mode, "Major", 0)) in 1..3)
         at("chord-slots-0")
+        // the slime is counted while it draws: the screenshot draws the screen
+        shot("n2-04-chord-slots-slime")
         assertEquals("one drip per family on the chord slots", want, Slime.drawn["chord-slots-0"])
         val plan = Slime.plan((0 until Theory.setSize(mode)).map { Slime.Cell(it * 10f, it * 10f + 10f, Theory.families(0, it, mode, "Major", 0)) })
         for (i in 1 until plan.size) if (plan[i].fam == plan[i - 1].fam) assertNotEquals("neighbours of a colour differ in shape", plan[i].shape, plan[i - 1].shape)
         assertEquals("the plan is the same every time (seeded)", plan.map { it.shape }, Slime.plan((0 until Theory.setSize(mode)).map { Slime.Cell(it * 10f, it * 10f + 10f, Theory.families(0, it, mode, "Major", 0)) }).map { it.shape })
-        shot("n2-04-chord-slots-slime")
         // the squares, a chord on every key
         rule.runOnUiThread { state.pickChordMode("triad") }; settle()
         at("piano-keys-0")
-        assertTrue("the squares carry slime", (Slime.drawn["piano-keys-0"] ?: 0) > 0)
         shot("n2-05-squares-slime")
+        assertTrue("the squares carry slime", (Slime.drawn["piano-keys-0"] ?: 0) > 0)
         // the legend: three colours with their shapes
         rule.runOnUiThread { state.switchKeysBar(true) }; settle()
         at("chord-families").assertExists()
