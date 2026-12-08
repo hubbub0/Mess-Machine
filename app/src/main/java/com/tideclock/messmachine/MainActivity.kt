@@ -35,6 +35,29 @@ open class MessApp : Application() {  // open: the big test runs TestMessApp (ap
             prev?.uncaughtException(t, e)
         }
         crashSend = sendCrashNow()
+        sendExitNow()
+    }
+
+    /** Dec 8: a freeze, a native crash or a memory close in the last run goes out as a bug note by itself (ExitReports). */
+    private fun sendExitNow() {
+        val key = getSharedPreferences("notes-key", MODE_PRIVATE).getString("key", "").orEmpty()
+        Thread({
+            try {
+                val (title, body) = ExitReports.lastWorthSending(this) ?: return@Thread
+                if (key.isEmpty()) return@Thread
+                val c = java.net.URL("https://api.github.com/repos/$REPO/issues").openConnection() as java.net.HttpURLConnection
+                c.requestMethod = "POST"; c.doOutput = true
+                c.setRequestProperty("Accept", "application/vnd.github+json")
+                c.setRequestProperty("Authorization", "Bearer $key")
+                c.setRequestProperty("User-Agent", "MessMachine-Android")
+                c.setRequestProperty("Content-Type", "application/json")
+                c.connectTimeout = 10000; c.readTimeout = 20000
+                val labels = listOf("from-app", "bug")
+                c.outputStream.use { it.write(com.tideclock.messmachine.engine.Json.write(mapOf("title" to title, "body" to body, "labels" to labels)).toByteArray()) }
+                c.responseCode
+                c.disconnect()
+            } catch (_: Throwable) {}
+        }, "exit-send").start()
     }
 
     /** The crash being sent at start, if any; the first screen waits for it (up to 9 s) so a crash at start cannot cut it off. */
@@ -66,7 +89,7 @@ open class MessApp : Application() {  // open: the big test runs TestMessApp (ap
                 c.connectTimeout = 10000; c.readTimeout = 20000
                 val first = trace.lineSequence().firstOrNull().orEmpty().take(80)
                 val body = "Sent by itself at start: the last run crashed (build $build, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}).\n\n```\n${trace.take(12000)}\n```\n"
-                c.outputStream.use { it.write(com.tideclock.messmachine.engine.Json.write(mapOf("title" to "[Bug] Crash at start, build $build: $first", "body" to body, "labels" to listOf("from-app", "bug"))).toByteArray()) }
+                c.outputStream.use { it.write(com.tideclock.messmachine.engine.Json.write(mapOf("title" to "[Bug] Crash at start, build $build${if (BuildConfig.EXP) " EXP" else ""}: $first", "body" to body, "labels" to listOf("from-app", "bug"))).toByteArray()) }
                 if (c.responseCode in 200..299) sentPrefs.edit().putString("sig", sig).commit()
                 c.disconnect()
             } catch (_: Throwable) {}

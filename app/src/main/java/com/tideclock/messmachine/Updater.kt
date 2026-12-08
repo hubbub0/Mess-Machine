@@ -58,7 +58,7 @@ class Updater(private val app: Context) : com.tideclock.messmachine.platform.App
         if (!quiet) status = "Checking…"
         io.execute {
             val msg = try {
-                val r = Json.map(Json.parse(get("https://api.github.com/repos/$REPO/releases/tags/latest")))
+                val r = Json.map(Json.parse(get("https://api.github.com/repos/$REPO/releases/tags/" + (if (BuildConfig.EXP) "exp" else "latest"))))
                 val b = buildOf(Json.str(r["body"], ""))
                 val apk = Json.list(r["assets"]).map { Json.map(it) }.firstOrNull { Json.str(it["name"], "") == "MessMachine.apk" }
                 main.post {

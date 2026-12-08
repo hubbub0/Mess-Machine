@@ -1,6 +1,7 @@
 {
-  "title": "The big night build: Bail key, creatures, Perform sides",
+  "title": "Freezes now report themselves",
   "thisBuild": [
+    "If the app freezes, crashes in its sound code, or Android closes it for memory while you are using it, the next start sends Claude a note about it by itself, like crashes already did.",
     "BAIL, far right of the bottom bar: one tap closes every panel, sheet and menu and takes you back to Play. Your Padiano, playback, Rec and a running lesson stay.",
     "The bug key left the bar. Tap the ladybug on the Menu key's corner, or swipe down on Menu, to send a note.",
     "Loops are a caterpillar, bars an inchworm, banks an earthworm. Hold a bank ring to mute that bank on Play, Steps, Roll or the Mixer.",

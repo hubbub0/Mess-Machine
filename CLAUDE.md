@@ -56,3 +56,14 @@ Follow the bug-testing skill's triage rules:
 
 Comments are what Tyler sees in the app under each note, so keep them short and plain.
 Tag claims [Certain], [Likely] or [Guessing] in reports to Tyler.
+
+## Mess Machine EXP and self-sent reports (Dec 8)
+
+- Branch `exp` builds **Mess Machine EXP** (`MM_EXP=1`: app id `app.shotgunstudio.messmachine.exp`, label "Mess Machine
+  EXP", version name `-exp`, updater reads the `exp` release). It runs the big test, then publishes to the `exp`
+  release with no phone test, so Tyler can play test work in progress beside the real app. Its notes say EXP in the
+  title. Reports: `ci-log-exp`, screens `test-screens-exp`.
+- Crashes send themselves at the next start (MainActivity `sendCrashNow`). Freezes (ANR, with the thread dump), native
+  crashes and memory closes while in use send themselves too (`ExitReports.kt`, Android 11+). Ordinary endings send
+  nothing. A commit marked `[same app]` that only touches the phone test, docs or the workflow skips the engine and big
+  tests.

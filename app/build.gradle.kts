@@ -24,6 +24,12 @@ android {
         buildConfigField("String", "CLOUD_URL", "\"" + cloudSetting("MM_CLOUD_URL", "mm.cloudUrl") + "\"")
         buildConfigField("String", "CLOUD_KEY", "\"" + cloudSetting("MM_CLOUD_KEY", "mm.cloudKey") + "\"")
         buildConfigField("String", "SITE_HOST", "\"" + cloudSetting("MM_SITE_HOST", "mm.siteHost") + "\"")
+        // Dec 8: Mess Machine EXP, the experimental build (branch exp, release exp): its own app beside the real one,
+        // so Tyler can play test work in progress. MM_EXP=1 at build time.
+        val exp = System.getenv("MM_EXP") == "1"
+        if (exp) { applicationIdSuffix = ".exp"; versionNameSuffix = "-exp" }
+        buildConfigField("boolean", "EXP", exp.toString())
+        manifestPlaceholders["appLabel"] = if (exp) "Mess Machine EXP" else "@string/app_name"
         manifestPlaceholders["siteHost"] = cloudSetting("MM_SITE_HOST", "mm.siteHost").ifEmpty { "unset.invalid" }
         // Nov 21 (L4): the AAudio output is a small C library; phones (arm) and the phone test's emulator (x86_64)
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
