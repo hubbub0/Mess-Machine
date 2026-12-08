@@ -440,6 +440,8 @@ private fun DrawScope.eye(kCut: Float, kRes: Float, kEnv: Float, env: Float, drv
     ink(ball)
     ink(lashes)
     ink(Sk().m(cx - r * .75f, cy + r * .5f).q(cx, cy + r * .92f, cx + r * .75f, cy + r * .5f))
+    // the brow and its hairs sit off the ball, so they get their own scrap of paper (black pen on a dark skin vanishes)
+    sticker(Sk().m(cx - 45, by + 19 + tilt).c(cx - 26, by - 24, cx + 26, by - 24, cx + 45, by + 19 - tilt).q(cx, by + 12, cx - 45, by + 19 + tilt).z(), 8f)
     part(brow, Rect(cx - 40, by - 8, cx + 40, by + 18), kEnv, teal)
     ink(hair, 1.5f)
     stip(30f, 120f, 1f, 132f, 118f, 1.1f, 120f, 56f, .9f)
