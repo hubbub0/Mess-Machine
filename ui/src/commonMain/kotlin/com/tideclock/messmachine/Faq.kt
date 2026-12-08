@@ -297,7 +297,7 @@ object Faq {
         Line("roll-mode-notes", "Notes", "Every row and key is one note, all twelve shown. The same switch is on every Padiano."),
         Line("roll-mode-inkey", "In key", "One note a row, and the rows out of the key go away. The same switch is on every Padiano."),
         Line("roll-mode-chords", "Chords", "One tap drops the whole chord (pick which chords in the key panel). The same switch is on every Padiano."),
-        Line("roll-mode", "Notes, In key or Chords", "What a tap drops: one note, one note in key, or its chord."),
+        Line("roll-mode-chips", "Notes, In key or Chords", "What a tap drops: one note, one note in key, or its chord."),
         Line("roll-clear", "Clear", "Every roll note of the picked sound in this loop goes."),
         Line("roll-pad", "Pad", "Which pad's notes the Roll shows and writes."),
         Line("roll-sample", "Sample", "Opens the picked sound's Sample sheet."),

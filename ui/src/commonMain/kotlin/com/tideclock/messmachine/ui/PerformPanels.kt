@@ -336,7 +336,7 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
         }
         GlideRow(state, pad)
         // MM-P25 (Dec 7): Notes / In key / Chords, one setting shared with the Roll and every other Padiano
-        NoteModeSwitch(state, listOf("pmode-notes-$pad", "pmode-inkey-$pad", "pmode-chords-$pad"), Modifier.padding(bottom = 6.dp, end = 6.dp), tag = "pmode-$pad")
+        NoteModeSwitch(state, listOf("pmode-notes-$pad", "pmode-inkey-$pad", "pmode-chords-$pad"), Modifier.padding(bottom = 6.dp, end = 6.dp), tag = "pmode-$pad-chips")
         if (showSet) PadianoSettings(state)
         if (slots) ChordSlots(state, pad, col, base.floorDiv(12))
         else if (squares) PadianoSquares(state, pad, col, base)

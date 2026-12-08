@@ -61,8 +61,8 @@ Stage 1's same-chords bug: I did not touch chord building (`chordFor`, `Theory`,
 ## Tags
 
 Added: `barstrip`, `barstrip-<bar>`, `steps-more-<pad>`, `clear-bar`, `clear-loop`, `row-clear-ask`, `row-clear-bar`,
-`row-clear-all`, `roll-key`, `roll-octopus`, `roll-mode`, `roll-mode-notes`, `roll-mode-inkey`, `roll-mode-chords`,
-`piano-octopus-<pad>`, `pmode-<pad>`, `pmode-notes-<pad>`, `pmode-inkey-<pad>`, `pmode-chords-<pad>`.
+`row-clear-all`, `roll-key`, `roll-octopus`, `roll-mode-chips`, `roll-mode-notes`, `roll-mode-inkey`, `roll-mode-chords`,
+`piano-octopus-<pad>`, `pmode-<pad>-chips` (so the design check counts the switch once), `pmode-notes-<pad>`, `pmode-inkey-<pad>`, `pmode-chords-<pad>`.
 Removed: `clear-all-notes`, `roll-name`, `roll-fold`, `roll-octup`, `roll-octdown`, `piano-down-<pad>`, `piano-up-<pad>`,
 `pset-inkey`. The Roll no longer shows `pick-root`, `pick-scale`, `pick-chord` (the key panel still does).
 FAQ lines updated for all of them. BigTest updated where it used the old tags.

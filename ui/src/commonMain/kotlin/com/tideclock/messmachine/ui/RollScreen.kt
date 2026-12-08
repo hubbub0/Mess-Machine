@@ -70,7 +70,7 @@ fun RollScreen(state: AppState) {
         // Row 3: Notes / In key / Chords (MM-P25), and the note length as drawn note values
         val lens = listOf(1 to "Note 16th", 2 to "Note 8th", 4 to "Note quarter", 8 to "Note half", 16 to "Note whole")
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            NoteModeSwitch(state, listOf("roll-mode-notes", "roll-mode-inkey", "roll-mode-chords"), Modifier.weight(1f), tag = "roll-mode")
+            NoteModeSwitch(state, listOf("roll-mode-notes", "roll-mode-inkey", "roll-mode-chords"), Modifier.weight(1f), tag = "roll-mode-chips")
             PickSlider(listOf("1 step" to "Note 16th", "2 steps" to "Note 8th", "Beat" to "Note quarter", "Half bar" to "Note half", "Bar" to "Note whole"),
                 lens.indexOfFirst { it.first == state.noteLen }.coerceAtLeast(0), { state.noteLen = lens[it].first },
                 Modifier.weight(1f), tags = lens.map { "notelen-${it.first}" }, tag = "notelen-chips", onColor = C.Teal)
