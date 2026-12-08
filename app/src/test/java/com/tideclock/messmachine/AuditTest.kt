@@ -186,6 +186,8 @@ class AuditTest {
         // Nov 22: the loop strip carries the loops, their tools and the song
         state.loopStripOpen = true; state.songOpen = true; settle(); audit(width, "Loop strip with song"); state.songOpen = false; state.loopStripOpen = false; settle()
         state.tab = Tab.Synth; settle(); audit(width, "Synth none")
+        // Dec 7 (MM-P2): a fresh install fills all 16 pads of bank 1, so free one for the scratch synth to land on
+        if (state.emptyPadInBank() < 0) { state.clearPad(15); settle() }
         go("synth-new-empty")
         for (v in listOf("simple", "full")) { state.synthView = v; settle(); audit(width, "Synth $v") }
         state.synthView = "simple"

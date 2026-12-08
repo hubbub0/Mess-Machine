@@ -1687,6 +1687,7 @@ class AppState(
         chordMode = m
         prefs.edit().putString("chord", m).apply()
         version++
+        keyChanged(false)
     }
 
     fun switchPlayOnTap(v: Boolean) { playOnTap = v; prefs.edit().putBoolean("poc", v).apply() }
@@ -1991,8 +1992,9 @@ class AppState(
         if (!playing) audition(ps)
     }
 
-    fun setScale(name: String) { edit { scale = name }; refitKeys() }
-    fun setRoot(r: Int) { edit { root = r }; refitKeys() }
+    // MM-P34 (Dec 7): keyChanged clears the stale chord readout and keeps a chord set in the new scale
+    fun setScale(name: String) { edit { scale = name }; refitKeys(); keyChanged(true) }
+    fun setRoot(r: Int) { edit { root = r }; refitKeys(); keyChanged(false) }
 
     /* ---------------- loops and the song ---------------- */
 

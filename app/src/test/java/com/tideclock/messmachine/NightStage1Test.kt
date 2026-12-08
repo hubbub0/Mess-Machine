@@ -138,9 +138,13 @@ class NightStage1Test {
         state.openStepStrip(1)
         settle()
         shot("night1-03-everything-open")
+        // with all of that open the tabs, and Bail, are still on screen (they used to be pushed off the bottom)
+        val bar = rule.onNodeWithTag("home-play").fetchSemanticsNode().boundsInRoot
+        val root = rule.onNodeWithTag("topbar").fetchSemanticsNode().boundsInRoot
+        assertTrue("Bail is on screen with everything open ($bar)", bar.height > 20f && bar.bottom <= rule.activity.window.decorView.height + 1f && bar.top > root.bottom)
         at("home-play").performClick(); settle()
-        assertFalse(state.loopStripOpen); assertFalse(state.performOpen); assertFalse(state.keysBarOpen); assertFalse(state.movesOpen)
-        assertFalse(state.showFx); assertNull(state.tray); assertFalse(state.midiMapOn); assertEquals(-1, state.stepStrip)
+        assertFalse("loop strip", state.loopStripOpen); assertFalse("perform row", state.performOpen); assertFalse("key panel", state.keysBarOpen); assertFalse("Moves", state.movesOpen)
+        assertFalse("throws", state.showFx); assertNull("tray", state.tray); assertFalse("MIDI map", state.midiMapOn); assertEquals("step strip", -1, state.stepStrip)
         assertEquals(Tab.Pads, state.tab)
         assertTrue("the Padiano stays (it is part of the play surface)", 0 in state.keyboards)
         assertTrue("playing goes on", state.playing)

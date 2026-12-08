@@ -62,6 +62,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.graphics.graphicsLayer
@@ -134,6 +136,10 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             PulseBackdrop(state)
             Column(Modifier.fillMaxSize()) {
                 Transport(state)
+                // Dec 7 (stage 1): everything between the top bar and the tabs shares what is left, so with the loop
+                // strip, the perform row and the key panel all open the tabs (and Bail, the return-to-play key) stay on
+                // screen; before, they were pushed off the bottom
+                Column(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 // Nov 22 review: the strip shows on every page, Perform included (Click, Count, - + 2x live only here)
                 if (state.loopStripOpen) LoopStrip(state)
                 if (state.micOn) RecordingBanner(state)
@@ -161,6 +167,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                 if (state.layout == "new") PerformRow(state)
                 // Edit, Hold and chords stay under whatever page you play on (build 84)
                 if (state.tab == Tab.Pads || state.tab == Tab.Console || state.tab == Tab.Synth) BottomDock(state)
+                }
                 Tabs(state)
             }
             // sheets slide up a little and fade, instead of snapping in
@@ -388,7 +395,9 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
     // MM-P18 (Dec 5): a quick swipe down on the Menu key opens a note too, like the ladybug in its corner
     Box(modifier.quickSwipeDown { if (!state.locked || state.quickText != null) state.ladybugTap() }) {
         BarBtn(state, "☰", "Settings", { open = true }, enabled = free, color = if (state.crash != null) C.Riot else C.Ink, tag = "menu", tier = if (state.crash != null) Tier.Normal else Tier.Quiet, word = "Menu", modifier = Modifier.fillMaxWidth())
-        MenuLadybug(state, Modifier.align(Alignment.BottomStart), tag = "notes")
+        // on the cap's bottom-left corner in the panel Look (clear of the MENU plate under it), else the key's corner
+        if (state.look == "panel") MenuLadybug(state, Modifier.align(Alignment.TopStart).offset(x = (-3).dp, y = (40.rdp.value * UiLook.big).dp + UiLook.lip - 18.dp), size = 24.dp, tag = "notes")
+        else MenuLadybug(state, Modifier.align(Alignment.BottomStart), tag = "notes")
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream).tagged("topmenu")) {
             // accounts: the Account entry is there only on a build with a server (state.store is null otherwise)
             val store = state.store
