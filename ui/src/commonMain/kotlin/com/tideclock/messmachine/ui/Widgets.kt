@@ -102,6 +102,15 @@ object UiFlags {
      * shares its thread with the sound's relay; on a timer, the screen redraws only when something changes.
      */
     @JvmField var tickMs = 0
+    /**
+     * Dec 8 (night bisect): stage 2's four parts, each with its own switch, to find which one took the phone test's
+     * emulator down (runs 293 and 297). Swipe wash (MM-P16), chord slime (MM-P17), keys by shape (MM-P27), colour
+     * families (MM-P15: the key resolver and the picked outline).
+     */
+    @JvmField var s2Wash = true
+    @JvmField var s2Slime = true
+    @JvmField var s2Shape = true
+    @JvmField var s2Colors = true
 }
 
 /**
@@ -508,7 +517,7 @@ fun Btn(
             modifier
                 .heightIn(min = minH.dp)
                 .widthIn(min = minW.dp)
-                .onSizeChanged { keyW = it.width / dens.density }
+                .then(if (UiFlags.s2Shape) Modifier.onSizeChanged { keyW = it.width / dens.density } else Modifier)
                 .offset(0.dp, if (pressed && enabled) 2.dp else 0.dp)
                 .bakelite(on, lamp, pressed && enabled, danger = tier == Tier.Danger, brass = tier == Tier.Primary, lamped = lamped,
                     tint = keyTile, fill = keyTile != null)
@@ -575,7 +584,7 @@ fun Btn(
 
 /** MM-P15: a key's family. Stated by hand first, then by its tag, then by its icon or words; a danger key is Record. */
 fun keyFamily(family: Family?, tag: String?, icon: String?, text: String, tier: Tier = Tier.Normal): Family? =
-    family ?: familyOfTag(tag) ?: familyOf(icon) ?: familyOf(text) ?: if (tier == Tier.Danger) Family.Record else null
+    if (!UiFlags.s2Colors) null else family ?: familyOfTag(tag) ?: familyOf(icon) ?: familyOf(text) ?: if (tier == Tier.Danger) Family.Record else null
 
 /**
  * MM-P27: whether a key lays out side by side (icon left, word right) rather than stacked (icon on top). Measured width
@@ -893,7 +902,7 @@ fun pickHue(onColor: Color): Color? = when (onColor) {
 }
 
 /** MM-P15: picked is brighter and raised with a cream outline (never a coloured one). */
-fun Modifier.pickedOutline(): Modifier = this.drawWithContent {
+fun Modifier.pickedOutline(): Modifier = if (!UiFlags.s2Colors) this else this.drawWithContent {
     drawContent()
     val w = 2.dp.toPx()
     drawRoundRect(C.Cream, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), cornerRadius = CornerRadius(7.dp.toPx()), style = Stroke(w))

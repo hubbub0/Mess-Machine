@@ -13,10 +13,10 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.platform.testTag
 
@@ -26,6 +26,8 @@ object TutHi {
     /** Which node last placed each tag: a node going away only clears its own record, never a newer copy's. */
     val owners = HashMap<String, Any>()
     fun forget(t: String, who: Any) { if (owners[t] === who) { owners.remove(t); rects.remove(t) } }
+    /** Dec 8 (tests only): how many times each tagged control drew, so a test can catch a screen that redraws while idle. */
+    val draws = HashMap<String, Int>()
 }
 
 /**
@@ -85,16 +87,22 @@ object SwipeWash {
         val rx = if (side) w * depth else w * along
         val ry = if (side) h * along else h * depth
         val center = when (dir) { "left" -> Offset(0f, h / 2); "right" -> Offset(w, h / 2); "up" -> Offset(w / 2, 0f); else -> Offset(w / 2, h) }
-        val r = maxOf(rx, ry, 1f)
-        // the thin dark rim (none on a light skin, where the wash soaks in like ink on felt)
-        val rim = if (C.skin.light) Color.Transparent else Color.Black.copy(alpha = .27f * alpha)
-        val brush = Brush.radialGradient(
-            0f to c.copy(alpha = alpha), solid to c.copy(alpha = alpha), (solid + .35f).coerceAtMost(.8f) to c.copy(alpha = .55f * alpha),
-            .88f to rim, 1f to Color.Transparent,
-            center = center, radius = r,
-        )
-        // a circle of radius r squashed to rx by ry around the edge's middle
-        scale(rx / r, ry / r, pivot = center) { drawCircle(brush, radius = r, center = center) }
+        if (rx < .5f || ry < .5f) return
+        // Dec 8: plain filled ellipses, from the outside in, with no gradient shader and no squashing transform. The first
+        // build drew a radial gradient inside a non-uniform scale on every washed key; on the phone test's emulator
+        // (software graphics) that took the whole emulator down, a minute or four in (runs 293, 297, 304), while every
+        // other part of stage 2 ran clean. Same stops as before, in steps: the thin dark rim at 88 to 94% of the radius,
+        // the 55% band out to 86%, a 73% step halfway in, and the solid core to `solid`.
+        val band = .86f
+        val mid = (solid + band) / 2f
+        if (!C.skin.light) {
+            // the thin dark rim (none on a light skin, where the wash soaks in like ink on felt)
+            val k = .91f; val sw = .06f * minOf(rx, ry)
+            drawOval(Color.Black.copy(alpha = .27f * alpha), topLeft = Offset(center.x - rx * k, center.y - ry * k), size = Size(2f * rx * k, 2f * ry * k), style = Stroke(sw))
+        }
+        drawOval(c.copy(alpha = .55f * alpha), topLeft = Offset(center.x - rx * band, center.y - ry * band), size = Size(2f * rx * band, 2f * ry * band))
+        drawOval(c.copy(alpha = .4f * alpha), topLeft = Offset(center.x - rx * mid, center.y - ry * mid), size = Size(2f * rx * mid, 2f * ry * mid))
+        drawOval(c.copy(alpha = alpha), topLeft = Offset(center.x - rx * solid, center.y - ry * solid), size = Size(2f * rx * solid, 2f * ry * solid))
     }
 }
 
@@ -102,7 +110,8 @@ private class TutNode(var t: String) : Modifier.Node(), GlobalPositionAwareModif
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) { TutHi.owners[t] = this; TutHi.rects[t] = coordinates.boundsInRoot() }
     override fun ContentDrawScope.draw() {
         drawContent()
-        with(SwipeWash) { drawWashes(t) }
+        if (UiFlags.testing) TutHi.draws[t] = (TutHi.draws[t] ?: 0) + 1
+        if (UiFlags.s2Wash) with(SwipeWash) { drawWashes(t) }
     }
     override fun onDetach() { TutHi.forget(t, this) }
 }
