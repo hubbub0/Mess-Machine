@@ -528,10 +528,13 @@ fun Btn(
             val wordColor = when { keyTile != null -> capInk(keyTile); tier == Tier.Quiet -> Hw.Engrave.copy(alpha = .6f); on -> lerp(Hw.Engrave, lamp, .35f); else -> Hw.Engrave }
             val inner = minH - UiLook.lip.value - padV.value * 2
             if (iconRes != null && !side) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                // square: the icon on top, filling the key's width (at least 38 dp, so it lands on the next whole
-                // pixel size up from the old 30), the word under it
+                // square: the icon on top, as big as the key's own height leaves room for over the word (never smaller
+                // than the old 30), the word under it. The icon keeps whole pixels, so it only steps up when the key has
+                // room for the next whole size: a square key does not grow taller for it (the loop strip's loops stay
+                // taller than its keys)
                 val w = if (keyW > 0f) keyW - 8f else minW - 8f
-                InlayIcon(iconRes, minOf(w, 44f.rdp.value).coerceAtLeast(38f.rdp.value).dp * UiLook.big, true, text)
+                val fitH = (minH - UiLook.lip.value - padV.value * 2 - 14f) * 1.2f
+                InlayIcon(iconRes, minOf(w, fitH).coerceAtLeast(30f.rdp.value).dp * UiLook.big, true, text)
                 if (words.isNotBlank()) T(words.uppercase(), color = wordColor, size = (w / 6f).coerceIn(10f, 13f * UiLook.big).sp, lines = 1, spacing = 0.em,
                     family = Worn, weight = FontWeight.Normal, modifier = Modifier.padding(top = 1.dp))
             } else Row(verticalAlignment = Alignment.CenterVertically) {

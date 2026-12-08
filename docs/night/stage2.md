@@ -90,10 +90,15 @@ Built, in `Btn` (panel button style).
   as tall (1.9) or more is side by side (icon left, word right); otherwise stacked (icon on top). Before it is measured a
   tight key starts stacked, any other side by side. Height is the key's nominal height, so the choice never flips back
   and forth.
-- Sizes: side by side, the icon is 1.1 times the key's inner height and the word 15 sp (13 sp small); stacked, the icon
-  fills the key's width, at least 38 dp, the word 10 to 13 sp by width. Icons still snap to whole multiples of their 40
-  pixels (crisp), so on a 2.625 density phone normal keys go from 30 to 46 dp icons. Small side-by-side keys stay at 30 dp
-  on such a phone (the next whole step would not fit), 40 dp at the test's density.
+- Sizes: side by side, the icon is 1.1 times the key's inner height and the word 15 sp (13 sp small, was 13 and 12);
+  the key's padding is trimmed so the icon fills it. Icons still snap to whole multiples of their 40 pixels (crisp), so on
+  a 2.625 density phone normal long keys go from 30 to 46 dp icons; small long keys stay at 30 dp there (the next whole
+  step does not fit) and get 40 dp at the test's density.
+- Stacked (square) keys: the icon takes what the key's own height leaves over the word, never less than before, and the
+  word grows with the key's width (10 to 13 sp). Because of the whole-pixel rule this is today's icon size on a narrow
+  square key: the next whole step (46 dp on the phone) made every square key about 15 dp taller, which broke BigTest's
+  rule that the loop strip's loops stand taller than its keys. So square keys did not visibly grow. [Certain] If Tyler
+  wants them bigger, either the keys grow taller or the icons drop the whole-pixel rule. Question for him.
 - The Classic button style has no icons, so it is unchanged.
 
 ## Icon review (every icon's family)
@@ -125,7 +130,7 @@ Places.
   readout, an empty pad never washes, the 2 second flash after a HotKeys change, a swipe right past the line floods teal
   (pixel read on screen) and settles on lift. Slime: Plain Major in C draws 11 drips on the chord slots, the plan is
   seeded and neighbours differ, the squares carry slime, the legend shows. Shape: Glide (long) has its icon left of the
-  word, Click (square) has it on top, both icons at least 30 dp.
+  word with a 30 dp or bigger icon, Click (square) has it on top.
 - BigTest: the MM-P11 marks check now reads `swipeWashFor`.
 - No new tags.
 
