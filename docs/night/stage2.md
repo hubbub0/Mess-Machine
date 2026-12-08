@@ -151,3 +151,15 @@ Places.
 - Stacked keys (perform row, Click and Count, the Roll's Sample) are taller (40 to 46 dp icons). [Certain]
 - The wash is drawn by every tagged control that has edges; others pay one function call per draw. [Certain]
 - Not seen on a real phone: whether bone and lime washes read on the gold drum pads (the rim is there for that). [Guessing]
+
+## After merging stages 1, 3 to 6 (night/merge)
+
+- Bail key (`HomePlayKey`, NightStage1Ui.kt): Places purple through `Family.Places.color` (cap, Classic glyph, plate word).
+- Ladybug: its listening ring is red (recording), not yellow. The Notes sheet stays Tools.
+- Banks: the Earthworm (Creatures.kt) picks in `Family.Places.color` with the cream outline; the caterpillar's used
+  loops and the inchworm's viewed bar are Places too, their playing marks Transport yellow. `BankKey` states `Family.Places`.
+- Pull bars (`PullBar`, NightStage4.kt): grip and word in the family of the sheet: FX teal, Edit bone, Padiano and the key pink.
+- Sounds: Import sounds, Sample the mic and Pad N are Source. Jars keep their own colours (content), picked cream.
+- Perform Master/Pad and Steps/Roll/Mixer switches get their hue from their icons (FX and XY teal; Steps and Roll purple).
+- Top bar beat flash and the Classic tab rule no longer use pink (cream on the downbeat, purple rule).
+- The strip's icon keys (`StripIconKey`) are `Btn`s, so they lay out by shape and take the Synth (Places) and gear (Tools) hues.
