@@ -121,12 +121,12 @@ fun SoundsScreen(state: AppState, pickFor: Int?) {
         )
         if (mode == "jar" && cab == "mine" && q.isBlank()) {
             Wrap(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
-                Btn("Import sounds", { importer(arrayOf("audio/*")) }, small = true, color = C.Teal, tag = "import", family = Family.Source)
+                Btn("Import sounds", { importer(arrayOf("audio/*")) }, small = true, color = C.Teal, tag = "import")
                 Btn(if (state.micOn) "■ Stop recording" else "● Sample the mic", {
                     if (state.micOn) state.toggleMic()
                     else if (micPerm.granted) state.toggleMic()
                     else micPerm.ask()
-                }, small = true, on = state.micOn, onColor = C.Riot, tag = "mic", family = Family.Source)
+                }, small = true, on = state.micOn, onColor = C.Riot, tag = "mic")
             }
         }
         if (list.isEmpty()) Note(
@@ -208,7 +208,7 @@ fun SoundRow(state: AppState, s: Library.Sound, target: Int, picking: Boolean) {
             else Btn("Pad ${target + 1}", {
                 state.putOnPad(target, s.key)
                 if (picking) state.overlay = null
-            }, small = true, color = C.Pink, tag = "put-${s.key}", family = Family.Source)
+            }, small = true, color = C.Pink, tag = "put-${s.key}")
         }
         Dashed()
     }

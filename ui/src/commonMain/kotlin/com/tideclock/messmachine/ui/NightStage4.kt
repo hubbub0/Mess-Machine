@@ -179,10 +179,8 @@ fun PullBar(state: AppState, id: String, name: String) {
             .tagged("pull-$id"),
         contentAlignment = Alignment.Center,
     ) {
-        // MM-P15: the grip and the word take the colour of the family the sheet belongs to (FX teal, the Edit tray bone, Padiano and the key pink)
-        val fam = when (id) { "fx" -> Family.Shape; "edit" -> Family.Tools; else -> Family.Play }
-        Box(Modifier.align(Alignment.TopCenter).padding(top = 4.dp).width(44.dp).height(4.dp).background(fam.color, RoundedCornerShape(2.dp)))
-        T((if (now < 2) "▴ " else "▾ ") + name.uppercase() + " · " + SHEET_SIZES[now], size = 10.sp, color = fam.color.copy(alpha = .85f), family = Mono, spacing = .12.em, lines = 1,
+        Box(Modifier.align(Alignment.TopCenter).padding(top = 4.dp).width(44.dp).height(4.dp).background(C.Dim, RoundedCornerShape(2.dp)))
+        T((if (now < 2) "▴ " else "▾ ") + name.uppercase() + " · " + SHEET_SIZES[now], size = 10.sp, color = C.Dim, family = Mono, spacing = .12.em, lines = 1,
             modifier = Modifier.padding(top = 8.dp))
     }
 }

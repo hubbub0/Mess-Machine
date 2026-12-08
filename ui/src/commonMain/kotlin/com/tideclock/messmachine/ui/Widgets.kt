@@ -80,7 +80,6 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -138,11 +137,17 @@ object Skins {
 }
 
 
-/** MM-P15: a key's family hue by its words (Swap sound is Source, like Sample); null keeps a plain switch dark. */
+/** Keys that open a thing get their tile's colour on the cap (Nov 21); plain switches return null and stay dark. */
 fun capTint(label: String): Color? {
     val w = label.replace(Regex("[^A-Za-z ]"), " ").trim().replace(Regex("\\s+"), " ")
-    if (w.startsWith("Swap sound", true)) return Family.Source.color
-    return familyOf(w)?.color
+    if (w.equals("Sample", true) || w.startsWith("Swap sound", true)) return tileColor("sound")
+    val g = Icons.all.entries.firstOrNull { it.key.equals(w, ignoreCase = true) }?.value?.second ?: return null
+    return when {
+        g == "place" -> tileColor("place")
+        w.equals("Edit", true) || w.equals("Pack", true) || w.equals("Menu", true) -> tileColor("perform")
+        w.equals("FX", true) || w.equals("LFO", true) || w.startsWith("XY", true) || w.equals("Keys", true) -> tileColor("sound")
+        else -> null
+    }
 }
 
 /** Bakelite and worn metal, for the panel Look. */
@@ -436,8 +441,7 @@ fun Note(text: String, modifier: Modifier = Modifier, color: Color = C.Dim, size
 fun Heading(text: String, modifier: Modifier = Modifier, size: TextUnit = 20.sp, color: Color = C.Yellow) {
     Text(
         text.uppercase(), modifier = modifier, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        // MM-P15: a hard dark shadow (pink is the Play family's now, not decoration)
-        style = TextStyle(fontFamily = Bungee, fontSize = size, color = color, shadow = Shadow(C.Black.copy(alpha = .7f), Offset(4f, 4f), 0f))
+        style = TextStyle(fontFamily = Bungee, fontSize = size, color = color, shadow = Shadow(C.Pink, Offset(4f, 4f), 0f))
     )
 }
 
@@ -465,101 +469,72 @@ fun Dashed(modifier: Modifier = Modifier, color: Color = C.Empty) {
  */
 enum class Tier { Primary, Normal, Quiet, Danger }
 
-/**
- * Square, uppercase, cream outline; it sinks into its shadow when pressed.
- *
- * MM-P15 (Dec 7): the key wears its family's hue ([familyOf]: the family given here, else its tag's, else its icon's
- * or words', else Record for a danger key). The lamp under it says on or off; neither changes the hue.
- * MM-P27 (Dec 7): the key measures itself. Roughly square: the icon on top and the word under it. At least about twice
- * as wide as tall: the icon on the left and the word beside it. Both grow to fill the key.
- */
+/** Square, uppercase, cream outline, pink shadow; it sinks into its shadow when pressed. */
 @Composable
 fun Btn(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = C.Ink, on: Boolean? = null,
     onColor: Color = C.Yellow, enabled: Boolean = true, small: Boolean = false, tag: String? = null, tier: Tier = Tier.Normal,
     tight: Boolean = false,
-    /** Nov 22: an icon by name (short names like "Verb" or "Lo" work too). */
+    /** Nov 22: an icon by name (short names like "Verb" or "Lo" work too); a tight key stacks it over its word. */
     icon: String? = null,
-    /** MM-P15: the key's family, only where neither its tag nor its icon says it. */
-    family: Family? = null,
 ) {
     // on given (even false): a switch, with a lamp in the panel Look. Left out: a key that only does something, no lamp
     val lamped = on != null
     @Suppress("NAME_SHADOWING") val on = on == true
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val fam = keyFamily(family, tag, icon, text, tier)
     if (UiLook.panel) {
         // the hardware panel: a bakelite key, engraved words, a lamp under it for on. At least 40 real dp tall at any view size.
+        // Keys widen with the screen and stop at a cap, so a wide screen has bigger keys, not lonely little ones
         // Nov 22 sizing: one key size in real dp everywhere (it used to grow with the screen: huge on a tablet)
         val minH = (if (small) 40f else 46f).rdp.value * UiLook.big + UiLook.lip.value
         val minW = (if (tight) Floor.KEY else if (small) 56f else 64f).rdp.value * UiLook.big
-        // the lamp: amber for on, red while recording (lampFor)
+        // Nov 22 look spec: one meaning per colour (see lampFor)
         val lamp = lampFor(tag, onColor, tier == Tier.Danger)
-        val keyTile = fam?.color
-        val dens = androidx.compose.ui.platform.LocalDensity.current
-        // MM-P27: the key's own width, measured after it is placed (0 until then: a tight key starts stacked, others side by side)
-        var keyW by remember { mutableFloatStateOf(0f) }
-        val iconRes = if (icon != null) Icons.named(icon) else if (tight) null else Icons.forLabel(text)
-        val side = keyShapeSide(keyW, minH, tight)
-        // a long key with an icon has no padding above and below: the icon fills the cap to its edges without making the key taller
-        val padV = if (iconRes != null) (if (side) 0.dp else 3.dp) else if (small) 5.dp else 7.dp
+        // a key with an icon wears the icon's tile colour (danger keys stay oxblood)
+        val keyTile = if (tier == Tier.Danger) null else (icon ?: if (tight) null else text).let { Icons.groupOf(it) }?.let { tileFill(it) }
         Box(
             modifier
                 .heightIn(min = minH.dp)
                 .widthIn(min = minW.dp)
-                .onSizeChanged { keyW = it.width / dens.density }
                 .offset(0.dp, if (pressed && enabled) 2.dp else 0.dp)
                 .bakelite(on, lamp, pressed && enabled, danger = tier == Tier.Danger, brass = tier == Tier.Primary, lamped = lamped,
-                    tint = keyTile, fill = keyTile != null)
+                    tint = keyTile ?: if (tight) null else capTint(text), fill = keyTile != null)
                 .alpha(if (enabled) 1f else .4f)
                 .clickable(src, indication = null, enabled = enabled) { onClick() }
                 .then(if (tag != null) Modifier.tagged(tag) else Modifier)
                 .semantics { selected = on }
-                .padding(start = if (tight) 4.dp else 10.dp, end = if (tight) 4.dp else 10.dp, top = padV, bottom = padV + UiLook.lip),
+                .padding(start = if (tight) 4.dp else 12.dp, end = if (tight) 4.dp else 12.dp, top = if (small) 5.dp else 7.dp, bottom = (if (small) 5.dp else 7.dp) + UiLook.lip),
             contentAlignment = Alignment.Center,
         ) {
+            // Nov 21: worn rubber-stamp letters, and the icon from Tyler's drawings beside the word when the word has one,
+            // as big as the cap allows
+            val iconRes = if (icon != null) Icons.named(icon) else if (tight) null else Icons.forLabel(text)
             // with the icon showing, the little symbol in the words (✂, ☆, •) goes: the icon says it better
             // (in the panel Look the old symbols go anyway: the worn letters have no ● or ✂, and the lamp says on)
             val words = text.replace(Regex("^[^A-Za-z0-9\\s]+\\s+"), "").ifEmpty { text }
-            val wordColor = when { keyTile != null -> capInk(keyTile); tier == Tier.Quiet -> Hw.Engrave.copy(alpha = .6f); on -> lerp(Hw.Engrave, lamp, .35f); else -> Hw.Engrave }
-            val inner = minH - UiLook.lip.value - padV.value * 2
-            if (iconRes != null && !side) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                // square: the icon on top, as big as the key's own height leaves room for over the word (never smaller
-                // than the old 30), the word under it. The icon keeps whole pixels, so it only steps up when the key has
-                // room for the next whole size: a square key does not grow taller for it (the loop strip's loops stay
-                // taller than its keys)
-                val w = if (keyW > 0f) keyW - 8f else minW - 8f
-                val fitH = (minH - UiLook.lip.value - padV.value * 2 - 14f) * 1.2f
-                InlayIcon(iconRes, minOf(w, fitH).coerceAtLeast(30f.rdp.value).dp * UiLook.big, true, text)
-                if (words.isNotBlank()) T(words.uppercase(), color = wordColor, size = (w / 6f).coerceIn(10f, 13f * UiLook.big).sp, lines = 1, spacing = 0.em,
-                    family = Worn, weight = FontWeight.Normal, modifier = Modifier.padding(top = 1.dp))
+            if (iconRes != null && tight) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                InlayIcon(iconRes, 30.rdp * UiLook.big, true, text)
+                if (words.isNotBlank()) T(words.uppercase(), color = when { keyTile != null -> capInk(keyTile); tier == Tier.Quiet -> Hw.Engrave.copy(alpha = .6f); on -> lerp(Hw.Engrave, lamp, .35f); else -> Hw.Engrave },
+                    size = (10f * UiLook.big).sp, lines = 1, spacing = 0.em, family = Worn, weight = FontWeight.Normal, modifier = Modifier.padding(top = 1.dp))
             } else Row(verticalAlignment = Alignment.CenterVertically) {
-                // long: the icon on the left as tall as the key, the word beside it
-                if (iconRes != null) InlayIcon(iconRes, inner.dp, true, text, Modifier.padding(end = 6.dp))
-                T(words.uppercase(), color = wordColor, size = ((if (small) 13f else 15f) * UiLook.big).sp, lines = 1,
-                    spacing = if (tight) 0.em else .03.em, family = Worn, weight = FontWeight.Normal)
+                if (iconRes != null) InlayIcon(iconRes, (if (small) 28.rdp else 32.rdp) * UiLook.big, true, text, Modifier.padding(end = 7.dp))
+                T(words.uppercase(), color = when { keyTile != null -> capInk(keyTile); tier == Tier.Quiet -> Hw.Engrave.copy(alpha = .6f); on -> lerp(Hw.Engrave, lamp, .35f); else -> Hw.Engrave },
+                    size = (if (small) 12f else 13f).let { (it * UiLook.big).sp }, lines = 1, spacing = if (tight) 0.em else .03.em, family = Worn, weight = FontWeight.Normal)
             }
         }
         return
     }
-    // Classic keys: a key with a family is its hue, dimmed while off and full while on (picked = brighter); a key
-    // without one keeps its colour. "On" never borrows pink: a pink onColor lights the key yellow, as every other switch.
-    val famBg = if (fam != null && color == C.Ink) fam.color else null
-    val bg = when {
-        famBg != null -> if (on) famBg else lerp(famBg, C.Ink, .55f)
-        on -> if (onColor == C.Pink) C.Yellow else onColor
-        else -> color
-    }
+    val bg = if (on) onColor else color
     val sh = when (tier) { Tier.Primary -> if (small) 4.dp else 5.dp; Tier.Quiet -> 0.dp; else -> if (small) 3.dp else 4.dp }
     val sink = if (pressed && enabled) (if (tier == Tier.Quiet) 1.dp else sh) else if (on && tier != Tier.Quiet) 1.dp else 0.dp
     val edge = when (tier) { Tier.Primary -> if (small) 3.dp else 3.5.dp; Tier.Quiet -> 1.5.dp; else -> if (small) 2.5.dp else 3.dp }
-    val edgeColor = when { on -> C.Cream; tier == Tier.Quiet && famBg == null -> C.Empty; tier == Tier.Danger && famBg == null -> C.Riot; else -> C.Cream }
+    val edgeColor = when { on -> C.Cream; tier == Tier.Quiet -> C.Empty; tier == Tier.Danger -> C.Riot; else -> C.Cream }
     Box(
         modifier
             .heightIn(min = if (small) 34.dp else 44.dp)
             .offset(sink, sink)
-            .sticker(bg, shadow = sh - sink, border = edge, borderColor = edgeColor, shadowColor = C.Black)
+            .sticker(bg, shadow = sh - sink, border = edge, borderColor = edgeColor)
             .alpha(if (enabled) 1f else .38f)
             .clickable(src, indication = null, enabled = enabled) { onClick() }
             .then(if (tag != null) Modifier.tagged(tag) else Modifier)
@@ -568,22 +543,10 @@ fun Btn(
             .padding(horizontal = if (tight) 4.dp else if (small) 10.dp else 14.dp, vertical = if (small) 6.dp else 9.dp),
         contentAlignment = Alignment.Center,
     ) {
-        T(text.uppercase(), color = if (on || famBg != null) ink(bg) else when (tier) { Tier.Quiet -> C.Dim; Tier.Danger -> C.Riot; else -> ink(bg) },
+        T(text.uppercase(), color = if (on) ink(bg) else when (tier) { Tier.Quiet -> C.Dim; Tier.Danger -> C.Riot; else -> ink(bg) },
             size = if (small) 12.sp else 13.sp, lines = 1, spacing = .08.em, weight = if (tier == Tier.Primary) FontWeight.Black else FontWeight.ExtraBold)
     }
 }
-
-/** MM-P15: a key's family. Stated by hand first, then by its tag, then by its icon or words; a danger key is Record. */
-fun keyFamily(family: Family?, tag: String?, icon: String?, text: String, tier: Tier = Tier.Normal): Family? =
-    family ?: familyOfTag(tag) ?: familyOf(icon) ?: familyOf(text) ?: if (tier == Tier.Danger) Family.Record else null
-
-/**
- * MM-P27: whether a key lays out side by side (icon left, word right) rather than stacked (icon on top). Measured width
- * against the key's own height: about twice as wide as tall or more is side by side. Before it is measured, a tight key
- * (one sharing a row) starts stacked and any other side by side.
- */
-fun keyShapeSide(widthDp: Float, heightDp: Float, tight: Boolean): Boolean =
-    if (widthDp <= 0f) !tight else widthDp >= heightDp * 1.9f
 
 /** A button that opens a short list. */
 @Composable
@@ -818,9 +781,8 @@ fun PickSlider(
         // the raised block that slides to the pick
         if (shown in 0 until n) Box(
             Modifier.offset(x = x).size(w, h).let {
-                // MM-P15: the pick wears its family's hue (its icon's, else the group's own colour), brighter, with a cream outline
-                if (UiLook.panel) { val g = stops.getOrNull(shown)?.second?.let { n -> Icons.groupOf(n) }?.let { tileFill(it) } ?: pickHue(onColor)
-                    it.bakelite(true, onColor, false, lamped = false, tint = g, fill = g != null).pickedOutline() } else it.sticker(pickHue(onColor) ?: onColor, shadow = 2.dp, border = 2.dp, borderColor = C.Cream)
+                if (UiLook.panel) { val g = stops.getOrNull(shown)?.second?.let { n -> Icons.groupOf(n) }?.let { tileFill(it) }
+                    it.bakelite(true, onColor, false, lamped = false, tint = g, fill = g != null) } else it.sticker(onColor, shadow = 2.dp, border = 2.dp, borderColor = C.Cream)
             },
         )
         Row(Modifier.fillMaxWidth().height(h)) {
@@ -836,7 +798,7 @@ fun PickSlider(
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
                     if (res != null) Box(Modifier.alpha(if (on) 1f else .8f)) { InlayIcon(res, iconDp, true, st.first) }
-                    val g = if (on) ((if (icons) st.second?.let { n -> Icons.groupOf(n) }?.let { tileFill(it) } else null) ?: pickHue(onColor)) else null
+                    val g = if (on && icons) st.second?.let { n -> Icons.groupOf(n) }?.let { tileFill(it) } else null
                     val wc = if (UiLook.panel) (if (g != null) capInk(g) else if (on) lerp(Hw.Engrave, onColor, .35f) else Hw.Engrave.copy(alpha = .75f)) else if (on) ink(onColor) else C.Cream
                     T(st.first.uppercase(), size = (if (res != null) 9.5f else 12f).let { (it * UiLook.big).sp }, color = wc, lines = 1, spacing = 0.em,
                         family = if (UiLook.panel) Worn else Archivo, weight = if (UiLook.panel) FontWeight.Normal else FontWeight.ExtraBold,
@@ -848,22 +810,23 @@ fun PickSlider(
 }
 
 /**
- * MM-P15 (Dec 7): the lamp under a key says on or off, and nothing else. Amber: on. Red (the Record family's): recording
- * (Rec, Automation, Record to pad). Oxblood: on, for a key that takes sound away (mute, drop, a danger key). "On" never
- * borrows pink or a family's hue. A sound's own colour (a loop letter, a pad) is kept: that is content.
+ * Nov 22 look spec (Tyler's pick, "3"): in the panel Look each lamp colour means one thing. Yellow: on. Pink:
+ * recording, and nothing else. Oxblood: takes sound away (mute, drop, clear, overwrite). Teal: a shape (a wave, a
+ * filter's kind). Amber is for readouts (the LCDs). A sound's own colour (a loop letter, a pad) is kept.
  */
 fun lampFor(tag: String?, onColor: Color, danger: Boolean): Color {
     val t = tag.orEmpty()
-    val meaning = onColor == C.Yellow || onColor == C.Teal || onColor == C.Pink || onColor == C.Riot || onColor == C.Cream || onColor == Hw.Oxblood ||
-        onColor == C.Lime || onColor == C.Purple || onColor == Hw.Amber
+    val meaning = onColor == C.Yellow || onColor == C.Teal || onColor == C.Pink || onColor == C.Riot || onColor == C.Cream || onColor == Hw.Oxblood
     return when {
-        RECORDING.containsMatchIn(t) || t == "auto-rec" -> C.Riot
-        danger || onColor == Hw.Oxblood || t == "mute-key" || t == "drop-key" -> Hw.Oxblood
+        danger || onColor == Hw.Oxblood || t == "mute-key" || t == "drop-key" || t == "synth-new-here" && onColor == C.Riot -> Hw.Oxblood
+        RECORDING.containsMatchIn(t) -> C.Pink
         !meaning -> onColor
-        else -> Hw.Amber
+        onColor == C.Teal && SHAPES.any { t.startsWith(it) } -> C.Teal
+        else -> C.Yellow
     }
 }
 private val RECORDING = Regex("(^|-)(rec|record)($|-|hold|tap|exact)")
+private val SHAPES = listOf("lfo-wave-", "lfo-type-", "pfilt-type", "synthkind-", "scratchkind-")
 
 /** Nov 22 look spec: every bar and tray is the same plate, edged by one brass rule. Classic keeps its ink. */
 fun Modifier.plate(top: Boolean = false, bottom: Boolean = false): Modifier =
@@ -879,24 +842,13 @@ fun Modifier.trayFrame(): Modifier =
     if (UiLook.panel) this.sticker(Hw.Plate, shadow = 5.dp, border = 2.dp, borderColor = Hw.Brass, shadowColor = Color.Black.copy(alpha = .6f))
     else this.sticker(C.Ink, shadow = 5.dp, border = 3.dp, borderColor = C.Yellow)
 
-/** MM-P15: an icon group's fill, the family's shade in the chosen skin (content, like the loop letters, sits on bakelite). */
-fun tileFill(group: String): Color = tileColor(group)
-
-/**
- * MM-P15: the hue a pick-one group's raised block wears when its stops have no icon: the family colour the group was
- * given (pink for the note mode switch, purple for a place switch...). Yellow is the old "on" colour, not Transport, so it
- * gives none: the block stays bakelite and the cream outline says picked.
- */
-fun pickHue(onColor: Color): Color? = when (onColor) {
-    C.Pink, C.Lime, C.Teal, C.Purple, C.Riot -> onColor
-    else -> null
-}
-
-/** MM-P15: picked is brighter and raised with a cream outline (never a coloured one). */
-fun Modifier.pickedOutline(): Modifier = this.drawWithContent {
-    drawContent()
-    val w = 2.dp.toPx()
-    drawRoundRect(C.Cream, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), cornerRadius = CornerRadius(7.dp.toPx()), style = Stroke(w))
+/** Nov 22: the tile colours from Tyler's icon boards, by icon group (the same in every skin). */
+fun tileFill(group: String): Color = when (group) {
+    "transport" -> Color(0xFFFFCC33)
+    "place", "synth", "synthview" -> Color(0xFFA070E0)
+    "perform", "throw" -> Color(0xFFFF4FA3)
+    "sound" -> Color(0xFF00B8AA)
+    else -> Color(0xFF5C5668)
 }
 
 /** Words on a filled tile cap: dark on yellow and teal, cream on the darker tiles. */

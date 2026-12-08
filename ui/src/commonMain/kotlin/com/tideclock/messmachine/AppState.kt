@@ -2633,9 +2633,26 @@ class AppState(
      * above is the on and off for all four. Up opens the Edit tray, down the Padiano, left Sample, right FX.
      */
     val swipe = mutableStateMapOf<String, String>().apply { for ((d, def) in SWIPE_DEFAULTS) put(d, prefs.getString("swipe-$d", def) ?: def) }
-    fun setSwipe(dir: String, act: String) { swipe[dir] = act; prefs.edit().putString("swipe-$dir", act).apply(); notes.trail("hotkey $dir $act"); washAll = true }
+    fun setSwipe(dir: String, act: String) { swipe[dir] = act; prefs.edit().putString("swipe-$dir", act).apply(); notes.trail("hotkey $dir $act") }
 
     /** Whether a swipe this way does anything (HotKeys), so only a real swipe cancels the hit under it. */
+    /**
+     * MM-P11 (Dec 4): the edges of a control that do something when swiped, for its brass marks. The bottom bar's and
+     * the perform row's settings keys and the key readout swipe up, Rec swipes down (Automation), the loop readout
+     * swipes left and right, and a pad shows only the directions HotKeys has set.
+     */
+    fun swipeMarksFor(tag: String): Set<String> = when {
+        tag in DOCK_FLICK -> UP
+        tag == "rec" -> DOWN
+        tag == "loop-open" -> SIDES
+        tag == "synth-tile" || PAD_TAG.matches(tag) -> {
+            val d = HashSet<String>(4); for (x in ALL_DIRS) if (swipeDoes(x)) d.add(x); d
+        }
+        else -> emptySet()
+    }
+    private val UP = setOf("up"); private val DOWN = setOf("down"); private val SIDES = setOf("left", "right")
+    private val ALL_DIRS = listOf("up", "down", "left", "right"); private val PAD_TAG = Regex("^pad-\\d+$")
+
     fun swipeDoes(dir: String): Boolean = padFlick && sphere == null && !locked && (swipe[dir] ?: "off") != "off"
 
     /** A swipe off pad d (on screen) toward dir: does whatever HotKeys says. */
@@ -5689,54 +5706,6 @@ class AppState(
         }
         version++
     }
-
-    // ---- Night Dec 7, stage 2 ----
-
-    /**
-     * MM-P16 (Dec 7): when HotKeys change, every loaded pad shows its washes for two seconds (counted once the Settings
-     * sheet is closed, App.kt), so the new map is seen once. Then only the selected pad shows them again.
-     */
-    var washAll by mutableStateOf(false)
-
-    /**
-     * MM-P16: the edges of a control that swipe, each with the family of what the swipe opens, for its wash (Tagged.kt).
-     * Replaces MM-P11's brass marks. The bottom bar's and the perform row's settings keys swipe up (Tools), Rec swipes
-     * down (Automation, Record), the loop readout both ways (Transport). A pad shows its HotKeys only when it is the
-     * selected pad and has a sound (or while washAll is on); empty pads never.
-     */
-    fun swipeWashFor(tag: String): Map<String, com.tideclock.messmachine.ui.Family> = when {
-        tag in DOCK_FLICK -> mapOf("up" to com.tideclock.messmachine.ui.Family.Tools)
-        tag == "rec" -> mapOf("down" to com.tideclock.messmachine.ui.Family.Record)
-        tag == "loop-open" -> mapOf("left" to com.tideclock.messmachine.ui.Family.Transport, "right" to com.tideclock.messmachine.ui.Family.Transport)
-        tag == "synth-tile" -> padWash(synthTilePad, true)
-        tag.startsWith("pad-") -> {
-            // read here so the wash redraws when the pick, the bank or a pad's sound changes
-            val bump = selV + version + bank
-            val d = tag.substring(4).toIntOrNull()
-            if (d == null || bump < 0) emptyMap() else {
-                val pad = bank * Project.BANK + d
-                padWash(pad, washAll || pad == project.sel)
-            }
-        }
-        else -> emptyMap()
-    }
-
-    private fun padWash(pad: Int, show: Boolean): Map<String, com.tideclock.messmachine.ui.Family> {
-        if (!show || project.kit.getOrNull(pad).isNullOrEmpty()) return emptyMap()
-        val out = LinkedHashMap<String, com.tideclock.messmachine.ui.Family>(4)
-        for (d in WASH_DIRS) if (swipeDoes(d)) swipeFamily(swipe[d] ?: "off")?.let { out[d] = it }
-        return out
-    }
-
-    /** The family of what a HotKeys action opens: Sample lime, FX teal, Padiano pink; the Edit tray, FannyPack and Mute bone. */
-    fun swipeFamily(act: String): com.tideclock.messmachine.ui.Family? = when (act) {
-        "sample" -> com.tideclock.messmachine.ui.Family.Source
-        "fx" -> com.tideclock.messmachine.ui.Family.Shape
-        "padiano" -> com.tideclock.messmachine.ui.Family.Play
-        "edit", "pack", "mute" -> com.tideclock.messmachine.ui.Family.Tools
-        else -> null
-    }
-    private val WASH_DIRS = listOf("up", "down", "left", "right")
 
     // ---- Night Dec 7, stage 4 ----
 
