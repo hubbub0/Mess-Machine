@@ -108,9 +108,9 @@ object UiFlags {
      * families (MM-P15: the key resolver and the picked outline).
      */
     @JvmField var s2Wash = true
-    @JvmField var s2Slime = true
-    @JvmField var s2Shape = true
-    @JvmField var s2Colors = true
+    @JvmField var s2Slime = false
+    @JvmField var s2Shape = false
+    @JvmField var s2Colors = false
 }
 
 /**
