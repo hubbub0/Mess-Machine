@@ -450,14 +450,16 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
                     style = TextStyle(color = if (down) ink(col) else C.Cream, fontSize = 15.sp, fontWeight = FontWeight.Black))
                 drawText(tm, "${j + 1}", topLeft = Offset(x + w - 18f, y + band + 2f), style = TextStyle(color = C.Dim, fontSize = 9.sp, fontFamily = monoFace))
             }
-            // MM-P17: one run of slime along the top of each row of slots
+            // MM-P17: one run of slime along the top of each row of slots (the count of drips is for every row)
+            var drips = 0
             for (r in 0 until rows) {
                 val cells = (r * perRow until minOf(n, (r + 1) * perRow)).map { j ->
                     val x = (j % perRow) * w
                     Slime.Cell(x + 3f, x + w - 3f, Theory.families(0, j, state.chordMode, P.scale, P.root), j in fingers || j in held)
                 }
-                with(Slime) { slimeRun(cells, r * h + 3f, u, seed = 7 + r, sway = sway.value, name = if (r == 0) "chord-slots-$pad" else null) }
+                drips += with(Slime) { slimeRun(cells, r * h + 3f, u, seed = 7 + r, sway = sway.value) }
             }
+            Slime.drawn["chord-slots-$pad"] = drips
         }
     }
     Note("${state.chordMode.substring(4)} in ${Theory.NN[P.root]}" + (if (oct != 0) ", ${if (oct > 0) "+" else ""}$oct octave" else "") +

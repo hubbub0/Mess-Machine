@@ -103,12 +103,12 @@ object Slime {
 
     /**
      * Draws one run along the top of a row of keys at y = top. sway is the phase (radians) for keys that sound; name
-     * records how many drips it drew. Keys with no family carry the band on in the last colour.
+     * records how many drips it drew (also returned). Keys with no family carry the band on in the last colour.
      */
-    fun DrawScope.slimeRun(cells: List<Cell>, top: Float, u: Float, seed: Int = 7, sway: Float = 0f, name: String? = null) {
-        if (cells.none { it.mask != 0 }) { if (name != null) drawn[name] = 0; return }
+    fun DrawScope.slimeRun(cells: List<Cell>, top: Float, u: Float, seed: Int = 7, sway: Float = 0f, name: String? = null): Int {
+        if (cells.none { it.mask != 0 }) { if (name != null) drawn[name] = 0; return 0 }
         val x0 = cells.first().left; val x1 = cells.last().right
-        if (x1 - x0 < 4f) return
+        if (x1 - x0 < 4f) return 0
         val bandB = top + 10f * u
         // the band's colour: each family's slice of each key, hard edges between them, as poured
         val stops = ArrayList<Pair<Float, Color>>()
@@ -165,6 +165,7 @@ object Slime {
         // a wet highlight along the top of the band
         drawRect(Color.White.copy(alpha = .25f), topLeft = Offset(x0, top + 2f * u * .5f), size = Size(x1 - x0, 1.5f * u))
         if (name != null) drawn[name] = drips.size
+        return drips.size
     }
 
     /** How deep the band is for a unit (keep the key's own words below it). */
