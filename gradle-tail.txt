@@ -1,0 +1,157 @@
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:jvmProcessResources NO-SOURCE
+> Task :core:processJvmMainResources SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preReleaseBuild UP-TO-DATE
+
+> Task :app:configureCMakeRelWithDebInfo[arm64-v8a]
+Checking the license for package CMake 3.22.1 in /usr/local/lib/android/sdk/licenses
+License for package CMake 3.22.1 accepted.
+Preparing "Install CMake 3.22.1 v.3.22.1".
+"Install CMake 3.22.1 v.3.22.1" ready.
+Installing CMake 3.22.1 in /usr/local/lib/android/sdk/cmake/3.22.1
+"Install CMake 3.22.1 v.3.22.1" complete.
+"Install CMake 3.22.1 v.3.22.1" finished.
+
+> Task :app:buildCMakeRelWithDebInfo[arm64-v8a]
+> Task :app:configureCMakeRelWithDebInfo[armeabi-v7a]
+> Task :app:buildCMakeRelWithDebInfo[armeabi-v7a]
+> Task :app:configureCMakeRelWithDebInfo[x86_64]
+> Task :app:buildCMakeRelWithDebInfo[x86_64]
+> Task :app:mergeReleaseJniLibFolders
+> Task :ui:preBuild UP-TO-DATE
+> Task :ui:preReleaseBuild UP-TO-DATE
+> Task :ui:mergeReleaseJniLibFolders
+> Task :ui:mergeReleaseNativeLibs NO-SOURCE
+> Task :ui:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :ui:copyReleaseJniLibsProjectOnly
+> Task :ui:convertXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :ui:copyNonXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :ui:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
+> Task :ui:generateResourceAccessorsForAndroidMain NO-SOURCE
+> Task :ui:convertXmlValueResourcesForCommonMain NO-SOURCE
+> Task :ui:copyNonXmlValueResourcesForCommonMain
+> Task :ui:prepareComposeResourcesTaskForCommonMain
+> Task :ui:generateResourceAccessorsForCommonMain
+> Task :ui:generateActualResourceCollectorsForAndroidMain
+> Task :ui:generateComposeResClass
+> Task :ui:generateExpectResourceCollectorsForCommonMain
+> Task :ui:generateReleaseResValues
+> Task :ui:generateReleaseResources
+> Task :ui:packageReleaseResources
+> Task :ui:convertXmlValueResourcesForAndroidRelease NO-SOURCE
+> Task :ui:copyNonXmlValueResourcesForAndroidRelease NO-SOURCE
+> Task :ui:prepareComposeResourcesTaskForAndroidRelease NO-SOURCE
+> Task :ui:generateResourceAccessorsForAndroidRelease NO-SOURCE
+> Task :ui:javaPreCompileRelease
+> Task :app:buildKotlinToolingMetadata
+> Task :ui:parseReleaseLocalResources
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:generateReleaseBuildConfig
+> Task :ui:writeReleaseAarMetadata
+> Task :app:generateReleaseResValues
+> Task :ui:generateReleaseRFile
+> Task :app:checkReleaseAarMetadata
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseResources
+> Task :app:packageReleaseResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+> Task :app:parseReleaseLocalResources
+> Task :ui:extractDeepLinksRelease
+> Task :app:javaPreCompileRelease
+> Task :ui:prepareReleaseArtProfile
+> Task :ui:processReleaseManifest
+> Task :app:mergeReleaseArtProfile
+> Task :app:processReleaseMainManifest
+> Task :app:processReleaseManifest
+> Task :app:extractProguardFiles
+> Task :app:mergeReleaseStartupProfile
+> Task :app:mergeReleaseShaders
+> Task :app:processReleaseManifestForPackage
+> Task :app:compileReleaseShaders NO-SOURCE
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :ui:mergeReleaseShaders
+> Task :ui:compileReleaseShaders NO-SOURCE
+> Task :app:mergeReleaseResources
+> Task :ui:copyReleaseComposeResourcesToAndroidAssets
+> Task :ui:generateReleaseAssets UP-TO-DATE
+> Task :ui:releaseAssetsCopyForAGP NO-SOURCE
+> Task :ui:mergeReleaseAssets
+> Task :core:compileKotlinJvm
+> Task :app:processReleaseResources
+> Task :app:mergeReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:collectReleaseDependencies
+> Task :app:compressReleaseAssets
+> Task :app:sdkReleaseDependencyData
+> Task :app:validateSigningRelease
+> Task :app:writeReleaseAppMetadata
+> Task :app:writeReleaseSigningConfigVersions
+> Task :ui:stripReleaseDebugSymbols NO-SOURCE
+> Task :ui:copyReleaseJniLibsProjectAndLocalJars
+> Task :ui:extractDeepLinksForAarRelease
+> Task :ui:prepareLintJarForPublish
+> Task :ui:mapReleaseSourceSetPaths
+> Task :ui:mergeReleaseResources
+> Task :ui:verifyReleaseResources
+
+> Task :core:compileKotlinJvm
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/core/src/commonMain/kotlin/com/tideclock/messmachine/engine/Engine.kt:2088:21 Condition is always 'false'.
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/core/src/commonMain/kotlin/com/tideclock/messmachine/engine/MidiOut.kt:38:21 Condition is always 'false'.
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/core/src/commonMain/kotlin/com/tideclock/messmachine/engine/MidiOut.kt:75:28 Condition is always 'false'.
+
+> Task :core:compileJvmMainJava NO-SOURCE
+> Task :core:jvmMainClasses
+> Task :core:jvmJar
+> Task :app:mergeReleaseNativeLibs
+> Task :app:stripReleaseDebugSymbols
+> Task :app:extractReleaseNativeSymbolTables
+> Task :app:mergeReleaseNativeDebugMetadata
+> Task :ui:compileReleaseKotlinAndroid
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/Creatures.kt:131:58 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/Creatures.kt:132:58 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/Creatures.kt:143:57 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/Creatures.kt:246:77 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/Creatures.kt:251:78 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/Octopus.kt:97:19 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/Slime.kt:134:17 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+
+> Task :ui:compileReleaseJavaWithJavac NO-SOURCE
+> Task :ui:mergeReleaseGeneratedProguardFiles
+> Task :ui:exportReleaseConsumerProguardFiles
+> Task :ui:processReleaseJavaRes
+> Task :ui:bundleLibRuntimeToJarRelease
+> Task :ui:bundleLibCompileToJarRelease
+> Task :ui:extractReleaseAnnotations
+> Task :ui:mergeReleaseConsumerProguardFiles
+> Task :ui:mergeReleaseJavaResource
+> Task :ui:syncReleaseLibJars
+> Task :ui:bundleReleaseAar
+> Task :ui:assembleRelease
+> Task :app:compileReleaseKotlin
+> Task :app:compileReleaseJavaWithJavac
+> Task :app:mergeReleaseGeneratedProguardFiles
+> Task :app:processReleaseJavaRes
+> Task :app:mergeReleaseJavaResource
+> Task :app:expandReleaseArtProfileWildcards
+> Task :app:minifyReleaseWithR8
+> Task :app:convertShrunkResourcesToBinaryRelease
+> Task :app:optimizeReleaseResources
+> Task :app:compileReleaseArtProfile
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_8-1796714415449.json
+[Incubating] Problems report is available at: file:///home/runner/work/Mess-Machine/Mess-Machine/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 3m 28s
+92 actionable tasks: 92 executed
