@@ -44,7 +44,7 @@ All in `app/src/main/res/font/`, all OFL, from Google Fonts. Which UI uses which
 
 | What | Where | Notes |
 |---|---|---|
-| Library index | `app/src/main/assets/sounds/library.json` | `cabs` (8 jars: id, name, colour), `sounds` (313 entries: `k` key, `t` title, `c` jar, `f` file, `ty` type, `q` feel tags, plus key and tempo for loops), `aliases` (390 old Heap and Qbldy chop keys mapped to hits from the same song, so old messes still load). |
+| Library index | `app/src/main/assets/sounds/library.json` | `cabs` (8 jars: id, name, colour), `sounds` (313 entries: `k` key, `t` title, `c` jar, `f` file, `ty` type, `q` feel tags, plus key and tempo for loops, and since Dec 7 (MM-P19) `short`, a hand-picked short name for the 212 sounds whose title does not fit two lines of about 10 letters; a missing `short` means use the title), `aliases` (390 old Heap and Qbldy chop keys mapped to hits from the same song, so old messes still load). |
 | One-shots | `app/src/main/assets/sounds/*.flac` | 43 files. Keys keep the site's names (`samples/basement-kick.wav`) even though the files are FLAC. |
 | Loops | `app/src/main/assets/sounds/loops/*.flac` | 90 one-bar loops, cut sample exact with a 5 ms crossfade; `mkey` in library.json when the key is known. |
 | Hits | `app/src/main/assets/sounds/hits/*.flac` | 180 hits, typed `chop`. |

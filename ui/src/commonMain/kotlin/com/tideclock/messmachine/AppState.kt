@@ -1703,8 +1703,8 @@ class AppState(
 
     /** A chord or note from the roll: play it like a held key for a moment. */
     fun audition(pitches: IntArray) {
-        if (selKey().isEmpty()) return
-        engine.down(300, project.sel, pitches, true)
+        if (rollKey().isEmpty()) return
+        engine.down(300, rollPad(), pitches, true)
         main.postDelayed({ engine.up(300) }, 320)
     }
 
@@ -1963,6 +1963,9 @@ class AppState(
 
     fun selectPad(i: Int, hear: Boolean) {
         if (i !in 0 until Project.NPADS) return
+        // MM-P32 (night stage 4): a real pad picked anywhere takes the Roll and the Perform tab back from the scratch synth
+        if (rollScratch) rollScratch = false
+        if (perfScratch) perfScratch = false
         // a synth pad picked anywhere: the Synth tab shows it, not the scratch synth
         if (Project.isSynth(project.kit[i])) synthScratch = false
         view { sel = i }
@@ -1973,7 +1976,7 @@ class AppState(
 
     fun rollTap(p: Int, st: Int) {
         notes.trail("roll ${Theory.noteName(p)} step ${st + 1}")
-        val k = selKey()
+        val k = rollKey()
         if (k.isEmpty()) { say("Pick a pad with a sound on it first."); return }
         val P = project.pat()
         val notes = P.notes(k)
@@ -2068,7 +2071,7 @@ class AppState(
 
     /** Clear the roll notes for the picked pad in this loop. */
     fun clearNotes() {
-        val k = selKey()
+        val k = rollKey()
         if (k.isEmpty()) return
         edit { pat().notes.remove(k) }
     }
@@ -5543,6 +5546,89 @@ class AppState(
                 }
             }
         }
+    }
+
+
+    // ---- Night Dec 7, stage 4 ----
+
+    /*
+     * MM-P19: short names. Pads, the pad readouts, the Synth page and the Mixer show a sound's short name; the sound
+     * picker and the Sample sheet keep the full one. Yours (from the pad menu) is saved in the mess ("shorts"), else the
+     * library's hand-picked one, else your own recordings' title without filler words and pad numbers.
+     */
+    fun shortOf(key: String?): String {
+        if (key.isNullOrEmpty()) return ""
+        val own = project.shorts[key]
+        if (!own.isNullOrEmpty()) return own
+        return lib.shortOf(key)
+    }
+    /** The sound key whose short name is being typed (the pad menu's Short name), or null. */
+    var shortFor by mutableStateOf<String?>(null)
+    fun renameShort(key: String, name: String) {
+        val n = name.trim().take(24)
+        shortFor = null
+        if (key.isEmpty()) return
+        val base = lib.shortOf(key)
+        edit { if (n.isEmpty() || n == base) shorts.remove(key) else shorts[key] = n }
+        say(if (n.isEmpty() || n == base) "Short name back to $base." else "Pads call it $n now.")
+    }
+
+    /* MM-P26: the Perform tab's two sides: 0 Master (the throws, the Mud filter, Automation), 1 Pad (one pad's XY and FX). */
+    var performSide by mutableIntStateOf(0)
+    fun pickPerformSide(s: Int) { performSide = s.coerceIn(0, 1); notes.trail("perform side ${if (performSide == 0) "master" else "pad"}") }
+
+    /*
+     * MM-P32: the scratch synth as pad 65. It stays off the pad grid and out of project.sel (the Synth page and To pad
+     * read sel); the Roll and the Perform tab's Pad side can show it instead of the picked pad. Plain fields with a selV
+     * bump, so selectPad can clear them however early it runs.
+     */
+    var rollScratch: Boolean = false
+        set(v) { field = v; selV++ }
+    var perfScratch: Boolean = false
+        set(v) { field = v; selV++ }
+    fun rollPad(): Int = if (rollScratch) Project.SCRATCH else project.sel
+    fun rollKey(): String = project.kit.getOrElse(rollPad()) { "" }
+    fun performPad(): Int = if (perfScratch) Project.SCRATCH else project.sel
+    fun pickRollPad(pad: Int) {
+        if (pad == Project.SCRATCH) { ensureScratchNow(); rollScratch = true; notes.trail("roll scratch synth") }
+        else { selectPad(pad, true); bank = pad / Project.BANK }
+    }
+    /** Hold a key in the Perform tab's pad row: that pad (or the scratch synth) is the one on the Pad side. */
+    fun pickPerformPad(pad: Int) {
+        if (pad == Project.SCRATCH) { ensureScratchNow(); perfScratch = true }
+        else if (pad in 0 until Project.NPADS && project.kit[pad].isNotEmpty()) selectPad(pad, false)
+        else return
+        performSide = 1
+        notes.trail("perform pad ${if (pad == Project.SCRATCH) "scratch" else "${pad + 1}"}")
+    }
+    private fun ensureScratchNow() { if (project.kit[Project.SCRATCH].isEmpty()) rebuild() }
+    /** The pads the scratch synth is counted with: the four banks' loaded pads plus slot 64. */
+    fun scratchKey(): String = project.kit[Project.SCRATCH]
+
+    /** A tap on the Perform tab's pad row plays the pad without picking it (ids 6000 + pad, clear of the grid's). */
+    fun perfRowDown(pad: Int) {
+        val k = project.kit.getOrElse(pad) { "" }
+        if (k.isEmpty()) return
+        notes.trail("perform row ${if (pad == Project.SCRATCH) "scratch" else "${pad + 1}"}")
+        project.dropKeep?.let { keep -> if (keep.add(k)) rebuild() }
+        engine.down(6000 + pad, pad, intArrayOf(0), false, false, -1f)
+    }
+    fun perfRowUp(pad: Int) { engine.up(6000 + pad) }
+
+    /* MM-P33: pull bars on sheets. Each sheet snaps to 0 a one-line strip, 1 half height, 2 full, and remembers it. */
+    private var sheetSizes: HashMap<String, Int>? = null
+    var sheetV by mutableIntStateOf(0)
+    fun sheetSize(id: String): Int {
+        val m = sheetSizes ?: HashMap<String, Int>().also { sheetSizes = it }
+        return m.getOrPut(id) { prefs.getInt("sheet-$id", 1).coerceIn(0, 2) }
+    }
+    fun pickSheetSize(id: String, size: Int) {
+        val v = size.coerceIn(0, 2)
+        val m = sheetSizes ?: HashMap<String, Int>().also { sheetSizes = it }
+        m[id] = v
+        sheetV++
+        prefs.edit().putInt("sheet-$id", v).apply()
+        notes.trail("sheet $id ${listOf("strip", "half", "full")[v]}")
     }
 
     companion object {

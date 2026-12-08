@@ -36,25 +36,29 @@ import com.tideclock.messmachine.engine.Theory
 
 @Composable
 fun RollScreen(state: AppState) {
+    @Suppress("UNUSED_VARIABLE") val sv = state.selV
     val P = state.project
     val pat = P.pat()
-    val k = state.selKey()
-    val loaded = (0 until Project.NPADS).filter { P.kit[it].isNotEmpty() }
+    // MM-P32 (Dec 7): the Roll can show the scratch synth (pad 65) instead of the picked pad
+    val pad = state.rollPad()
+    val k = state.rollKey()
+    val loaded = (0 until Project.NPADS).filter { P.kit[it].isNotEmpty() } + (if (P.kit[Project.SCRATCH].isNotEmpty()) listOf(Project.SCRATCH) else emptyList())
+    fun padName(i: Int) = (if (i == Project.SCRATCH) "Synth 65" else "Pad ${i + 1}") + " · " + state.shortOf(P.kit[i])
     ScrollPane {
         SeqSwitch(state)
         SlotBar(state)
-        if (k.isNotEmpty()) Row(Modifier.padding(bottom = 8.dp).tapOrHold(P.sel, { state.preview(k) }, { if (!state.locked) state.padMenu = P.sel }).tagged("roll-name"), verticalAlignment = Alignment.CenterVertically) {
+        if (k.isNotEmpty()) Row(Modifier.padding(bottom = 8.dp).tapOrHold(pad, { state.preview(k) }, { if (!state.locked) { if (pad == Project.SCRATCH) state.openTray("edit:$pad") else state.padMenu = pad } }).tagged("roll-name"), verticalAlignment = Alignment.CenterVertically) {
             Swatch(padColor(Color(state.lib.colorOf(k))))
-            T("  PAD ${P.sel + 1} · ${state.lib.titleOf(k).uppercase()}", size = 13.sp, color = C.Yellow, lines = 1, spacing = .04.em)
-            Box { PadMenu(state, P.sel) }
+            T("  " + padName(pad).uppercase(), size = 13.sp, color = C.Yellow, lines = 1, spacing = .04.em)
+            if (pad < Project.NPADS) Box { PadMenu(state, pad) }
         }
         // Nov 29 (Tyler's review: the Roll's keys in the panel look): pad and sound, then key, scale and chords, then
         // drawn keys for Fold, the octave pair and Clear, then the note length as drawn note values
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Select(
-                if (k.isEmpty()) "Pick a pad" else "Pad ${P.sel + 1} · ${state.lib.titleOf(k)}",
-                loaded.map { it to "Pad ${it + 1} · ${state.lib.titleOf(P.kit[it])}" },
-                { state.selectPad(it, true); state.bank = it / Project.BANK },
+                if (k.isEmpty()) "Pick a pad" else padName(pad),
+                loaded.map { it to padName(it) },
+                { state.pickRollPad(it) },
                 color = C.Teal, modifier = Modifier.weight(1f), tag = "roll-pad",
             )
             Btn("Sample", { state.overlay = com.tideclock.messmachine.Overlay.Doctor(k) }, small = true, tight = true, icon = "Sample", enabled = k.isNotEmpty(), tag = "roll-sample")
@@ -98,7 +102,7 @@ fun RollScreen(state: AppState) {
 fun Roll(state: AppState) {
     val P = state.project
     val pat = P.pat()
-    val k = state.selKey()
+    val k = state.rollKey()
     val lo = state.rollLo.coerceIn(Theory.ROLL_LO, Theory.ROLL_HI - 24)
     val rows = (lo + 24 downTo lo).filter { !P.fold || Theory.inScale(it, P.scale, P.root) }
     val off = state.page.coerceIn(0, pat.len / 16 - 1) * 16

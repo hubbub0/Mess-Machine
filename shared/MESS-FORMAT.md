@@ -69,13 +69,14 @@ The order below is the order the Android writer uses.
 | `scale` | string | Scale name. One of: `Chromatic`, `Major`, `Minor`, `Harmonic minor`, `Dorian`, `Phrygian`, `Mixolydian`, `Major pentatonic`, `Minor pentatonic`, `Blues`. | Always. | `"Chromatic"` | An unknown name becomes `Chromatic`. New messes start in `Minor`, but a file with no scale loads as `Chromatic`. |
 | `root` | number | Scale root, 0 = C .. 11 = B. | Always. | 0 | Clamped 0..11, cut to a whole number. |
 | `fold` | boolean | Roll folds to the scale. | Always. | false | Must be a real boolean; anything else is false. |
-| `edits` | object | Doctor's table settings per sound key. Section 8.1. | Always, possibly `{}`. Only keys on a pad, only non-default edits. | No edits. | Keys not on a pad are dropped. An edit that comes out all default is dropped. |
+| `edits` | object | Doctor's table settings per sound key. Section 8.1. | Always, possibly `{}`. Only keys on a pad (slot 64 included), only non-default edits. | No edits. | Keys not on a pad or slot 64 are dropped (since Dec 7, MM-P32: before that slot 64's edit was dropped too). An edit that comes out all default is dropped. |
 | `synths` | object | Synth patches per synth key. Section 8.3. | Only when a pad holds a synth. | No synths. | Only keys starting with `synth:` are read. |
 | `padOpts` | object | Per-pad settings, keyed by pad number as a string (`"0"` .. `"64"`). Section 8.2. | Only non-default pads. | Defaults. | Keys that are not a whole number in 0..64 are skipped. |
 | `at` | string | When it was saved, ISO 8601 UTC (`2026-11-23T20:00:00.123Z`). | Always (left out only for internal undo compares). | Not read. | Not read. |
 | `app` | string | Who wrote it. Android writes `"android"`. The site writes nothing. | Always. | Not read. | Not read. [Likely] iOS should write `"ios"` and the web rebuild `"web"`; it is only a label. |
 | `mode` | string | `"song"` or `"loop"`: what Play plays. | Always. | Loop mode. | Song mode only when it is exactly `"song"` and the song has at least one bar. |
 | `cur` | number | The loop on screen, 0 = A .. 7 = H. | Always. | 0 | Clamped 0..7. |
+| `shorts` | object: key to string | Dec 7 (MM-P19): short names you gave sounds in this mess, by sound key (`{"samples/tape-wobble-chord.wav": "Wub"}`). Pads, the Synth page and the Mixer show a sound's short name: this one, else the library's `short`, else the title. | Only when there are some, only for sounds on a pad or the scratch slot. | None. | Values are trimmed and cut to 24 characters; empty values are skipped. Added without a `v` bump (old readers keep it as an unknown key), like `csets`. |
 | `csets` | array of objects | Dec 4 (MM-P14): your own chord sets this mess carries. Each is `{"name", "home", "chords"}`: a name (up to 32 characters), its home scale (a `scale` name), and the 12 chords as `"root quality, ..."` with root in semitones above the mess's root and quality a Theory.kt `QUAL` key (`"0 maj, 2 m7, ..."`). | Only when there are some. | None. | Entries missing a name, home or chords are skipped. A set that is not 12 known chords inside its home scale is not added to the chord list. A set whose name matches a built-in set, or one of yours with other chords, joins the list as `"<name> (shared)"`. |
 
 The site writes nothing that is not in this table. Its file is a strict subset: `name`, `bpm`, `v`,
@@ -146,12 +147,16 @@ build 172 Android did, so a mess opened and saved there lost those pads for good
 | --- | --- | --- | --- | --- |
 | `len` | number | Steps in the loop. 16 steps = 1 bar of sixteenths. | Always. | Must be 16, 32, 48 ... 128 (a multiple of 16 from 1 to 8 bars). Anything else becomes 16. |
 | `steps` | object: key to string | One row per sound: which steps hit. | Always: one entry for every loaded pad, in kit order, even when all zeros. | Section 6.1. |
-| `notes` | object: key to string | Piano roll notes per sound. | Always, possibly `{}`. Only sounds on a pad with at least one note. | Section 6.2. An old string form is also read (section 9). |
+| `notes` | object: key to string | Piano roll notes per sound. | Always, possibly `{}`. Only sounds on a pad (or slot 64, the scratch synth, since Dec 7) with at least one note. | Section 6.2. An old string form is also read (section 9). |
 | `motion` | object: `"pad:target"` to string | Recorded XY moves: one value per step for one control of one pad. | Only when the loop has lanes. Every lane is written, even one whose pad is now empty. | Section 6.4. |
 | `offs` | object: key to string | Hits between the sixteenths, in ticks. | Only when some sound on a pad has one. | Section 6.3. |
 | `acc` | object: key to string | How hard each step hits. | Only rows that differ from normal, sounds on a pad. | Section 6.5. |
 | `chance` | object: key to string | Whether each step plays this time round. | Only rows that differ from always, sounds on a pad. | Section 6.6. |
 | `locks` | object: `"key@target"` to string | A control's value for one step only. | Only for sounds on a pad. | Section 6.7. |
+
+Slot 64 (Dec 7, MM-P32): the scratch synth is a full pad outside the four banks, so its rows (`steps`, `notes`, `offs`,
+`acc`, `chance`, `locks`) are written and read like any pad's. Before Dec 7 Android wrote its `steps` row but dropped it
+(and its notes) on load; an older reader still drops them, which loses nothing it could show.
 
 Lengths: `len` is how far the loop plays. Every per-step string is written with exactly `len` entries. Readers keep
 up to 128 entries (`MAXSTEPS`) from a longer string; entries at `len` or past it are not played and are not saved

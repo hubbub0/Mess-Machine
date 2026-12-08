@@ -44,9 +44,9 @@ import kotlin.math.floor
 
 /** Hold-to-use effects and the filter pad, like the site's Perform tab. */
 @Composable
-fun FxPanel(state: AppState) {
+fun FxPanel(state: AppState, xyHeight: Dp = 180.dp) {
     val names = com.tideclock.messmachine.FX_NAMES
-    if (UiLook.panel) { MasterThrows(state); return }
+    if (UiLook.panel) { MasterThrows(state, xyHeight); return }
     Card(Modifier.fillMaxWidth().padding(top = 18.dp)) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -67,7 +67,7 @@ fun FxPanel(state: AppState) {
                 Btn("Low pass", { state.switchXyHP(false) }, on = !state.xyHP, small = true, onColor = C.Teal)
                 Btn("High pass", { state.switchXyHP(true) }, on = state.xyHP, small = true, onColor = C.Teal)
             }
-            XyPad(state)
+            XyPad(state, xyHeight)
         }
     }
 }
@@ -77,7 +77,7 @@ fun FxPanel(state: AppState) {
  * their own colour), with a row of vials and the Mud filter under glass.
  */
 @Composable
-fun MasterThrows(state: AppState) {
+fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
     val names = com.tideclock.messmachine.FX_NAMES
     Column(Modifier.fillMaxWidth().padding(top = 14.dp).masterPlate().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp).tagged("master-throws")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -93,7 +93,7 @@ fun MasterThrows(state: AppState) {
             Btn("Low pass", { state.switchXyHP(false) }, on = !state.xyHP, small = true, onColor = C.Teal)
             Btn("High pass", { state.switchXyHP(true) }, on = state.xyHP, small = true, onColor = C.Teal)
         }
-        XyPad(state)
+        XyPad(state, xyHeight)
     }
 }
 
@@ -319,7 +319,8 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
         // Hold lives on the dock and the keys bar now; the pad filter is the dock's (aim it at this pad) or a desk piece.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 4.dp)) {
             Swatch(col)
-            T(if (pad == com.tideclock.messmachine.engine.Project.SCRATCH) " SCRATCH ${state.synthOn(pad)?.name?.uppercase().orEmpty()}" else " ${pad + 1} ${state.lib.titleOf(k).uppercase()}", size = 11.sp, color = C.Yellow, lines = 2, spacing = .04.em, modifier = Modifier.weight(1f))
+            // MM-P19: the short name, dropping a size step before it would be cut off
+            FitT(if (pad == com.tideclock.messmachine.engine.Project.SCRATCH) " SCRATCH ${state.synthOn(pad)?.name?.uppercase().orEmpty()}" else " ${pad + 1} ${state.shortOf(k).uppercase()}", size = 11.sp, color = C.Yellow, lines = 2, spacing = .04.em, modifier = Modifier.weight(1f))
             if (squares || slots) {
                 Btn("Oct−", { state.shiftPadiano(pad, -12) }, small = true, tight = true, enabled = base > -36, tag = "piano-down-$pad")
                 Btn("Oct+", { state.shiftPadiano(pad, 12) }, small = true, tight = true, enabled = base < 24, tag = "piano-up-$pad")
