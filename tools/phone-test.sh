@@ -9,19 +9,46 @@ OUT=phone-out
 mkdir -p $OUT
 fail=0
 shot() { timeout 30 adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
+# Dec 8 (runs 293 and 297: the emulator hung, then vanished, with no crash in the app): the host's side of it. Memory,
+# the emulator's process and load, the kernel's out-of-memory kills and the tail of any emulator log, so an emulator that
+# ran out of memory or crashed can be told from an app that froze.
+host() {
+  {
+    echo "--- host at $(date -u +%T): $*"
+    uptime; free -m
+    ps aux | grep -i -E 'emulator|qemu' | grep -v grep | head
+    sudo -n dmesg 2>/dev/null | grep -i -E 'oom|killed process|out of memory' | tail -5
+    for f in $(ls -t ~/.android/avd/*.avd/*.log /tmp/android-*/emu*.log /tmp/*emulator*.log 2>/dev/null | head -2); do echo "-- $f"; tail -n 20 "$f"; done
+  } >> $OUT/host.txt 2>&1
+}
+# every 20 s, one line: host memory, the emulator's resident memory and CPU, the app's memory and how many frames it has
+# drawn so far (a count that climbs while nothing moves is a screen that never stops redrawing)
+sampler() {
+  echo "time host_used_mb host_avail_mb qemu_rss_mb qemu_cpu app_pss_kb frames" > $OUT/host-mem.txt
+  while true; do
+    m=$(free -m | awk '/Mem:/{print $3" "$7}')
+    q=$(ps -eo rss=,pcpu=,args= 2>/dev/null | grep qemu-system | grep -v grep | awk '{r+=$1; c+=$2; n++} END {if (n) printf "%d %.0f", r/1024, c}')
+    a=$(timeout 15 adb shell dumpsys meminfo $PKG 2>/dev/null | awk '/TOTAL PSS:/{print $3; exit} /^ *TOTAL /{print $2; exit}')
+    fr=$(timeout 15 adb shell dumpsys gfxinfo $PKG 2>/dev/null | awk -F': ' '/Total frames rendered/{print $2; exit}' | tr -d '\r')
+    echo "$(date -u +%T) $m ${q:-gone} ${a:--} ${fr:--}" >> $OUT/host-mem.txt
+    sleep 20
+  done
+}
 # Nov 25: asked twice, 2 s apart (run 202 said "not running" while the log shows the app alive until the next step),
 # and a no is written down with the process list so the next one can be read
 alive() {
   adb shell pidof $PKG >/dev/null 2>&1 && return 0
   sleep 2; adb shell pidof $PKG >/dev/null 2>&1 && return 0
-  { echo "--- not running at $(date -u +%T)"; adb shell ps -A | grep -i -E "messmachine|shotgun"; adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"; } >> $OUT/not-running.txt 2>&1
+  { echo "--- not running at $(date -u +%T)"; timeout 20 adb shell ps -A | grep -i -E "messmachine|shotgun"; timeout 20 adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"; } >> $OUT/not-running.txt 2>&1
+  # is the emulator itself still there? (run 297: "device not found" from here on)
+  timeout 10 adb get-state >/dev/null 2>&1 || { echo "emulator gone (adb get-state failed)" >> $OUT/not-running.txt; host "alive: emulator gone"; }
   return 1
 }
 note() { echo "PHONE: $*"; echo "$*" >> $OUT/steps.txt; }
 # Dec 8 (run 293): the test sat 40 minutes on one adb call during the play step and the job ran out of time with no
 # word of where. Calls that wait on the app now give up after a limit, and a give-up is written down with the
 # process state and a screenshot, so the next run says where it stuck.
-lim() { local t=$1; shift; timeout $t "$@"; local r=$?; if [ $r -eq 124 ]; then note "TIMED OUT (${t}s): $*"; fail=1; { echo "--- timed out at $(date -u +%T): $*"; timeout 20 adb shell top -b -n 1 | head -15; timeout 20 adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"; } >> $OUT/timeouts.txt 2>&1; timeout 20 adb exec-out screencap -p > "$OUT/timeout-$(date +%s).png" 2>/dev/null; fi; return $r; }
+lim() { local t=$1; shift; timeout $t "$@"; local r=$?; if [ $r -eq 124 ]; then note "TIMED OUT (${t}s): $*"; fail=1; { echo "--- timed out at $(date -u +%T): $*"; timeout 20 adb shell top -b -n 1 | head -15; timeout 20 adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"; } >> $OUT/timeouts.txt 2>&1; host "timed out: $*"; timeout 20 adb exec-out screencap -p > "$OUT/timeout-$(date +%s).png" 2>/dev/null; fi; return $r; }
 # is Mess Machine the app in front? (a running process alone is not enough: it can sit behind the home screen)
 infront() {
   if adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" | grep -q $PKG; then note "$1: in front"
@@ -55,6 +82,9 @@ print('%d %d'%((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2) if m else '')"
 }
 
 adb install -r -g "$APK" || { note "install failed"; exit 1; }
+host "start"
+sampler & SAMPLER=$!
+trap 'kill $SAMPLER 2>/dev/null' EXIT
 # let the freshly booted emulator settle, and keep Android's error boxes off the screen
 adb shell settings put global hide_error_dialogs 1
 adb shell settings put secure anr_show_background 0
@@ -252,6 +282,7 @@ done
 alive && note "after everything: running" || { note "after everything: NOT RUNNING"; fail=1; }
 shot 08-end
 
+host "end"
 adb logcat -d > $OUT/logcat.txt
 grep -n "Process: $PKG" -B3 -A45 $OUT/logcat.txt > $OUT/crashes.txt
 grep -n "ANR in $PKG" -A10 $OUT/logcat.txt >> $OUT/crashes.txt

@@ -102,7 +102,7 @@ private class TutNode(var t: String) : Modifier.Node(), GlobalPositionAwareModif
     override fun onGloballyPositioned(coordinates: LayoutCoordinates) { TutHi.owners[t] = this; TutHi.rects[t] = coordinates.boundsInRoot() }
     override fun ContentDrawScope.draw() {
         drawContent()
-        with(SwipeWash) { drawWashes(t) }
+        if (UiFlags.s2Wash) with(SwipeWash) { drawWashes(t) }
     }
     override fun onDetach() { TutHi.forget(t, this) }
 }

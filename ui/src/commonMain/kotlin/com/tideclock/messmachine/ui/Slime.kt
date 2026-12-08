@@ -106,6 +106,7 @@ object Slime {
      * records how many drips it drew (also returned). Keys with no family carry the band on in the last colour.
      */
     fun DrawScope.slimeRun(cells: List<Cell>, top: Float, u: Float, seed: Int = 7, sway: Float = 0f, name: String? = null): Int {
+        if (!UiFlags.s2Slime) return 0
         if (cells.none { it.mask != 0 }) { if (name != null) drawn[name] = 0; return 0 }
         val x0 = cells.first().left; val x1 = cells.last().right
         if (x1 - x0 < 4f) return 0
@@ -175,7 +176,7 @@ object Slime {
 /** MM-P17: the sway phase for slime while something sounds (still otherwise). Read it inside the draw, not in composition. */
 @Composable
 fun slimeSway(active: Boolean): State<Float> {
-    if (!active) return remember { mutableFloatStateOf(0f) }
+    if (!active || !UiFlags.s2Slime) return remember { mutableFloatStateOf(0f) }
     val tr = rememberInfiniteTransition(label = "slime")
     return tr.animateFloat(0f, 6.2832f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "sway")
 }

@@ -859,7 +859,7 @@ fun Modifier.watchTouches(state: AppState): Modifier = composed {
                         continue
                     }
                     val t = touches[c.id] ?: continue
-                    if (c.pressed && c.previousPressed && t.wash != null) {
+                    if (c.pressed && c.previousPressed && t.wash != null && UiFlags.s2Wash) {
                         // MM-P16: the wash on this control follows the finger (only one finger's swipe shows at a time)
                         val d = c.position - t.at
                         SwipeWash.live = SwipeWash.Live(t.wash, d.x, d.y, far)

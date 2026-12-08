@@ -41,6 +41,9 @@ jobs:
           msg=$(git log -1 --format=%B)
           other=$(git diff --name-only HEAD^ HEAD | grep -v -E '^(tools/phone-test\.sh|docs/|\.github/)' || true)
           case "$msg" in *"[same app]"*) if [ -z "$other" ]; then echo "same=true" >> $GITHUB_OUTPUT; echo "same app: engine tests and big test skipped"; else echo "marked [same app] but changes: $other"; fi ;; esac
+          # Dec 8 night bisect: night/phone-bis-* branches only look for what takes the emulator down; they skip the
+          # engine tests and the big test (the branch that carries the fix runs both)
+          case "$GITHUB_REF_NAME" in night/phone-bis-*) echo "same=true" >> $GITHUB_OUTPUT; echo "bisect branch: engine tests and big test skipped";; esac
 
       - uses: actions/setup-java@v4
         with:
@@ -220,7 +223,7 @@ jobs:
   phone:
     # the release APK on a real Android emulator: fresh launch, every tab, gestures, long random runs
     needs: apk
-    if: "!startsWith(github.ref, 'refs/heads/night/')"
+    if: "!startsWith(github.ref, 'refs/heads/night/') || startsWith(github.ref, 'refs/heads/night/phone')"
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -263,24 +266,28 @@ jobs:
         run: |
           (cd phone-out && zip -q -r ../phone-screens.zip .) || true
           if [ -f phone-screens.zip ]; then
-            bash tools/release.sh phone-screens "Phone test" "Emulator run for build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})." phone-screens.zip || true
+            tag=phone-screens; case "$GITHUB_REF_NAME" in night/*) tag="phone-screens-${GITHUB_REF_NAME//\//-}";; esac
+            bash tools/release.sh "$tag" "Phone test" "Emulator run for build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})." phone-screens.zip || true
           fi
 
       # Nov 29: the phone test's own notes as plain text on the ci-log-phone branch, readable from any chat
       - name: Leave a readable phone report (ci-log-phone branch)
-        if: always() && github.ref == 'refs/heads/main'
+        if: always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/night/phone'))
         run: |
+          logbr=ci-log-phone; case "$GITHUB_REF_NAME" in night/*) logbr="ci-log-phone-${GITHUB_REF_NAME//\//-}";; esac
           mkdir -p plog
           echo "run ${GITHUB_RUN_NUMBER} ${GITHUB_SHA::7} phone ${{ steps.phone.outcome }}" > plog/run.txt
-          for f in steps.txt crashes.txt not-running.txt; do cp phone-out/$f plog/ 2>/dev/null || true; done
+          for f in steps.txt crashes.txt not-running.txt timeouts.txt host.txt host-mem.txt; do cp phone-out/$f plog/ 2>/dev/null || true; done
           tail -n 300 phone-out/logcat.txt > plog/logcat-tail.txt 2>/dev/null || true
+          # the host's own word on the emulator (an out-of-memory kill shows here, not in the phone's log)
+          { echo "--- free -m"; free -m; echo "--- emulator and qemu"; ps aux | grep -i -E 'emulator|qemu' | grep -v grep | head; echo "--- kernel"; sudo dmesg 2>/dev/null | grep -i -E 'oom|killed process|out of memory' | tail -20; } > plog/host-end.txt 2>&1 || true
           cd plog
-          git init -q -b ci-log-phone
+          git init -q -b "$logbr"
           git config user.name "ci log"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -q -m "Run ${GITHUB_RUN_NUMBER}: phone ${{ steps.phone.outcome }} [skip ci]"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-log-phone
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$logbr"
 
       - name: Say how the run ended (accounts branch)
         if: always() && (github.ref == 'refs/heads/accounts' || github.ref == 'refs/heads/cmp')
