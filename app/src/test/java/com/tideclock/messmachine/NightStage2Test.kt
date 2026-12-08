@@ -191,7 +191,7 @@ class NightStage2Test {
         Slime.drawn.clear()
         rule.runOnUiThread {
             state.setRoot(0); state.setScale("Major"); state.switchPadianoKeys(false)
-            state.pickChordMode("set:Plain Major"); state.toggleKeyboard(0)
+            state.pickChordMode("set:Plain Major"); state.setPadOpt(0, commit = false) { pack = "keys" }; if (0 !in state.keyboards) state.toggleKeyboard(0)
         }
         settle()
         val mode = state.chordMode
@@ -229,7 +229,7 @@ class NightStage2Test {
         val dens = rule.density.density
         assertTrue("the icon grew (${gIcon.height / dens} dp)", gIcon.height / dens >= 30f)
         shot("n2-07-long-key")
-        rule.runOnUiThread { state.toggleKeyboard(0) }; settle()
+        rule.runOnUiThread { if (0 in state.keyboards) state.toggleKeyboard(0) }; settle()
         at("loop-click")
         val ck = rule.onNodeWithTag("loop-click").fetchSemanticsNode()
         assertTrue("Click is a square key (${ck.size})", ck.size.width < ck.size.height * 1.9f)
@@ -242,11 +242,11 @@ class NightStage2Test {
         // the other kept skins
         rule.runOnUiThread { state.pickSkin("classic") }; settle()
         shot("n2-09-play-classic")
-        rule.runOnUiThread { state.toggleKeyboard(0) }; settle()
+        rule.runOnUiThread { if (0 !in state.keyboards) state.toggleKeyboard(0) }; settle()
         at("piano-keys-0")
         shot("n2-10-slime-classic")
         rule.runOnUiThread { state.pickSkin("stage") }; settle()
         shot("n2-11-slime-stage")
-        rule.runOnUiThread { state.toggleKeyboard(0); state.pickSkin("specimen") }; settle()
+        rule.runOnUiThread { if (0 in state.keyboards) state.toggleKeyboard(0); state.pickSkin("specimen") }; settle()
     }
 }
