@@ -137,6 +137,9 @@ fun SynthScreen(state: AppState) {
                     for (pm in ps) KnobCell(state, pad, sp, pm)
                 }
             }
+        } else if (sp.kind == Synth.ANALOG) {
+            // MM-P20 (Dec 7): the Analog synth's seven Simple knobs are a Mouth, an Eye and a Letter you pull to fill
+            SynthObjects(state, pad, sp)
         } else Wrap(Modifier.fillMaxWidth().tagged("knobs-simple-chips"), gap = 4.dp) {
             for (pm in sp.kind.params.filter { it.simple && it.id != "mode" && it.id != "model" }) KnobCell(state, pad, sp, pm)
         }

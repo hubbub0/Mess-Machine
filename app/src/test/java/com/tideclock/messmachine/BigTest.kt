@@ -1379,14 +1379,14 @@ class BigTest {
         val key = state.project.kit[pad]
         assertTrue("a synth sits on a pad", com.tideclock.messmachine.engine.Project.isSynth(key) && state.synthOn(pad) != null)
         assertEquals("the Synths jar names it", "Warm pad", state.lib.titleOf(key))
-        // turn the cutoff up with a drag
+        // turn the cutoff up with a drag (MM-P20: on the Simple view it is the Eye's lid)
         val cut0 = state.synthOn(pad)!!.get("cut")
-        rule.onNodeWithTag("knob-cut").performTouchInput {
-            down(Offset(centerX, 20.dp.toPx())); for (i in 0 until 10) moveBy(Offset(0f, -12f)); up()
+        rule.onNodeWithTag("obj-cut").performTouchInput {
+            down(center); for (i in 0 until 10) moveBy(Offset(0f, -12f)); up()
         }
         settle()
         assertTrue("dragging up turns the knob up (${state.synthOn(pad)!!.get("cut")} from $cut0)", state.synthOn(pad)!!.get("cut") > cut0 * 1.05)
-        rule.onNodeWithTag("knob-cut").performTouchInput { doubleClick(Offset(centerX, 20.dp.toPx())) }
+        rule.onNodeWithTag("obj-cut").performTouchInput { doubleClick(center) }
         settle()
         assertEquals("double tap puts it back to its default", com.tideclock.messmachine.engine.Synth.ANALOG.params.first { it.id == "cut" }.def, state.synthOn(pad)!!.get("cut"), 1.0)
         at("synthkind-fm").performClick(); settle()
@@ -2583,7 +2583,7 @@ class BigTest {
         val sp = state.synthOn(pad)!!
         val pm = sp.kind.params.first { it.simple && it.id != "mode" && it.id != "model" }
         state.switchMidiMap(true); settle()
-        at("knob-${pm.id}").performTouchInput { down(Offset(width / 2f, height * .25f)); up() }
+        at("obj-${pm.id}").performTouchInput { down(Offset(width / 2f, height * .25f)); up() }
         rule.mainClock.advanceTimeBy(600); settle()
         assertEquals("a tap on a knob aims at it", MidiTarget("knob", pad, 0, pm.id), state.midiCursor)
         state.midiCc(21, 127); state.midiCc(21, 100); settle()
