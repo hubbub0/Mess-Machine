@@ -61,7 +61,7 @@ fun RollScreen(state: AppState) {
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val keyText = "${Theory.NN[P.root]} ${P.scale.lowercase()}" + (if (state.chordMode != "off") " · " + chordName(state.chordMode) else "") + if (state.keysBarOpen) " ▴" else " ▾"
             Btn(keyText, { state.switchKeysBar() }, on = state.keysBarOpen, onColor = C.Pink, small = true, tight = true, tag = "roll-key", modifier = Modifier.weight(1f))
-            Octopus("${Theory.noteName(lo)} to ${Theory.noteName(lo + 24)}", lo + 24 < Theory.ROLL_HI, lo > Theory.ROLL_LO, { state.rollOctave(it) },
+            Octopus("${Theory.noteName(lo)} to ${Theory.noteName(lo + 24)}", (lo + 24 < Theory.ROLL_HI), (lo > Theory.ROLL_LO), { state.rollOctave(it) },
                 Modifier.width(78.dp).height(54.dp), tag = "roll-octopus")
             Btn("Clear", { state.clearNotes() }, small = true, tight = true, icon = "Clear", tier = Tier.Danger, enabled = k.isNotEmpty() && pat.notes(k).isNotEmpty(), tag = "roll-clear")
         }

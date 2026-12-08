@@ -324,7 +324,7 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
             if (squares || slots) {
                 // MM-P24 (Dec 7): the octopus took over from the Oct− / Oct+ pair: drag or tap its top or bottom half
                 val span = state.padianoSpan(pad)
-                Octopus("${Theory.noteName(span.first)} to ${Theory.noteName(span.second)}", base < 24, base > -36, { state.padianoOctave(pad, it) },
+                Octopus("${Theory.noteName(span.first)} to ${Theory.noteName(span.second)}", (base < 24), (base > -36), { state.padianoOctave(pad, it) },
                     Modifier.width(66.dp).height(46.dp), tag = "piano-octopus-$pad")
             }
             PadianoExtras(state, pad)
