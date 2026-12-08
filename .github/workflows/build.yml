@@ -3,7 +3,8 @@ name: Build the app
 on:
   push:
     # accounts: the side branch for accounts and playing together builds and tests, but never publishes the phone download
-    branches: [main, accounts, cmp]
+    # night/*: one branch per stage of a night run (Dec 7). Builds and runs the big test, never publishes or phone-tests
+    branches: [main, accounts, cmp, 'night/**']
     paths-ignore: ['site/**', 'library/**']
   pull_request:
     paths-ignore: ['site/**', 'library/**']
@@ -79,8 +80,9 @@ jobs:
           cp app/build/screens/*.png app/build/screens/*.md shots/ 2>/dev/null || true
           cp app/build/test-results/testDebugUnitTest/*.xml shots/ 2>/dev/null || true
           (cd shots && zip -q -r ../test-screens.zip .) || true
+          tag=test-screens; case "$GITHUB_REF_NAME" in night/*) tag="test-screens-${GITHUB_REF_NAME//\//-}";; esac
           if [ -f test-screens.zip ]; then
-            bash tools/release.sh test-screens "Test screenshots" "Screens from build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7}). Test outcome: ${{ steps.bigtest.outcome }}." test-screens.zip || true
+            bash tools/release.sh "$tag" "Test screenshots" "Screens from build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7}). Test outcome: ${{ steps.bigtest.outcome }}." test-screens.zip || true
           fi
 
       # The Compose Multiplatform move (docs/CMP-PLAN.md) runs on the cmp branch: every screen must match the reference
@@ -146,8 +148,9 @@ jobs:
       # Nov 29: every run on main leaves a plain-text report on the ci-log branch (raw.githubusercontent.com), so a chat
       # that cannot open Actions or releases can still read why a build failed
       - name: Leave a readable report (ci-log branch)
-        if: always() && github.ref == 'refs/heads/main'
+        if: always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/night/'))
         run: |
+          logbr=ci-log; case "$GITHUB_REF_NAME" in night/*) logbr="ci-log-${GITHUB_REF_NAME//\//-}";; esac
           mkdir -p cilog && cd cilog
           echo "run ${GITHUB_RUN_NUMBER} ${GITHUB_SHA::7} apk ${{ job.status }}" > run.txt
           (cd .. && bash tools/precheck.sh) > precheck.txt 2>&1 || true
@@ -163,15 +166,16 @@ jobs:
                       print((bad.text or '')[:3000])
                       print('----')
           PY
-          git init -q -b ci-log
+          git init -q -b "$logbr"
           git config user.name "ci log"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           git commit -q -m "Run ${GITHUB_RUN_NUMBER}: apk ${{ job.status }} [skip ci]"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ci-log
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$logbr"
 
   core-other-platforms:
     # Nov 23: the shared engine must also build for iOS (on a Mac) and the web. It does not hold up the phone build.
+    if: "!startsWith(github.ref, 'refs/heads/night/')"
     runs-on: macos-latest
     timeout-minutes: 40
     continue-on-error: true
@@ -203,6 +207,7 @@ jobs:
   phone:
     # the release APK on a real Android emulator: fresh launch, every tab, gestures, long random runs
     needs: apk
+    if: "!startsWith(github.ref, 'refs/heads/night/')"
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -331,6 +336,7 @@ jobs:
   accounts-server:
     # Accounts (Nov 24): the server on a real local Supabase (Docker works on GitHub's runners): the SQL tests on its
     # Postgres, then the live checklist (spec 8e) through its API with its mail catcher. It holds up nothing.
+    if: "!startsWith(github.ref, 'refs/heads/night/')"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     continue-on-error: true

@@ -84,7 +84,7 @@ EOF
 # 4. the guide changes when the app changes (against the commit of the build Tyler last got)
 # the cmp branch (docs/CMP-PLAN.md) never publishes, so Tyler gets no guide from it; main checks it when cmp lands
 br=${GITHUB_REF_NAME:-$(git rev-parse --abbrev-ref HEAD 2>/dev/null)}
-if [ "$br" = cmp ]; then echo "precheck: cmp branch, guide check skipped (it never publishes)"
+if [ "$br" = cmp ] || [[ "$br" == night/* ]]; then echo "precheck: $br never publishes, guide check skipped"
 elif command -v gh >/dev/null 2>&1; then
   sha=$(gh api repos/hubbub0/Mess-Machine/releases/tags/latest --jq .body 2>/dev/null | sed -n 's/.* from \([0-9a-f]\{7,\}\)\..*/\1/p' | head -1)
   if [ -n "$sha" ] && git cat-file -e "$sha^{commit}" 2>/dev/null; then
