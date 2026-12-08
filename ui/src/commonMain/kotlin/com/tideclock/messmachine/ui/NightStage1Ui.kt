@@ -95,7 +95,8 @@ fun HomePlayKey(state: AppState, modifier: Modifier = Modifier) {
                     .bakelite(false, C.Purple, false, lamped = false, tint = C.Purple, fill = true).padding(bottom = UiLook.lip),
                 contentAlignment = Alignment.Center,
             ) {
-                Canvas(Modifier.size((capH * .62f).dp)) { homePlayGlyph(capInk(C.Purple), Color.White.copy(alpha = .18f)) }
+                // dark ink with a pale edge: cream on the light purple cap was too faint (first screenshot)
+                Canvas(Modifier.size((capH * .62f).dp)) { homePlayGlyph(Color(0xFF1A1613), Color.White.copy(alpha = .35f)) }
             }
             if (state.proWords) {
                 if (state.wordPlate) PlateWord(HOME_WORD, false, C.Purple)

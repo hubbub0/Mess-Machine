@@ -395,9 +395,10 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
     // MM-P18 (Dec 5): a quick swipe down on the Menu key opens a note too, like the ladybug in its corner
     Box(modifier.quickSwipeDown { if (!state.locked || state.quickText != null) state.ladybugTap() }) {
         BarBtn(state, "☰", "Settings", { open = true }, enabled = free, color = if (state.crash != null) C.Riot else C.Ink, tag = "menu", tier = if (state.crash != null) Tier.Normal else Tier.Quiet, word = "Menu", modifier = Modifier.fillMaxWidth())
-        // on the cap's bottom-left corner in the panel Look (clear of the MENU plate under it), else the key's corner
-        if (state.look == "panel") MenuLadybug(state, Modifier.align(Alignment.TopStart).offset(x = (-3).dp, y = (40.rdp.value * UiLook.big).dp + UiLook.lip - 18.dp), size = 24.dp, tag = "notes")
-        else MenuLadybug(state, Modifier.align(Alignment.BottomStart), tag = "notes")
+        // on the cap's bottom-left corner in the panel Look (clear of the MENU plate under it), else the key's corner;
+        // hung half off the edge so it never covers the key's middle, where a tap opens the menu (the key can be 38 dp wide)
+        if (state.look == "panel") MenuLadybug(state, Modifier.align(Alignment.TopStart).offset(x = (-8).dp, y = (40.rdp.value * UiLook.big).dp + UiLook.lip - 12.dp), size = 20.dp, tag = "notes")
+        else MenuLadybug(state, Modifier.align(Alignment.BottomStart).offset(x = (-6).dp, y = 6.dp), size = 18.dp, tag = "notes")
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream).tagged("topmenu")) {
             // accounts: the Account entry is there only on a build with a server (state.store is null otherwise)
             val store = state.store

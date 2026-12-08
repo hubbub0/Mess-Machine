@@ -111,6 +111,13 @@ class NightStage1Test {
         val bug = rule.onNodeWithTag("notes").fetchSemanticsNode().boundsInRoot
         val menu = rule.onNodeWithTag("menu").fetchSemanticsNode().boundsInRoot
         assertTrue("the ladybug sits at the Menu key's bottom left ($bug in $menu)", bug.left <= menu.left + menu.width / 2 && bug.top >= menu.top && bug.top < menu.bottom)
+        assertFalse("and never over the key's middle, where a tap opens the menu ($bug, $menu)", bug.contains(menu.center))
+        // a tap on Menu still opens the menu
+        rule.onNodeWithTag("menu").performClick(); settle()
+        assertTrue("Menu opens its list", has("notes-open"))
+        rule.onNodeWithTag("settings").performClick(); settle()
+        assertEquals(Overlay.Settings, state.overlay)
+        state.overlay = null; settle()
         state.fakeVoice = "the ladybug works"
         val before = state.notes.notes.size
         rule.onNodeWithTag("notes").performClick(); settle()
@@ -300,8 +307,9 @@ class NightStage1Test {
         val inMinor = state.padianoChordNames()
         shot("night1-p34-after-minor")
         if (inMajor == inMinor) problems.add("moving C major to C minor left the Padiano's chords as they were: $inMinor")
-        // 4. triads, 7ths and 1-4-5 change with the scale where the scale's notes change (E in C major, Eb in C minor)
-        for (mode in listOf("triad", "seventh", "sus")) {
+        // 4. triads and 7ths change with the scale where the scale's notes change (E in C major, Eb in C minor; 1-4-5 is
+        // C F G in both, so it is left out here)
+        for (mode in listOf("triad", "seventh")) {
             rule.runOnUiThread { state.pickChordMode(mode); state.setScale("Major") }; settle()
             val a = state.chordFor(0).toList()
             rule.runOnUiThread { state.setScale("Minor") }; settle()
