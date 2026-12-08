@@ -111,33 +111,6 @@ fun PadsScreen(state: AppState) {
     }
 }
 
-/**
- * Nov 29 (Tyler's review: banks slimmer): a slim chip, about half a key tall, its number on the left and a dot for
- * each loaded pad row under it. Picked: yellow. A muted bank goes dark with its number struck.
- */
-@Composable
-private fun BankChip(state: AppState, b: Int, modifier: Modifier) {
-    val on = state.bank == b && !state.keysMode
-    val muted = state.bankMuted(b)
-    val loaded = (0 until 4).map { r -> (0 until 4).any { c -> state.project.kit.getOrElse(b * Project.BANK + r * 4 + c) { "" }.isNotEmpty() } }
-    Box(
-        modifier.height(32.dp)
-            .background(if (on) C.Yellow else if (muted) C.Black else C.Well, androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-            .border(2.dp, if (on) C.Yellow else C.Card2, androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
-            .clickable(enabled = !state.keysMode && !LocalLocked.current) { state.bank = b }
-            .tagged("bank-$b"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            T("${b + 1}", size = 13.sp, color = if (on) C.Ink else if (muted) C.Dim else C.Cream, family = Mono, weight = FontWeight.Bold,
-                modifier = if (muted) Modifier.drawWithContent { drawContent(); drawLine(C.Riot, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 2.dp.toPx()) } else Modifier)
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                for (l in loaded) Box(Modifier.size(4.dp).background(if (l) (if (on) C.Ink else C.Teal) else (if (on) C.Ink.copy(alpha = .25f) else C.Card2), androidx.compose.foundation.shape.CircleShape))
-            }
-        }
-    }
-}
-
 /** Step mode's bar numbers in place of the banks: which bar of the loop the 16 pads show. */
 @Composable
 private fun RowScope.BarButtons(state: AppState) {
@@ -186,10 +159,8 @@ private fun RowScope.BankButtons(state: AppState) {
     // liveV makes this redraw when one changes (Click toggled, but its key only showed it on the next redraw)
     @Suppress("UNUSED_VARIABLE") val lvBump = state.liveV
     T("BANK", size = 11.sp, color = C.Dim, spacing = .1.em)
-    for (b in 0 until 4) {
-        // hold a bank number: the whole bank muted, or back in (Nov 21)
-        BankChip(state, b, Modifier.weight(1f).holdFor(b) { state.toggleBankMute(b) })
-    }
+    // MM-P23 (Dec 7): the four banks as Tyler's earthworm (Creatures.kt). Tap a ring picks, hold mutes (Nov 21), as the chips did
+    Earthworm(state, "banks", { "bank-$it" }, if (state.keysMode) -1 else state.bank, !state.keysMode && !LocalLocked.current, Modifier.weight(1f))
     // Nov 22 (Tyler: "click and count should be just on the main screen"): in the room the Sample key left
     // Nov 24: on a wide screen they moved up to the top bar, on every page
     if (!topClick()) {
