@@ -107,9 +107,9 @@ object UiFlags {
      * emulator down (runs 293 and 297). Swipe wash (MM-P16), chord slime (MM-P17), keys by shape (MM-P27), colour
      * families (MM-P15: the key resolver and the picked outline).
      */
-    @JvmField var s2Wash = true
-    @JvmField var s2Slime = true
-    @JvmField var s2Shape = true
+    @JvmField var s2Wash = false
+    @JvmField var s2Slime = false
+    @JvmField var s2Shape = false
     @JvmField var s2Colors = true
 }
 
