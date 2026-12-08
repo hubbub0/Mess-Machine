@@ -193,8 +193,8 @@ fun Inchworm(state: AppState, segs: List<BarSeg>, rootTag: String, tagFor: (Int)
             val now = playingStep(state)  // read while drawing, so the arch and its dot move as the loop plays
             for (s in segs) {
                 val i = s.bar
-                val x = head + i * slot + .5.dp.toPx()
-                val sw = slot - 1.dp.toPx()
+                val x = head + i * slot + 1.dp.toPx()
+                val sw = slot - 2.dp.toPx()
                 val playing = now >= 0 && now / 16 == i
                 val pad = 4.dp.toPx()
                 val dotR = min((sw - pad * 2) / 16f * .38f, 1.8.dp.toPx())
@@ -213,9 +213,14 @@ fun Inchworm(state: AppState, segs: List<BarSeg>, rootTag: String, tagFor: (Int)
                     val a1 = Offset(x + t / 2f + 2.dp.toPx(), base - cm); val a2 = Offset(x + sw - t / 2f - 2.dp.toPx(), base - cm)
                     mid = { u -> cubicAt(a0, a1, a2, a3, .08f + u * .84f) }
                 } else {
-                    // a flat segment with a slight dome
-                    val pts = listOf(Offset(x, base), Offset(x + sw, base), Offset(x + sw, base - bh)) +
-                        quadPts(Offset(x + sw, base - bh), Offset(x + sw / 2f, base - bh - 6.dp.toPx()), Offset(x, base - bh), 10)
+                    // a flat segment with a plump dome, standing on two stubby legs
+                    val stub = Path().apply {
+                        moveTo(x + sw * .2f, base); lineTo(x + sw * .17f, base + 3.dp.toPx())
+                        moveTo(x + sw * .8f, base); lineTo(x + sw * .83f, base + 3.dp.toPx())
+                    }
+                    penInk(stub, pen)
+                    val pts = listOf(Offset(x, base), Offset(x + sw, base), Offset(x + sw, base - bh * .8f)) +
+                        quadPts(Offset(x + sw, base - bh * .8f), Offset(x + sw / 2f, base - bh - 10.dp.toPx()), Offset(x, base - bh * .8f), 12)
                     body = shakyPath(pts, .5.dp.toPx(), i * 41)
                     mid = { u -> Offset(x + pad + u * (sw - pad * 2), base - bh * .45f) }
                 }
