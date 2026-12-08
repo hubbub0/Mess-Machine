@@ -5694,6 +5694,7 @@ class AppState(
             }
         }
         version++
+    }
 
     // ---- Night Dec 7, stage 4 ----
 
