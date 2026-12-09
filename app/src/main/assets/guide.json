@@ -1,22 +1,25 @@
 {
-  "title": "One meaning per colour, swipe glow, chord slime",
+  "title": "Undo that makes sense, a real loop key, jam on Bail",
   "thisBuild": [
-    "Every key's colour now means one thing: yellow transport, red record, pink play, lime source, teal shape, purple places, bone tools. Each skin uses its own shade.",
-    "The small lamp under a key is amber when on and red while recording. A picked thing is brighter with a cream outline.",
-    "The brass swipe arrows are gone. The picked pad, Rec, the loop readout and the settings keys glow softly on each edge you can swipe, and the glow grows under your finger (never past half the pad).",
-    "Chord colours drip as slime across the Padiano, the chord slots and Keys-mode pads: lime Home, sky Moody, orange Pull. The key panel has the legend.",
-    "Long keys put the icon beside the word with bigger icons. Square keys keep the icon on top.",
-    "Freezes and crashes still send themselves to Claude at the next start."
+    "Undo: a tap takes back the last change, and a take stays whole even if you turn a knob mid-take. Swipe left on Undo for the last bar, right for the last loop pass, up to redo. Hold it and let go for everything since Play. Hold it and tap a pad to take just that pad out of the last take.",
+    "The loop key on the top bar is bigger: its bars as a ring and its letter. Swipe up adds a bar, down drops one, right doubles, left switches Now and Wait bar. Hold, then swipe right, to clone the loop. Works from every page.",
+    "Drag the tempo sideways to roll the BPM. Two quick taps start tap tempo. As it was is gone.",
+    "Swipe down on Bail (now a jar of jam) to hide the top bar and the bottom rows. Drag the PERFORM ROW strip left or right to move the bottom rows to that edge.",
+    "Swipe up on a pad mutes it. Each pad's FX vials start with its Level.",
+    "New earthworm, caterpillar and inchworm, darker song letters, slime tube sliders, one size of close X, a bigger ladybug.",
+    "Learn has GO stoplights and lesson jars, and the FAQ guy is bigger and talks. Latency moved to Settings. Pad size is Small, Medium or Big; View size is a slider down to 50%.",
+    "A cold start that lands on the slow sound path now reopens the sound by itself."
   ],
   "watch": [
-    "Can you tell what a key does by its colour alone? Are blue and purple apart now?",
-    "Swipe the picked pad slowly: does the glow grow toward your finger and stop at half? Does its edge look smooth enough?",
-    "Play chords on a Padiano: is the slime easy to read?",
-    "Any stutter, freeze or close while playing? It reports itself, but tell me what you were doing."
+    "Cold start the app a few times: does Settings, Latency show 30 ms or less every time?",
+    "Record a take, turn a knob in the middle, then Undo: does the whole take go?",
+    "Is the loop key easy to swipe without opening the strip by accident?",
+    "Do the rows on the side and the clean screen feel useful, or in the way?"
   ],
   "limits": [
-    "The swipe glow is drawn in a few flat steps now (the smooth version crashed the test phone), so its edge may look slightly stepped up close.",
-    "Square keys kept their old icon size: bigger crisp icons made them about 15 dp taller. Taller keys, or softer icons: your call.",
-    "The Padiano's header row is a little wider than a folded phone, so its last key gets squeezed (still tappable)."
+    "With the rows on the side, the key and scale panel only opens from the bottom.",
+    "The lesson jars fill, but no bonus packs are set as rewards yet.",
+    "The lessons are not voiced yet: waiting on your pick of the FAQ guy's voice.",
+    "Square keys kept their old icon size (MM-P27 still open)."
   ]
 }

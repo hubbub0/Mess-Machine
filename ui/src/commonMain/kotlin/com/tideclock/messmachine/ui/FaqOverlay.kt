@@ -132,7 +132,7 @@ fun BoxScope.FaqOverlay(state: AppState) {
 val SPEED_STOPS = listOf(
     "topbar" to "The top bar: Play, Stop, Rec, Undo, the tempo, What the FAQ (tap it, then tap anything) and the menu.",
     "tab-Pads" to "The tabs: Play, Synth, Steps, Roll, Song and Sounds.",
-    "loop-open" to "The loop: where the music is. Tap it for loops A to H from any page; while playing, a pick waits for the bar line.",
+    "loop-open" to "The loop key: tap it for loops A to H from any page. Swipe up or down for bars, right to double, left for Now or Wait bar.",
     "pad-0" to "Pads: tap to play, hold to keep playing, draw a circle for the pad's XY. Empty pads: top corner records, bottom corner picks a sound.",
     "open-padmenu" to "The bottom bar stays under the page. Classic layout: Menu, then tap anything for its settings (a flick up off a pad opens its Edit tray). Then Pack, Hold, Repeat, Chords and the key.",
     "pack-toggle" to "Pack opens the picked pad's FannyPack under its row: the Padiano, live FX faders, an LFO and XY, whichever you packed.",

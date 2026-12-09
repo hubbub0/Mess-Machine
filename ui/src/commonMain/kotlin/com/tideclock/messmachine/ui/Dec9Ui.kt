@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -60,7 +61,7 @@ import kotlin.math.sin
  */
 
 /** The loop key's swipes, shared by the top bar and the strip. Returns a modifier that reads them. */
-fun Modifier.loopKeyGestures(state: AppState, free: Boolean, onTap: () -> Unit): Modifier = androidx.compose.ui.composed {
+fun Modifier.loopKeyGestures(state: AppState, free: Boolean, onTap: () -> Unit): Modifier = composed {
     val dens = LocalDensity.current
     val scope = rememberCoroutineScope()
     this.pointerInput(free) {
@@ -225,7 +226,7 @@ fun TopToast(state: AppState, modifier: Modifier) {
  * taps start tap tempo: each further tap sets the beat, and it ends 2 seconds after the last tap. One tap opens Tempo +
  * Feel after a short pause (about a third of a second), to tell it from a double tap. With the MIDI map on, a tap aims it.
  */
-fun Modifier.tempoKeyGestures(state: AppState, free: Boolean): Modifier = androidx.compose.ui.composed {
+fun Modifier.tempoKeyGestures(state: AppState, free: Boolean): Modifier = composed {
     val dens = LocalDensity.current
     val scope = rememberCoroutineScope()
     this.pointerInput(free) {
