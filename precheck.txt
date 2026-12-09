@@ -1,0 +1,2 @@
+precheck: night/dec9 never publishes, guide check skipped
+precheck: all clear
