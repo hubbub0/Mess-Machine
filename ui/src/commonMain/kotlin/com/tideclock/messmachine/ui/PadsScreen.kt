@@ -73,7 +73,8 @@ fun PadsScreen(state: AppState) {
     // Small may go to 80% of the drum pad floor (Tyler asked for it smaller); Medium sits halfway between Small and Big
     val floor = minOf(full, Floor.PAD.rdp * 4 + 30.dp)
     val small = minOf(full, maxOf(full * .62f, Floor.PAD.rdp * 3.2f + 30.dp))
-    val medium = (small + full) / 2
+    // Medium never goes under the 64 real dp drum pad floor (only Small, by choice, does)
+    val medium = maxOf(floor, (small + full) / 2)
     val padW = when (state.padSize) {
         "big" -> full
         "small" -> small
