@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,7 +77,7 @@ fun BoxScope.TutorOverlay(state: AppState) {
                 .background(C.Ink).border(3.dp, C.Yellow).padding(12.dp).tagged("tut-card"),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FaqGuy(t.id to state.tutStep, modifier = Modifier.padding(end = 10.dp))
+                FaqGuy(t.id to state.tutStep, modifier = Modifier.padding(end = 10.dp), talkMs = talkMsFor(step.text))
                 T(t.title.uppercase(), size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
                 T("${state.tutStep + 1} of ${t.steps.size}", size = 12.sp, color = C.Dim, family = Mono)
             }
@@ -94,21 +95,80 @@ fun BoxScope.TutorOverlay(state: AppState) {
 /** The lessons, by group. Each runs on a practice mess; yours comes back when it ends. */
 @Composable
 fun LearnScreen(state: AppState) {
+    val total = Tutorials.all.size
+    val done = Tutorials.all.count { it.id in state.tutsDone } + if (state.speedGuideDone) 1 else 0
     ScrollPane(hPad = 14.dp, vPad = 0.dp) {
         Btn("Speed guide: the whole app in a minute", { state.startSpeedGuide() }, small = true, color = C.Teal, tag = "learn-speed", modifier = Modifier.padding(bottom = 12.dp))
+        // MM-P59 (Dec 9, Tyler: "somehow incentivize doing the tutorial"): every lesson done drops a sound into a jar;
+        // a full jar (3 lessons, the Speed guide counting as one) unlocks a bonus pack
+        LessonJars(state, done, total)
         for (g in Tutorials.all.map { it.group }.distinct()) {
-            T(g.uppercase(), size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 6.dp, bottom = 4.dp))
+            PanelHeading(g, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
             for (t in Tutorials.all.filter { it.group == g }) {
-                val done = t.id in state.tutsDone
-                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).background(C.Card).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        T((if (done) "✓ " else "") + t.title, size = 15.sp, color = if (done) C.Teal else C.Cream)
-                        T(t.blurb + " " + t.steps.size + " steps.", size = 12.sp, color = C.Dim)
+                val isDone = t.id in state.tutsDone
+                // MM-P57: the panel's plate with a brass rule (Card), body text at the normal size
+                Card(Modifier.fillMaxWidth()) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            T((if (isDone) "✓ " else "") + t.title, size = 17.sp, color = if (isDone) C.Teal else C.Cream)
+                            T(t.blurb + " " + t.steps.size + " steps.", size = 14.sp, color = C.Dim, weight = androidx.compose.ui.text.font.FontWeight.Medium)
+                        }
+                        // MM-P58 (Dec 9, Tyler: "make those something fun... a stoplight with a green light"): GO with its
+                        // green lamp lit; a lesson already done reads Again, lamp off
+                        if (isDone) Btn("Again", { state.startTutorial(t) }, small = true, on = false, tag = "learn-${t.id}")
+                        else Btn("Go", { state.startTutorial(t) }, small = true, on = true, onColor = C.Lime, tag = "learn-${t.id}", icon = "Go")
                     }
-                    Btn(if (done) "Again" else "Start", { state.startTutorial(t) }, small = true, on = !done, onColor = C.Yellow, tag = "learn-${t.id}")
                 }
             }
         }
         T(" ", size = 30.sp)
     }
 }
+
+/** MM-P59 (Dec 9): the lesson jars: one sound drops in per lesson done; three fill a jar, and a full jar opens a bonus pack. */
+@Composable
+fun LessonJars(state: AppState, done: Int, total: Int) {
+    val jars = (total + 1 + 2) / 3
+    Card(Modifier.fillMaxWidth().tagged("learn-jars")) {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PanelHeading("Lesson jars", modifier = Modifier.weight(1f))
+                T("$done of ${total + 1}", size = 13.sp, color = C.Dim, family = Mono)
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (j in 0 until jars) {
+                    val fill = (done - j * 3).coerceIn(0, 3)
+                    Canvas(Modifier.weight(1f).height(44.dp)) { lessonJar(fill) }
+                }
+            }
+            val packs = state.rewardPacksOpen(done)
+            T(when {
+                REWARD_PACKS.isEmpty() -> "Fill a jar: bonus packs are on their way."
+                packs >= REWARD_PACKS.size -> "Every bonus pack is yours."
+                else -> "${3 - done % 3} more to open ${REWARD_PACKS[packs]}."
+            }, size = 14.sp, color = C.Cream, weight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+/** One lesson jar: glass, a lid, and up to three sound blobs settled in it. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.lessonJar(fill: Int) {
+    val w = size.width; val h = size.height
+    val jw = minOf(w * .8f, h * .8f)
+    val x0 = (w - jw) / 2f
+    val glass = androidx.compose.ui.geometry.Size(jw, h * .78f)
+    drawRoundRect(Hw.Glass, topLeft = Offset(x0, h * .2f), size = glass, cornerRadius = CornerRadius(jw * .2f))
+    val blob = listOf(C.Pink, C.Teal, C.Lime)
+    for (i in 0 until fill) {
+        val r = jw * .17f
+        drawCircle(blob[i], r, Offset(x0 + jw * (.3f + .2f * i), h * .2f + glass.height - r * (1.2f + (i % 2) * 1.1f)))
+    }
+    drawRoundRect(Hw.MetalHi, topLeft = Offset(x0, h * .2f), size = glass, cornerRadius = CornerRadius(jw * .2f), style = Stroke(1.5.dp.toPx()))
+    drawRoundRect(Hw.Brass, topLeft = Offset(x0 + jw * .1f, h * .06f), size = androidx.compose.ui.geometry.Size(jw * .8f, h * .14f), cornerRadius = CornerRadius(3.dp.toPx()))
+}
+
+/**
+ * MM-P59: the bonus packs lesson jars open, in order. Empty until Tyler picks which new packs are rewards (packs that
+ * installs have today stay unlocked for everyone).
+ */
+val REWARD_PACKS: List<String> = emptyList()

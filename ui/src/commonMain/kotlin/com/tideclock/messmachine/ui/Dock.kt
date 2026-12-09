@@ -64,14 +64,17 @@ fun PerformRow(state: AppState) {
                     awaitEachGesture {
                         val d = awaitFirstDown(requireUnconsumed = false)
                         d.consume()
-                        var dy = 0f
+                        var dy = 0f; var dx = 0f
                         while (true) {
                             val e = awaitPointerEvent()
                             val c = e.changes.firstOrNull { it.id == d.id } ?: break
                             dy = c.position.y - d.position.y
+                            dx = c.position.x - d.position.x
                             c.consume()
                             if (!c.pressed) break
                         }
+                        // MM-P37 (Dec 9): a drag sideways takes the perform row and the bottom rows to that edge
+                        if (kotlin.math.abs(dx) > 70.dp.toPx() && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.5f) { state.pickBarsSide(if (dx < 0) "left" else "right"); return@awaitEachGesture }
                         // a tap flips it; a swipe opens (up) or closes (down)
                         state.switchPerform(if (dy < -12.dp.toPx()) true else if (dy > 12.dp.toPx()) false else !state.performOpen)
                     }
@@ -79,7 +82,7 @@ fun PerformRow(state: AppState) {
                 .tagged("perform-handle"),
             contentAlignment = Alignment.Center,
         ) {
-            T(if (state.performOpen) "▾ PERFORM ROW" else "▴ PERFORM ROW", size = 10.sp, color = C.Dim, family = Mono, spacing = .12.em)
+            T((if (state.performOpen) "▾ PERFORM ROW" else "▴ PERFORM ROW") + "   ◂ ▸", size = 10.sp, color = C.Dim, family = Mono, spacing = .12.em)
         }
         // an early return inside Column breaks Compose's bookkeeping when the row closes (a crash on switching layouts): wrap instead
         if (state.performOpen) PerformBody(state)

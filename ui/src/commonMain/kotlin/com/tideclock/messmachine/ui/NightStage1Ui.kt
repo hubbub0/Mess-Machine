@@ -51,21 +51,53 @@ const val HOME_WORD = "Bail"
  * engraved look.
  */
 fun DrawScope.homePlayGlyph(ink: Color, edge: Color?) {
+    // MM-P36 (Dec 9, Tyler: "something that illustrates just jamming... it could be like a jar of jam", next to the
+    // Sounds jar): a jar of jam with a smear down its lid. Drawn in [ink] with a pale edge for the panel's engraved look.
     val w = size.minDimension
     val ox = (size.width - w) / 2f; val oy = (size.height - w) / 2f
     fun p(x: Float, y: Float) = Offset(ox + x * w, oy + y * w)
-    val stroke = w * .15f
-    // the play triangle, its flat side where the X's arms land
-    val tri = Path().apply { moveTo(p(.44f, .2f).x, p(.44f, .2f).y); lineTo(p(.94f, .5f).x, p(.94f, .5f).y); lineTo(p(.44f, .8f).x, p(.44f, .8f).y); close() }
-    if (edge != null) {
-        drawPath(tri, edge, style = Stroke(width = stroke * .5f))
-        drawLine(edge, p(.07f, .22f), p(.47f, .78f), strokeWidth = stroke * 1.3f, cap = StrokeCap.Round)
-        drawLine(edge, p(.07f, .78f), p(.47f, .22f), strokeWidth = stroke * 1.3f, cap = StrokeCap.Round)
+    val stroke = w * .085f
+    val jam = Color(0xFF8E1631)
+    // the body: shoulders under the lid, a round-bottomed jar
+    val body = Path().apply {
+        moveTo(p(.27f, .34f).x, p(.27f, .34f).y)
+        quadraticTo(p(.16f, .40f).x, p(.16f, .40f).y, p(.16f, .55f).x, p(.16f, .55f).y)
+        lineTo(p(.16f, .80f).x, p(.16f, .80f).y)
+        quadraticTo(p(.16f, .93f).x, p(.16f, .93f).y, p(.30f, .93f).x, p(.30f, .93f).y)
+        lineTo(p(.70f, .93f).x, p(.70f, .93f).y)
+        quadraticTo(p(.84f, .93f).x, p(.84f, .93f).y, p(.84f, .80f).x, p(.84f, .80f).y)
+        lineTo(p(.84f, .55f).x, p(.84f, .55f).y)
+        quadraticTo(p(.84f, .40f).x, p(.84f, .40f).y, p(.73f, .34f).x, p(.73f, .34f).y)
+        close()
     }
-    drawPath(tri, ink)
-    // the X: its right ends meet the triangle's two back corners, so the escape and the go are one mark
-    drawLine(ink, p(.07f, .22f), p(.47f, .78f), strokeWidth = stroke, cap = StrokeCap.Round)
-    drawLine(ink, p(.07f, .78f), p(.47f, .22f), strokeWidth = stroke, cap = StrokeCap.Round)
+    // the jam inside, up to just under the shoulders, with a wavy top
+    val fill = Path().apply {
+        moveTo(p(.20f, .52f).x, p(.20f, .52f).y)
+        quadraticTo(p(.35f, .46f).x, p(.35f, .46f).y, p(.50f, .52f).x, p(.50f, .52f).y)
+        quadraticTo(p(.65f, .58f).x, p(.65f, .58f).y, p(.80f, .51f).x, p(.80f, .51f).y)
+        lineTo(p(.80f, .80f).x, p(.80f, .80f).y)
+        quadraticTo(p(.80f, .89f).x, p(.80f, .89f).y, p(.70f, .89f).x, p(.70f, .89f).y)
+        lineTo(p(.30f, .89f).x, p(.30f, .89f).y)
+        quadraticTo(p(.20f, .89f).x, p(.20f, .89f).y, p(.20f, .80f).x, p(.20f, .80f).y)
+        close()
+    }
+    drawPath(fill, jam)
+    if (edge != null) drawPath(body, edge, style = Stroke(width = stroke * 1.6f))
+    drawPath(body, ink, style = Stroke(width = stroke))
+    // the lid, with a band of jam smeared down its front
+    val lidTop = p(.22f, .12f); val lidSize = androidx.compose.ui.geometry.Size(w * .56f, w * .2f)
+    if (edge != null) drawRoundRect(edge, topLeft = Offset(lidTop.x - stroke * .3f, lidTop.y - stroke * .3f), size = androidx.compose.ui.geometry.Size(lidSize.width + stroke * .6f, lidSize.height + stroke * .6f), cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * .05f))
+    drawRoundRect(ink, topLeft = lidTop, size = lidSize, cornerRadius = androidx.compose.ui.geometry.CornerRadius(w * .05f))
+    val smear = Path().apply {
+        moveTo(p(.52f, .12f).x, p(.52f, .12f).y); lineTo(p(.64f, .12f).x, p(.64f, .12f).y)
+        lineTo(p(.63f, .40f).x, p(.63f, .40f).y)
+        quadraticTo(p(.60f, .47f).x, p(.60f, .47f).y, p(.57f, .40f).x, p(.57f, .40f).y)
+        lineTo(p(.55f, .30f).x, p(.55f, .30f).y)
+        close()
+    }
+    drawPath(smear, jam)
+    // a glint on the glass
+    drawLine(Color.White.copy(alpha = .55f), p(.25f, .58f), p(.25f, .78f), strokeWidth = stroke * .7f, cap = StrokeCap.Round)
 }
 
 /**
@@ -79,6 +111,7 @@ fun HomePlayKey(state: AppState, modifier: Modifier = Modifier) {
     when {
         state.look == "classic" -> Column(
             modifier.width(44.dp).height(34.dp).background(C.Ink).border(2.dp, C.Card2)
+                .quickSwipeDown { if (free) state.setClean(true) }
                 .clickable(enabled = free) { state.homeToPlay() }.tagged("home-play").then(desc).alpha(if (free) 1f else .45f),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -86,7 +119,7 @@ fun HomePlayKey(state: AppState, modifier: Modifier = Modifier) {
             T(HOME_WORD.uppercase(), size = 8.sp, color = C.Dim, lines = 1, spacing = .04.em)
         }
         else -> Column(
-            modifier.widthIn(min = 44.dp).clickable(enabled = free) { state.homeToPlay() }.tagged("home-play").then(desc).alpha(if (free) 1f else .45f),
+            modifier.widthIn(min = 44.dp).quickSwipeDown { if (free) state.setClean(true) }.clickable(enabled = free) { state.homeToPlay() }.tagged("home-play").then(desc).alpha(if (free) 1f else .45f),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             val capH = 40.rdp.value * UiLook.big

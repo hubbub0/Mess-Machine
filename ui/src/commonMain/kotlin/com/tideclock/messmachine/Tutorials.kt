@@ -242,8 +242,8 @@ object Tutorials {
             TutStep("Tap Starred: your starred sounds. (Unstar from the same pad menu if you like; stars aren't part of the practice mess.)", t("mode-fav")) { s, _ -> s.soundsMode == "fav" },
         )),
         Tutorial("latency", "Help", "Latency and notes", "See what the phone adds to each tap, and send Claude a note.", listOf(
-            TutStep("Open the menu (☰) and pick Notes for Claude.", t("menu")) { s, _ -> s.overlay == Overlay.Notes },
-            TutStep("Tap Latency.", t("audio-check")) { s, _ -> s.overlay == Overlay.AudioCheck },
+            TutStep("Open the menu (☰) and pick Settings.", t("menu")) { s, _ -> s.overlay == Overlay.Settings },
+            TutStep("Under Sound and speed, tap Test beside Latency.", t("audio-check")) { s, _ -> s.overlay == Overlay.AudioCheck },
             TutStep("Tap the square ten times.", t("check-pad")) { s, c -> played(s, c, 10) },
             closeSheet,
         )),

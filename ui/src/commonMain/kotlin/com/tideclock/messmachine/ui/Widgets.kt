@@ -69,6 +69,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.semantics.contentDescription
@@ -227,13 +231,15 @@ fun CloseScrew(onClick: () -> Unit, tag: String, modifier: Modifier = Modifier, 
     val pressed by src.collectIsPressedAsState()
     val turn by androidx.compose.animation.core.animateFloatAsState(if (pressed) 90f else 0f, androidx.compose.animation.core.tween(160), label = "screw")
     Box(
-        modifier.size(if (small) 34.dp else (44f / UiLook.scale.coerceIn(.5f, 1.5f)).coerceAtLeast(36f).dp)
+        // MM-P50 (Dec 9, Tyler: "very small... in different positions in different places"): one size everywhere, about a
+        // fingertip, in real dp at any view size; [small] is kept for old callers but no longer shrinks it
+        modifier.size((48f / UiLook.scale.coerceIn(.5f, 1.5f)).dp)
             .clickable(src, indication = null, enabled = true, onClickLabel = label) { onClick() }
             .tagged(tag)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(if (small) 20.dp else 30.dp)) {
+        Canvas(Modifier.size((32f / UiLook.scale.coerceIn(.5f, 1.5f)).dp)) {
             val c = center; val rad = size.minDimension / 2
             drawCircle(Color.Black.copy(alpha = .5f), rad, Offset(c.x + 1.5f, c.y + 2.5f))
             drawCircle(Brush.radialGradient(listOf(Hw.MetalHi, Hw.Metal, Hw.MetalLow), center = Offset(c.x - rad * .35f, c.y - rad * .4f), radius = rad * 1.6f), rad, c)
@@ -617,7 +623,17 @@ fun <V> Select(
 /** A panel: ink, cream outline, big pink shadow. */
 @Composable
 fun Card(modifier: Modifier = Modifier, color: Color = C.Ink, content: @Composable () -> Unit) {
-    Box(modifier.padding(end = 6.dp, bottom = 6.dp).sticker(color, shadow = 6.dp).padding(12.dp)) { content() }
+    // MM-P57 (Dec 9, Tyler: the old screens "have that old-school feel... it's not right"): in the panel Look a card is a
+    // dark plate with a brass rule, like the trays, instead of a cream-edged sticker
+    if (UiLook.panel && color == C.Ink) Box(modifier.padding(bottom = 8.dp).trayFrame().padding(12.dp)) { content() }
+    else Box(modifier.padding(end = 6.dp, bottom = 6.dp).sticker(color, shadow = 6.dp).padding(12.dp)) { content() }
+}
+
+/** MM-P57 (Dec 9): a section heading on a panel screen: worn stencil letters in amber (Classic keeps yellow caps). */
+@Composable
+fun PanelHeading(text: String, modifier: Modifier = Modifier) {
+    if (UiLook.panel) T(text.uppercase(), size = 15.sp, color = Hw.Amber, spacing = .06.em, family = Stencil, weight = FontWeight.Normal, modifier = modifier)
+    else T(text.uppercase(), size = 13.sp, color = C.Yellow, spacing = .1.em, modifier = modifier)
 }
 
 @Composable
@@ -628,11 +644,70 @@ fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float
             T(label.uppercase(), size = 12.sp, spacing = .08.em, modifier = Modifier.weight(1f))
             Note(show(value), color = C.Yellow)
         }
-        Slider(
+        // MM-P47 (Dec 9, Claude's pick): in the panel Look a slider is a slime tube, filled in its colour to the value
+        if (UiLook.panel && steps == 0) SlimeTube(value, range, accent, onChange, onDone, label)
+        else Slider(
             value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range,
             onValueChangeFinished = onDone, steps = steps,
             colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = C.Card2, activeTickColor = C.Ink, inactiveTickColor = C.Empty),
         )
+    }
+}
+
+/**
+ * MM-P47 (Dec 9): the slime tube. A dark glass tube in a metal sleeve; the slime fills it from the left to the value,
+ * with a bulging, dripping front edge. Drag anywhere along it, or tap to jump. Reads as a slider to TalkBack.
+ */
+@Composable
+fun SlimeTube(value: Float, range: ClosedFloatingPointRange<Float>, color: Color, onChange: (Float) -> Unit, onDone: () -> Unit, label: String = "") {
+    val span = (range.endInclusive - range.start).takeIf { it > 0f } ?: 1f
+    val f = ((value - range.start) / span).coerceIn(0f, 1f)
+    fun at(x: Float, w: Float) = range.start + ((x / w).coerceIn(0f, 1f)) * span
+    Canvas(
+        Modifier.fillMaxWidth().height(30.dp).padding(vertical = 3.dp)
+            .pointerInput(range) { detectTapGestures { o -> onChange(at(o.x, size.width.toFloat())); onDone() } }
+            .pointerInput(range) {
+                detectHorizontalDragGestures(onDragEnd = { onDone() }, onDragCancel = { onDone() }) { ch, _ ->
+                    ch.consume(); onChange(at(ch.position.x, size.width.toFloat()))
+                }
+            }
+            .semantics(mergeDescendants = true) {
+                contentDescription = label
+                progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(value.coerceIn(range.start, range.endInclusive), range)
+                setProgress { v -> onChange(v.coerceIn(range.start, range.endInclusive)); onDone(); true }
+            },
+    ) {
+        val h = size.height; val w = size.width
+        val r = CornerRadius(h / 2f)
+        // the sleeve and the glass
+        drawRoundRect(Brush.verticalGradient(listOf(Hw.MetalLow, Hw.Metal, Hw.MetalLow)), cornerRadius = r)
+        val pad = 2.5.dp.toPx()
+        drawRoundRect(Hw.Glass, topLeft = Offset(pad, pad), size = Size(w - pad * 2, h - pad * 2), cornerRadius = CornerRadius((h - pad * 2) / 2f))
+        // the slime, with a rounded bulge at its front and a drip hanging under it
+        val inner = w - pad * 2
+        val fx = pad + inner * f
+        if (f > .005f) {
+            val top = pad + 1f; val bot = h - pad - 1f; val mid = (top + bot) / 2f
+            val bulge = ((bot - top) * .55f).coerceAtMost(fx - pad)
+            val slime = Path().apply {
+                moveTo(pad + (bot - top) / 2f, top)
+                lineTo(fx - bulge, top)
+                quadraticTo(fx + bulge * .6f, mid - (bot - top) * .1f, fx - bulge * .2f, bot)
+                lineTo(pad + (bot - top) / 2f, bot)
+                quadraticTo(pad, mid, pad + (bot - top) / 2f, top)
+                close()
+            }
+            drawPath(slime, color.copy(alpha = .85f))
+            // a lighter skin along the top of the slime, and a few bubbles in it
+            drawLine(Color.White.copy(alpha = .28f), Offset(pad + (bot - top) * .6f, top + 2.dp.toPx()), Offset((fx - bulge).coerceAtLeast(pad + (bot - top) * .6f), top + 2.dp.toPx()), strokeWidth = 1.5.dp.toPx())
+            var bx = pad + 10.dp.toPx(); var i = 0
+            while (bx < fx - bulge - 4.dp.toPx()) { drawCircle(Color.White.copy(alpha = .18f), (1.2f + (i % 3)).dp.toPx() * .7f, Offset(bx, mid + (if (i % 2 == 0) 2f else -3f).dp.toPx())); bx += (17 + (i * 7) % 11).dp.toPx(); i++ }
+            // the drip, hanging from the front
+            val dx = (fx - bulge * .5f).coerceAtLeast(pad + 4.dp.toPx())
+            drawLine(color, Offset(dx, mid), Offset(dx, bot + 1.5.dp.toPx()), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+        }
+        // the glint along the glass
+        drawLine(Color.White.copy(alpha = .12f), Offset(pad + h / 2f, pad + 1.5.dp.toPx()), Offset(w - pad - h / 2f, pad + 1.5.dp.toPx()), strokeWidth = 1.dp.toPx())
     }
 }
 

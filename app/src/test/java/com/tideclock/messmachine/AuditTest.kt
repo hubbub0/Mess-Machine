@@ -237,7 +237,7 @@ class AuditTest {
 
     private var mustFit = true
     private val barKeys = setOf("open-padmenu", "pack-toggle", "midi-key", "mixer-key", "repitch-key", "hold-toggle", "chords-toggle", "repeat-toggle", "fx-toggle", "mute-key", "drop-key", "dock-more",
-        "loop-when", "loop-click", "loop-countin", "loop-minus", "loop-plus", "loop-double")
+        "loop-click", "loop-countin", "loop-clone")
     private val barProblems = ArrayList<String>()
 
     @Test fun auditPhone() = walk("w411")

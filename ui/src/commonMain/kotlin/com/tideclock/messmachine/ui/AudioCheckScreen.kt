@@ -58,15 +58,18 @@ fun AudioCheckScreen(state: AppState) {
     ScrollPane(hPad = 14.dp, vPad = 0.dp) {
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp).tagged("check-live")) {
             Column {
-                T("RIGHT NOW", size = 12.sp, color = C.Yellow, spacing = .1.em)
-                T(live, size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
+                PanelHeading("RIGHT NOW")
+                // MM-P57: the live numbers on an amber readout, like BPM and the loop
+                if (UiLook.panel) Box(Modifier.padding(top = 6.dp).fillMaxWidth().lcd().padding(10.dp)) {
+                    T(live, size = 13.sp, color = Hw.Amber, family = Lcd, weight = FontWeight.Normal)
+                } else T(live, size = 14.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
             }
         }
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
             Column {
-                T("1. TAP", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                PanelHeading("1. TAP")
                 Box(
-                    Modifier.fillMaxWidth().height(110.dp).sticker(C.Card2).tagged("check-pad")
+                    Modifier.fillMaxWidth().height(110.dp).let { if (UiLook.panel) it.bakelite(false, Hw.Amber, false, lamped = false) else it.sticker(C.Card2) }.tagged("check-pad")
                         .pointerInput(Unit) {
                             awaitEachGesture {
                                 val d = awaitFirstDown(requireUnconsumed = false)
@@ -77,36 +80,36 @@ fun AudioCheckScreen(state: AppState) {
                             }
                         },
                     contentAlignment = Alignment.Center,
-                ) { T(if (taps == 0) "TAP HERE" else "$taps", size = 20.sp, color = C.Cream) }
+                ) { T(if (taps == 0) "TAP HERE" else "$taps", size = 22.sp, color = if (UiLook.panel) Hw.Engrave else C.Cream, family = if (UiLook.panel) Stencil else Archivo) }
                 val t = state.touchMs()
                 if (taps > 0) T("Touch to app: ${if (t >= 0) "$t ms" else "no taps yet"}. Last click waited ${fmt(state.engine.lastHitWaitNanos / 1e6, 1)} ms for the next block.",
-                    size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
+                    size = 15.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
             }
         }
         TapAlongCard(state)
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
             Column {
-                T("3. SPEAKER TEST", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                PanelHeading("3. SPEAKER TEST")
                 Btn("Run the speaker test", {
                     if (mic.granted) state.runSpeakerTest()
                     else mic.ask()
                 }, small = true, tag = "check-speaker", enabled = state.speakerNote != "Listening...")
-                if (state.speakerNote.isNotEmpty()) T(state.speakerNote, size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
+                if (state.speakerNote.isNotEmpty()) T(state.speakerNote, size = 15.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
                 val t = state.touchMs()
                 if (state.speakerMs >= 0 && t >= 0) T("Tap to sound, about ${t + state.speakerMs.toInt()} ms (plus the screen's own scan, which no app can see).",
-                    size = 13.sp, color = C.Teal, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
+                    size = 15.sp, color = C.Teal, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
             }
         }
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp).tagged("check-light")) {
             Column {
-                T("4. KEEP IT LIGHT", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                PanelHeading("4. KEEP IT LIGHT")
                 val toBake = state.grainPadsToBake()
                 val baked = state.project.kit.filter { it.isNotEmpty() }.toSet().count { state.project.edit(it).bake }
                 T("Live grain voices now: ${state.engine.grainVoices()}. Sounds baked: $baked" + if (state.baking.isNotEmpty()) " (baking ${state.baking.size})" else "",
-                    size = 13.sp, weight = FontWeight.Medium)
+                    size = 15.sp, weight = FontWeight.Medium)
                 if (toBake.isEmpty()) Note("No pad has needed live grain yet this session.", modifier = Modifier.padding(top = 6.dp))
                 else {
-                    T("Played with live grain: " + toBake.joinToString(", ") { "pad ${it + 1} (${state.lib.titleOf(state.project.kit[it])})" }, size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp))
+                    T("Played with live grain: " + toBake.joinToString(", ") { "pad ${it + 1} (${state.lib.titleOf(state.project.kit[it])})" }, size = 15.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp))
                     Btn("Bake them", { state.bakePads(toBake) }, small = true, tag = "check-bake")
                 }
             }
@@ -148,10 +151,10 @@ private fun TapAlongCard(state: AppState) {
     }
     Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         Column {
-            T("2. TAP ALONG", size = 12.sp, color = C.Yellow, spacing = .1.em)
-            T("Eight clicks. Tap the box with each one, as you hear it.", size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
+            PanelHeading("2. TAP ALONG")
+            T("Eight clicks. Tap the box with each one, as you hear it.", size = 15.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
             Box(
-                Modifier.fillMaxWidth().height(90.dp).sticker(if (running) C.Card2 else C.Card).tagged("check-along")
+                Modifier.fillMaxWidth().height(90.dp).let { if (UiLook.panel) it.bakelite(running, Hw.Amber, false, lamped = running) else it.sticker(if (running) C.Card2 else C.Card) }.tagged("check-along")
                     .pointerInput(Unit) {
                         awaitEachGesture {
                             val d = awaitFirstDown(requireUnconsumed = false)
@@ -164,9 +167,9 @@ private fun TapAlongCard(state: AppState) {
                         }
                     },
                 contentAlignment = Alignment.Center,
-            ) { T(if (running) "TAP  ${beat + 1} / 8" else if (state.tapAlongMs >= 0) "AGAIN" else "START", size = 20.sp, color = C.Cream) }
+            ) { T(if (running) "TAP  ${beat + 1} / 8" else if (state.tapAlongMs >= 0) "AGAIN" else "START", size = 22.sp, color = if (UiLook.panel) Hw.Engrave else C.Cream, family = if (UiLook.panel) Stencil else Archivo) }
             if (state.tapAlongMs >= 0) T("Tap to sound: about ${state.tapAlongMs} ms. Under 50 feels instant; over 100 feels late.",
-                size = 13.sp, color = C.Teal, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
+                size = 15.sp, color = C.Teal, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }

@@ -31,14 +31,15 @@ fun MouthScreen(state: AppState) {
     ScrollPane(hPad = 14.dp, vPad = 0.dp) {
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Btn(if (state.mouthOn) "● Listening" else "○ Listen", { state.switchMouth() }, on = state.mouthOn, onColor = C.Pink, tag = "mouth-toggle")
-            Note(if (k.isEmpty()) "Pick a pad with a sound first." else "Moves pad ${pad + 1}, ${state.lib.titleOf(k).lowercase()}", modifier = Modifier.weight(1f))
+            // MM-P57 (Dec 9, Tyler: "the text seems really really small"): body text at the app's normal size
+            T(if (k.isEmpty()) "Pick a pad with a sound first." else "Moves pad ${pad + 1}, ${state.lib.titleOf(k).lowercase()}", size = 15.sp, color = C.Cream, weight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.weight(1f))
         }
         MouthMeter(state)
-        T("THE VOWEL MOVES", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
+        PanelHeading("THE VOWEL MOVES", modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
         Select(xyTarget(state.mouthVowelTo).name, XY_TARGETS.map { it.id to it.name }, { state.pickMouthVowel(it) }, tag = "mouth-vowel-to")
-        T("LOUDNESS MOVES", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+        PanelHeading("LOUDNESS MOVES", modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
         Select(xyTarget(state.mouthLevelTo).name, XY_TARGETS.map { it.id to it.name }, { state.pickMouthLevel(it) }, tag = "mouth-level-to")
-        T("WHEN YOU GO QUIET", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+        PanelHeading("WHEN YOU GO QUIET", modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
         Wrap(Modifier.tagged("mouth-quiet-chips"), gap = 6.dp) {
             Btn("Stay put", { state.switchMouthStay(true) }, on = state.mouthStay, onColor = C.Teal, small = true, tag = "mouth-stay")
             Btn("Spring back", { state.switchMouthStay(false) }, on = !state.mouthStay, onColor = C.Teal, small = true, tag = "mouth-letgo")
@@ -62,8 +63,8 @@ fun MouthMeter(state: AppState) {
         drawRect(C.Black.copy(alpha = .35f), topLeft = Offset(0f, size.height * .92f), size = Size(size.width, size.height * .08f))
     }
     Row(Modifier.fillMaxWidth().padding(top = 4.dp, end = 6.dp)) {
-        T("OOO", size = 10.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.weight(1f))
-        T("AAH", size = 10.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.weight(1f))
-        T("EEE", size = 10.sp, color = C.Dim, spacing = .1.em)
+        T("OOO", size = 13.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.weight(1f))
+        T("AAH", size = 13.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.weight(1f))
+        T("EEE", size = 13.sp, color = C.Dim, spacing = .1.em)
     }
 }

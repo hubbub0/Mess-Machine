@@ -25,6 +25,11 @@ internal val PenInk = Color(0xFF141215)
 internal val PenPaper = Color(0xFFF3EAD6)
 internal val PenMouth = Color(0xFF2A0C12)
 internal val WormPink = Color(0xFFE8B9B0)
+/** Dec 9 (MM-P41): the earthworm, browner and less flesh coloured; its rings a shade darker. */
+internal val WormBrown = Color(0xFFA9765A)
+internal val WormBand = Color(0xFF8E5E45)
+/** Dec 9 (MM-P42): the caterpillar's light green, for empty loops and its head. */
+internal val CaterGreen = Color(0xFFBFD9A0)
 
 /** A small steady wobble for pen lines, the same every frame so the drawing never shimmers. */
 internal fun penWob(i: Int, amt: Float): Float = (sin(i * 12.9898f + 1.7f) * 43758.5453f).let { (it - floor(it) - .5f) * 2f * amt }

@@ -53,7 +53,8 @@ data class Module(
 val PACK_STRIPS = listOf("keys" to "Keys", "fx" to "FX", "lfo" to "LFO", "xy" to "XY")
 
 /** HotKeys: swipe directions off a pad, with what each does out of the box (Nov 21 video). */
-val SWIPE_DEFAULTS = listOf("up" to "edit", "down" to "padiano", "left" to "sample", "right" to "fx")
+/** Dec 9 (Tyler, C1): swipe up on a pad mutes it by default; the Edit tray stays a choice in HotKeys. */
+val SWIPE_DEFAULTS = listOf("up" to "mute", "down" to "padiano", "left" to "sample", "right" to "fx")
 val SWIPE_ACTIONS = listOf("edit" to "Edit tray", "padiano" to "Padiano", "sample" to "Sample", "fx" to "FX", "pack" to "FannyPack", "mute" to "Mute", "off" to "Nothing")
 
 /** The FX strip's faders: live sends on the pad, the same targets XY and recorded moves use. */
@@ -237,6 +238,11 @@ class AppState(
     var speedStop by mutableIntStateOf(-1)
     var speedPaused by mutableStateOf(false)
 
+    /** MM-P59 (Dec 9): the Speed guide counts as a lesson for the lesson jars once it has run to its end. */
+    var speedGuideDone by mutableStateOf(prefs.getBoolean("speedGuideDone", false))
+    fun markSpeedGuideDone() { if (!speedGuideDone) { speedGuideDone = true; prefs.edit().putBoolean("speedGuideDone", true).apply() } }
+    /** How many bonus packs the lesson jars have opened: one per full jar of three. */
+    fun rewardPacksOpen(done: Int): Int = done / 3
     fun startSpeedGuide() { overlay = null; tab = Tab.Pads; keysMode = false; stepMode = false; speedPaused = false; speedStop = 0; notes.trail("speed guide") }
 
     fun switchHelp(v: Boolean = !helpOn) { helpOn = v; prefs.edit().putBoolean("helpOn", v).apply() }
@@ -847,14 +853,17 @@ class AppState(
         rebuild()
     }
 
-    fun say(msg: String) { toast = msg; toastUndo = false; toastId++ }
+    fun say(msg: String) { toast = msg; toastUndo = false; toastRedo = false; toastId++ }
     /** The message after a clear carries an Undo button for its few seconds on screen. */
     var toastUndo by mutableStateOf(false)
-    fun sayUndo(msg: String) { toast = msg; toastUndo = true; toastId++ }
+    fun sayUndo(msg: String) { toast = msg; toastUndo = true; toastRedo = false; toastId++ }
 
     /* ---------------- undo ---------------- */
 
-    private fun commitUndo() {
+    private fun commitUndo(force: Boolean = false) {
+        // Dec 9 (MM-P51): while a take records, any change (a knob, a pad pick) joins the take instead of splitting it,
+        // so one Undo always takes back the whole take
+        if (!force && taking()) { if (!takeOpen) takeBefore = hist.getOrNull(hi); takeOpen = true; return }
         val j = project.toJson(false)
         if (hi >= 0 && hist[hi] == j) return
         while (hist.size > hi + 1) hist.removeAt(hist.size - 1)
@@ -874,11 +883,178 @@ class AppState(
     fun undo() {
         notes.trail("undo")
         // a take still open (Rec just stopped, or still going) closes first, so Undo takes the whole take back
-        if (takeOpen) { takeOpen = false; commitUndo(); sync?.localChanged(true) }
+        if (takeOpen) { takeOpen = false; commitUndo(true); sync?.localChanged(true) }
         val s = sync
         if (s != null && s.shared()) { s.undo(); undoFlags(); return }
         if (hi > 0) { hi--; restore(hist[hi]) }
     }
+    /* ---- Dec 9: Undo by the bar, the loop pass, the session and the pad (MM-P51, MM-P52, MM-P53) ---- */
+
+    /** The last saved state before the take now recording (or the last one) began: what a pad's Undo goes back to. */
+    private var takeBefore: String? = null
+    private var lastTakeBefore: String? = null
+    /** The mess at each bar line and each loop top while recording, newest last (since Play was last pressed). */
+    private val barMarks = ArrayList<String>()
+    private val loopMarks = ArrayList<String>()
+    /** The mess when Play was last pressed: what the session Undo (hold) goes back to. */
+    private var sessionBefore: String? = null
+    /** Undo is being held: a pad tapped now takes back its own hits. Set by the Undo key (App.kt). */
+    var undoHeld by mutableStateOf(false)
+    /** A pad was taken back during this hold, so letting go does not also take back the session. */
+    var undoPadUsed = false
+
+    /** What one tap on Undo takes back (Settings, Playing): change, bar, loop or session. Remembered. */
+    var undoTap by mutableStateOf(prefs.getString("undoTap", "change") ?: "change")
+    fun pickUndoTap(v: String) { undoTap = v; prefs.edit().putString("undoTap", v).apply(); notes.trail("undo tap $v") }
+
+    /** The Undo key's tap: whatever Settings says a tap takes back. */
+    fun undoTapAct() = when (undoTap) { "bar" -> undoBar(); "loop" -> undoLoopPass(); "session" -> undoSession(); else -> { undo(); sayTook("the last change") } }
+
+    private fun undoSessionStart() {
+        if (sync?.shared() == true) return
+        if (takeOpen) { takeOpen = false; commitUndo(true) }
+        sessionBefore = hist.getOrNull(hi) ?: project.toJson(false)
+        barMarks.clear(); loopMarks.clear()
+    }
+
+    /** Called when the heard step changes: keeps a mark at each bar line and each loop top while recording. */
+    private fun undoMarkStep(st: Int) {
+        if (st < 0 || !taking() || sync?.shared() == true) return
+        if (st % 16 != 0) return
+        val j = project.toJson(false)
+        barMarks.add(j); if (barMarks.size > 32) barMarks.removeAt(0)
+        if (st == 0) { loopMarks.add(j); if (loopMarks.size > 8) loopMarks.removeAt(0) }
+    }
+
+    private fun sayTook(what: String) = sayRedo("Took back $what.")
+
+    /** Puts the mess back to a saved state as one new Undo step (a plain Undo puts it back again). */
+    private fun backTo(j: String) {
+        if (takeOpen) { takeOpen = false; commitUndo(true) }
+        project = Project.fromJson(j, lib::has).project
+        version++
+        rebuild(); restFx(); scheduleSave()
+        commitUndo(true)
+        syncChanged(true)
+    }
+
+    private fun sharedNo(): Boolean {
+        if (sync?.shared() != true) return false
+        say("In a mess you share, Undo takes back your last change only."); undo(); return true
+    }
+
+    /** Swipe left on Undo: the last bar recorded (each swipe goes one bar further back). */
+    fun undoBar() {
+        notes.trail("undo bar")
+        if (sharedNo()) return
+        val j = barMarks.removeLastOrNull()
+        if (j == null) { say("Nothing recorded by the bar since Play. A tap on Undo takes back the last change."); return }
+        backTo(j); sayTook("1 bar")
+    }
+
+    /** Swipe right on Undo: the last full loop pass recorded. */
+    fun undoLoopPass() {
+        notes.trail("undo loop")
+        if (sharedNo()) return
+        val j = loopMarks.removeLastOrNull()
+        if (j == null) { say("No loop pass recorded since Play. A tap on Undo takes back the last change."); return }
+        // the bar marks inside that pass go with it
+        while (barMarks.isNotEmpty() && barMarks.last() != j) barMarks.removeAt(barMarks.size - 1)
+        barMarks.removeLastOrNull()
+        backTo(j); sayTook("1 loop pass")
+    }
+
+    /** Hold Undo and let go: everything since Play was last pressed, across takes, up to Stop. */
+    fun undoSession() {
+        notes.trail("undo session")
+        if (sharedNo()) return
+        val j = sessionBefore
+        if (j == null) { say("Nothing since Play to take back."); return }
+        barMarks.clear(); loopMarks.clear(); sessionBefore = null
+        backTo(j); sayTook("everything since Play")
+    }
+
+    /** Hold Undo and tap a pad: that pad's hits from the last take come out; everything else stays. */
+    fun undoPad(pad: Int) {
+        undoPadUsed = true
+        val k = project.kit.getOrNull(pad).orEmpty()
+        if (k.isEmpty()) return
+        notes.trail("undo pad ${pad + 1}")
+        if (sync?.shared() == true) { say("In a mess you share, Undo takes back your last change only."); return }
+        val before = (if (takeOpen) takeBefore else lastTakeBefore) ?: takeBefore
+        if (before == null) { say("No take to take pad ${pad + 1} out of yet."); return }
+        val old = Project.fromJson(before, lib::has).project
+        if (takeOpen) { takeOpen = false; commitUndo(true) }
+        edit {
+            for ((i, P) in pats.withIndex()) {
+                val O = old.pats.getOrNull(i)
+                fun <T> put(m: MutableMap<String, T>, o: Map<String, T>?) { val v = o?.get(k); if (v == null) m.remove(k) else m[k] = v }
+                put(P.steps, O?.steps); put(P.notes, O?.notes); put(P.offs, O?.offs); put(P.acc, O?.acc); put(P.chance, O?.chance); put(P.locks, O?.locks)
+            }
+        }
+        sayRedo("Took pad ${pad + 1} out of the last take.")
+    }
+
+    /* ---- Dec 9, stage 2: the loop key (MM-P38), clone (MM-P39), count-in on Play (MM-P54) ---- */
+
+    /** The loop key is held (a swipe right now clones instead of doubling). */
+    var loopHeld by mutableStateOf(false)
+    /** The clone picker under the loop key or Clone to. */
+    var clonePickerOpen by mutableStateOf(false)
+    /** Which control the clone picker hangs under: the top bar's loop key, the strip's, or Clone to. */
+    var clonePickerAt by mutableStateOf("key")
+    fun openClonePicker(at: String = "key") { notes.trail("clone picker $at"); clonePickerAt = at; clonePickerOpen = true }
+
+    /** The loop key's swipes, from any page: up adds a bar, down drops one, right doubles, left flips Now and Wait bar. */
+    fun loopKeySwipe(dir: String) {
+        if (locked) return
+        notes.trail("loop key $dir")
+        when (dir) {
+            "up" -> { val n = project.pat().len; addBar(); if (project.pat().len != n) sayTop("Loop ${Project.LETTERS[project.cur]}: ${project.pat().len / 16} bars.") }
+            "down" -> { val n = project.pat().len; dropBar(); if (project.pat().len != n) sayTop("Loop ${Project.LETTERS[project.cur]}: ${project.pat().len / 16} bar${if (project.pat().len > 16) "s" else ""}.") }
+            "right" -> { val n = project.pat().len; doubleLoop(); if (project.pat().len != n) sayTop("Doubled: ${project.pat().len / 16} bars, the first half copied.") }
+            "left" -> { switchLoopAtBar(); sayTop(if (loopAtBar) "Wait bar: a loop you pick starts at the next bar line." else "Now: a loop you pick starts at once.") }
+        }
+    }
+
+    /* ---- Dec 9, stage 3: screen space (MM-P35, MM-P37) ---- */
+
+    /** MM-P35: a swipe down on Bail hides the top bar and the bottom rows; a thin strip at the bottom brings them back. */
+    var cleanScreen by mutableStateOf(false)
+    fun setClean(on: Boolean) { cleanScreen = on; notes.trail("clean screen $on"); if (on) { loopStripOpen = false; keysBarOpen = false } }
+
+    /** MM-P37: the perform row and the two bottom rows can sit down the left or right edge ("" = the bottom). Remembered. */
+    var barsSide by mutableStateOf(prefs.getString("barsSide", "") ?: "")
+    fun pickBarsSide(v: String) {
+        val side = if (v == "left" || v == "right") v else ""
+        barsSide = side; prefs.edit().putString("barsSide", side).apply(); notes.trail("bars side ${side.ifEmpty { "bottom" }}")
+        if (side.isNotEmpty() && !dockOpen) switchDockOpen(true)
+    }
+
+    /* MM-P48 (Dec 9): the tempo readout's drag and tap tempo */
+    /** Tap tempo is listening: each tap on the tempo readout sets the beat. Ends 2 seconds after the last tap (App.kt). */
+    var tapMode by mutableStateOf(false)
+    var tapModeId by mutableIntStateOf(0)
+    fun startTapMode() { taps.clear(); tapMode = true; tapModeId++; notes.trail("tap tempo"); sayTop("Tap tempo: tap the beat on the tempo key.") }
+    /** The tempo dragged by d steps; commit at the end of the drag so the whole drag is one Undo. */
+    fun nudgeBpm(d: Int, commit: Boolean) = edit(commit) { bpm = (bpm + d).coerceIn(60, 180) }
+
+    /** The loop letter the music is in right now (-1 when stopped). */
+    fun playingLetter(): Int = if (playing && heardPat >= 0) heardPat else -1
+
+    /** A message that belongs to the top bar (the count-in, the loop key): shown just under it, for a few seconds. */
+    var topToast by mutableStateOf<String?>(null)
+    var topToastId by mutableIntStateOf(0)
+    fun sayTop(msg: String) { topToast = msg; topToastId++ }
+
+    /** A message with Redo on it for its few seconds (the toast's button reads Undo or Redo). */
+    var toastRedo by mutableStateOf(false)
+    private fun sayRedo(msg: String) {
+        // after a plain Undo the message offers Redo; after a bar, loop, session or pad Undo (a new step) it offers Undo
+        val shared = sync?.shared() == true
+        toast = msg; toastRedo = canRedo && !shared; toastUndo = !toastRedo && canUndo && !shared; toastId++
+    }
+
     fun redo() {
         notes.trail("redo")
         if (sync?.shared() == true) return
@@ -951,7 +1127,7 @@ class AppState(
         if (playing != p.playing) playing = p.playing
         backgroundPlay(playing)
         val st = if (p.playing) p.step else -1
-        if (heardStep != st) { heardStep = st; if (recHold.isNotEmpty() && st != recStep) { writeMoves(); if (sync != null) changed(false) else rebuild() } }
+        if (heardStep != st) { heardStep = st; if (recHold.isNotEmpty() && st != recStep) { writeMoves(); if (sync != null) changed(false) else rebuild() }; undoMarkStep(st) }
         if (heardPat != p.pat) heardPat = p.pat
         // a loop picked while playing changes on the last step of the bar, so the next bar starts on it
         if (pendingSlot >= 0 && (!p.playing || (st >= 0 && st % 16 == 15))) { val k = pendingSlot; pendingSlot = -1; selectSlot(k) }
@@ -990,8 +1166,8 @@ class AppState(
             any = true
         }
         if (hitNew.size > 64) hitNew.keys.take(32).toList().forEach { hitNew.remove(it) }
-        if (any) { if (taking()) { changed(false); takeOpen = true } else changed(true) }
-        if (takeOpen && !taking()) { takeOpen = false; commitUndo(); sync?.localChanged(true); undoFlags() }
+        if (any) { if (taking()) { changed(false); if (!takeOpen) takeBefore = hist.getOrNull(hi); takeOpen = true } else changed(true) }
+        if (takeOpen && !taking()) { takeOpen = false; lastTakeBefore = takeBefore; commitUndo(true); sync?.localChanged(true); undoFlags() }
         syncTick()
     }
 
@@ -1009,6 +1185,7 @@ class AppState(
         else {
             if (project.songMode && project.songLen() == 0) view { songMode = false }
             follow = true
+            undoSessionStart()
             // Nov 22 (Tyler: a count-in): with Rec on, a start from the top clicks in first (a paused loop just goes on)
             engine.play(if (live.rec) countInBars * 16 else 0); playing = true
         }
@@ -1017,7 +1194,7 @@ class AppState(
     /** Count-in before a recording starts: off, 1 or 2 bars. Remembered. */
     var countInBars by mutableStateOf(prefs.getInt("countIn", 1))
     fun cycleCountIn() { countInBars = (countInBars + 1) % 3; prefs.edit().putInt("countIn", countInBars).apply()
-        say(if (countInBars == 0) "No count-in." else "With Rec on, Play counts in ${countInBars} bar${if (countInBars > 1) "s" else ""} first.") }
+        sayTop(if (countInBars == 0) "No count-in." else "With Rec on, Play counts in ${countInBars} bar${if (countInBars > 1) "s" else ""} first.") }
     /** The metronome. On out of the box (Tyler, Nov 22) and remembered. */
     fun switchClick() { setLive { click = !click }; prefs.edit().putBoolean("click", live.click).apply() }
 
@@ -1076,6 +1253,8 @@ class AppState(
 
     /** emptyTop: on an empty pad, whether the touch was above the slash (record) or below it (pick a sound). */
     fun padDown(d: Int, emptyTop: Boolean? = null) {
+        // Dec 9 (MM-P52): with Undo held, a pad takes back its own hits from the last take
+        if (undoHeld && !keysMode) { undoPad(bank * Project.BANK + d); downIds[d] = -1; return }
         if (midiMapOn) midiAim(MidiTarget("pad", d))
         if (swapFrom >= 0 && !keysMode) {
             val from = swapFrom
@@ -2633,6 +2812,13 @@ class AppState(
      * above is the on and off for all four. Up opens the Edit tray, down the Padiano, left Sample, right FX.
      */
     val swipe = mutableStateMapOf<String, String>().apply { for ((d, def) in SWIPE_DEFAULTS) put(d, prefs.getString("swipe-$d", def) ?: def) }
+    init {
+        // Dec 9 (C1): once, a phone still on the old default (up opens the Edit tray) moves to mute
+        if (!prefs.getBoolean("dec9-mute-up", false)) {
+            if ((swipe["up"] ?: "edit") == "edit") { swipe["up"] = "mute"; prefs.edit().putString("swipe-up", "mute").apply() }
+            prefs.edit().putBoolean("dec9-mute-up", true).apply()
+        }
+    }
     fun setSwipe(dir: String, act: String) { swipe[dir] = act; prefs.edit().putString("swipe-$dir", act).apply(); notes.trail("hotkey $dir $act"); washAll = true }
 
     /** Whether a swipe this way does anything (HotKeys), so only a real swipe cancels the hit under it. */
@@ -2823,12 +3009,14 @@ class AppState(
     init { com.tideclock.messmachine.ui.UiLook.scale = uiScale }
 
     /** Nov 29 (Tyler's review): pads shrink to fit what is open under them ("fit"), or stay fixed ("medium", "big"). */
-    var padSize by mutableStateOf(prefs.getString("padFit", "fit") ?: "fit")
+    // MM-P63 (Dec 9): Small, Medium (does what Fit did) and Big; a saved Fit or old Medium is Medium now
+    var padSize by mutableStateOf((prefs.getString("padFit", "medium") ?: "medium").let { if (it == "fit") "medium" else it })
         private set
     fun pickPadSize(v: String) { padSize = v; prefs.edit().putString("padFit", v).apply(); notes.trail("pad size $v") }
 
     fun setViewSize(v: Float) {
-        uiScale = v.coerceIn(.6f, 1.3f)
+        // MM-P62 (Dec 9): one slider from 50% to 120%
+        uiScale = v.coerceIn(.5f, 1.3f)
         com.tideclock.messmachine.ui.UiLook.scale = uiScale
         prefs.edit().putFloat("uiScale", uiScale).apply()
     }
@@ -3346,7 +3534,7 @@ class AppState(
         writeMoves()
         if (!on) {
             for (t in used) recHold.remove(pad to t)
-            if (taking()) { changed(false); takeOpen = true } else changed(true)
+            if (taking()) { changed(false); if (!takeOpen) takeBefore = hist.getOrNull(hi); takeOpen = true } else changed(true)
         }
     }
 
@@ -5707,7 +5895,8 @@ class AppState(
     fun swipeWashFor(tag: String): Map<String, com.tideclock.messmachine.ui.Family> = when {
         tag in DOCK_FLICK -> mapOf("up" to com.tideclock.messmachine.ui.Family.Tools)
         tag == "rec" -> mapOf("down" to com.tideclock.messmachine.ui.Family.Record)
-        tag == "loop-open" -> mapOf("left" to com.tideclock.messmachine.ui.Family.Transport, "right" to com.tideclock.messmachine.ui.Family.Transport)
+        // Dec 9 (MM-P38): the loop key swipes all four ways
+        tag == "loop-open" || tag == "loop-key" -> com.tideclock.messmachine.ui.Family.Transport.let { f -> mapOf("up" to f, "down" to f, "left" to f, "right" to f) }
         tag == "synth-tile" -> padWash(synthTilePad, true)
         tag.startsWith("pad-") -> {
             // read here so the wash redraws when the pick, the bank or a pad's sound changes
