@@ -86,6 +86,11 @@ object Icons {
         "Drop" to (Res.drawable.ic_drop to "tool"),
         "Bake" to (Res.drawable.ic_bake to "source"),
         "Bottle it" to (Res.drawable.ic_bottle_it to "source"),
+        // Dec 9 (Tyler's review): Clone to (two sheep), Play loop (a snake on its tail), Play song (a centipede), GO (a stoplight)
+        "Clone to" to (Res.drawable.ic_clone_to to "tool"),
+        "Play loop" to (Res.drawable.ic_play_loop to "transport"),
+        "Play song" to (Res.drawable.ic_play_song to "transport"),
+        "Go" to (Res.drawable.ic_go to "transport"),
         "Random" to (Res.drawable.ic_random to "tool"),
         "Auto" to (Res.drawable.ic_auto to "record"),
         // Nov 22 (Tyler: "if they're not in, put them in"): the synth, the waves and filter shapes, the loop strip,

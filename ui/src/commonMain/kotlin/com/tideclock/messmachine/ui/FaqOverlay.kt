@@ -48,21 +48,34 @@ import kotlinx.coroutines.delay
  * Drawn at a whole multiple of his 40 pixels so the pixel art stays crisp.
  */
 @Composable
-fun FaqGuy(says: Any?, size: androidx.compose.ui.unit.Dp = 48.dp, modifier: Modifier = Modifier) {
+fun FaqGuy(says: Any?, size: androidx.compose.ui.unit.Dp = 72.dp, modifier: Modifier = Modifier, talkMs: Int = 1400) {
+    // MM-P60 (Dec 9, Tyler: "I want him to be kind of a character... a face almost the size of one of the pads, a
+    // little smaller, and his mouth opens and closes when talking"): bigger by default, and his jaw flaps for as long as
+    // his line takes to say (or while his voice plays, MM-P61)
     val dens = androidx.compose.ui.platform.LocalDensity.current
     val k = maxOf(1, jround(with(dens) { size.toPx() } / 40f))
     val side = with(dens) { (40f * k).toDp() }
     val hop = remember { androidx.compose.animation.core.Animatable(0f) }
+    var open by remember { mutableStateOf(false) }
     LaunchedEffect(says) {
         if (UiFlags.testing) return@LaunchedEffect
         hop.snapTo(1f); hop.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = .35f, stiffness = 500f))
     }
+    LaunchedEffect(says, talkMs) {
+        if (UiFlags.testing) return@LaunchedEffect
+        var t = 0
+        while (t < talkMs) { open = !open; val step = if (open) 130 else 110; delay(step.toLong()); t += step }
+        open = false
+    }
     androidx.compose.foundation.Image(
-        org.jetbrains.compose.resources.imageResource(Res.drawable.ic_what_the_faq), "FAQ guy",
-        modifier.size(side).graphicsLayer { translationY = -hop.value * 10.dp.toPx(); rotationZ = hop.value * -8f },
+        org.jetbrains.compose.resources.imageResource(if (open) Res.drawable.ic_what_the_faq_open else Res.drawable.ic_what_the_faq), "FAQ guy",
+        modifier.size(side).graphicsLayer { translationY = -hop.value * 10.dp.toPx(); rotationZ = hop.value * -8f }.tagged("faq-guy"),
         filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
     )
 }
+
+/** MM-P60: how long the FAQ guy talks for a line: about as long as it takes to read it out. */
+fun talkMsFor(text: String): Int = (text.length * 55).coerceIn(700, 6000)
 
 /** The tag under a point: the smallest tagged control there that has a FAQ line (a button before the page it sits on). */
 fun faqTagAt(p: Offset): String? =
@@ -96,7 +109,7 @@ fun BoxScope.FaqOverlay(state: AppState) {
                 .background(C.Ink).border(3.dp, C.Teal).padding(12.dp).tagged("faq-card"),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FaqGuy(tag, modifier = Modifier.padding(end = 10.dp))
+                FaqGuy(tag, modifier = Modifier.padding(end = 10.dp), talkMs = talkMsFor(line?.text ?: ""))
                 T("WHAT THE FAQ", size = 12.sp, color = C.Teal, spacing = .1.em, modifier = Modifier.weight(1f))
                 CloseScrew({ state.switchFaq(false) }, tag = "faq-done")
             }
@@ -124,7 +137,7 @@ val SPEED_STOPS = listOf(
     "open-padmenu" to "The bottom bar stays under the page. Classic layout: Menu, then tap anything for its settings (a flick up off a pad opens its Edit tray). Then Pack, Hold, Repeat, Chords and the key.",
     "pack-toggle" to "Pack opens the picked pad's FannyPack under its row: the Padiano, live FX faders, an LFO and XY, whichever you packed.",
     "dock-open" to "The side dock (Classic layout): Lock, Hold, the pitch wheel, the filter, Repeat and whatever else you put on it.",
-    "perform-handle" to "The perform row: swipe it up for Lock, the pitch wheel, the filter, Repeat's rate and pattern, Toss and whatever else you put on it. The Perform tab has the whole set.",
+    "perform-handle" to "The perform row: swipe it up for Lock, the pitch wheel, the filter, Repeat's rate and pattern, Toss and whatever else you put on it. Drag it left or right to move it and the bottom rows to that edge.",
     "tab-Steps" to "Steps: tap or slide to paint steps; tap a sound's name for row tools; Auto shows recorded moves as lanes you can draw.",
     "notes" to "The ladybug on the Menu key: tap it, talk, tap it again, and a note for Claude waits on the phone. Notes and replies are in the menu.",
     "home-play" to "Bail: one tap closes everything open and lands on Play.",
@@ -145,6 +158,7 @@ fun BoxScope.SpeedGuideOverlay(state: AppState) {
         ring = TutHi.rects[tag]
         if (UiFlags.testing || state.speedPaused) return@LaunchedEffect
         delay(5000)
+        if (i + 1 >= SPEED_STOPS.size) state.markSpeedGuideDone()
         state.speedStop = if (i + 1 >= SPEED_STOPS.size) -1 else i + 1
     }
     Box(Modifier.fillMaxSize().onGloballyPositioned { me = it.boundsInRoot() }) {
@@ -160,7 +174,7 @@ fun BoxScope.SpeedGuideOverlay(state: AppState) {
                 .background(C.Ink).border(3.dp, C.Yellow).padding(12.dp).tagged("speed-card"),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FaqGuy(i, modifier = Modifier.padding(end = 10.dp))
+                FaqGuy(i, modifier = Modifier.padding(end = 10.dp), talkMs = talkMsFor(text))
                 T("SPEED GUIDE", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
                 T("${i + 1} of ${SPEED_STOPS.size}", size = 12.sp, color = C.Dim, family = Mono)
             }
@@ -168,7 +182,7 @@ fun BoxScope.SpeedGuideOverlay(state: AppState) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn("Back", { state.speedStop = (i - 1).coerceAtLeast(0) }, small = true, tier = Tier.Quiet, enabled = i > 0, tag = "speed-back")
                 Btn(if (state.speedPaused) "Go on" else "Pause", { state.speedPaused = !state.speedPaused }, small = true, tier = Tier.Quiet, tag = "speed-pause")
-                Btn("Next", { state.speedStop = if (i + 1 >= SPEED_STOPS.size) -1 else i + 1 }, small = true, tag = "speed-next")
+                Btn("Next", { if (i + 1 >= SPEED_STOPS.size) state.markSpeedGuideDone(); state.speedStop = if (i + 1 >= SPEED_STOPS.size) -1 else i + 1 }, small = true, tag = "speed-next")
                 CloseScrew({ state.speedStop = -1 }, tag = "speed-done")
             }
         }

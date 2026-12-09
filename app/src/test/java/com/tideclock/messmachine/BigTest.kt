@@ -17,6 +17,7 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -189,6 +190,12 @@ class BigTest {
 
     /** Nov 22: the loop strip (loops, bars, loop tools, Auto, the song) opens from the loop readout on any page. */
     private fun strip() { if (!state.loopStripOpen) { rule.onNodeWithTag("loop-open").performClick(); settle() } }
+    /** Dec 9 (MM-P38): a swipe on the strip's wide loop key (up +1 bar, down -1, right 2x, left Now/Wait). */
+    private fun loopSwipe(dir: String) {
+        strip()
+        at("loop-key").performTouchInput { when (dir) { "up" -> swipeUp(); "down" -> swipeDown(); "right" -> swipeRight(); else -> swipeLeft() } }
+        settle()
+    }
 
     private fun tapPad(d: Int) {
         at("pad-$d").performTouchInput { down(center) }
@@ -612,7 +619,9 @@ class BigTest {
         state.setMaster(squash = .9, level = 1.1); settle()
         assertEquals(.9, state.project.squash, 1e-9); assertEquals(1.1, state.project.level, 1e-9)
         shot("101-master-bus")
-        at("master-reset").performClick(); settle()
+        // MM-P46 (Dec 9): As it was is gone
+        rule.onNodeWithTag(gone("master", "reset")).assertDoesNotExist()
+        state.setMaster(.5, 1.0); settle()
         assertEquals(.5, state.project.squash, 1e-9)
         state.overlay = null; settle()
     }
@@ -1278,9 +1287,14 @@ class BigTest {
         // Nov 29: Pad size Big is never narrower than Fit, and the slim banks still pick
         rule.runOnUiThread { state.pickPadSize("big") }; settle()
         val bigW = rule.onNodeWithTag("pad-row-0").fetchSemanticsNode().boundsInRoot.width
-        rule.runOnUiThread { state.pickPadSize("fit") }; settle()
+        rule.runOnUiThread { state.pickPadSize("medium") }; settle()
         val fitW = rule.onNodeWithTag("pad-row-0").fetchSemanticsNode().boundsInRoot.width
-        assertTrue("Fit pads are no wider than Big ($fitW vs $bigW)", fitW <= bigW + 1f)
+        // MM-P63 (Dec 9): with nothing open, each size is visibly different
+        assertTrue("Medium pads are narrower than Big with nothing open ($fitW vs $bigW)", fitW < bigW - 4f)
+        rule.runOnUiThread { state.pickPadSize("small") }; settle()
+        val smallW = rule.onNodeWithTag("pad-row-0").fetchSemanticsNode().boundsInRoot.width
+        assertTrue("Small pads are narrower than Medium ($smallW vs $fitW)", smallW < fitW - 4f)
+        rule.runOnUiThread { state.pickPadSize("medium") }; settle()
         at("bank-1").performClick(); settle()
         assertEquals("a slim bank chip picks its bank", 1, state.bank)
         at("bank-0").performClick(); settle()
@@ -1951,7 +1965,8 @@ class BigTest {
         assertFalse(state.menuArmed)
         assertEquals(Tab.Pads, state.tab)
         // Menu twice after touching the tempo: the tempo again
-        rule.onNodeWithTag("bpm").performClick(); settle(); state.overlay = null; settle()
+        // Dec 9 (MM-P48): one tap opens Tempo after a short pause (it waits to tell it from a double tap)
+        rule.onNodeWithTag("bpm").performClick(); waitFor("the tempo sheet") { state.overlay == Overlay.Tempo }; state.overlay = null; settle()
         rule.runOnUiThread { state.menuTap() }; settle(); rule.runOnUiThread { state.menuTap() }; settle()
         assertEquals("Menu twice opens what was touched last", Overlay.Tempo, state.overlay)
         state.overlay = null; settle()
@@ -2373,23 +2388,24 @@ class BigTest {
         // Nov 22: + adds an empty bar, 2x doubles, - drops the last bar (any 1 to 8 bars)
         val k0 = state.project.kit[0]
         state.edit { pats[cur].setStep(k0, 0, true) }; settle()
-        at("loop-plus").performClick(); settle()
+        // Dec 9 (MM-P38): the loop key's swipes do + (up), - (down) and 2x (right)
+        loopSwipe("up")
         assertEquals("+ adds a bar", 32, state.project.pat().len)
         assertFalse("the new bar is empty", state.project.pat().step(k0, 16))
         assertEquals("+ shows the new bar", 1, state.page)
-        at("loop-plus").performClick(); settle()
+        loopSwipe("up")
         assertEquals("three bars", 48, state.project.pat().len)
-        at("loop-double").performClick(); settle()
+        loopSwipe("right")
         assertEquals("2x doubles", 96, state.project.pat().len)
         assertTrue("2x copies", state.project.pat().step(k0, 48))
-        at("loop-plus").performClick(); at("loop-plus").performClick(); settle()
+        loopSwipe("up"); loopSwipe("up")
         assertEquals("up to 8 bars", 128, state.project.pat().len)
         at("page-8").performClick()
         settle()
         assertEquals(7, state.page)
         rule.onNodeWithTag(gone("seq", "where")).assertDoesNotExist()
         shot("47-steps-eight-bars")
-        repeat(7) { at("loop-minus").performClick(); settle() }
+        repeat(7) { loopSwipe("down") }
         assertEquals(16, state.project.pat().len)
         // the click and the count-in live on the Play page (Nov 22, Tyler), and the count shows in the loop readout
         tab("Pads")
@@ -2478,8 +2494,8 @@ class BigTest {
     }
 
     @Test fun audioCheckTimesTapsAndSavesANote() {
-        // MM-1: the Audio check opens from the speed card in Notes, times a tap and saves its numbers as a note
-        state.overlay = Overlay.Notes
+        // MM-1: the Audio check times a tap and saves its numbers as a note. MM-P56 (Dec 9): it opens from Settings now
+        state.overlay = Overlay.Settings
         settle()
         rule.onNodeWithTag("audio-check").performScrollTo().performClick()
         settle()
@@ -2764,8 +2780,7 @@ class BigTest {
         settle()
         assertTrue(state.project.mutes.contains(state.project.kit[0]))
         strip()
-        rule.onNodeWithTag("loop-double").performClick()
-        settle()
+        loopSwipe("right")
         assertEquals(32, state.project.pat().len)
         assertEquals("bar one copies into bar two", state.project.pat().step(k, 1), state.project.pat().step(k, 17))
         shot("06-steps-two-bars")
@@ -2940,7 +2955,7 @@ class BigTest {
         rule.onNodeWithTag("done").performClick()
         settle()
         rule.onNodeWithTag("bpm").performClick()
-        settle()
+        waitFor("the tempo sheet") { state.overlay == Overlay.Tempo }
         shot("17-tempo")
         state.setBpm(140)
         assertEquals(140, state.project.bpm)
@@ -2975,6 +2990,38 @@ class BigTest {
         assertEquals("the tempo change made during the take went with it", bpm0, state.project.bpm)
         // the Undo key's tap setting is remembered
         state.pickUndoTap("bar"); assertEquals("bar", state.undoTap); state.pickUndoTap("change")
+    }
+
+    /** Dec 9 (MM-P35, MM-P37, MM-P38): a clean screen, the rows on the side, the loop key's clone picker. */
+    @Test fun dec9CleanScreenSideRowsAndClone() {
+        tab("Pads")
+        at("home-play").performTouchInput { down(center); moveBy(Offset(0f, height * 1.5f)); up() }; settle()
+        assertTrue("a swipe down on Bail cleans the screen", state.cleanScreen)
+        rule.onNodeWithTag("topbar").assertDoesNotExist()
+        shot("d9-01-clean-screen")
+        at("clean-strip").performClick(); settle()
+        assertFalse(state.cleanScreen)
+        at("topbar").assertExists()
+        // the perform row dragged sideways takes the bottom rows to that edge
+        at("perform-handle").performTouchInput { down(center); moveBy(Offset(-width * .45f, 0f)); up() }; settle()
+        assertEquals("left", state.barsSide)
+        at("sidebars").assertExists(); at("tab-Synth").assertExists(); at("home-play").assertExists()
+        shot("d9-02-rows-left")
+        at("tab-Synth").performClick(); settle()
+        assertEquals(Tab.Synth, state.tab)
+        at("sidebars-handle").performClick(); settle()
+        assertEquals("", state.barsSide)
+        rule.onNodeWithTag("sidebars").assertDoesNotExist()
+        tab("Pads")
+        // hold the loop key, then swipe right: the clone picker
+        at("loop-open").performTouchInput { down(center); advanceEventTime(700); moveBy(Offset(width * .9f, 0f)); up() }; settle()
+        waitFor("the clone picker") { state.clonePickerOpen }
+        at("clone-menu").assertExists()
+        shot("d9-03-clone-picker")
+        rule.runOnUiThread { state.clonePickerOpen = false }; settle()
+        // count-in shows on Play
+        if (state.countInBars == 0) state.cycleCountIn()
+        settle(); at("count-badge").assertExists()
     }
 
     @Test fun recordUndoImportBottle() {
@@ -3064,17 +3111,25 @@ class BigTest {
         shot("120-count-in")
         state.stop(); state.setLive { rec = false }; state.engine.render(FloatArray(512), 256); state.tick(System.nanoTime()); settle()
 
-        // the loop readout: swipe it for the next loop; the strip has pad-sized loops, - + 2x, click, count, the song
-        val cur0 = state.project.cur
+        // Dec 9 (MM-P38): the top bar's loop key, from any page: left flips Now and Wait bar, up and down change the bars,
+        // right doubles; the strip has pad-sized loops, the wide loop key, Clone to, the song
+        val wait0 = state.loopAtBar
         rule.onNodeWithTag("loop-open").performTouchInput { swipeLeft() }; settle()
-        rule.onNodeWithTag("loop-open").performTouchInput { swipeRight() }; settle()
-        assertEquals("left then right comes back", cur0, state.project.cur)
-        rule.onNodeWithTag("loop-open").performTouchInput { swipeRight() }; settle()
-        assertEquals("a swipe right is the next loop", (cur0 + 1) % 8, state.project.cur)
+        assertEquals("a swipe left flips Now and Wait bar", !wait0, state.loopAtBar)
+        rule.onNodeWithTag("loop-open").performTouchInput { swipeLeft() }; settle()
+        assertEquals(wait0, state.loopAtBar)
+        val len0 = state.project.pat().len
+        rule.onNodeWithTag("loop-open").performTouchInput { swipeUp() }; settle()
+        assertEquals("a swipe up on the top bar's key adds a bar", len0 + 16, state.project.pat().len)
+        rule.onNodeWithTag("loop-open").performTouchInput { swipeDown() }; settle()
+        assertEquals("and down takes it off", len0, state.project.pat().len)
         strip()
-        for (t in listOf("loop-0", "loop-7", "loop-when", "loop-minus", "loop-plus", "loop-double", "loop-close", "loop-song", "bottle", "moves-open")) at(t).assertExists()
+        for (t in listOf("loop-0", "loop-7", "loop-key", "loop-clone", "loop-close", "loop-song", "bottle", "moves-open")) at(t).assertExists()
+        at("loop-clone").performClick(); settle()
+        at("clone-menu").assertExists()
+        rule.runOnUiThread { state.clonePickerOpen = false }; settle()
         val padH = rule.onNodeWithTag("loop-0").fetchSemanticsNode().boundsInRoot.height
-        val keyH = rule.onNodeWithTag("loop-plus").fetchSemanticsNode().boundsInRoot.height
+        val keyH = rule.onNodeWithTag("bottle").fetchSemanticsNode().boundsInRoot.height
         assertTrue("the loops are pad sized, taller than the keys ($padH vs $keyH)", padH > keyH)
         // the icons are in (Tyler, Nov 22): the strip's keys carry them
         if (state.look == "panel") for (n in listOf("Click", "Clear loop", "Bottle it")) assertTrue("$n has its icon", rule.onAllNodesWithContentDescription(n).fetchSemanticsNodes().isNotEmpty())
@@ -3492,7 +3547,7 @@ class BigTest {
         // MM-P16 (was MM-P11's marks): which edges carry a swipe wash
         assertEquals(setOf("down"), state.swipeWashFor("rec").keys)
         assertEquals(setOf("up"), state.swipeWashFor("hold-toggle").keys)
-        assertEquals(setOf("left", "right"), state.swipeWashFor("loop-open").keys)
+        assertEquals(setOf("up", "down", "left", "right"), state.swipeWashFor("loop-open").keys)
         val padDirs = listOf("up", "down", "left", "right").filter { state.swipeDoes(it) }.toSet()
         val selD = state.project.sel - state.bank * com.tideclock.messmachine.engine.Project.BANK
         val selLoaded = state.project.kit[state.project.sel].isNotEmpty()

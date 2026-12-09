@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Column
@@ -66,11 +67,14 @@ fun PadsScreen(state: AppState) {
     // whatever is open under them fit the screen, down to two thirds of their full size; Medium and Big stay fixed
     val full = minOf(maxWidth - 38.dp, 560.rdp)
     val packs = if (state.keysMode || state.stepMode) 0 else state.keyboards.count { it / Project.BANK == state.bank }
+    // MM-P63 (Dec 9, Tyler: "it didn't do anything between fit and medium... small could even be a little smaller"):
+    // Small, Medium and Big. Medium is a set size between the two that also shrinks to fit what is open under it (the old
+    // Fit); never under the 64 real dp floor for a drum pad (Nov 22)
+    val floor = minOf(full, Floor.PAD.rdp * 4 + 30.dp)
     val padW = when (state.padSize) {
         "big" -> full
-        "medium" -> maxOf(full * .82f, minOf(full, Floor.PAD.rdp * 4 + 30.dp))
-        // never under the 64 real dp floor for a drum pad (Nov 22)
-        else -> (maxHeight - 84.dp - 190.dp * packs).coerceIn(minOf(full, maxOf(full * (2f / 3f), Floor.PAD.rdp * 4 + 30.dp)), full)
+        "small" -> maxOf(full * .62f, floor)
+        else -> minOf(maxOf(full * .82f, floor), (maxHeight - 84.dp - 190.dp * packs).coerceIn(minOf(full, maxOf(full * (2f / 3f), floor)), full))
     }
     ScrollPane {
         PlayViews(state)
@@ -172,24 +176,8 @@ private fun RowScope.BankButtons(state: AppState) {
 /** One key on the bottom dock: its tag, when it goes into ⋯ (higher goes first, 0 never), its words, and how it draws. */
 private class DockKey(val tag: String, val prio: Int, val words: List<String>, val body: @Composable (Modifier) -> Unit)
 
-/**
- * The bottom dock (build 84, Tyler's Nov 17 note): Menu for the picked pad, Hold, Chords on or off and the key,
- * on a bar that stays put under the page while it scrolls. Shown on Play, My Desk and Synth. The key button opens
- * the key, chord and Hold settings just above it, so they never sit at the top of a page you have scrolled down.
- */
-@Composable
-fun BottomDock(state: AppState) {
-    @Suppress("UNUSED_VARIABLE") val lv = state.liveV
-    @Suppress("UNUSED_VARIABLE") val sv = state.selV
-    @Suppress("UNUSED_VARIABLE") val vv = state.version
-    val P = state.project
-    Column(Modifier.fillMaxWidth().rail(state).drawBehind {
-        drawLine(if (UiLook.panel) Hw.Brass else C.Teal, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 2.dp.toPx())
-    }.tagged("bottomdock")) {
-        if (state.keysBarOpen) KeysPanel(state)
-        // Nov 22 sizing (Tyler: "build it"): every key in the bar is the same width, 44 real dp sized for its widest word
-        // where there is room. On a narrow screen (his folded phone) they go down to 38 real dp rather than leave the bar:
-        // he needs Chords and Repeat there. Only on a screen narrower still does a key go behind More (Pack first).
+/** Dec 9 (MM-P37): the bottom dock's keys, shared by the bottom dock and the side rail. */
+private fun dockKeys(state: AppState): ArrayList<DockKey> {
         val keys = ArrayList<DockKey>()
         if (state.layout == "classic") {
             keys.add(DockKey("open-padmenu", 0, listOf("Menu")) { m ->
@@ -251,6 +239,28 @@ fun BottomDock(state: AppState) {
                 BarBtn(state, "Drop", "Drop", {}, on = state.dropOn, onColor = C.Pink, enabled = !state.locked, tag = "drop-key", word = "Drop", modifier = Modifier.fillMaxWidth())
             }
         })
+        return keys
+}
+
+/**
+ * The bottom dock (build 84, Tyler's Nov 17 note): Menu for the picked pad, Hold, Chords on or off and the key,
+ * on a bar that stays put under the page while it scrolls. Shown on Play, My Desk and Synth. The key button opens
+ * the key, chord and Hold settings just above it, so they never sit at the top of a page you have scrolled down.
+ */
+@Composable
+fun BottomDock(state: AppState) {
+    @Suppress("UNUSED_VARIABLE") val lv = state.liveV
+    @Suppress("UNUSED_VARIABLE") val sv = state.selV
+    @Suppress("UNUSED_VARIABLE") val vv = state.version
+    val P = state.project
+    Column(Modifier.fillMaxWidth().rail(state).drawBehind {
+        drawLine(if (UiLook.panel) Hw.Brass else C.Teal, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 2.dp.toPx())
+    }.tagged("bottomdock")) {
+        if (state.keysBarOpen) KeysPanel(state)
+        // Nov 22 sizing (Tyler: "build it"): every key in the bar is the same width, 44 real dp sized for its widest word
+        // where there is room. On a narrow screen (his folded phone) they go down to 38 real dp rather than leave the bar:
+        // he needs Chords and Repeat there. Only on a screen narrower still does a key go behind More (Pack first).
+        val keys = dockKeys(state)
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
             val tm = androidx.compose.ui.text.rememberTextMeasurer()
             val dens = androidx.compose.ui.platform.LocalDensity.current
@@ -737,5 +747,62 @@ fun Modifier.holdFor(key: Any?, ms: Long = 500, onHold: () -> Unit): Modifier = 
         awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
         val up = withTimeoutOrNull(ms) { waitForUpOrCancellation(androidx.compose.ui.input.pointer.PointerEventPass.Initial) }
         if (up == null) onHold()
+    }
+}
+
+/**
+ * MM-P37 (Dec 9): the bottom rows down the left or right edge: a handle (tap it, or drag it toward the middle, to put
+ * the rows back at the bottom), the bottom dock's keys where the page has them, then the tabs and Bail, all stacked.
+ */
+@Composable
+fun SideBars(state: AppState, side: String) {
+    @Suppress("UNUSED_VARIABLE") val lv = state.liveV
+    @Suppress("UNUSED_VARIABLE") val sv = state.selV
+    val w = (64f * UiLook.big).dp
+    Column(
+        Modifier.width(w).fillMaxHeight().rail(state).drawBehind {
+            val x = if (side == "left") size.width else 0f
+            drawLine(if (UiLook.panel) Hw.Brass else C.Teal, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+        }.tagged("sidebars"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            Modifier.fillMaxWidth().height(28.dp).pointerInput(side) {
+                awaitEachGesture {
+                    val d = awaitFirstDown(requireUnconsumed = false)
+                    d.consume()
+                    var dx = 0f
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        val c = e.changes.firstOrNull { it.id == d.id } ?: break
+                        dx = c.position.x - d.position.x
+                        c.consume()
+                        if (!c.pressed) break
+                    }
+                    // a tap, or a drag toward the middle of the screen, puts the rows back at the bottom
+                    val inward = if (side == "left") dx > 40.dp.toPx() else dx < -40.dp.toPx()
+                    if (inward || kotlin.math.abs(dx) < 10.dp.toPx()) state.pickBarsSide("")
+                }
+            }.tagged("sidebars-handle"),
+            contentAlignment = Alignment.Center,
+        ) { T(if (side == "left") "▸ ROWS" else "◂ ROWS", size = 9.sp, color = C.Dim, family = Mono, lines = 1) }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (state.tab == com.tideclock.messmachine.Tab.Pads || state.tab == com.tideclock.messmachine.Tab.Console || state.tab == com.tideclock.messmachine.Tab.Synth) {
+                for (k in dockKeys(state)) k.body(Modifier.fillMaxWidth())
+                Box(Modifier.fillMaxWidth().height(2.dp).background(if (UiLook.panel) Hw.Brass.copy(alpha = .5f) else C.Card2))
+            }
+            for (t in com.tideclock.messmachine.BAR_TABS) {
+                val play = t == com.tideclock.messmachine.Tab.Pads
+                val on = state.tab == t || (play && state.tab == com.tideclock.messmachine.Tab.Console) || (t == com.tideclock.messmachine.Tab.Steps && state.tab == com.tideclock.messmachine.Tab.Roll)
+                val icon = when (t) { com.tideclock.messmachine.Tab.Pads -> "Play tab"; com.tideclock.messmachine.Tab.Synth -> "Synth"; com.tideclock.messmachine.Tab.Steps -> "Steps"; com.tideclock.messmachine.Tab.Roll -> "Roll"; com.tideclock.messmachine.Tab.Song -> "Song"; com.tideclock.messmachine.Tab.Perform -> "FX"; else -> "Sounds" }
+                BarBtn(state, t.label, icon, { if (play) state.openPlay() else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}",
+                    word = if (play) "Play" else if (t == com.tideclock.messmachine.Tab.Steps) "Seq" else t.label, modifier = Modifier.fillMaxWidth())
+            }
+            HomePlayKey(state)
+        }
     }
 }

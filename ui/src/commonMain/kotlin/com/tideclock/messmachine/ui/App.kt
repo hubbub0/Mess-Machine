@@ -96,6 +96,9 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             }
         }
         LaunchedEffect(state.tab) { state.songOpen = false }
+        // MM-P54 (Dec 9): the top bar's own messages go away after three seconds
+        LaunchedEffect(state.tapModeId) { if (state.tapMode) { delay(2000); state.tapMode = false } }
+        LaunchedEffect(state.topToastId) { if (state.topToast != null) { delay(3000); state.topToast = null } }
         LaunchedEffect(state.toastId) {
             if (state.toast != null) { delay(3200); state.toast = null }
         }
@@ -119,6 +122,8 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
         }
         BackHandler(enabled = state.overlay != null) { state.overlay = null }
         // Lock: back does nothing but remind you how to unlock; the screen is pinned if you chose that
+        // MM-P35 (Dec 9): Back brings the bars back after a clean screen
+        BackHandler(enabled = state.cleanScreen && !state.locked) { state.setClean(false) }
         BackHandler(enabled = state.locked) { state.say(if (state.layout == "classic") "Locked. Hold the lock on the dock for a second to unlock." else "Locked. Hold the lock in the perform row for a second to unlock.") }
         // a pad asked to record: ask for the mic, then record onto it
         val micPerm = rememberAsk(Perm.MIC) { ok ->
@@ -138,7 +143,8 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
         Box(Modifier.fillMaxSize().tagsAsIds().background(C.Paper).grit().safeDrawingPadding().watchTouches(state)) {
             PulseBackdrop(state)
             Column(Modifier.fillMaxSize()) {
-                Transport(state)
+                // MM-P35 (Dec 9): with the screen cleaned (a swipe down on Bail) the top bar and the bottom rows step aside
+                if (!state.cleanScreen) Transport(state)
                 // Dec 7 (stage 1): everything between the top bar and the tabs shares what is left, so with the loop
                 // strip, the perform row and the key panel all open the tabs (and Bail, the return-to-play key) stay on
                 // screen; before, they were pushed off the bottom
@@ -149,7 +155,10 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                 if (state.updater.ready && !state.updater.later || state.updater.busy) UpdateBar(state)
                 if (state.cpuAsk) CpuBanner(state)
                 Row(Modifier.weight(1f).fillMaxWidth().closeStripOnTap(state)) {
-                if (state.layout != "new") Dock(state)
+                // MM-P37 (Dec 9): the bottom rows can sit down an edge; the perform row goes with them as the side dock
+                val side = if (state.cleanScreen) "" else state.barsSide
+                if (!state.cleanScreen && (state.layout != "new" || side == "left")) Dock(state)
+                if (side == "left") SideBars(state, "left")
                 Box(Modifier.weight(1f).fillMaxHeight().tagged("screen-${state.tab.label}")) {
                     // pages change with a short fade instead of a hard cut (note #5)
                     Crossfade(targetState = state.tab, animationSpec = tween(150), label = "tab") { t ->
@@ -165,13 +174,16 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                         }
                     }
                 }
+                if (side == "right") { SideBars(state, "right"); if (state.layout == "new") Dock(state) }
                 }
+                val bottom = !state.cleanScreen && state.barsSide.isEmpty()
                 // build 107: the perform row swipes up from the bottom bar, on every page
-                if (state.layout == "new") PerformRow(state)
+                if (bottom && state.layout == "new") PerformRow(state)
                 // Edit, Hold and chords stay under whatever page you play on (build 84)
-                if (state.tab == Tab.Pads || state.tab == Tab.Console || state.tab == Tab.Synth) BottomDock(state)
+                if (bottom && (state.tab == Tab.Pads || state.tab == Tab.Console || state.tab == Tab.Synth)) BottomDock(state)
                 }
-                Tabs(state)
+                if (!state.cleanScreen && state.barsSide.isEmpty()) Tabs(state)
+                if (state.cleanScreen) CleanStrip(state)
             }
             // sheets slide up a little and fade, instead of snapping in
             AnimatedContent(
@@ -237,6 +249,8 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                     }
                 }
             }
+            // MM-P54 (Dec 9): the count-in and the loop key speak just under the top bar, by Play
+            TopToast(state, Modifier.align(Alignment.TopStart).padding(top = (58f * UiLook.big).dp))
             // locked: a yellow edge round the whole screen, so it's clear why tabs and menus don't open
             if (state.locked) Box(Modifier.fillMaxSize().border(6.dp, C.Yellow).tagged("lock-edge"))
             state.busy?.let { msg ->
@@ -312,7 +326,11 @@ fun Transport(state: AppState) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        BarBtn(state, if (state.playing) "❚❚" else "▶ Play", "Play", { state.togglePlay() }, color = C.Teal, on = state.playing, onColor = C.Yellow, tag = "play", tier = Tier.Primary, word = if (state.playing) "Pause" else "Play", modifier = Modifier.weight(if (state.look == "panel") 1f else 1.25f))
+        // MM-P54 (Dec 9): the count-in shows on Play as a small 1 or 2 in its corner
+        Box(Modifier.weight(if (state.look == "panel") 1f else 1.25f)) {
+            BarBtn(state, if (state.playing) "❚❚" else "▶ Play", "Play", { state.togglePlay() }, color = C.Teal, on = state.playing, onColor = C.Yellow, tag = "play", tier = Tier.Primary, word = if (state.playing) "Pause" else "Play", modifier = Modifier.fillMaxWidth())
+            CountBadge(state, Modifier.align(Alignment.TopStart).offset(x = 2.dp, y = 2.dp))
+        }
         BarBtn(state, "■", "Stop", { state.stop() }, tag = "stop", word = "Stop", modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
         // the panel Look (Nov 21): every key gets the same slot, so the caps come out one size
         RecBtn(state, Modifier.weight(if (state.look == "panel") 1f else 1.05f))
@@ -324,11 +342,12 @@ fun Transport(state: AppState) {
         // tempo and where the music is; the loop letter is its own button now (Nov 18), for loops from every page
         Box(
             Modifier.weight(if (state.look == "panel") 1.5f else .8f).height(36.dp).let { if (state.look == "panel") it.lcd() else it.sticker(C.Well, shadow = 2.dp, border = 2.dp) }
-                .clickable(enabled = free) { if (state.midiMapOn) state.midiAim(com.tideclock.messmachine.MidiTarget("tempo", 0)) else state.overlay = Overlay.Tempo }.tagged("bpm"),
+                // MM-P48 (Dec 9): drag sideways for the BPM, two quick taps for tap tempo, one tap opens Tempo + Feel
+                .tempoKeyGestures(state, free).tagged("bpm"),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                T("${P.bpm}", size = if (state.look == "panel") 14.sp else 12.sp, color = if (state.look == "panel") Hw.Amber else C.Cream, lines = 1, family = if (state.look == "panel") Lcd else Mono, weight = FontWeight.Bold)
+                T(if (state.tapMode) "TAP ${P.bpm}" else "${P.bpm}", size = if (state.look == "panel") 14.sp else 12.sp, color = if (state.look == "panel") Hw.Amber else C.Cream, lines = 1, family = if (state.look == "panel") Lcd else Mono, weight = FontWeight.Bold)
                 // the Pro looks show the lag here (Nov 18), so a creep is visible as it happens
                 if (state.look == "classic") T("BPM", size = 9.sp, color = C.Dim, lines = 1, family = Mono, weight = FontWeight.Bold)
                 else {
@@ -342,23 +361,9 @@ fun Transport(state: AppState) {
                 }
             }
         }
-        // the loop: where the music is; tap for the row of loops A to H (a pick waits for the bar line while playing)
-        Box(
-            Modifier.weight(if (state.look == "panel") 1.7f else .9f).height(36.dp).let { if (state.look == "panel") it.lcd(lit = state.loopStripOpen || state.pendingSlot >= 0) else it.sticker(if (state.loopStripOpen) C.Card2 else C.Black, shadow = 2.dp, border = 2.dp, borderColor = if (state.pendingSlot >= 0) C.Yellow else C.Cream) }
-                // Nov 22 (Tyler's video, the loop): swipe it for the next or previous loop, tap for the strip
-                .pointerInput(free) {
-                    if (!free) return@pointerInput
-                    var dx = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { dx = 0f },
-                        onDragEnd = { val far = 28.dp.toPx(); if (dx > far) state.stepLoop(1) else if (dx < -far) state.stepLoop(-1) },
-                    ) { ch, d -> dx += d; ch.consume() }
-                }
-                .clickable(enabled = free) { state.loopStripOpen = !state.loopStripOpen }.tagged("loop-open"),
-            contentAlignment = Alignment.Center,
-        ) {
-            T(if (state.countNow > 0) "COUNT ${state.countNow}" else if (state.pendingSlot >= 0) "→ " + com.tideclock.messmachine.engine.Project.LETTERS[state.pendingSlot] else position(state), size = if (state.look == "panel") 12.sp else 10.sp, color = if (state.look == "panel") Hw.Amber else C.Yellow, lines = 1, family = if (state.look == "panel") Lcd else Mono, weight = FontWeight.Bold, modifier = Modifier.tagged("position"))
-        }
+        // Dec 9 (MM-P38): the loop key, bigger and readable: the loop's bars as a ring and its letter. Tap opens the loop
+        // strip; swipe up adds a bar, down drops one, right doubles, left flips Now and Wait bar; hold then swipe right clones
+        LoopKey(state, Modifier.weight(if (state.look == "panel") 2.1f else 1.2f), wide = false, free = free)
         // Nov 29 (Tyler's review): Play song / Play loop out of the Loop page, beside the loop chip, once there is a song
         if (P.songLen() > 0) BarBtn(state, if (P.songMode) "SONG" else "LOOP", "Song", { state.setSongMode(!P.songMode) }, on = P.songMode, onColor = C.Yellow,
             enabled = free, tag = "play-what", word = if (P.songMode) "Song" else "Loop", modifier = Modifier.weight(if (state.look == "panel") 1f else .6f))
@@ -409,8 +414,9 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
         BarBtn(state, "☰", "Settings", { open = true }, enabled = free, color = if (state.crash != null) C.Riot else C.Ink, tag = "menu", tier = if (state.crash != null) Tier.Normal else Tier.Quiet, word = "Menu", modifier = Modifier.fillMaxWidth())
         // on the cap's bottom-left corner in the panel Look (clear of the MENU plate under it), else the key's corner;
         // hung half off the edge so it never covers the key's middle, where a tap opens the menu (the key can be 38 dp wide)
-        if (state.look == "panel") MenuLadybug(state, Modifier.align(Alignment.TopStart).offset(x = (-8).dp, y = (40.rdp.value * UiLook.big).dp + UiLook.lip - 12.dp), size = 20.dp, tag = "notes")
-        else MenuLadybug(state, Modifier.align(Alignment.BottomStart).offset(x = (-6).dp, y = 6.dp), size = 18.dp, tag = "notes")
+        // MM-P49 (Dec 9, Tyler: "basically invisible"): about a third of the key now, still on its corner
+        if (state.look == "panel") MenuLadybug(state, Modifier.align(Alignment.TopStart).offset(x = (-10).dp, y = (40.rdp.value * UiLook.big).dp + UiLook.lip - 18.dp), size = 28.dp, tag = "notes")
+        else MenuLadybug(state, Modifier.align(Alignment.BottomStart).offset(x = (-9).dp, y = 9.dp), size = 26.dp, tag = "notes")
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream).tagged("topmenu")) {
             // accounts: the Account entry is there only on a build with a server (state.store is null otherwise)
             val store = state.store
@@ -609,6 +615,8 @@ fun Modifier.undoGestures(state: AppState, free: Boolean): Modifier = composed {
                     } else if (!c.pressed && c.previousPressed && c.id == id) {
                         val s0 = start!!; id = null
                         holdJob?.cancel(); holdJob = null
+                        // a hold is read from the touch's own times too (the timer only lights it while held)
+                        if (!held && !moved && c.uptimeMillis - t0 >= 550) held = true
                         if (held) {
                             c.consume()
                             state.undoHeld = false
@@ -838,7 +846,9 @@ fun LoopStrip(state: AppState) {
             PickSlider(listOf("Loop" to null, (if (P.songMode) "Song on" else "Song") to null), if (state.songOpen) 1 else 0, { state.songOpen = it == 1 },
                 Modifier.width(190.dp), tags = listOf("loop-tab-loop", "loop-song"), tag = "loopside-chips", onColor = C.Yellow, icons = false)
             Spacer(Modifier.weight(1f))
-            CloseScrew({ state.loopStripOpen = false }, tag = "loop-close", label = "Close the loops", small = true)
+            if (state.songOpen) SongPlayKeys(state)
+            // MM-P50: the strip's 8 dp plus 6 puts the X where every sheet's is (14 dp in from the edge)
+            CloseScrew({ state.loopStripOpen = false }, tag = "loop-close", label = "Close the loops", small = true, modifier = Modifier.padding(end = 6.dp))
         }
         // no early return here: inside a Column it breaks Compose's bookkeeping (see the perform row)
         if (state.songOpen) SongBody(state) else LoopSide(state, bars)
@@ -856,14 +866,10 @@ private fun LoopSide(state: AppState, bars: Int) {
         // MM-P23 (Dec 7): the loops A to H as Tyler's caterpillar (Creatures.kt), same taps, holds and tags as the old keys
         Caterpillar(state)
         Wrap(gap = 4.dp, modifier = Modifier.tagged("loop-keys")) {
-            Btn(if (state.loopAtBar) "Wait bar" else "Now", { state.switchLoopAtBar() }, small = true, tight = true, on = state.loopAtBar, onColor = C.Teal, tag = "loop-when", modifier = Modifier.widthIn(min = Floor.KEY.rdp), icon = if (state.loopAtBar) "Wait bar" else "Now")
-            Box(Modifier.height(Floor.KEY.rdp), contentAlignment = Alignment.Center) {
-                T("${bars} BAR${if (bars > 1) "S" else ""}", size = 11.sp, color = C.Dim, spacing = .06.em, lines = 1, modifier = Modifier.padding(horizontal = 4.dp).tagged("loop-bars"))
-            }
-            Btn("−", { state.dropBar() }, small = true, tight = true, enabled = bars > 1, tag = "loop-minus", modifier = Modifier.widthIn(min = Floor.KEY.rdp), icon = "Bar minus")
-            Btn("+", { state.addBar() }, small = true, tight = true, enabled = bars < 8, tag = "loop-plus", modifier = Modifier.widthIn(min = Floor.KEY.rdp), icon = "Bar plus")
-            Btn("2×", { state.doubleLoop() }, small = true, tight = true, enabled = bars <= 4, tag = "loop-double", modifier = Modifier.widthIn(min = Floor.KEY.rdp), icon = "Double")
-            Select("Copy to", (0 until com.tideclock.messmachine.engine.Project.NSLOTS).filter { it != P.cur }.map { it to "Loop ${com.tideclock.messmachine.engine.Project.LETTERS[it]}" }, { state.copySlotTo(it) })
+            // Dec 9 (MM-P38, MM-P39): the wide loop key (its four swipes named on its edges) in place of Now, the bars, -, + and 2x;
+            // Clone to is a full key with the two sheep
+            LoopKey(state, Modifier.widthIn(min = 190.dp), wide = true)
+            CloneKey(state)
             Btn("Clear loop", { state.clearSlot() }, small = true, tight = true, enabled = P.pat().used(), tier = Tier.Danger, tag = "loop-clear", icon = "Clear")
             Btn("Auto", { state.movesOpen = !state.movesOpen }, on = state.movesOpen, onColor = C.Teal, small = true, tight = true, tag = "moves-open", icon = "Auto")
             if (P.pat().hasMotion()) Btn("Clear auto", { state.clearMoves() }, small = true, tight = true, tag = "clear-moves")

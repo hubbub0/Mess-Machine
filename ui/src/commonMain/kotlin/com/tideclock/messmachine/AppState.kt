@@ -238,6 +238,11 @@ class AppState(
     var speedStop by mutableIntStateOf(-1)
     var speedPaused by mutableStateOf(false)
 
+    /** MM-P59 (Dec 9): the Speed guide counts as a lesson for the lesson jars once it has run to its end. */
+    var speedGuideDone by mutableStateOf(prefs.getBoolean("speedGuideDone", false))
+    fun markSpeedGuideDone() { if (!speedGuideDone) { speedGuideDone = true; prefs.edit().putBoolean("speedGuideDone", true).apply() } }
+    /** How many bonus packs the lesson jars have opened: one per full jar of three. */
+    fun rewardPacksOpen(done: Int): Int = done / 3
     fun startSpeedGuide() { overlay = null; tab = Tab.Pads; keysMode = false; stepMode = false; speedPaused = false; speedStop = 0; notes.trail("speed guide") }
 
     fun switchHelp(v: Boolean = !helpOn) { helpOn = v; prefs.edit().putBoolean("helpOn", v).apply() }
@@ -990,6 +995,56 @@ class AppState(
         sayRedo("Took pad ${pad + 1} out of the last take.")
     }
 
+    /* ---- Dec 9, stage 2: the loop key (MM-P38), clone (MM-P39), count-in on Play (MM-P54) ---- */
+
+    /** The loop key is held (a swipe right now clones instead of doubling). */
+    var loopHeld by mutableStateOf(false)
+    /** The clone picker under the loop key or Clone to. */
+    var clonePickerOpen by mutableStateOf(false)
+    fun openClonePicker() { notes.trail("clone picker"); clonePickerOpen = true }
+
+    /** The loop key's swipes, from any page: up adds a bar, down drops one, right doubles, left flips Now and Wait bar. */
+    fun loopKeySwipe(dir: String) {
+        if (locked) return
+        notes.trail("loop key $dir")
+        when (dir) {
+            "up" -> { val n = project.pat().len; addBar(); if (project.pat().len != n) sayTop("Loop ${Project.LETTERS[project.cur]}: ${project.pat().len / 16} bars.") }
+            "down" -> { val n = project.pat().len; dropBar(); if (project.pat().len != n) sayTop("Loop ${Project.LETTERS[project.cur]}: ${project.pat().len / 16} bar${if (project.pat().len > 16) "s" else ""}.") }
+            "right" -> { val n = project.pat().len; doubleLoop(); if (project.pat().len != n) sayTop("Doubled: ${project.pat().len / 16} bars, the first half copied.") }
+            "left" -> { switchLoopAtBar(); sayTop(if (loopAtBar) "Wait bar: a loop you pick starts at the next bar line." else "Now: a loop you pick starts at once.") }
+        }
+    }
+
+    /* ---- Dec 9, stage 3: screen space (MM-P35, MM-P37) ---- */
+
+    /** MM-P35: a swipe down on Bail hides the top bar and the bottom rows; a thin strip at the bottom brings them back. */
+    var cleanScreen by mutableStateOf(false)
+    fun setClean(on: Boolean) { cleanScreen = on; notes.trail("clean screen $on"); if (on) { loopStripOpen = false; keysBarOpen = false } }
+
+    /** MM-P37: the perform row and the two bottom rows can sit down the left or right edge ("" = the bottom). Remembered. */
+    var barsSide by mutableStateOf(prefs.getString("barsSide", "") ?: "")
+    fun pickBarsSide(v: String) {
+        val side = if (v == "left" || v == "right") v else ""
+        barsSide = side; prefs.edit().putString("barsSide", side).apply(); notes.trail("bars side ${side.ifEmpty { "bottom" }}")
+        if (side.isNotEmpty() && !dockOpen) switchDockOpen(true)
+    }
+
+    /* MM-P48 (Dec 9): the tempo readout's drag and tap tempo */
+    /** Tap tempo is listening: each tap on the tempo readout sets the beat. Ends 2 seconds after the last tap (App.kt). */
+    var tapMode by mutableStateOf(false)
+    var tapModeId by mutableIntStateOf(0)
+    fun startTapMode() { taps.clear(); tapMode = true; tapModeId++; notes.trail("tap tempo"); sayTop("Tap tempo: tap the beat on the tempo key.") }
+    /** The tempo dragged by d steps; commit at the end of the drag so the whole drag is one Undo. */
+    fun nudgeBpm(d: Int, commit: Boolean) = edit(commit) { bpm = (bpm + d).coerceIn(60, 180) }
+
+    /** The loop letter the music is in right now (-1 when stopped). */
+    fun playingLetter(): Int = if (playing && heardPat >= 0) heardPat else -1
+
+    /** A message that belongs to the top bar (the count-in, the loop key): shown just under it, for a few seconds. */
+    var topToast by mutableStateOf<String?>(null)
+    var topToastId by mutableIntStateOf(0)
+    fun sayTop(msg: String) { topToast = msg; topToastId++ }
+
     /** A message with Redo on it for its few seconds (the toast's button reads Undo or Redo). */
     var toastRedo by mutableStateOf(false)
     private fun sayRedo(msg: String) {
@@ -1137,7 +1192,7 @@ class AppState(
     /** Count-in before a recording starts: off, 1 or 2 bars. Remembered. */
     var countInBars by mutableStateOf(prefs.getInt("countIn", 1))
     fun cycleCountIn() { countInBars = (countInBars + 1) % 3; prefs.edit().putInt("countIn", countInBars).apply()
-        say(if (countInBars == 0) "No count-in." else "With Rec on, Play counts in ${countInBars} bar${if (countInBars > 1) "s" else ""} first.") }
+        sayTop(if (countInBars == 0) "No count-in." else "With Rec on, Play counts in ${countInBars} bar${if (countInBars > 1) "s" else ""} first.") }
     /** The metronome. On out of the box (Tyler, Nov 22) and remembered. */
     fun switchClick() { setLive { click = !click }; prefs.edit().putBoolean("click", live.click).apply() }
 
@@ -2952,12 +3007,14 @@ class AppState(
     init { com.tideclock.messmachine.ui.UiLook.scale = uiScale }
 
     /** Nov 29 (Tyler's review): pads shrink to fit what is open under them ("fit"), or stay fixed ("medium", "big"). */
-    var padSize by mutableStateOf(prefs.getString("padFit", "fit") ?: "fit")
+    // MM-P63 (Dec 9): Small, Medium (does what Fit did) and Big; a saved Fit or old Medium is Medium now
+    var padSize by mutableStateOf((prefs.getString("padFit", "medium") ?: "medium").let { if (it == "fit") "medium" else it })
         private set
     fun pickPadSize(v: String) { padSize = v; prefs.edit().putString("padFit", v).apply(); notes.trail("pad size $v") }
 
     fun setViewSize(v: Float) {
-        uiScale = v.coerceIn(.6f, 1.3f)
+        // MM-P62 (Dec 9): one slider from 50% to 120%
+        uiScale = v.coerceIn(.5f, 1.3f)
         com.tideclock.messmachine.ui.UiLook.scale = uiScale
         prefs.edit().putFloat("uiScale", uiScale).apply()
     }
@@ -5836,7 +5893,8 @@ class AppState(
     fun swipeWashFor(tag: String): Map<String, com.tideclock.messmachine.ui.Family> = when {
         tag in DOCK_FLICK -> mapOf("up" to com.tideclock.messmachine.ui.Family.Tools)
         tag == "rec" -> mapOf("down" to com.tideclock.messmachine.ui.Family.Record)
-        tag == "loop-open" -> mapOf("left" to com.tideclock.messmachine.ui.Family.Transport, "right" to com.tideclock.messmachine.ui.Family.Transport)
+        // Dec 9 (MM-P38): the loop key swipes all four ways
+        tag == "loop-open" || tag == "loop-key" -> com.tideclock.messmachine.ui.Family.Transport.let { f -> mapOf("up" to f, "down" to f, "left" to f, "right" to f) }
         tag == "synth-tile" -> padWash(synthTilePad, true)
         tag.startsWith("pad-") -> {
             // read here so the wash redraws when the pick, the bank or a pad's sound changes

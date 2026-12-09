@@ -37,11 +37,7 @@ fun SongBody(state: AppState) {
     for (k in 0 until len) steps += if (P.song[k] >= 0) P.pats[P.song[k]].len else 16
     val secs = (steps * 60.0 / P.bpm / 4).toInt()
     Column(Modifier.tagged("song-body")) {
-        // Nov 22 (second video): short words on one row, never stacked
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-            Btn("Play loop", { state.setSongMode(false) }, on = !P.songMode, onColor = C.Teal, small = true, tight = true, tag = "song-play-loop")
-            Btn("Play song", { state.setSongMode(true) }, on = P.songMode, onColor = C.Pink, small = true, tight = true, tag = "song-play-song")
-        }
+        // MM-P44 (Dec 9): Play loop and Play song moved to the strip's top right (SongPlayKeys, App.kt)
         Note(
             if (len == 0) "No bars yet"
             else "$len bars, about ${secs / 60}:${(secs % 60).toString().padStart(2, '0')} at ${P.bpm} BPM.",
@@ -94,5 +90,16 @@ fun SongBody(state: AppState) {
             Btn("Share the song", { state.bounce(true, 1) }, small = true, color = C.Pink, enabled = len > 0, tag = "share-song")
             Btn("Clear the song", { state.clearSong() }, small = true, enabled = len > 0, tier = Tier.Danger)
         }
+    }
+}
+
+
+/** MM-P44 (Dec 9): Play loop (a snake on its own tail) and Play song (a centipede), top right of Song mode. */
+@Composable
+fun SongPlayKeys(state: AppState) {
+    val P = state.project
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Btn("Play loop", { state.setSongMode(false) }, on = !P.songMode, onColor = C.Teal, small = true, tight = true, tag = "song-play-loop", icon = "Play loop")
+        Btn("Play song", { state.setSongMode(true) }, on = P.songMode, onColor = C.Pink, small = true, tight = true, tag = "song-play-song", icon = "Play song")
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
@@ -225,16 +226,16 @@ fun SwitchLine(label: String, on: Boolean, onToggle: () -> Unit, tag: String) {
 @Composable
 fun LookSettings(state: AppState) {
     SetGroup("LOOK") {
-        SetLabel("VIEW SIZE")
-        Wrap(Modifier.tagged("zoom-chips"), gap = 6.dp) {
-            for (z in listOf(.7f, .8f, .9f, 1f, 1.1f, 1.2f)) {
-                Btn("${(z * 100).toInt()}%", { state.setViewSize(z) }, on = kotlin.math.abs(state.uiScale - z) < .01f, small = true, tight = true, tag = "zoom-${(z * 100).toInt()}")
-            }
+        // MM-P62 (Dec 9): View size is one slider, 50% to 120% in steps of 5; it takes effect when the finger lifts, so
+        // the page does not jump under the finger
+        var zoom by remember(state.uiScale) { mutableStateOf(state.uiScale) }
+        Box(Modifier.tagged("zoom-chips")) {
+            SliderRow("View size", zoom, .5f..1.2f, { "${(kotlin.math.round(it * 20f) * 5).toInt()}%" }, { zoom = it }, { state.setViewSize(kotlin.math.round(zoom * 20f) / 20f) })
         }
-        // Nov 29: Fit shrinks the pads to leave room for the keys and packs open under them
+        // MM-P63 (Dec 9): Small, Medium (shrinks to fit what is open under the pads, as Fit did) and Big
         SetLabel("PAD SIZE")
-        PickSlider(listOf("Fit" to null, "Medium" to null, "Big" to null), listOf("fit", "medium", "big").indexOf(state.padSize).coerceAtLeast(0),
-            { state.pickPadSize(listOf("fit", "medium", "big")[it]) }, tags = listOf("padsize-fit", "padsize-medium", "padsize-big"), tag = "padsize-chips")
+        PickSlider(listOf("Small" to null, "Medium" to null, "Big" to null), listOf("small", "medium", "big").indexOf(state.padSize).coerceAtLeast(1),
+            { state.pickPadSize(listOf("small", "medium", "big")[it]) }, tags = listOf("padsize-small", "padsize-medium", "padsize-big"), tag = "padsize-chips")
         // build 5 of the overhaul: colour skins. The Look below is the button skin; any skin goes with any Look
         SetLabel("SKIN")
         Wrap(Modifier.tagged("skin-chips"), gap = 6.dp) {
@@ -296,9 +297,14 @@ fun PlaySettings(state: AppState) {
                 Btn(n, { state.pickUndoTap(v) }, on = state.undoTap == v, small = true, tight = true, tag = "undotap-$v")
             }
         }
-        Note("Swipe left on Undo for a bar, right for a loop pass, up to redo. Hold it and let go for everything since Play. Hold it and tap a pad to take that pad out of the last take.")
     }
     SetGroup("SOUND AND SPEED") {
+        // MM-P56 (Dec 9): Latency moved here from the notes menu: today's number, and Test for the full check
+        val lagNow by androidx.compose.runtime.produceState(state.audio.outputMs) { while (true) { value = state.audio.outputMs; if (UiFlags.testing) break; kotlinx.coroutines.delay(1000) } }
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).tagged("set-latency"), verticalAlignment = Alignment.CenterVertically) {
+            T("Latency" + if (lagNow >= 0) ": ${lagNow.toInt()} ms out" else "", size = 14.sp, color = C.Cream, modifier = Modifier.weight(1f))
+            Btn("Test", { state.overlay = com.tideclock.messmachine.Overlay.AudioCheck }, small = true, tight = true, tag = "audio-check")
+        }
         // Nov 21 (lag): the screen at 60 a second leaves more time for the sound
         SwitchLine("Smooth screen (off: 60 a second, more time for sound)", state.smoothScreen, { state.switchSmoothScreen(!state.smoothScreen) }, "set-smooth")
         SwitchLine("Steady buffer (off: tight, lower latency)", state.steadyBuffer, { state.switchSteadyBuffer(!state.steadyBuffer) }, "set-buffer")
@@ -334,12 +340,13 @@ fun HotkeySettings(state: AppState) {
 fun TempoDrop(state: AppState) {
     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { state.overlay = null } }) {
         Column(
-            Modifier.align(Alignment.TopCenter).padding(top = 60.dp, start = 8.dp, end = 8.dp).widthIn(max = 480.dp).fillMaxWidth()
-                .heightIn(max = 520.dp).trayFrame().pointerInput(Unit) { detectTapGestures { } }.tagged("sheet").padding(12.dp),
+            Modifier.align(Alignment.TopCenter).padding(top = 60.dp, start = 8.dp, end = 8.dp).widthIn(max = 420.dp).fillMaxWidth()
+                .heightIn(max = 400.dp).trayFrame().pointerInput(Unit) { detectTapGestures { } }.tagged("sheet").padding(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T("TEMPO + FEEL", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
-                CloseScrew({ state.overlay = null }, tag = "done", small = true)
+                // MM-P50: 8 + 12 dp of padding here; nudged out to sit 14 dp in from the edge like every sheet's X
+                CloseScrew({ state.overlay = null }, tag = "done", small = true, modifier = Modifier.offset(x = 6.dp))
             }
             TempoScreen(state)
         }
@@ -355,7 +362,8 @@ fun TempoScreen(state: AppState) {
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = 6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Btn("−", { state.setBpm(P.bpm - 1); bpm = state.project.bpm.toFloat() })
-            T("${state.project.bpm}", size = 44.sp, family = Bungee)
+            // MM-P46 (Dec 9): smaller, so the sheet covers less of the pads
+            T("${state.project.bpm}", size = 32.sp, family = Bungee)
             T("BPM", size = 14.sp, color = C.Dim)
             Btn("+", { state.setBpm(P.bpm + 1); bpm = state.project.bpm.toFloat() })
             Btn("Tap", { state.tapTempo(); bpm = state.project.bpm.toFloat() }, color = C.Teal)
@@ -369,13 +377,11 @@ fun TempoScreen(state: AppState) {
         var squash by remember { mutableStateOf(P.squash.toFloat()) }
         var level by remember { mutableStateOf(P.level.toFloat()) }
         T("THE MASTER BUS", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 4.dp).tagged("master-bus"))
-        SliderRow("Squash", squash, 0f..1f, { v -> when { v < .05f -> "off"; v < .35f -> "light"; v < .65f -> "as it was"; v < .85f -> "pressed"; else -> "flattened" } },
+        SliderRow("Squash", squash, 0f..1f, { v -> when { v < .05f -> "off"; v < .35f -> "light"; v < .65f -> "medium"; v < .85f -> "pressed"; else -> "flattened" } },
             { squash = it; state.setMaster(squash = it.toDouble(), commit = false) }, { state.setMaster(squash = squash.toDouble()) }, accent = C.Pink)
         SliderRow("Level", level, 0f..1.6f, { "${(it * 100).roundToInt()}%" },
             { level = it; state.setMaster(level = it.toDouble(), commit = false) }, { state.setMaster(level = level.toDouble()) }, accent = C.Teal)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 4.dp)) {
-            Btn("As it was", { squash = .5f; level = 1f; state.setMaster(.5, 1.0) }, small = true, tag = "master-reset")
-        }
+        // MM-P46 (Dec 9): As it was is gone (it only reset Squash and Level, and read as a bypass)
         Wrap(gap = 6.dp) {
             Btn("Click", { state.switchClick() }, on = state.live.click, onColor = C.Yellow, small = true, tight = true, icon = "Click", tag = "tempo-click")
             Btn(if (state.countInBars == 0) "Count-in: off" else "Count-in: ${state.countInBars} bar${if (state.countInBars > 1) "s" else ""}", { state.cycleCountIn() }, small = true, tight = true, on = state.countInBars > 0, onColor = C.Yellow, icon = "Count in", tag = "tempo-countin")
