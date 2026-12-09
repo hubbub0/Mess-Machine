@@ -61,7 +61,7 @@ import kotlin.math.sin
  */
 
 /** The loop key's swipes, shared by the top bar and the strip. Returns a modifier that reads them. */
-fun Modifier.loopKeyGestures(state: AppState, free: Boolean, onTap: () -> Unit): Modifier = composed {
+fun Modifier.loopKeyGestures(state: AppState, free: Boolean, where: String, onTap: () -> Unit): Modifier = composed {
     val dens = LocalDensity.current
     val scope = rememberCoroutineScope()
     this.pointerInput(free) {
@@ -92,7 +92,7 @@ fun Modifier.loopKeyGestures(state: AppState, free: Boolean, onTap: () -> Unit):
                         val wasHeld = heldAtMove || (!moved && c.uptimeMillis - t0 >= 450)
                         state.loopHeld = false
                         when {
-                            ax > far && ay < ax / 2 && dx > 0 && wasHeld -> state.openClonePicker()
+                            ax > far && ay < ax / 2 && dx > 0 && wasHeld -> state.openClonePicker(where)
                             ax > far && ay < ax / 2 && dx > 0 -> state.loopKeySwipe("right")
                             ax > far && ay < ax / 2 -> state.loopKeySwipe("left")
                             ay > far && ax < ay / 2 && dy < 0 -> state.loopKeySwipe("up")
@@ -129,7 +129,7 @@ fun LoopKey(state: AppState, modifier: Modifier, wide: Boolean, free: Boolean = 
     Box(
         modifier.height(if (wide) 64.dp else 44.dp)
             .let { if (panel) it.lcd(lit = lit) else it.background(if (lit) C.Card2 else C.Black).border(2.dp, if (state.pendingSlot >= 0) C.Yellow else C.Cream) }
-            .loopKeyGestures(state, free) { if (wide) state.say("Swipe up adds a bar, down drops one, right doubles the loop, left switches Now and Wait bar. Hold, then swipe right, to clone it.") else state.loopStripOpen = !state.loopStripOpen }
+            .loopKeyGestures(state, free, if (wide) "strip" else "top") { if (wide) state.say("Swipe up adds a bar, down drops one, right doubles the loop, left switches Now and Wait bar. Hold, then swipe right, to clone it.") else state.loopStripOpen = !state.loopStripOpen }
             .tagged(if (wide) "loop-key" else "loop-open"),
         contentAlignment = Alignment.Center,
     ) {
@@ -151,7 +151,7 @@ fun LoopKey(state: AppState, modifier: Modifier, wide: Boolean, free: Boolean = 
             T(if (state.loopAtBar) "NOW" else "WAIT", size = 9.sp, color = dim, lines = 1, family = Mono, modifier = Modifier.align(Alignment.CenterStart).padding(start = 3.dp))
             T("2×", size = 10.sp, color = dim, lines = 1, family = Mono, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp))
         }
-        ClonePicker(state)
+        ClonePicker(state, if (wide) "strip" else "top")
     }
 }
 
@@ -181,9 +181,10 @@ private fun DrawScope.loopRing(bars: Int, playing: Int, col: Color, wait: Boolea
 
 /** MM-P39: the clone picker, opened by a hold and a swipe right on the loop key, or by Clone to in the strip. */
 @Composable
-fun ClonePicker(state: AppState) {
+fun ClonePicker(state: AppState, where: String) {
     val P = state.project
-    DropdownMenu(expanded = state.clonePickerOpen, onDismissRequest = { state.clonePickerOpen = false }, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream).tagged("clone-menu")) {
+    // one picker at a time: the one under whatever opened it
+    DropdownMenu(expanded = state.clonePickerOpen && state.clonePickerAt == where, onDismissRequest = { state.clonePickerOpen = false }, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream).tagged("clone-menu")) {
         T("CLONE LOOP ${Project.LETTERS[P.cur]} TO", size = 11.sp, color = C.Dim, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
         for (i in 0 until Project.NSLOTS) if (i != P.cur) DropdownMenuItem(
             text = { T("Loop ${Project.LETTERS[i]}" + if (P.pats.getOrNull(i)?.used() == true) "  (has notes: replaces them)" else "", size = 14.sp, weight = FontWeight.Medium) },
@@ -197,8 +198,8 @@ fun ClonePicker(state: AppState) {
 @Composable
 fun CloneKey(state: AppState) {
     Box {
-        Btn("Clone to", { state.openClonePicker() }, small = true, tight = true, tag = "loop-clone", icon = "Clone to")
-        ClonePicker(state)
+        Btn("Clone to", { state.openClonePicker("key") }, small = true, tight = true, tag = "loop-clone", icon = "Clone to")
+        ClonePicker(state, "key")
     }
 }
 
@@ -262,7 +263,9 @@ fun Modifier.tempoKeyGestures(state: AppState, free: Boolean): Modifier = compos
                             tapJob?.cancel(); state.startTapMode()
                         } else {
                             lastUp = now
-                            tapJob = scope.launch { delay(330); state.overlay = com.tideclock.messmachine.Overlay.Tempo }
+                            // the test clock does not run delays: open at once there
+                            if (UiFlags.testing) state.overlay = com.tideclock.messmachine.Overlay.Tempo
+                            else tapJob = scope.launch { delay(330); state.overlay = com.tideclock.messmachine.Overlay.Tempo }
                         }
                     }
                 }

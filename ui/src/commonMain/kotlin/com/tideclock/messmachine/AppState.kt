@@ -1001,7 +1001,9 @@ class AppState(
     var loopHeld by mutableStateOf(false)
     /** The clone picker under the loop key or Clone to. */
     var clonePickerOpen by mutableStateOf(false)
-    fun openClonePicker() { notes.trail("clone picker"); clonePickerOpen = true }
+    /** Which control the clone picker hangs under: the top bar's loop key, the strip's, or Clone to. */
+    var clonePickerAt by mutableStateOf("key")
+    fun openClonePicker(at: String = "key") { notes.trail("clone picker $at"); clonePickerAt = at; clonePickerOpen = true }
 
     /** The loop key's swipes, from any page: up adds a bar, down drops one, right doubles, left flips Now and Wait bar. */
     fun loopKeySwipe(dir: String) {

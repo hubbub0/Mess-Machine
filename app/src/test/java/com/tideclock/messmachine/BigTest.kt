@@ -1134,6 +1134,8 @@ class BigTest {
         state.pianoDown(7, 4); state.pianoUp(7, 4)
         assertTrue("pressing it again lets it go", state.heldPitches(7).isEmpty())
         state.switchHold(false)
+        // Dec 9: the key panel is put away so the Padiano's keys have room on screen (the close X is bigger now)
+        state.switchKeysBar(false); settle()
         // In key only: every square on the Padiano is in the scale
         state.setRoot(0); state.setScale("Major"); state.pickChordMode("off")
         // In key is on the Padiano's Notes / In key / Chords switch now (MM-P25, Dec 7)

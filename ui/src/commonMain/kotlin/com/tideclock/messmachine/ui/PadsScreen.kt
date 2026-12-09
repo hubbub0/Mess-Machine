@@ -70,11 +70,14 @@ fun PadsScreen(state: AppState) {
     // MM-P63 (Dec 9, Tyler: "it didn't do anything between fit and medium... small could even be a little smaller"):
     // Small, Medium and Big. Medium is a set size between the two that also shrinks to fit what is open under it (the old
     // Fit); never under the 64 real dp floor for a drum pad (Nov 22)
+    // Small may go to 80% of the drum pad floor (Tyler asked for it smaller); Medium sits halfway between Small and Big
     val floor = minOf(full, Floor.PAD.rdp * 4 + 30.dp)
+    val small = minOf(full, maxOf(full * .62f, Floor.PAD.rdp * 3.2f + 30.dp))
+    val medium = (small + full) / 2
     val padW = when (state.padSize) {
         "big" -> full
-        "small" -> maxOf(full * .62f, floor)
-        else -> minOf(maxOf(full * .82f, floor), (maxHeight - 84.dp - 190.dp * packs).coerceIn(minOf(full, maxOf(full * (2f / 3f), floor)), full))
+        "small" -> small
+        else -> minOf(medium, (maxHeight - 84.dp - 190.dp * packs).coerceIn(minOf(medium, maxOf(full * (2f / 3f), floor)), full))
     }
     ScrollPane {
         PlayViews(state)

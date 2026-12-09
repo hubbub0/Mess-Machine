@@ -415,8 +415,8 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
         // on the cap's bottom-left corner in the panel Look (clear of the MENU plate under it), else the key's corner;
         // hung half off the edge so it never covers the key's middle, where a tap opens the menu (the key can be 38 dp wide)
         // MM-P49 (Dec 9, Tyler: "basically invisible"): about a third of the key now, still on its corner
-        if (state.look == "panel") MenuLadybug(state, Modifier.align(Alignment.TopStart).offset(x = (-10).dp, y = (40.rdp.value * UiLook.big).dp + UiLook.lip - 18.dp), size = 28.dp, tag = "notes")
-        else MenuLadybug(state, Modifier.align(Alignment.BottomStart).offset(x = (-9).dp, y = 9.dp), size = 26.dp, tag = "notes")
+        if (state.look == "panel") MenuLadybug(state, Modifier.align(Alignment.TopStart).offset(x = (-10).dp, y = (40.rdp.value * UiLook.big).dp + UiLook.lip - 8.dp), size = 28.dp, tag = "notes")
+        else MenuLadybug(state, Modifier.align(Alignment.BottomStart).offset(x = (-9).dp, y = 14.dp), size = 26.dp, tag = "notes")
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream).tagged("topmenu")) {
             // accounts: the Account entry is there only on a build with a server (state.store is null otherwise)
             val store = state.store
