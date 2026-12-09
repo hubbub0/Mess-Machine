@@ -21,6 +21,27 @@ class AndroidPlatform(private val app: Context) : Platform {
     override fun speech(heard: (String) -> Unit, done: (text: String, problem: String?) -> Unit) = VoiceNote(app, heard, done)
     override fun updater() = Updater(app).also { Updater.live = it }
     override fun mouthIn() = MouthMic()
+    override fun voice(): com.tideclock.messmachine.platform.VoicePlayer = AndroidVoice(app)
+}
+
+/** MM-P61 (Dec 9): What the FAQ's clips from assets/voice, through a MediaPlayer (the music keeps its own stream). */
+class AndroidVoice(private val app: Context) : com.tideclock.messmachine.platform.VoicePlayer {
+    private var mp: android.media.MediaPlayer? = null
+    override fun play(file: String) {
+        stop()
+        try {
+            val fd = app.assets.openFd("voice/$file")
+            mp = android.media.MediaPlayer().apply {
+                setAudioAttributes(android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                setDataSource(fd.fileDescriptor, fd.startOffset, fd.length)
+                fd.close()
+                setOnCompletionListener { it.release(); if (mp === it) mp = null }
+                prepare(); start()
+            }
+        } catch (_: Throwable) { stop() }
+    }
+    override fun stop() { try { mp?.stop() } catch (_: Throwable) {}; try { mp?.release() } catch (_: Throwable) {}; mp = null }
 }
 
 /** AppState as Android makes it: every caller (the activity, the tests) keeps writing AppState(context, ...). */

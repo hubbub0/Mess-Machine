@@ -1,25 +1,16 @@
 {
-  "title": "Undo that makes sense, a real loop key, jam on Bail",
+  "title": "What the FAQ talks",
   "thisBuild": [
-    "Undo: a tap takes back the last change, and a take stays whole even if you turn a knob mid-take. Swipe left on Undo for the last bar, right for the last loop pass, up to redo. Hold it and let go for everything since Play. Hold it and tap a pad to take just that pad out of the last take.",
-    "The loop key on the top bar is bigger: its bars as a ring and its letter. Swipe up adds a bar, down drops one, right doubles, left switches Now and Wait bar. Hold, then swipe right, to clone the loop. Works from every page.",
-    "Drag the tempo sideways to roll the BPM. Two quick taps start tap tempo. As it was is gone.",
-    "Swipe down on Bail (now a jar of jam) to hide the top bar and the bottom rows. Drag the PERFORM ROW strip left or right to move the bottom rows to that edge.",
-    "Swipe up on a pad mutes it. Each pad's FX vials start with its Level.",
-    "New earthworm, caterpillar and inchworm, darker song letters, slime tube sliders, one size of close X, a bigger ladybug.",
-    "Learn has GO stoplights and lesson jars, and the FAQ guy is bigger and talks. Latency moved to Settings. Pad size is Small, Medium or Big; View size is a slider down to 50%.",
-    "A cold start that lands on the slow sound path now reopens the sound by itself."
+    "What the FAQ reads every lesson step and the Speed guide out loud, in the goblin voice you picked, and his jaw moves while he talks. Settings, Sound and speed has a switch to keep him quiet.",
+    "Swipe up on a pad mutes it, so a pad's Edit tray (Sample, XY, Star) now opens from its FX strip: swipe right off the pad, then Edit. Swipe left still opens Sample.",
+    "The lessons say all of that now, so none of them sends you to a flick up that mutes."
   ],
   "watch": [
-    "Cold start the app a few times: does Settings, Latency show 30 ms or less every time?",
-    "Record a take, turn a knob in the middle, then Undo: does the whole take go?",
-    "Is the loop key easy to swipe without opening the strip by accident?",
-    "Do the rows on the side and the clean screen feel useful, or in the way?"
+    "Does his voice come through over the music, and is it too loud or too quiet?",
+    "Is swipe right, then Edit, quick enough for XY and Star?"
   ],
   "limits": [
-    "With the rows on the side, the key and scale panel only opens from the bottom.",
-    "The lesson jars fill, but no bonus packs are set as rewards yet.",
-    "The lessons are not voiced yet: waiting on your pick of the FAQ guy's voice.",
-    "Square keys kept their old icon size (MM-P27 still open)."
+    "Only the lesson steps and the Speed guide talk; the FAQ's tap-anything answers are still text.",
+    "The web version plays the voice once the page has been tapped (browsers wait for a first touch)."
   ]
 }

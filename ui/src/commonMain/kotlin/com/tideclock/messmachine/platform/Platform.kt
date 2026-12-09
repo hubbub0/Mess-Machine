@@ -26,4 +26,6 @@ interface Platform {
     fun speech(heard: (String) -> Unit, done: (text: String, problem: String?) -> Unit): SpeechIn
     fun updater(): AppUpdater
     fun mouthIn(): MouthIn
+    /** MM-P61 (Dec 9): What the FAQ's voice. Silent unless the platform plays it (Android and the web do). */
+    fun voice(): VoicePlayer = NoVoice
 }

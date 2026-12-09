@@ -71,6 +71,9 @@ fun BoxScope.TutorOverlay(state: AppState) {
                 CornerRadius(6.dp.toPx()), style = Stroke(3.dp.toPx() + pulse * 2.dp.toPx()))
         }
         val low = r != null && (r.center.y - me.top) > (me.height * .55f)
+        // MM-P61 (Dec 9): What the FAQ says each step out loud; leaving the lesson stops him
+        androidx.compose.runtime.LaunchedEffect(t.id, state.tutStep) { state.speakLine(step.text) }
+        androidx.compose.runtime.DisposableEffect(t.id) { onDispose { state.stopSpeaking() } }
         Column(
             Modifier.align(if (low) Alignment.TopCenter else Alignment.BottomCenter).fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = if (low) 64.dp else 12.dp)
