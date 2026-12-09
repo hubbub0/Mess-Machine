@@ -289,6 +289,14 @@ fun PlaySettings(state: AppState) {
         SwitchLine("Auto-pitch new sounds", state.autoPitch, { state.switchAutoPitch(!state.autoPitch) }, "set-autopitch")
         // Nov 18 / 21: a quick flick up off a button opens its settings
         SwitchLine("Flick up off a button for its settings", state.flickOn, { state.switchFlick() }, "set-flick")
+        // Dec 9 (MM-P53): what one tap on Undo takes back. The swipes stay the same whatever is picked
+        SetLabel("A TAP ON UNDO TAKES BACK")
+        Wrap(Modifier.tagged("undotap-chips"), gap = 6.dp) {
+            for ((v, n) in listOf("change" to "Last change", "bar" to "Last bar", "loop" to "Last loop pass", "session" to "Since Play")) {
+                Btn(n, { state.pickUndoTap(v) }, on = state.undoTap == v, small = true, tight = true, tag = "undotap-$v")
+            }
+        }
+        Note("Swipe left on Undo for a bar, right for a loop pass, up to redo. Hold it and let go for everything since Play. Hold it and tap a pad to take that pad out of the last take.")
     }
     SetGroup("SOUND AND SPEED") {
         // Nov 21 (lag): the screen at 60 a second leaves more time for the sound

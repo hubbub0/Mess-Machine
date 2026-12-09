@@ -101,6 +101,7 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
     override fun start() {
         if (running) return
         running = true
+        slowReopens = 0
         thread = Thread({ loop() }, "mess-audio").also { it.start() }
     }
 
@@ -127,13 +128,20 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
             when (loopAAudio()) {
                 0 -> return
                 1 -> break
+                // Dec 9 (MM-P55): Android gave the slow path; open again, which is not a dying stream
+                3 -> { slowReopens++; try { Thread.sleep(250) } catch (_: InterruptedException) {} }
                 else -> tries++
             }
         }
         if (running) loopTrack()
     }
 
-    /** 0: stopped as asked; 1: AAudio would not open here; 2: the stream died (open it again). */
+    /** Dec 9 (MM-P55): times the stream was opened again because Android chose the slow path. */
+    @Volatile private var slowReopens = 0
+    private val SLOW_TRIES_AT_OPEN = 4
+    private val SLOW_TRIES_TOTAL = 8
+
+    /** 0: stopped as asked; 1: AAudio would not open here; 2: the stream died (open it again); 3: slow path (open again). */
     private fun loopAAudio(): Int {
         val dev = try { NativeOut.open(rate, burst * 3) } catch (_: Throwable) { -1 }
         if (dev <= 0) return 1
@@ -147,6 +155,10 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
         val mode = NativeOut.mode()
         path = "AAudio ($mode)"
         fastPath = if (mode.contains("low latency")) "yes (AAudio, $mode)" else "no (AAudio, $mode)"
+        val slow = !mode.contains("low latency")
+        // Dec 9 (MM-P55): a cold start can land on Android's slow path (84 ms buffer, 103 ms out on Tyler's Fold, 15 ms
+        // after a restart). Open again right away a few times (about a second of silence at launch, before anyone plays).
+        if (slow && slowReopens < SLOW_TRIES_AT_OPEN) { try { NativeOut.close() } catch (_: Throwable) {}; Log.i("MessAudio", "slow path at open, trying again"); return 3 }
         val buf = FloatArray(burst * 2)
         var seen = 0
         var lastClick = System.nanoTime()
@@ -177,6 +189,10 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
                     if (u > seen) lastClick = now
                     else if (fill > startFill && now - lastClick > 10_000_000_000L) { fill -= burst; shrunk++; NativeOut.setFill(fill); latency(); lastClick = now }
                     seen = u
+                    // Dec 9 (MM-P55): still slow after the quick tries: try again while nothing is sounding, a few more times
+                    if (slow && slowReopens < SLOW_TRIES_TOTAL && now - startedNanos > 3_000_000_000L && engine.activeVoices() == 0) {
+                        Log.i("MessAudio", "slow path while quiet, trying again"); why = 3; break
+                    }
                     val behind = NativeOut.behind(now, rate)
                     if (behind >= 0) { val m = behind * 1000.0 / rate; if (m in 0.0..2000.0) outputMs = if (outputMs < 0) m else outputMs + (m - outputMs) * .2 }
                     if (n % 1024 == 0) {

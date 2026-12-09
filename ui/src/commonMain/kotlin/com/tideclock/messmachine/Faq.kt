@@ -17,7 +17,12 @@ object Faq {
         Line("rec", "Rec", "Arms recording. While the loop plays, pads and keys land in the loop. Moves (XY, the FX faders, the filter, the pitch wheel, Mouth) land too only while Automation is on. A quick swipe down on Rec turns Automation on or off; a small pink light in Rec's corner means it is on.", "record"),
         Line("rec-box", "Rec", "Arms recording. A quick swipe down turns Automation on or off.", "record"),
         Line("auto-rec", "Automation", "Off (out of the box): Rec records your hits and notes, and your moves (XY, FX faders, filter, pitch wheel, Mouth) play live only. On: Rec writes the moves into the loop too. A quick swipe down on Rec does the same.", "record"),
-        Line("undo", "Undo", "Takes back the last change to the mess. Redo is in the ☰ menu."),
+        Line("undo", "Undo", "Tap: takes back the last change (or what Settings picks). Swipe left: the last bar recorded. Swipe right: the last loop pass. Swipe up: Redo. Hold and let go: everything since Play. Hold and tap a pad: that pad comes out of the last take."),
+        Line("undo-box", "Undo", "Tap: the last change. Swipe left: a bar. Swipe right: a loop pass. Swipe up: Redo. Hold: everything since Play. Hold and tap a pad: that pad out of the last take."),
+        Line("toast-redo", "Redo", "Puts back what Undo just took."),
+        Line("undotap-*", "A tap on Undo", "What one tap on Undo takes back: the last change, the last bar, the last loop pass or everything since Play. The swipes stay the same."),
+        Line("fx-level-*", "Level", "This pad's volume. Half full is as recorded; full is twice as loud. The Mixer moves the same level."),
+        Line("fxname-level-*", "Level", "This pad's volume, the same level the Mixer moves."),
         // night Dec 7, stage 4: the Perform tab's two sides and pad row, pull bars, short names, pad 65
         Line("perform-switch", "Master or Pad", "Master: the throws, the Mud filter and Automation, for the whole mix. Pad: one pad's XY square and its own FX."),
         Line("perform-master", "Master", "The whole mix: the throws (vials), the Mud filter and Automation."),

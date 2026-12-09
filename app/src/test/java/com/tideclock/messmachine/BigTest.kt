@@ -667,8 +667,18 @@ class BigTest {
             assertFalse("a slide off an empty pad does nothing", state.micOn)
             assertEquals(null, state.overlay)
         }
-        // a flick up off a pad opens its Edit tray
+        // Dec 9 (C1): a flick up off a pad mutes it, and again brings it back
         assertTrue(state.padFlick)
+        assertEquals("swipe up mutes by default", "mute", state.swipe["up"])
+        val k0 = state.project.kit[0]
+        rule.onNodeWithTag("pad-0").performTouchInput { down(center); moveBy(Offset(0f, -height * 1.2f)); up() }
+        settle()
+        assertTrue("a flick up mutes pad 1", k0 in state.project.mutes)
+        rule.onNodeWithTag("pad-0").performTouchInput { down(center); moveBy(Offset(0f, -height * 1.2f)); up() }
+        settle()
+        assertFalse("a second flick up unmutes it", k0 in state.project.mutes)
+        // with HotKeys set back to Edit, a flick up opens its Edit tray
+        rule.runOnUiThread { state.setSwipe("up", "edit") }; settle()
         rule.onNodeWithTag("pad-0").performTouchInput { down(center); moveBy(Offset(0f, -height * 1.2f)); up() }
         settle()
         assertEquals("a flick up opens pad 1's tray", "edit:0", state.tray)
@@ -777,6 +787,8 @@ class BigTest {
         assertTrue("tapping the synth's pad plays it (${tail()})", state.notes.trailText().contains("piano ${SC + 1}"))
         rule.onNodeWithTag("synth-tile").performTouchInput { up() }
         settle(); loudest(1024)
+        // Dec 9: swipe up mutes by default now; this flow checks the Edit tray choice
+        rule.runOnUiThread { state.setSwipe("up", "edit") }; settle()
         // swipe up on the tile: its Edit tray; the same swipe again closes it (at() scrolls the tile back into view:
         // checking the keys scrolled the page down, and a touch on a sliver of the tile has no room to swipe)
         at("synth-tile").performTouchInput { down(center); moveBy(Offset(0f, -height * .9f)); up() }; settle()
@@ -2935,6 +2947,35 @@ class BigTest {
     }
 
     /* ---------- recording, undo, import, bottle ---------- */
+
+    /** Dec 9 (MM-P51, MM-P52): a change made during a take joins it; hold Undo and tap a pad takes only that pad out. */
+    @Test fun dec9UndoKeepsTakesWholeAndTakesOutOnePad() {
+        val k4 = state.project.kit[4]; val k5 = state.project.kit[5]
+        assertTrue(k4.isNotEmpty() && k5.isNotEmpty() && k4 != k5)
+        val bpm0 = state.project.bpm
+        state.edit { pat().clear() }
+        state.setLive { rec = true }
+        state.engine.play()
+        loudest(9600)
+        tapPad(4); loudest(2048); state.tick(System.nanoTime()); settle()
+        // a change in the middle of the take (it used to split the take in two)
+        state.setBpm(bpm0 + 7)
+        loudest(9600)
+        tapPad(5); loudest(2048); state.tick(System.nanoTime()); settle()
+        fun has(k: String) = (0 until 16).any { state.project.pat().step(k, it) }
+        assertTrue("pad 5 recorded", has(k4)); assertTrue("pad 6 recorded", has(k5))
+        state.undoPad(5); settle()
+        assertTrue("hold Undo and tap pad 6: pad 5 stays", has(k4))
+        assertFalse("and pad 6 comes out of the take", has(k5))
+        state.stop(); state.setLive { rec = false }; state.tick(System.nanoTime()); settle()
+        state.undo(); settle()
+        assertTrue("Undo puts pad 6 back", has(k5))
+        state.undo(); settle()
+        assertFalse("one more Undo takes back the whole take", has(k4) || has(k5))
+        assertEquals("the tempo change made during the take went with it", bpm0, state.project.bpm)
+        // the Undo key's tap setting is remembered
+        state.pickUndoTap("bar"); assertEquals("bar", state.undoTap); state.pickUndoTap("change")
+    }
 
     @Test fun recordUndoImportBottle() {
         val k = state.project.kit[4]

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.composed
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -231,6 +232,8 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                         T(msg, color = ink(Family.Tools.color), size = 14.sp, modifier = Modifier.weight(1f, fill = false).padding(vertical = 3.dp))
                         // after a clear: Undo right here, so the clear buttons don't need to ask first
                         if (state.toastUndo) Btn("Undo", { state.undo(); state.toast = null }, small = true, color = C.Ink, tag = "toast-undo", modifier = Modifier.padding(start = 10.dp))
+                        // Dec 9 (MM-P51): after an Undo, Redo right here for its few seconds
+                        if (state.toastRedo) Btn("Redo", { state.redo(); state.toast = null }, small = true, color = C.Ink, tag = "toast-redo", modifier = Modifier.padding(start = 10.dp))
                     }
                 }
             }
@@ -313,7 +316,11 @@ fun Transport(state: AppState) {
         BarBtn(state, "■", "Stop", { state.stop() }, tag = "stop", word = "Stop", modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
         // the panel Look (Nov 21): every key gets the same slot, so the caps come out one size
         RecBtn(state, Modifier.weight(if (state.look == "panel") 1f else 1.05f))
-        BarBtn(state, "↶", "Undo", { state.undo() }, enabled = state.canUndo && free, tag = "undo", word = "Undo", modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
+        // Dec 9 (MM-P51 to MM-P53): tap takes back what Settings says (the last change unless picked), swipe left a bar,
+        // right a loop pass, up is Redo; hold and let go takes back everything since Play; hold and tap a pad takes that pad out
+        Box(Modifier.weight(if (state.look == "panel") 1f else .55f).undoGestures(state, free).tagged("undo-box")) {
+            BarBtn(state, "↶", "Undo", { state.undoTapAct() }, enabled = (state.canUndo || state.undoTap != "change") && free, tag = "undo", word = "Undo", modifier = Modifier.fillMaxWidth())
+        }
         // tempo and where the music is; the loop letter is its own button now (Nov 18), for loops from every page
         Box(
             Modifier.weight(if (state.look == "panel") 1.5f else .8f).height(36.dp).let { if (state.look == "panel") it.lcd() else it.sticker(C.Well, shadow = 2.dp, border = 2.dp) }
@@ -570,6 +577,60 @@ fun RecBtn(state: AppState, modifier: Modifier = Modifier) {
     Box(modifier.quickSwipeDown { state.pickAutoRec(!state.autoRec) }.tagged("rec-box")) {
         BarBtn(state, "● Rec", "Rec", { state.setLive { rec = !rec } }, on = state.live.rec, onColor = C.Riot, tag = "rec", tier = Tier.Primary, word = "Rec", modifier = Modifier.fillMaxWidth().recGlow(state, pulse))
         if (state.autoRec) Box(Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 3.dp).size(7.dp).background(Family.Record.color, androidx.compose.foundation.shape.CircleShape).tagged("rec-auto-lamp"))
+    }
+}
+
+/**
+ * Dec 9 (MM-P51): the Undo key's swipes and hold, read before the key sees them. A quick swipe (44 dp, under 400 ms,
+ * mostly one way) left takes back a bar, right a loop pass, up is Redo; down does nothing (Tyler: too easy to hit).
+ * Held still for 0.55 s: a pad tapped while it is held takes that pad out of the last take; letting go with no pad
+ * tapped takes back everything since Play. A swipe or a hold takes the lift, so the key does not also count a tap.
+ */
+fun Modifier.undoGestures(state: AppState, free: Boolean): Modifier = composed {
+    val dens = LocalDensity.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    this.pointerInput(free) {
+        if (!free) return@pointerInput
+        awaitPointerEventScope {
+            var start: Offset? = null; var t0 = 0L; var id: androidx.compose.ui.input.pointer.PointerId? = null
+            var holdJob: kotlinx.coroutines.Job? = null
+            var held = false; var moved = false
+            while (true) {
+                val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                for (c in e.changes) {
+                    if (c.pressed && !c.previousPressed && id == null) {
+                        start = c.position; t0 = c.uptimeMillis; id = c.id; held = false; moved = false
+                        holdJob?.cancel()
+                        holdJob = scope.launch { kotlinx.coroutines.delay(550); if (!moved) { held = true; state.undoPadUsed = false; state.undoHeld = true; state.notes.trail("undo hold") } }
+                    } else if (c.id == id && c.pressed) {
+                        val s0 = start ?: continue
+                        if ((c.position - s0).getDistance() > with(dens) { 12.dp.toPx() }) moved = true
+                        if (held) c.consume()
+                    } else if (!c.pressed && c.previousPressed && c.id == id) {
+                        val s0 = start!!; id = null
+                        holdJob?.cancel(); holdJob = null
+                        if (held) {
+                            c.consume()
+                            state.undoHeld = false
+                            if (!state.undoPadUsed) state.undoSession()
+                            held = false
+                            continue
+                        }
+                        val dx = c.position.x - s0.x; val dy = c.position.y - s0.y
+                        val far = with(dens) { 44.dp.toPx() }
+                        if (c.uptimeMillis - t0 < 400) {
+                            val ax = kotlin.math.abs(dx); val ay = kotlin.math.abs(dy)
+                            when {
+                                ax > far && ay < ax / 2 -> { c.consume(); if (dx < 0) state.undoBar() else state.undoLoopPass() }
+                                -dy > far && ax < ay / 2 -> { c.consume(); state.redo() }
+                                dy > far && ax < ay / 2 -> c.consume()
+                            }
+                        }
+                    }
+                }
+                if (e.changes.none { it.pressed || it.previousPressed }) { id = null; if (state.undoHeld && !held) state.undoHeld = false }
+            }
+        }
     }
 }
 

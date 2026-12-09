@@ -150,7 +150,8 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
     @Suppress("UNUSED_VARIABLE") val vv = state.version
     val ft = com.tideclock.messmachine.engine.Engine.T_FILTER
     val rt = com.tideclock.messmachine.engine.Engine.T_RES
-    val all = FX_STRIP + listOf(ft to "Cut", rt to "Res")
+    // Dec 9 (Tyler, C1): the pad's own volume sits first among the vials, so it is right there with the effects
+    val all = listOf(LEVEL_VIAL to "Level") + FX_STRIP + listOf(ft to "Cut", rt to "Res")
     // the vials grow with the screen (a Fold's inner screen gets tall ones) and with Large keys
     // Nov 24 (Tyler's video: "these guys are way too tall, they eat up so much space"): shorter, most of all on a wide screen
     val vialH = ((UiLook.widthDp / 5.5f).coerceIn(92f, 128f) * UiLook.big).dp
@@ -172,6 +173,7 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
         val perRow = if (!underRow || UiLook.widthDp > 560) all.size else 6
         for (rowItems in all.chunked(perRow)) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for ((t, name) in rowItems) {
+                if (t == LEVEL_VIAL) { LevelVial(state, pad, vialH, nameSp, Modifier.weight(1f)); continue }
                 val v = state.fxSend["$pad:$t"] ?: 0f
                 val inNow = state.fxIn(pad, t)
                 val picked = state.fxEdit == "$pad:$t"
@@ -207,6 +209,35 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
                 }
             }
             repeat(perRow - rowItems.size) { Box(Modifier.weight(1f)) }
+        }
+    }
+}
+
+/** Dec 9: the Level vial's slot in the vial list (not an effect). */
+private const val LEVEL_VIAL = -900
+
+/** Dec 9 (Tyler, C1): the pad's volume as a vial, 0 to 200% (100% half full), the same level the Mixer moves. */
+@Composable
+private fun LevelVial(state: AppState, pad: Int, vialH: androidx.compose.ui.unit.Dp, nameSp: Float, modifier: Modifier) {
+    val P = state.project
+    val k = P.kit.getOrNull(pad).orEmpty()
+    val vol = if (k.isEmpty()) 1f else P.edit(k).vol.toFloat()
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
+        Vial(vol / 2f, Hw.Engrave, k.isNotEmpty(), "fx-level-$pad", height = vialH) { x, on ->
+            if (k.isEmpty()) return@Vial
+            if (on) { val e = P.edit(k).copy(); e.vol = (x * 2f).toDouble().coerceIn(0.0, 2.0); state.setEdit(k, e, false) }
+            else state.edit { }
+        }
+        // where the lamp sits on the effects: the level in percent
+        Box(Modifier.padding(top = 4.dp).size(26.dp), contentAlignment = Alignment.Center) {
+            T("${(vol * 100).toInt()}", size = 10.sp, color = Hw.Engrave, lines = 1, family = Mono)
+        }
+        Box(
+            Modifier.padding(top = 4.dp + 30.dp * UiLook.big + 2.dp).fillMaxWidth().heightIn(min = 26.dp)
+                .drawBehind { drawRoundRect(Hw.PlateTop, cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())) }.tagged("fxname-level-$pad"),
+            contentAlignment = Alignment.Center,
+        ) {
+            T("LEVEL", size = (nameSp).sp, color = Hw.Engrave, lines = 1, spacing = (-.02).em, family = Stencil, weight = FontWeight.Normal)
         }
     }
 }
