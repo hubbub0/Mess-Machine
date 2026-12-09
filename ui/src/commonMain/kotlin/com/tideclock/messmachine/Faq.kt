@@ -272,6 +272,7 @@ object Faq {
         Line("padsize-medium", "Medium", "A little smaller than full width, and they shrink more to fit what is open under them."),
         Line("padsize-big", "Big", "The pads fill the width."),
         Line("padsize-*", "Pad size", "How big the pads are: Small, Medium or Big."),
+        Line("fx-edit", "Edit", "This pad's Edit tray: Sample, XY, Star and its sound settings."),
         Line("learn-jars", "Lesson jars", "Each lesson you finish drops a sound in a jar. Three fill a jar, and a full jar opens a bonus pack. The Speed guide counts as one."),
         Line("set-latency", "Latency", "What the phone adds to each sound right now. Test opens the full check."),
         Line("faq-guy", "What the FAQ", "He explains what you tap, and talks you through the lessons."),

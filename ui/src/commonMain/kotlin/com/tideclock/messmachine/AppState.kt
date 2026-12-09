@@ -997,6 +997,9 @@ class AppState(
 
     /* ---- Dec 9, stage 2: the loop key (MM-P38), clone (MM-P39), count-in on Play (MM-P54) ---- */
 
+    /** Dec 9: the pad's Edit tray from its FX strip (swipe up mutes now, so this is the way in on the new layout). */
+    fun openEditTray(pad: Int) { notes.trail("edit tray from fx ${pad + 1}"); padMenu = -1; if (pad < Project.NPADS && project.sel != pad) selectPad(pad, false); openTray("edit:$pad") }
+
     /** The loop key is held (a swipe right now clones instead of doubling). */
     var loopHeld by mutableStateOf(false)
     /** The clone picker under the loop key or Clone to. */
