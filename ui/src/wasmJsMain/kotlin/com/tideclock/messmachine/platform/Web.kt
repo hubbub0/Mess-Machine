@@ -126,3 +126,7 @@ object Web {
     fun backDrop(id: Int) = jsBackDrop(id)
     fun shortDate(ms: Double) = jsShortDate(ms)
 }
+
+/* MM-P61 (Dec 9): What the FAQ's voice clips */
+@JsFun("(u) => { try { if (window.__mmVoice) window.__mmVoice.pause(); const a = new Audio(u); window.__mmVoice = a; a.play().catch(() => {}); } catch (e) {} }") external fun jsVoicePlay(url: String)
+@JsFun("() => { try { if (window.__mmVoice) { window.__mmVoice.pause(); window.__mmVoice = null; } } catch (e) {} }") external fun jsVoiceStop()

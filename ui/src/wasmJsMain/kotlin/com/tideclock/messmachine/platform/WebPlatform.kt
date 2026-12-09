@@ -49,6 +49,11 @@ class WebPlatform : Platform {
         override fun download(before: () -> Unit) {}
     }
     override fun mouthIn(): MouthIn = WebMouth()
+    /** MM-P61 (Dec 9): What the FAQ's clips from voice/ beside the page, through an audio element. */
+    override fun voice(): VoicePlayer = object : VoicePlayer {
+        override fun play(file: String) = jsVoicePlay("voice/$file")
+        override fun stop() = jsVoiceStop()
+    }
 }
 
 /**

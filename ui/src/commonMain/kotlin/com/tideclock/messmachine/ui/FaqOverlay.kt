@@ -75,7 +75,7 @@ fun FaqGuy(says: Any?, size: androidx.compose.ui.unit.Dp = 72.dp, modifier: Modi
 }
 
 /** MM-P60: how long the FAQ guy talks for a line: about as long as it takes to read it out. */
-fun talkMsFor(text: String): Int = (text.length * 55).coerceIn(700, 6000)
+fun talkMsFor(text: String): Int = com.tideclock.messmachine.VOICE_LINES[text]?.ms ?: (text.length * 55).coerceIn(700, 6000)
 
 /** The tag under a point: the smallest tagged control there that has a FAQ line (a button before the page it sits on). */
 fun faqTagAt(p: Offset): String? =
@@ -157,7 +157,8 @@ fun BoxScope.SpeedGuideOverlay(state: AppState) {
     LaunchedEffect(i, state.speedPaused) {
         ring = TutHi.rects[tag]
         if (UiFlags.testing || state.speedPaused) return@LaunchedEffect
-        delay(5000)
+        // MM-P61: a spoken line gets to finish before the guide moves on
+        delay(maxOf(5000L, (if (state.voiceOn) (com.tideclock.messmachine.VOICE_LINES[text]?.ms ?: 0) else 0) + 700L))
         if (i + 1 >= SPEED_STOPS.size) state.markSpeedGuideDone()
         state.speedStop = if (i + 1 >= SPEED_STOPS.size) -1 else i + 1
     }
@@ -168,6 +169,9 @@ fun BoxScope.SpeedGuideOverlay(state: AppState) {
             drawRoundRect(C.Yellow, Offset(r.left - me.left - pad, r.top - me.top - pad), Size(r.width + pad * 2, r.height + pad * 2), CornerRadius(6.dp.toPx()), style = Stroke(4.dp.toPx()))
         }
         val low = r != null && (r.center.y - me.top) > me.height * .55f
+        // MM-P61 (Dec 9): the Speed guide is spoken too
+        androidx.compose.runtime.LaunchedEffect(i) { state.speakLine(text) }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { state.stopSpeaking() } }
         Column(
             Modifier.align(if (low) Alignment.TopCenter else Alignment.BottomCenter).fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = if (low) 64.dp else 12.dp)
