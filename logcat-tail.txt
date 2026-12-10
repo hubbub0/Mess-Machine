@@ -1,0 +1,300 @@
+12-10 17:34:41.164  8483  8504 I AudioStreamBuilder: device =      0, sessionId = -1, perfMode = 12, callback: ON with frames = 0
+12-10 17:34:41.164  8483  8504 I AudioStreamBuilder: usage  =      0, contentType = 0, inputPreset = 0, allowedCapturePolicy = 0
+12-10 17:34:41.164  8483  8504 I AudioStreamBuilder: privacy sensitive = false, opPackageName = (null), attributionTag = (null)
+12-10 17:34:41.164  8483  8504 D AudioStreamBuilder: build() EXCLUSIVE sharing mode not supported. Use SHARED.
+12-10 17:34:41.164  8483  8504 D dio.messmachine: PlayerBase::PlayerBase()
+12-10 17:34:41.165  8483  8504 D AudioStreamTrack: open(), request notificationFrames = -8, frameCount = 0
+12-10 17:34:41.166   429  7288 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000104) and output flags (00000002)
+12-10 17:34:41.167   429  7288 D AudioFlinger: Client defaulted notificationFrames to 960 for frameCount 4360
+12-10 17:34:41.168  8483  8504 D AudioStreamTrack: open() flags changed from 0x00000104 to 0x00000000
+12-10 17:34:41.168  8483  8504 D AudioStreamTrack: open() perfMode changed from 12 to 10
+12-10 17:34:41.168  8483  8504 D AAudioStream: setState(s#3) from 0 to 2
+12-10 17:34:41.168  8483  8504 I AAudio  : AAudioStreamBuilder_openStream() returns 0 = AAUDIO_OK for s#3 ----------------
+12-10 17:34:41.169  8483  8504 D AAudio  : AAudioStream_requestStart(s#3) called --------------
+12-10 17:34:41.169  8483  8504 D AAudioStream: setState(s#3) from 2 to 3
+12-10 17:34:41.170   429  7288 D audioserver: logFgsApiBegin: FGS Logger Transaction failed, -129
+12-10 17:34:41.171  8483  8504 D AAudio  : AAudioStream_requestStart(s#3) returned 0 ---------
+12-10 17:34:41.171  8483  8504 D AAudio  : AAudioStream_requestStop(s#3) called
+12-10 17:34:41.171  8483  8504 D AAudioStream: setState(s#3) from 3 to 9
+12-10 17:34:41.171  8483  8504 D AudioTrack: stop(62): called with 0 frames delivered
+12-10 17:34:41.171  8483  8504 D AAudio  : AAudioStream_close(s#3) called ---------------
+12-10 17:34:41.171  8483  8504 D AAudioStream: setState(s#3) from 9 to 11
+12-10 17:34:41.171  8483  8504 D AAudioStream: setState(s#3) from 11 to 12
+12-10 17:34:41.171   492  4236 D AudioAnalytics: gc(1700, 2000): log size:1700 item map size:21, item map items:1700
+12-10 17:34:41.171  8483  8504 D AAudioStream: ~AudioStream(s#3) mPlayerBase strongCount = 2
+12-10 17:34:41.171  8483  8504 D AAudio  : AAudioStream_close(s#3) returned 0 ---------
+12-10 17:34:41.171  8483  8504 I MessAudio: slow path at open, trying again
+12-10 17:34:41.224   560   659 D ActivityManager: freezing 7633 com.android.imsserviceentitlement
+12-10 17:34:41.225   560   827 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-10 17:34:41.226   560   827 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-10 17:34:41.226   560   827 D InetDiagMessage: Destroyed live tcp sockets for uids={10137} in 1ms
+12-10 17:34:41.248   371  7796 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:41.248   371  7796 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:41.279   429   531 D audioserver: logFgsApiEnd: FGS Logger Transaction failed, -129
+12-10 17:34:41.291   429   531 D audioserver: logFgsApiEnd: FGS Logger Transaction failed, -129
+12-10 17:34:41.305   560   580 I ActivityTaskManager: Displayed app.shotgunstudio.messmachine/com.tideclock.messmachine.MainActivity for user 0: +1s580ms
+12-10 17:34:41.308  8483  8483 I Choreographer: Skipped 42 frames!  The application may be doing too much work on its main thread.
+12-10 17:34:41.636  8483  8504 I AAudio  : AAudioStreamBuilder_openStream() called ----------------------------------------
+12-10 17:34:41.636  8483  8504 I AudioStreamBuilder: rate   =  48000, channels  = 2, channelMask = 0x80000003, format   = 5, sharing = EX, dir = OUTPUT
+12-10 17:34:41.636  8483  8504 I AudioStreamBuilder: device =      0, sessionId = -1, perfMode = 12, callback: ON with frames = 0
+12-10 17:34:41.636  8483  8504 I AudioStreamBuilder: usage  =      0, contentType = 0, inputPreset = 0, allowedCapturePolicy = 0
+12-10 17:34:41.636  8483  8504 I AudioStreamBuilder: privacy sensitive = false, opPackageName = (null), attributionTag = (null)
+12-10 17:34:41.636   904   950 W Looper  : Slow delivery took 334ms wmshell.main h=android.os.Handler c=android.window.TaskOrganizer$1$$ExternalSyntheticLambda3@cfbed30 m=0
+12-10 17:34:41.637  8483  8504 D AudioStreamBuilder: build() EXCLUSIVE sharing mode not supported. Use SHARED.
+12-10 17:34:41.637  8483  8504 D dio.messmachine: PlayerBase::PlayerBase()
+12-10 17:34:41.639   371  7796 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:41.639   371  7796 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:41.639   371  3470 D android.hardware.audio@7.1-impl.ranchu: threadLoop: entering standby, frames: 29936320
+12-10 17:34:41.642  8483  8504 D AudioStreamTrack: open(), request notificationFrames = -8, frameCount = 0
+12-10 17:34:41.644   560   591 W IPCThreadState: Sending oneway calls to frozen process.
+12-10 17:34:41.644   560   591 W IPCThreadState: Sending oneway calls to frozen process.
+12-10 17:34:41.650   429  7288 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000104) and output flags (00000002)
+12-10 17:34:41.654   429  7288 D AudioFlinger: Client defaulted notificationFrames to 960 for frameCount 4360
+12-10 17:34:41.658  8483  8504 D AudioStreamTrack: open() flags changed from 0x00000104 to 0x00000000
+12-10 17:34:41.658  8483  8504 D AudioStreamTrack: open() perfMode changed from 12 to 10
+12-10 17:34:41.658  8483  8504 D AAudioStream: setState(s#4) from 0 to 2
+12-10 17:34:41.659  8483  8504 I AAudio  : AAudioStreamBuilder_openStream() returns 0 = AAUDIO_OK for s#4 ----------------
+12-10 17:34:41.659  8483  8504 D AAudio  : AAudioStream_requestStart(s#4) called --------------
+12-10 17:34:41.659  8483  8504 D AAudioStream: setState(s#4) from 2 to 3
+12-10 17:34:41.691   560  1547 W InputManager-JNI: Input channel object '2d1546d Splash Screen app.shotgunstudio.messmachine (client)' was disposed without first being removed with the input manager!
+12-10 17:34:41.696  1218  2563 I FontLog : Received query Noto Color Emoji Compat, URI content://com.google.android.gms.fonts [CONTEXT service_id=132 ]
+12-10 17:34:41.696  1218  2563 I FontLog : Query [emojicompat-emoji-font] resolved to {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} [CONTEXT service_id=132 ]
+12-10 17:34:41.702  1218  2563 I FontLog : Fetch {Noto Color Emoji Compat, wdth 100.0, wght 400, ital 0.0, bestEffort false} end status Status{statusCode=SUCCESS, resolution=null} [CONTEXT service_id=132 ]
+12-10 17:34:41.703   362   362 I netd    : tetherGetStats() -> {[]} <1.94ms>
+12-10 17:34:41.717  1218  2563 I FontLog : Pulling font file for id = 15, cache size = 6 [CONTEXT service_id=132 ]
+12-10 17:34:41.720   560   583 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 60.000004, defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, vsync=60.000004, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 420, 420.0 x 420.0 dpi, appVsyncOff 1000000, presDeadline 16666666, cutout DisplayCutout{insets=Rect(0, 128 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(492, 0 - 610, 128), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2400 physicalDisplayWidth=1080 physicalDisplayHeight=2400 density={2.625} cutoutSpec={M 507,64 a 33,33 0 1 0 66,0 33,33 0 1 0 -66,0 Z @left} rotation={0} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, touch INTERNAL, rotation 0, type INTERNAL, address {port=0, model=0x401cec6a7a2b7b}, deviceProductInfo DeviceProductInfo{name=EMU_display_0, manufacturerPnpId=GGL, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=0}, state ON, committedState ON, frameRateOverride {uid=10209 frameRateHz=60.000004} , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.39763778, hdrSdrRatio NaN, roundedCorners RoundedCorners{[RoundedCorner{position=TopLeft, radius=28, center=Point(28, 28)}, RoundedCorner{position=TopRight, radius=28, center=Point(1052, 28)}, RoundedCorner{position=BottomRight, radius=28, center=Point(1052, 2372)}, RoundedCorner{position=BottomLeft, radius=28, center=Point(28, 2372)}]}, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{ spec=-1893857183 displayWidth=1080 displayHeight=2400 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-10 17:34:41.720  1086  1086 D DashboardFragment: unregister observer: @85436ed, uri: content://com.google.android.apps.wellbeing.api/digitalWellbeingSummary
+12-10 17:34:41.780  1218  2526 I FontLog : Pulling font file for id = 15, cache size = 6 [CONTEXT service_id=132 ]
+12-10 17:34:41.790   371  7796 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:41.791   371  7796 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:41.792  1569  1569 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.findmydevice.spot.service.locationreport.START dat=chimera-action:/... cmp=com.google.android.gms/.chimera.GmsApiService }
+12-10 17:34:41.794   429  7288 D audioserver: logFgsApiBegin: FGS Logger Transaction failed, -129
+12-10 17:34:41.795  8483  8504 D AAudio  : AAudioStream_requestStart(s#4) returned 0 ---------
+12-10 17:34:41.795  8483  8504 D AAudio  : AAudioStream_requestStop(s#4) called
+12-10 17:34:41.795  8483  8504 D AAudioStream: setState(s#4) from 3 to 9
+12-10 17:34:41.795  8483  8504 D AudioTrack: stop(63): called with 0 frames delivered
+12-10 17:34:41.796  8483  8504 D AAudio  : AAudioStream_close(s#4) called ---------------
+12-10 17:34:41.796  8483  8504 D AAudioStream: setState(s#4) from 9 to 11
+12-10 17:34:41.797  8483  8504 D AAudioStream: setState(s#4) from 11 to 12
+12-10 17:34:41.797  8483  8504 D AAudioStream: ~AudioStream(s#4) mPlayerBase strongCount = 2
+12-10 17:34:41.797  8483  8504 D AAudio  : AAudioStream_close(s#4) returned 0 ---------
+12-10 17:34:41.797  8483  8504 I MessAudio: slow path at open, trying again
+12-10 17:34:41.801   904   950 W Looper  : Drained
+12-10 17:34:41.814  8483  8491 I HWUI    : Davey! duration=1051ms; Flags=1, FrameTimelineVsyncId=124980, IntendedVsync=842282484749, Vsync=842282484749, InputEventId=0, HandleInputStart=842282967029, AnimationStart=842282967209, PerformTraversalsStart=842282967359, DrawStart=842824087557, FrameDeadline=842299151415, FrameInterval=842282965957, FrameStartTime=16666666, SyncQueued=842849727902, SyncStart=842851449646, IssueDrawCommandsStart=842852208369, SwapBuffers=842995705627, FrameCompleted=843335292368, DequeueBufferDuration=2193, QueueBufferDuration=184945, GpuCompleted=843335292368, SwapBuffersCompleted=842999587287, DisplayPresentTime=0, CommandSubmissionCompleted=842995705627, 
+12-10 17:34:42.198   560   659 D ActivityManager: freezing 2057 com.google.android.cellbroadcastreceiver
+12-10 17:34:42.198   429   531 D audioserver: logFgsApiEnd: FGS Logger Transaction failed, -129
+12-10 17:34:42.200   560   827 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-10 17:34:42.201   560   827 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-10 17:34:42.201   560   827 D InetDiagMessage: Destroyed live tcp sockets for uids={10200} in 2ms
+12-10 17:34:42.202  8483  8504 I AAudio  : AAudioStreamBuilder_openStream() called ----------------------------------------
+12-10 17:34:42.202  8483  8504 I AudioStreamBuilder: rate   =  48000, channels  = 2, channelMask = 0x80000003, format   = 5, sharing = EX, dir = OUTPUT
+12-10 17:34:42.202  8483  8504 I AudioStreamBuilder: device =      0, sessionId = -1, perfMode = 12, callback: ON with frames = 0
+12-10 17:34:42.202  8483  8504 I AudioStreamBuilder: usage  =      0, contentType = 0, inputPreset = 0, allowedCapturePolicy = 0
+12-10 17:34:42.202  8483  8504 I AudioStreamBuilder: privacy sensitive = false, opPackageName = (null), attributionTag = (null)
+12-10 17:34:42.210   429   531 D audioserver: logFgsApiEnd: FGS Logger Transaction failed, -129
+12-10 17:34:42.243  8483  8504 D AudioStreamBuilder: build() EXCLUSIVE sharing mode not supported. Use SHARED.
+12-10 17:34:42.246  8483  8504 D dio.messmachine: PlayerBase::PlayerBase()
+12-10 17:34:42.246  8483  8504 D AudioStreamTrack: open(), request notificationFrames = -8, frameCount = 0
+12-10 17:34:42.258   429   647 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000104) and output flags (00000002)
+12-10 17:34:42.258   429   647 D AudioFlinger: Client defaulted notificationFrames to 960 for frameCount 4360
+12-10 17:34:42.284  8483  8483 I Choreographer: Skipped 35 frames!  The application may be doing too much work on its main thread.
+12-10 17:34:42.332  8483  8504 D AudioStreamTrack: open() flags changed from 0x00000104 to 0x00000000
+12-10 17:34:42.332  8483  8504 D AudioStreamTrack: open() perfMode changed from 12 to 10
+12-10 17:34:42.332  8483  8504 D AAudioStream: setState(s#5) from 0 to 2
+12-10 17:34:42.336   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:42.336   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:42.348  8483  8504 I AAudio  : AAudioStreamBuilder_openStream() returns 0 = AAUDIO_OK for s#5 ----------------
+12-10 17:34:42.349  8483  8504 D AAudio  : AAudioStream_requestStart(s#5) called --------------
+12-10 17:34:42.349  8483  8504 D AAudioStream: setState(s#5) from 2 to 3
+12-10 17:34:42.356   429  7439 D audioserver: logFgsApiBegin: FGS Logger Transaction failed, -129
+12-10 17:34:42.360  8483  8504 D AAudio  : AAudioStream_requestStart(s#5) returned 0 ---------
+12-10 17:34:42.373  8483  8491 D AudioStreamLegacy: onAudioDeviceUpdate(deviceId = 2)
+12-10 17:34:42.377  8483  8519 D AAudioStream: setState(s#5) from 3 to 4
+12-10 17:34:42.384  8483  8491 I HWUI    : Davey! duration=1783ms; Flags=0, FrameTimelineVsyncId=124995, IntendedVsync=842299151415, Vsync=842999151387, InputEventId=0, HandleInputStart=843008748414, AnimationStart=843008749156, PerformTraversalsStart=843352478586, DrawStart=843356742098, FrameDeadline=843365818039, FrameInterval=843007638975, FrameStartTime=16666666, SyncQueued=843381489249, SyncStart=843381523374, IssueDrawCommandsStart=843382629586, SwapBuffers=843529696573, FrameCompleted=844082607612, DequeueBufferDuration=3487, QueueBufferDuration=120004, GpuCompleted=844082607612, SwapBuffersCompleted=843909562458, DisplayPresentTime=0, CommandSubmissionCompleted=843529696573, 
+12-10 17:34:42.470   560   679 I ImeTracker: app.shotgunstudio.messmachine:7cea53a9: onRequestHide at ORIGIN_SERVER reason HIDE_UNSPECIFIED_WINDOW fromUser false
+12-10 17:34:42.470   560   679 I ImeTracker: app.shotgunstudio.messmachine:7cea53a9: onCancelled at PHASE_SERVER_SHOULD_HIDE
+12-10 17:34:42.486  1323  1323 I GoogleInputMethodService: GoogleInputMethodService.onFinishInput():3157 
+12-10 17:34:42.488  1323  1323 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2248 repeatCheckTimes = 0, locked = false
+12-10 17:34:42.489  1323  1323 I GoogleInputMethodService: GoogleInputMethodService.onStartInput():1986 onStartInput(EditorInfo{EditorInfo{packageName=app.shotgunstudio.messmachine, inputType=0, inputTypeString=NULL, enableLearning=false, autoCorrection=false, autoComplete=false, imeOptions=0, privateImeOptions=null, actionName=UNSPECIFIED, actionLabel=null, initialSelStart=-1, initialSelEnd=-1, initialCapsMode=0, label=null, fieldId=0, fieldName=null, extras=null, hintText=null, hintLocales=[]}}, false)
+12-10 17:34:42.489  1323  1323 I GoogleInputMethodService: GoogleInputMethodService.updateDeviceLockedStatus():2248 repeatCheckTimes = 1, locked = false
+12-10 17:34:42.489  1323  1323 I AndroidIME: InputBundleManager.loadActiveInputBundleId():450 loadActiveInputBundleId: und-Latn-x-password, password
+12-10 17:34:42.490   560  1547 W PackageConfigPersister: App-specific configuration not found for packageName: app.shotgunstudio.messmachine and userId: 0
+12-10 17:34:42.564   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:42.564   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:42.668   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:42.668   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:42.772   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:42.772   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:42.823  8483  8507 I HWUI    : Davey! duration=1492ms; Flags=0, FrameTimelineVsyncId=125060, IntendedVsync=843015818053, Vsync=843382484705, InputEventId=0, HandleInputStart=843390678550, AnimationStart=843390678831, PerformTraversalsStart=843522268137, DrawStart=843522298083, FrameDeadline=844115818009, FrameInterval=843389432927, FrameStartTime=16666666, SyncQueued=843952577103, SyncStart=843952605526, IssueDrawCommandsStart=843952740287, SwapBuffers=844165285139, FrameCompleted=844508752019, DequeueBufferDuration=2454, QueueBufferDuration=338502, GpuCompleted=844508752019, SwapBuffersCompleted=844167519528, DisplayPresentTime=0, CommandSubmissionCompleted=844165285139, 
+12-10 17:34:42.832   560  2777 E TaskPersister: File error accessing recents directory (directory doesn't exist?).
+12-10 17:34:42.852  8483  8486 W dio.messmachine: Missing inline cache for java.lang.Object r0.n.k(java.lang.Object)
+12-10 17:34:42.856   560   591 W IPCThreadState: Sending oneway calls to frozen process.
+12-10 17:34:42.862   560   591 W IPCThreadState: Sending oneway calls to frozen process.
+12-10 17:34:43.164   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:43.164   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:43.209  1218  2677 I NearbyDiscovery: FastPairScanner: isScreenOn=true, isLocationEnabled=true, disableLocationRequirement=true, isDiscoveryScanningEnabled=true, during24GhzWifiWarmingUpPeriod=false [CONTEXT service_id=265 ]
+12-10 17:34:43.210  1218  2677 D BluetoothAdapter: isLeEnabled(): ON
+12-10 17:34:43.210  1218  2677 I NearbyDiscovery: FastPairScanner: eventType=INTERNAL_DOWNGRADE_SCAN, intReq=true, scanning=true, scanAllowed=true, bleEnabled=true, lockScanRate=false, startScanningByLowPowerMode=false [CONTEXT service_id=265 ]
+12-10 17:34:43.248  1218  2677 I NearbyDiscovery: FastPairScanner: Stopping scan, scan-mode=low-latency [CONTEXT service_id=265 ]
+12-10 17:34:43.248  1218  2677 D BluetoothAdapter: isLeEnabled(): ON
+12-10 17:34:43.256  8392  8457 I bt_shim_scanner: system/main/shim/le_scanning_manager.cc:173 Unregister: in shim layer, scanner_id:1
+12-10 17:34:43.256  1218  2677 I NearbyDiscovery: FastPairScanner: isScreenOn=true, isLocationEnabled=true, disableLocationRequirement=true, isDiscoveryScanningEnabled=true, during24GhzWifiWarmingUpPeriod=false [CONTEXT service_id=265 ]
+12-10 17:34:43.256  1218  2677 I NearbyDiscovery: FastPairScanner: Start scanning internally, scan-mode=balanced [CONTEXT service_id=265 ]
+12-10 17:34:43.256  1218  2677 D BluetoothAdapter: isLeEnabled(): ON
+12-10 17:34:43.257  8392  8457 I bt_shim_scanner: system/main/shim/le_scanning_manager.cc:166 RegisterScanner: in shim layer
+12-10 17:34:43.277  1218  2563 D BluetoothLeScanner: onScannerRegistered() - status=0 scannerId=1 mScannerId=0
+12-10 17:34:43.278  8392  8429 I bt_shim_scanner: system/main/shim/le_scanning_manager.cc:179 Scan: in shim layer stopped
+12-10 17:34:43.278  8392  8415 I bluetooth: system/gd/hci/le_address_manager.cc:244 unregister_client: Client unregistered
+12-10 17:34:43.278  8392  8415 I bluetooth: system/gd/hci/le_address_manager.cc:248 unregister_client: Cancelled address rotation alarm
+12-10 17:34:43.278  8392  8429 I bt_shim_scanner: system/main/shim/le_scanning_manager.cc:215 ScanFilterParamSetup: in shim layer
+12-10 17:34:43.278  8392  8429 I bt_shim_scanner: system/main/shim/le_scanning_manager.cc:215 ScanFilterParamSetup: in shim layer
+12-10 17:34:43.288  8483  8507 I HWUI    : Davey! duration=1341ms; Flags=0, FrameTimelineVsyncId=125149, IntendedVsync=843399151371, Vsync=843982484681, InputEventId=0, HandleInputStart=843987483034, AnimationStart=843987484126, PerformTraversalsStart=843988792135, DrawStart=843988818184, FrameDeadline=844532484659, FrameInterval=843984245885, FrameStartTime=16666666, SyncQueued=844005426083, SyncStart=844167538924, IssueDrawCommandsStart=844167643289, SwapBuffers=844591428927, FrameCompleted=844902653135, DequeueBufferDuration=1834, QueueBufferDuration=169577, GpuCompleted=844902653135, SwapBuffersCompleted=844592733641, DisplayPresentTime=0, CommandSubmissionCompleted=844591428927, 
+12-10 17:34:43.295  8392  8429 I bt_shim_scanner: system/main/shim/le_scanning_manager.cc:279 ScanFilterEnable: in shim layer
+12-10 17:34:43.299  1218  2677 I NearbyDiscovery: FastPairScanner: Starting LOW_POWER_SCANNING scanning [CONTEXT service_id=265 ]
+12-10 17:34:43.299  8392  8429 I bt_shim_scanner: system/main/shim/le_scanning_manager.cc:254 ScanFilterAdd: in shim layer
+12-10 17:34:43.299  8392  8429 I bt_shim_scanner: system/main/shim/le_scanning_manager.cc:215 ScanFilterParamSetup: in shim layer
+12-10 17:34:43.299  8392  8429 I bt_shim_scanner: system/main/shim/le_scanning_manager.cc:254 ScanFilterAdd: in shim layer
+12-10 17:34:43.299  8392  8429 I bt_shim_scanner: system/main/shim/le_scanning_manager.cc:215 ScanFilterParamSetup: in shim layer
+12-10 17:34:43.299  8392  8429 I bt_shim_scanner: system/main/shim/le_scanning_manager.cc:179 Scan: in shim layer started
+12-10 17:34:43.300  8392  8415 I bluetooth: system/gd/hci/le_scanning_manager.cc:636 stop_scan: Scanning already stopped, return!
+12-10 17:34:43.300  8392  8415 I bluetooth: system/gd/hci/le_address_manager.cc:226 register_client: Scheduled address rotation for first client registered
+12-10 17:34:43.300  8392  8415 I bluetooth: system/gd/hci/le_address_manager.cc:229 register_client: Client registered
+12-10 17:34:43.308  8392  8429 I bt_shim_scanner: system/main/shim/le_scanning_manager.cc:179 Scan: in shim layer stopped
+12-10 17:34:43.308  8392  8429 I bt_shim_scanner: system/main/shim/le_scanning_manager.cc:361 SetScanParameters: in shim layer
+12-10 17:34:43.308  8392  8429 I bt_shim_scanner: system/main/shim/le_scanning_manager.cc:179 Scan: in shim layer started
+12-10 17:34:43.315  8392  8415 I bluetooth: system/gd/hci/le_address_manager.cc:244 unregister_client: Client unregistered
+12-10 17:34:43.315  8392  8415 I bluetooth: system/gd/hci/le_address_manager.cc:248 unregister_client: Cancelled address rotation alarm
+12-10 17:34:43.315  8392  8415 I bluetooth: system/gd/hci/le_scanning_manager.cc:636 stop_scan: Scanning already stopped, return!
+12-10 17:34:43.315  8392  8415 I bluetooth: system/gd/hci/le_address_manager.cc:226 register_client: Scheduled address rotation for first client registered
+12-10 17:34:43.315  8392  8415 I bluetooth: system/gd/hci/le_address_manager.cc:229 register_client: Client registered
+12-10 17:34:43.354  8392  8415 I bluetooth: system/gd/hci/le_scanning_manager.cc:1439 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER(0xfd57), status UNKNOWN_CONNECTION(0x02)
+12-10 17:34:43.357  8392  8415 I bluetooth: system/gd/hci/le_scanning_manager.cc:1439 on_advertising_filter_complete: Got a Command complete LE_ADV_FILTER(0xfd57), status UNKNOWN_CONNECTION(0x02)
+12-10 17:34:43.365  8483  8498 D EGL_emulation: app_time_stats: avg=516.38ms min=265.43ms max=902.47ms count=4
+12-10 17:34:43.630   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:43.631   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:43.692   560   820 D WifiConfigStore: Writing to stores completed in 96 ms.
+12-10 17:34:44.017   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:44.017   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:44.040  8483  8507 I HWUI    : Davey! duration=1015ms; Flags=0, FrameTimelineVsyncId=125247, IntendedVsync=843999151347, Vsync=844165818007, InputEventId=0, HandleInputStart=844173915429, AnimationStart=844173915849, PerformTraversalsStart=844180406857, DrawStart=844180436863, FrameDeadline=844932484643, FrameInterval=844171933462, FrameStartTime=16666666, SyncQueued=844240498595, SyncStart=844592750202, IssueDrawCommandsStart=844592876347, SwapBuffers=845063119897, FrameCompleted=845366578541, DequeueBufferDuration=3026, QueueBufferDuration=358358, GpuCompleted=845366578541, SwapBuffersCompleted=845065254499, DisplayPresentTime=0, CommandSubmissionCompleted=845063119897, 
+12-10 17:34:44.124   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:44.124   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:44.154  8483  8507 I HWUI    : Davey! duration=1131ms; Flags=0, FrameTimelineVsyncId=125267, IntendedVsync=844182484673, Vsync=844582484657, InputEventId=0, HandleInputStart=844596486934, AnimationStart=844596487375, PerformTraversalsStart=844596685995, DrawStart=844596709118, FrameDeadline=845399151291, FrameInterval=844596413477, FrameStartTime=16666666, SyncQueued=844596774740, SyncStart=845065328547, IssueDrawCommandsStart=845065450604, SwapBuffers=845440599800, FrameCompleted=845782685076, DequeueBufferDuration=298353613, QueueBufferDuration=177861, GpuCompleted=845782685076, SwapBuffersCompleted=845740193005, DisplayPresentTime=0, CommandSubmissionCompleted=845440599800, 
+12-10 17:34:44.224   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:44.224   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:44.328   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:44.328   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:44.432   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:44.432   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:44.496  8483  8498 D EGL_emulation: app_time_stats: avg=416.20ms min=376.63ms max=455.77ms count=2
+12-10 17:34:44.504   174  8299 I keystore2: system/security/keystore2/watchdog/src/lib.rs:319 - Watchdog thread idle -> terminating. Have a great day.
+12-10 17:34:44.536   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:44.536   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:44.565   362  8522 I resolv  : GetAddrInfoHandler::run: {0 0 0 983040 10209 0}
+12-10 17:34:44.640   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:44.640   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:44.748   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:44.748   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:44.848   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:44.848   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:44.952   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:44.952   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:45.056   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:45.056   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:45.160   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:45.160   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:45.264   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:45.264   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:45.368   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:45.368   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:45.472   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:45.472   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:45.496  8483  8498 D EGL_emulation: app_time_stats: avg=1000.39ms min=1000.39ms max=1000.39ms count=1
+12-10 17:34:45.580   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:45.580   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:45.684   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:45.684   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:45.792   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:45.792   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:45.850  8483  8523 D ProfileInstaller: Installing profile for app.shotgunstudio.messmachine
+12-10 17:34:45.896   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:45.896   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:46.000   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:46.000   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:46.104   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:46.104   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:46.208   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:46.208   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:46.312   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:46.312   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:46.416   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:46.416   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:46.416  8483  8504 I MessAudio: slow path while quiet, trying again
+12-10 17:34:46.416  8483  8504 D AAudio  : AAudioStream_requestStop(s#5) called
+12-10 17:34:46.416  8483  8504 D AAudioStream: setState(s#5) from 4 to 9
+12-10 17:34:46.416  8483  8504 D AudioTrack: stop(64): called with 196672 frames delivered
+12-10 17:34:46.417  8483  8504 D AAudio  : AAudioStream_close(s#5) called ---------------
+12-10 17:34:46.417  8483  8504 D AAudioStream: setState(s#5) from 9 to 11
+12-10 17:34:46.418  8483  8504 D AAudioStream: setState(s#5) from 11 to 12
+12-10 17:34:46.418  8483  8504 D AAudioStream: ~AudioStream(s#5) mPlayerBase strongCount = 2
+12-10 17:34:46.418  8483  8504 D AAudio  : AAudioStream_close(s#5) returned 0 ---------
+12-10 17:34:46.520   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:46.520   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:46.544   429   531 D audioserver: logFgsApiEnd: FGS Logger Transaction failed, -129
+12-10 17:34:46.556   429   531 D audioserver: logFgsApiEnd: FGS Logger Transaction failed, -129
+12-10 17:34:46.624   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:46.624   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:46.668  8483  8504 I AAudio  : AAudioStreamBuilder_openStream() called ----------------------------------------
+12-10 17:34:46.668  8483  8504 I AudioStreamBuilder: rate   =  48000, channels  = 2, channelMask = 0x80000003, format   = 5, sharing = EX, dir = OUTPUT
+12-10 17:34:46.668  8483  8504 I AudioStreamBuilder: device =      0, sessionId = -1, perfMode = 12, callback: ON with frames = 0
+12-10 17:34:46.668  8483  8504 I AudioStreamBuilder: usage  =      0, contentType = 0, inputPreset = 0, allowedCapturePolicy = 0
+12-10 17:34:46.668  8483  8504 I AudioStreamBuilder: privacy sensitive = false, opPackageName = (null), attributionTag = (null)
+12-10 17:34:46.669  8483  8504 D AudioStreamBuilder: build() EXCLUSIVE sharing mode not supported. Use SHARED.
+12-10 17:34:46.669  8483  8504 D dio.messmachine: PlayerBase::PlayerBase()
+12-10 17:34:46.669  8483  8504 D AudioStreamTrack: open(), request notificationFrames = -8, frameCount = 0
+12-10 17:34:46.671   429  7439 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000104) and output flags (00000002)
+12-10 17:34:46.671   429  7439 D AudioFlinger: Client defaulted notificationFrames to 960 for frameCount 4360
+12-10 17:34:46.673  8483  8504 D AudioStreamTrack: open() flags changed from 0x00000104 to 0x00000000
+12-10 17:34:46.673  8483  8504 D AudioStreamTrack: open() perfMode changed from 12 to 10
+12-10 17:34:46.673  8483  8504 D AAudioStream: setState(s#6) from 0 to 2
+12-10 17:34:46.673  8483  8504 I AAudio  : AAudioStreamBuilder_openStream() returns 0 = AAUDIO_OK for s#6 ----------------
+12-10 17:34:46.673  8483  8504 D AAudio  : AAudioStream_requestStart(s#6) called --------------
+12-10 17:34:46.673  8483  8504 D AAudioStream: setState(s#6) from 2 to 3
+12-10 17:34:46.673   429   647 D audioserver: logFgsApiBegin: FGS Logger Transaction failed, -129
+12-10 17:34:46.674  8483  8504 D AAudio  : AAudioStream_requestStart(s#6) returned 0 ---------
+12-10 17:34:46.680  8483  8491 D AudioStreamLegacy: onAudioDeviceUpdate(deviceId = 2)
+12-10 17:34:46.680  8483  8526 D AAudioStream: setState(s#6) from 3 to 4
+12-10 17:34:46.728   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:46.728   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:46.742  8529  8529 W BpBinder: Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-10 17:34:46.742  8529  8529 W ProcessState: Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-10 17:34:46.951     0     0 I servicemanager: Caller(pid=8529,uid=2000,sid=u:r:shell:s0) Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest. No alternative instances declared in VINTF.
+12-10 17:34:46.780   152   152 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-10 17:34:46.780  8529  8530 I Gralloc4: mapper 4.x is not supported
+12-10 17:34:46.817   560   827 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-10 17:34:46.818   560   827 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-10 17:34:46.818   560   827 D InetDiagMessage: Destroyed live tcp sockets for uids={10142} in 2ms
+12-10 17:34:46.818   560   827 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-10 17:34:46.818   560   827 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-10 17:34:46.819   560   827 D InetDiagMessage: Destroyed live tcp sockets for uids={20142} in 0ms
+12-10 17:34:46.819   560   827 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-10 17:34:46.819   560   827 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-10 17:34:46.819   560   827 D InetDiagMessage: Destroyed live tcp sockets for uids={10140} in 0ms
+12-10 17:34:46.819   560   827 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-10 17:34:46.819   560   827 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-10 17:34:46.819   560   827 D InetDiagMessage: Destroyed live tcp sockets for uids={20140} in 1ms
+12-10 17:34:46.832   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:46.832   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:46.936   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:46.936   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:47.040   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:47.040   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:47.144   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:47.144   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:47.391     0     0 I logd    : logdr: UID=2000 GID=2000 PID=8531 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
+12-10 17:34:47.248   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:47.248   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:47.269   362   362 I netd    : tetherGetStats() -> {[]} <0.38ms>
+12-10 17:34:47.352   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:47.352   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1
+12-10 17:34:47.456   371  8517 W android.hardware.audio@7.1-impl.ranchu: pcmWrite:259 pcm_writei failed with 'cannot read/write stream data: I/O error' (-1)
+12-10 17:34:47.456   371  8517 E android.hardware.audio@7.1-impl.ranchu: pcmWrite:260 failure: -1

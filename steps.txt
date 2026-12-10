@@ -1,0 +1,34 @@
+screen 1080x2400
+first launch (fresh install, nothing compiled yet): TotalTime: 3239 ms
+first launch: running
+guide closed: in front
+cold start before the Baseline Profile is compiled: TotalTime: 2848 ms
+cold start after the Baseline Profile is compiled: TotalTime: 3641 ms
+relaunch: running
+relaunch: in front
+tab-Pads: in front
+loop-open: in front
+tab-Synth: in front
+tab-Steps: in front
+tab-Perform: in front
+tab-Sounds: in front
+loop-song: NOT FOUND
+loop-song: in front
+pad 6: NOT FOUND
+gestures: running
+skin classic: chip NOT FOUND
+skin stage: chip NOT FOUND
+skin specimen: chip NOT FOUND
+edit tray: pad NOT FOUND
+skins and edit tray: running
+gestures: NOT IN FRONT
+sound while playing: slow path while quiet, trying again
+frames while playing: Total frames rendered: 92;Janky frames: 92 (100.00%);Janky frames (legacy): 89 (96.74%);
+quick play and stop: running
+unfolded shape: 1856x2160
+fold and unfold: running
+after unfolding: in front
+monkey 11: clean
+monkey 2026: Android itself froze or crashed (not the app): // NOT RESPONDING: com.android.systemui (pid 904)
+monkey 2026: clean
+after everything: running
