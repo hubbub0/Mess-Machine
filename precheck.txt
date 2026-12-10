@@ -1,0 +1,2 @@
+precheck: night/phone-gpu-guest never publishes, guide check skipped
+precheck: all clear
