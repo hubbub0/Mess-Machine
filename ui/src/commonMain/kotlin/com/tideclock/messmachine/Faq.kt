@@ -199,7 +199,7 @@ object Faq {
         Line("set-smooth", "Screen speed", "60 a second (out of the box) leaves the sound more of the phone; Smooth draws as fast as the screen goes."),
         Line("hotkeys", "HotKeys", "Swipes off a pad: up, down, left and right, each set to what you reach for most. The picked pad glows on each edge that swipes, in the colour of what it opens: lime Sample, teal FX, pink Padiano, bone the Edit tray."),
         Line("perform-xy", "XY square", "The picked pad's XY square: slide to move what it is set to move."),
-        Line("edit-tabs", "The Edit tray", "Flick a pad up: everything about it in five drawers. Sound (the sound itself), FX (its faders and filter), Keys (Padiano, 16 Levels, glide), Mod (LFO, XY square, lanes) and More (mute, solo, route, move, clear)."),
+        Line("edit-tabs", "The Edit tray", "Swipe a pad right, then Edit (or set a swipe to Edit tray in HotKeys): everything about it in five drawers. Sound (the sound itself), FX (its faders and filter), Keys (Padiano, 16 Levels, glide), Mod (LFO, XY square, lanes) and More (mute, solo, route, move, clear)."),
         Line("master-bus", "The master bus", "On the Tempo sheet. Squash presses the whole mix together; Level is its volume after. Both save with the mess."),
         Line("levels-banner", "16 Levels is on", "Every pad plays the same sound at its own level. Tap the banner to get your pads back."),
         Line("keys-panel", "Key panel", "Root, scale, chord type and Hold's count."),
@@ -372,7 +372,7 @@ object Faq {
         Line("import", "Import", "Brings a sound file in from the phone."),
         // Synth
         Line("synth-new-empty", "Empty pad", "Moves the scratch synth onto the first empty pad, knobs and recorded notes and all. A fresh copy stays here to keep playing.", "synth"),
-        Line("synth-tile", "The synth's pad", "This synth's own pad. Tap to play its note. Swipe it like a pad on the grid (HotKeys): up for its Edit tray, right for its FX vials, down folds the keys away. The same swipe again closes it.", "synth"),
+        Line("synth-tile", "The synth's pad", "This synth's own pad. Tap to play its note. Swipe it like a pad on the grid (HotKeys): up mutes it, right for its FX vials (Edit there opens its tray), down folds the keys away. The same swipe again closes it.", "synth"),
         Line("scratchkind-*", "Synth kind", "What kind of synth the scratch synth is. Grain reads a sound off a pad, so it starts on a pad."),
         Line("synth-new-here", "Onto the picked pad", "Moves the scratch synth onto the picked pad. If a sound is there it takes a second tap (Undo brings it back). A fresh copy stays here."),
         Line("synth-to-pads", "Pads", "This synth's Padiano on the pad grid."),

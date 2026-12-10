@@ -39,7 +39,7 @@ import com.tideclock.messmachine.AppState
 val START_LINES = listOf(
     "Tap a pad. It plays. Tap a few at once.",
     "Press Play. The beat starts looping.",
-    "Flick a pad up for its settings.",
+    "Swipe a pad right, then Edit, for its settings.",
 )
 
 /** The word under the return-to-play key. Tyler asked for something that reads as escape and play at once. */

@@ -110,7 +110,7 @@ fun PadsScreen(state: AppState) {
         if (state.showFx) FxPanel(state)
         if (!state.keysMode && state.keyboards.isEmpty()) {
             Help(
-                "Tap a pad to play it. On an empty pad, the top corner records and the bottom corner picks a sound. Flick a pad up for its settings. Swipe a pad down for its Padiano, right for its FX. " +
+                "Tap a pad to play it. On an empty pad, the top corner records and the bottom corner picks a sound. Swipe a pad up to mute it, down for its Padiano, right for its FX (Edit there opens everything about it). " +
                     "The key, by the bank numbers, sets the scale and chords. Repeat rolls whatever you hold, and with Rec on while playing, every hit lands in the loop.",
                 modifier = Modifier.padding(top = 14.dp),
             )
