@@ -41,7 +41,7 @@ alive() {
   sleep 2; adb shell pidof $PKG >/dev/null 2>&1 && return 0
   { echo "--- not running at $(date -u +%T)"; timeout 20 adb shell ps -A | grep -i -E "messmachine|shotgun"; timeout 20 adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"; } >> $OUT/not-running.txt 2>&1
   # is the emulator itself still there? (run 297: "device not found" from here on)
-  timeout 10 adb get-state >/dev/null 2>&1 || { echo "emulator gone (adb get-state failed)" >> $OUT/not-running.txt; host "alive: emulator gone"; }
+  timeout 10 adb get-state >/dev/null 2>&1 || { echo "emulator gone (adb get-state failed)" >> $OUT/not-running.txt; host "alive: emulator gone"; touch $OUT/emulator-gone; }
   return 1
 }
 note() { echo "PHONE: $*"; echo "$*" >> $OUT/steps.txt; }
@@ -285,7 +285,7 @@ for seed in 11 2026; do
   lim 600 adb shell monkey -p $PKG -s $seed --throttle 35 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-nav 0 --pct-majornav 0 \
     --pct-touch 55 --pct-motion 35 --pct-trackball 0 --ignore-timeouts -v 5000 > $OUT/monkey-$seed.txt 2>&1
   tail -3 $OUT/monkey-$seed.txt
-  if ! timeout 10 adb get-state >/dev/null 2>&1; then note "monkey $seed: the emulator itself went away (no app crash seen)"; host "monkey $seed: emulator gone"; fail=1; break; fi
+  if ! timeout 10 adb get-state >/dev/null 2>&1; then note "monkey $seed: the emulator itself went away (no app crash seen)"; host "monkey $seed: emulator gone"; touch $OUT/emulator-gone; fail=1; break; fi
   shot "07-after-monkey-$seed"
   other=$(grep -E "// NOT RESPONDING|// CRASH" $OUT/monkey-$seed.txt | grep -v "$PKG" | head -2 | tr -d '\r')
   [ -n "$other" ] && note "monkey $seed: Android itself froze or crashed (not the app): $other"
@@ -304,4 +304,7 @@ grep -n "Process: $PKG" -B3 -A45 $OUT/logcat.txt > $OUT/crashes.txt
 grep -n "ANR in $PKG" -A10 $OUT/logcat.txt >> $OUT/crashes.txt
 if [ -s $OUT/crashes.txt ]; then note "crashes found"; cat $OUT/crashes.txt | head -120; fail=1; fi
 cat $OUT/steps.txt
+# Dec 10: the workflow runs the whole test again on a fresh emulator once, but only when the emulator itself went
+# away and nothing points at the app (no crash, no freeze, no "NOT" step before the emulator was lost)
+if [ -f $OUT/emulator-gone ] && [ -s $OUT/crashes.txt ]; then rm -f $OUT/emulator-gone; fi
 exit $fail
