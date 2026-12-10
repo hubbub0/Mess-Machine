@@ -280,9 +280,12 @@ for seed in 11 2026; do
   # no menu key (build 53's run: it opened Android's own Internet dialog, which froze), and Android's own
   # freezes don't stop the run; only Mess Machine's crashes and freezes count
   adb shell cmd statusbar collapse >/dev/null 2>&1
-  adb shell monkey -p $PKG -s $seed --throttle 35 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-nav 0 --pct-majornav 0 \
+  # Dec 10 (run 331): the emulator itself vanished during a monkey run and the job sat until its 45-minute limit;
+  # the run now has a limit and a gone emulator ends the test at once, written down as the emulator's failure
+  lim 600 adb shell monkey -p $PKG -s $seed --throttle 35 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-nav 0 --pct-majornav 0 \
     --pct-touch 55 --pct-motion 35 --pct-trackball 0 --ignore-timeouts -v 5000 > $OUT/monkey-$seed.txt 2>&1
   tail -3 $OUT/monkey-$seed.txt
+  if ! timeout 10 adb get-state >/dev/null 2>&1; then note "monkey $seed: the emulator itself went away (no app crash seen)"; host "monkey $seed: emulator gone"; fail=1; break; fi
   shot "07-after-monkey-$seed"
   other=$(grep -E "// NOT RESPONDING|// CRASH" $OUT/monkey-$seed.txt | grep -v "$PKG" | head -2 | tr -d '\r')
   [ -n "$other" ] && note "monkey $seed: Android itself froze or crashed (not the app): $other"
@@ -296,7 +299,7 @@ alive && note "after everything: running" || { note "after everything: NOT RUNNI
 shot 08-end
 
 host "end"
-adb logcat -d > $OUT/logcat.txt
+timeout 60 adb logcat -d > $OUT/logcat.txt
 grep -n "Process: $PKG" -B3 -A45 $OUT/logcat.txt > $OUT/crashes.txt
 grep -n "ANR in $PKG" -A10 $OUT/logcat.txt >> $OUT/crashes.txt
 if [ -s $OUT/crashes.txt ]; then note "crashes found"; cat $OUT/crashes.txt | head -120; fail=1; fi
