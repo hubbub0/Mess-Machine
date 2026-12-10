@@ -58,9 +58,14 @@ object Tutorials {
         s.menuArmed || s.layout != "classic" -> "pad-${s.project.sel % com.tideclock.messmachine.engine.Project.BANK}"
         else -> "open-padmenu"
     }
-    /** Nov 29: Edit left the bottom bar (Classic keeps Menu); a flick up off a pad opens its Edit tray. */
-    private fun editKey(s: AppState, pad: String = "pad-0"): String = if (s.layout == "classic" && !s.menuArmed) "open-padmenu" else pad
-    private val openSample = TutStep("Flick up off the pad to open its Edit tray, then tap Sample in it. That is the pad's Sample sheet.", { s -> toSample(s) }) { s, _ -> s.overlay is Overlay.Doctor }
+    /** Dec 9: swipe up mutes a pad now; its Edit tray is swipe right (the FX strip), then Edit. Classic keeps Menu. */
+    private fun editKey(s: AppState, pad: String = "pad-0"): String = when {
+        s.layout == "classic" && !s.menuArmed -> "open-padmenu"
+        s.tray?.startsWith("edit:") == true -> pad
+        s.keyboards.any { "fx" in s.packOf(it) && "fx" !in (s.packHidden[it] ?: emptySet()) } -> "fx-edit"
+        else -> pad
+    }
+    private val openSample = TutStep("Swipe left off the pad: its Sample sheet opens.", { s -> toSample(s) }) { s, _ -> s.overlay is Overlay.Doctor }
     private val closeSheet = TutStep("Take the sheet off: tap the screw in its corner.", t("done")) { s, _ -> s.overlay == null }
 
     val all: List<Tutorial> = listOf(
@@ -68,8 +73,8 @@ object Tutorials {
             TutStep("Tap a few pads.", t("pad-0")) { s, c -> played(s, c, 3) },
             TutStep("Tap 2 under BANK: a second set of 16 pads.", t("bank-1")) { s, _ -> s.bank == 1 },
             TutStep("Back to bank 1.", t("bank-0")) { s, _ -> s.bank == 0 },
-            TutStep("Flick up off a pad: its Edit tray opens instead of it playing. A flick up works on strips and perform row buttons too.", { s -> editKey(s) }) { s, _ -> editOpen(s) },
-            TutStep("Close it: the screw in its corner, or Back.", { s -> if (s.tray != null) "tray-done" else null }) { s, _ -> !editOpen(s) },
+            TutStep("Swipe up off a pad: it goes quiet. That is mute.", t("pad-0")) { s, _ -> s.project.mutes.isNotEmpty() },
+            TutStep("Swipe up off it again to bring it back.", t("pad-0")) { s, _ -> s.project.mutes.isEmpty() },
         )),
         Tutorial("hold", "Playing", "Hold", "Latch pads so they keep playing while your hands do something else.", listOf(
             TutStep("Tap Hold (on the bottom bar; H on the side dock in Classic) to turn it on.", dock("dock-hold")) { s, _ -> s.holdOn },
@@ -211,7 +216,7 @@ object Tutorials {
             closeSheet,
         )),
         Tutorial("xy", "Playing", "XY setup", "Choose what a pad's XY sphere does when you push it around.", listOf(
-            TutStep("Flick up off the first pad, then tap XY in its tray.", { s -> if (s.padMenu >= 0 || s.tray?.startsWith("edit:") == true) "menu-xy" else editKey(s) }) { s, c -> (s.overlay is Overlay.Xy).also { if (it) c.xy0 = s.xyOf(s.project.sel).name } },
+            TutStep("Swipe right off the first pad, open Edit in its FX strip, then pick XY.", { s -> if (s.padMenu >= 0 || s.tray?.startsWith("edit:") == true) "menu-xy" else editKey(s) }) { s, c -> (s.overlay is Overlay.Xy).also { if (it) c.xy0 = s.xyOf(s.project.sel).name } },
             TutStep("Pick a different preset.", t("xy-editor")) { s, c -> s.xyOf(s.project.sel).name != c.xy0 },
             closeSheet,
             TutStep("Draw a circle on that pad and push the ball around: hear the new setup.", t("pad-0")) { s, c -> if (s.sphere != null) c.seen.add("sphere"); "sphere" in c.seen && s.sphere == null },
@@ -237,7 +242,7 @@ object Tutorials {
             TutStep("Press Stop.", t("stop")) { s, _ -> !s.playing },
         )),
         Tutorial("favorites", "Sounds", "Starred sounds", "Star the sounds you love and find them in one place.", listOf(
-            TutStep("Flick up off a pad, then tap Star in its tray.", { s -> if (s.padMenu >= 0 || s.tray?.startsWith("edit:") == true) "menu-star" else editKey(s) }) { s, c -> s.favs.size > c.fav0 },
+            TutStep("Swipe right off a pad, open Edit in its FX strip, then pick Star.", { s -> if (s.padMenu >= 0 || s.tray?.startsWith("edit:") == true) "menu-star" else editKey(s) }) { s, c -> s.favs.size > c.fav0 },
             TutStep("Tap SOUNDS.", t("tab-Sounds")) { s, _ -> s.tab == Tab.Sounds },
             TutStep("Tap Starred: your starred sounds. (Unstar from the same pad menu if you like; stars aren't part of the practice mess.)", t("mode-fav")) { s, _ -> s.soundsMode == "fav" },
         )),

@@ -299,6 +299,8 @@ fun PlaySettings(state: AppState) {
         }
     }
     SetGroup("SOUND AND SPEED") {
+        // MM-P61 (Dec 9): What the FAQ speaks the lessons and the Speed guide; this mutes him
+        SwitchLine("What the FAQ talks in lessons", state.voiceOn, { state.switchVoice() }, "set-voice")
         // MM-P56 (Dec 9): Latency moved here from the notes menu: today's number, and Test for the full check
         val lagNow by androidx.compose.runtime.produceState(state.audio.outputMs) { while (true) { value = state.audio.outputMs; if (UiFlags.testing) break; kotlinx.coroutines.delay(1000) } }
         Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).tagged("set-latency"), verticalAlignment = Alignment.CenterVertically) {

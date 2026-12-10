@@ -238,6 +238,19 @@ class AppState(
     var speedStop by mutableIntStateOf(-1)
     var speedPaused by mutableStateOf(false)
 
+    /* ---- MM-P61 (Dec 9): What the FAQ speaks each lesson step and Speed guide line ---- */
+    private val voicePlayer by lazy { plat.voice() }
+    /** Voice in lessons: on unless switched off in Settings. Remembered. */
+    var voiceOn by mutableStateOf(prefs.getBoolean("voiceOn", true))
+    fun switchVoice() { voiceOn = !voiceOn; prefs.edit().putBoolean("voiceOn", voiceOn).apply(); notes.trail("voice $voiceOn"); if (!voiceOn) voicePlayer.stop() }
+    /** Says a line if it has been voiced; a line that has not is left quiet. */
+    fun speakLine(text: String) {
+        if (!voiceOn || com.tideclock.messmachine.ui.UiFlags.testing) return
+        val c = VOICE_LINES[text] ?: return
+        voicePlayer.play(c.file)
+    }
+    fun stopSpeaking() = voicePlayer.stop()
+
     /** MM-P59 (Dec 9): the Speed guide counts as a lesson for the lesson jars once it has run to its end. */
     var speedGuideDone by mutableStateOf(prefs.getBoolean("speedGuideDone", false))
     fun markSpeedGuideDone() { if (!speedGuideDone) { speedGuideDone = true; prefs.edit().putBoolean("speedGuideDone", true).apply() } }
@@ -996,6 +1009,9 @@ class AppState(
     }
 
     /* ---- Dec 9, stage 2: the loop key (MM-P38), clone (MM-P39), count-in on Play (MM-P54) ---- */
+
+    /** Dec 9: the pad's Edit tray from its FX strip (swipe up mutes now, so this is the way in on the new layout). */
+    fun openEditTray(pad: Int) { notes.trail("edit tray from fx ${pad + 1}"); padMenu = -1; if (pad < Project.NPADS && project.sel != pad) selectPad(pad, false); openTray("edit:$pad") }
 
     /** The loop key is held (a swipe right now clones instead of doubling). */
     var loopHeld by mutableStateOf(false)

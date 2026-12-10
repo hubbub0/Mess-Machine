@@ -164,6 +164,8 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
             Btn("Auto", { state.laneHere = if (state.laneHere == pad) -1 else pad; if (state.laneHere == pad && state.moveLanes().none { it.startsWith("$pad:") }) state.newLane(pad, com.tideclock.messmachine.engine.Engine.T_RVB) },
                 on = state.laneHere == pad, onColor = C.Teal, small = true, tight = true, tag = "fx-auto-$pad", modifier = Modifier.weight(1f))
             Btn("Bypass", { state.toggleBypass(pad) }, on = pad in state.padBypass, onColor = Hw.Oxblood, small = true, tight = true, tag = "fxstrip-off-$pad", modifier = Modifier.weight(1f))
+            // Dec 9: with swipe up now muting a pad, the pad's Edit tray (Sample, XY, Star) is one tap on from here
+            Btn("Edit", { state.openEditTray(pad) }, small = true, tight = true, tag = "fx-edit", modifier = Modifier.weight(1f))
         }
         // Nov 21 (second video): Auto lanes in place, over the vials, not off on the Seq tab
         if (state.laneHere == pad) MovesPanel(state, onClose = { state.laneHere = -1 })
