@@ -5,15 +5,21 @@ on:
     # accounts: the side branch for accounts and playing together builds and tests, but never publishes the phone download
     # night/*: one branch per stage of a night run (Dec 7). Builds and runs the big test, never publishes or phone-tests
     # exp: Mess Machine EXP (Dec 8), its own app beside the real one; big test, then the exp release (no phone test)
-    branches: [main, accounts, cmp, exp, 'night/**']
+    # release: a live release (Dec 10): always gets the full phone test with both long random runs
+    branches: [main, accounts, cmp, exp, release, 'night/**']
     paths-ignore: ['site/**', 'library/**']
   pull_request:
     paths-ignore: ['site/**', 'library/**']
   workflow_dispatch:
+  # Dec 10 (Tyler): the long random runs moved out of everyday builds; every night the full phone test runs on main
+  # and files a bug note when it fails. 3:17 am Pacific.
+  schedule:
+    - cron: "17 11 * * *"
 
 permissions:
   contents: write
   actions: read
+  issues: write
 
 concurrency:
   group: build-${{ github.ref }}
@@ -243,6 +249,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
+      # Dec 10: the long random runs on the nightly run and on a live release (branch release); one short run otherwise
+      MM_PHONE_LONG: ${{ (github.event_name == 'schedule' || github.ref == 'refs/heads/release') && '1' || '' }}
       # the emulator-runner defaults; a night/phone-gpu* branch tries Android's own software drawing instead
       MM_GPU_OPTS: ${{ startsWith(github.ref, 'refs/heads/night/phone-gpu') && '-no-window -gpu guest -no-snapshot -noaudio -no-boot-anim' || '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim' }}
     steps:
@@ -297,6 +305,14 @@ jobs:
           emulator-options: ${{ env.MM_GPU_OPTS }}
           script: bash tools/phone-test.sh $(find built -name app-release.apk | head -1)
 
+      - name: Tell Tyler when the nightly full test fails (a bug note in the app)
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          body="The nightly full phone test (both long random runs) failed on main at ${GITHUB_SHA::7}, run ${GITHUB_RUN_NUMBER}. Everyday builds only run a short random test, so this is the first sign. Steps: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="[Bug] Nightly full phone test failed, run ${GITHUB_RUN_NUMBER}" -f body="$body" -f "labels[]=from-app" -f "labels[]=bug" >/dev/null || true
+
       - name: Turn any crash back into readable names
         if: failure()
         run: |
@@ -347,7 +363,8 @@ jobs:
 
   publish:
     needs: [apk, release, phone]
-    if: github.ref == 'refs/heads/main'
+    # the nightly run only tests; it never republishes the download
+    if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

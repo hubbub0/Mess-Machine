@@ -276,14 +276,18 @@ alive && note "fold and unfold: running" || { note "fold and unfold: NOT RUNNING
 infront "after unfolding"
 
 # 4. two long random runs (different seeds), with a cold restart between them
-for seed in 11 2026; do
+# Dec 10 (Tyler): everyday builds get one short random run (about a minute); the nightly run and live releases get
+# the two long ones (MM_PHONE_LONG=1 from the workflow)
+if [ "$MM_PHONE_LONG" = "1" ]; then SEEDS="11 2026"; EVENTS=5000; else SEEDS="$(( ${GITHUB_RUN_NUMBER:-11} % 97 + 3 ))"; EVENTS=1500; fi
+note "random runs: $SEEDS, $EVENTS events each"
+for seed in $SEEDS; do
   # no menu key (build 53's run: it opened Android's own Internet dialog, which froze), and Android's own
   # freezes don't stop the run; only Mess Machine's crashes and freezes count
   adb shell cmd statusbar collapse >/dev/null 2>&1
   # Dec 10 (run 331): the emulator itself vanished during a monkey run and the job sat until its 45-minute limit;
   # the run now has a limit and a gone emulator ends the test at once, written down as the emulator's failure
   lim 600 adb shell monkey -p $PKG -s $seed --throttle 35 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-nav 0 --pct-majornav 0 \
-    --pct-touch 55 --pct-motion 35 --pct-trackball 0 --ignore-timeouts -v 5000 > $OUT/monkey-$seed.txt 2>&1
+    --pct-touch 55 --pct-motion 35 --pct-trackball 0 --ignore-timeouts -v $EVENTS > $OUT/monkey-$seed.txt 2>&1
   tail -3 $OUT/monkey-$seed.txt
   if ! timeout 10 adb get-state >/dev/null 2>&1; then note "monkey $seed: the emulator itself went away (no app crash seen)"; host "monkey $seed: emulator gone"; touch $OUT/emulator-gone; fail=1; break; fi
   shot "07-after-monkey-$seed"
