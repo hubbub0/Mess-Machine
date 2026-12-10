@@ -1,0 +1,600 @@
+
+BigTest > midiRoundTwoAndStepMode PASSED
+
+BigTest > nov22SecondVideoSlidersStripRowHold STANDARD_OUT
+    SCREEN 125-pack-no-bar 822x1782
+    SCREEN 126-hold-bar 822x1782
+    SCREEN 127-perform-row-dense 822x1782
+    SCREEN 128-strip-song-side 822x1782
+    SCREEN 129-synth-sliders 822x1782
+
+BigTest > nov22SecondVideoSlidersStripRowHold PASSED
+
+BigTest > build100FinerGrid STANDARD_OUT
+    SCREEN 86-finer-grid-marks 822x1782
+    SCREEN 87-auto-whole-loop 822x1782
+
+BigTest > build100FinerGrid PASSED
+
+BigTest > moveAPadOntoAnotherToSwap PASSED
+
+BigTest > chordsOffWithAKeyboardPadiano PASSED
+
+BigTest > startCardAndSavedFaders STANDARD_OUT
+    SCREEN 86-start-card 822x1782
+
+BigTest > startCardAndSavedFaders PASSED
+
+BigTest > recordOntoAPadAndKeepSounds STANDARD_OUT
+    MIC started=true pad=3
+    SCREEN 22-recording-onto-pad 822x1782
+    SCREEN 23-mic-take-on-pad-4 822x1782
+    SCREEN 24-workbench-share 822x1782
+
+BigTest > recordOntoAPadAndKeepSounds PASSED
+
+BigTest > nov21NotesPanelScrewsSequenceAndPerform STANDARD_OUT
+    SCREEN 102-panel-play 822x1782
+    SCREEN 103-panel-steps 822x1782
+    SCREEN 104-perform-tab 822x1782
+
+BigTest > nov21NotesPanelScrewsSequenceAndPerform PASSED
+
+BigTest > synthHoldPadianoPatternsAndMouth STANDARD_OUT
+    SCREEN 53-synth-hold 822x1782
+    SCREEN 54-padiano-xl-two-rows 822x1782
+    SCREEN 55-repeat-pattern 822x1782
+    SCREEN 56-mouth-control 822x1782
+
+BigTest > synthHoldPadianoPatternsAndMouth PASSED
+
+BigTest > audioCheckTimesTapsAndSavesANote STANDARD_OUT
+    SCREEN 50-audio-check 822x1782
+
+BigTest > audioCheckTimesTapsAndSavesANote PASSED
+
+BigTest > latencyBakeAndCpuPopUp STANDARD_OUT
+    SCREEN 38-latency 822x1782
+    SCREEN 39-cpu-pop-up 822x1782
+
+BigTest > latencyBakeAndCpuPopUp PASSED
+
+BigTest > midiNotesHitPadsAndKeys PASSED
+
+BigTest > nov23ClickKeyShowsEveryTap PASSED
+
+BigTest > helpShowsOnceThenBehindTheQuestionMark PASSED
+
+BigTest > lessonsPutTheMessBack PASSED
+
+BigTest > stepDotsClearOnTap PASSED
+
+BigTest > emptyPadSlashRecordsOrPicks STANDARD_OUT
+    EMPTYREC mic=true pad=12 overlay=null
+
+BigTest > emptyPadSlashRecordsOrPicks PASSED
+
+BigTest > samplePlayPage STANDARD_OUT
+    SCREEN 37-sample-play 822x1782
+
+BigTest > samplePlayPage PASSED
+
+BigTest > stemsAndMidiForADaw STANDARD_OUT
+    SCREEN 95-stems-and-midi 822x1782
+
+BigTest > stemsAndMidiForADaw PASSED
+
+BigTest > recordUndoImportBottle STANDARD_OUT
+    SCREEN 18-after-import 822x1782
+
+BigTest > recordUndoImportBottle PASSED
+
+BigTest > doctorEffects STANDARD_OUT
+    SCREEN nov29-sample-shape 822x1782
+    SCREEN nov29-sample-chop 822x1782
+    SCREEN nov29-sample-play 822x1782
+
+BigTest > doctorEffects PASSED
+
+BigTest > stepsToggleRandomMute STANDARD_OUT
+    SCREEN 05-steps 822x1782
+    LONGPRESS steps-name-0 menu while held=-1
+    LONGPRESS steps-name-0 menu after lift=0
+    SCREEN 06-steps-two-bars 822x1782
+
+BigTest > stepsToggleRandomMute PASSED
+
+BigTest > menusEverywhereAndThePitchStrip STANDARD_OUT
+    LONGPRESS steps-name-0 menu while held=-1
+    LONGPRESS steps-name-0 menu after lift=0
+    SCREEN 39-steps-pitch-strip 822x1782
+    LONGPRESS loop-0 menu while held=-1
+    LONGPRESS loop-0 menu after lift=-1
+    LONGPRESS bar-0 menu while held=-1
+    LONGPRESS bar-0 menu after lift=-1
+
+BigTest > menusEverywhereAndThePitchStrip PASSED
+
+BigTest > nov24VideoNotes STANDARD_OUT
+    SCREEN nov24-settings 822x1782
+    SCREEN nov24-tempo-drop 822x1782
+    SCREEN nov24-loop-strip 822x1782
+    SCREEN nov24-mixer 822x1782
+    SCREEN dec4-mixer-16 822x1782
+    SCREEN nov24-two-phones 822x1782
+
+BigTest > nov24VideoNotes PASSED
+
+BigTest > build84Pack STANDARD_OUT
+    SCREEN 61-chord-set-slots 822x1782
+    SCREEN 62-roll-octave-up 822x1782
+    SCREEN 63-empty-pad-picker 822x1782
+    SCREEN 64-steps-painted 822x1782
+    SCREEN 65-midi-map-list 822x1782
+    SCREEN 66-notes-categories-and-key 822x1782
+
+BigTest > build84Pack PASSED
+
+BigTest > stepLocksAndTheMasterBus STANDARD_OUT
+    SCREEN 100-step-lock 822x1782
+    SCREEN 101-master-bus 822x1782
+
+BigTest > stepLocksAndTheMasterBus PASSED
+
+BigTest > fxPresetsSettingsAndLanesInPlace STANDARD_OUT
+    SCREEN 110-lane-over-vials 822x1782
+    SCREEN 111-fx-settings 822x1782
+    SCREEN 112-large-keys 822x1782
+
+BigTest > fxPresetsSettingsAndLanesInPlace PASSED
+
+BigTest > nov22VideoSwipeCancelLoopsSynth STANDARD_OUT
+    SCREEN 120-count-in 822x1782
+    SCREEN 121-loop-strip 822x1782
+    SCREEN 122-loop-strip-song 822x1782
+    SCREEN 123-tab-slot 822x1782
+    SCREEN 124-synth-page 822x1782
+
+BigTest > nov22VideoSwipeCancelLoopsSynth PASSED
+
+BigTest > nov22SheetCoversPads PASSED
+
+BigTest > deskPiecesSurviveEverySize STANDARD_OUT
+    SCREEN 40-desk-smallest-padiano 822x1782
+
+BigTest > deskPiecesSurviveEverySize PASSED
+
+BigTest > pianoChordsStackNotes PASSED
+
+BigTest > drawACircleForTheSphere STANDARD_OUT
+    SCREEN 38-sphere-on-pad 822x1782
+
+BigTest > drawACircleForTheSphere PASSED
+
+BigTest > synthTab STANDARD_OUT
+    SCREEN 40-synth-none 822x1782
+    SCREEN 44-synth-fm 822x1782
+    SCREEN 45-synth-wave 822x1782
+    SCREEN 46-synth-grain 822x1782
+    SCREEN 47-synth-drum 822x1782
+    SCREEN 48-synth-pluck 822x1782
+    SCREEN 41-synth-simple 822x1782
+    SCREEN 42-synth-full 822x1782
+
+BigTest > synthTab PASSED
+
+BigTest > effectsYouCanEdit STANDARD_OUT
+    SCREEN 35-fx-editor 822x1782
+
+BigTest > effectsYouCanEdit PASSED
+
+BigTest > messesNotesTempo STANDARD_OUT
+    SCREEN 15b-settings 822x1782
+    SCREEN 15-messes 822x1782
+    SCREEN 16-notes 822x1782
+    SCREEN 17-tempo 822x1782
+
+BigTest > messesNotesTempo PASSED
+
+BigTest > padsRedrawAfterAChange PASSED
+
+BigTest > nov28ChopByNoteAndJoin STANDARD_OUT
+    SCREEN nov28-chop-by-note 822x1782
+    SCREEN nov28-join 822x1782
+
+BigTest > nov28ChopByNoteAndJoin PASSED
+
+ChordShowTest > rootChordShowsWhereItIs PASSED
+
+ChordShowTest > higherChordFoldsOntoTheScreen PASSED
+
+ChordShowTest > pressedNotesAreNotRelit PASSED
+
+CloudTest > noServerMeansNoAccountUi STANDARD_OUT
+    SCREEN cloud-14-no-server 822x1782
+
+CloudTest > noServerMeansNoAccountUi PASSED
+
+CloudTest > cloudSignInWithCodeTermsAndName STANDARD_OUT
+    SCREEN cloud-01-messes-signed-out 822x1782
+    SCREEN cloud-02-wrong-code 822x1782
+    SCREEN cloud-03-terms 822x1782
+    SCREEN cloud-04-name 822x1782
+    SCREEN cloud-05-account 822x1782
+
+CloudTest > cloudSignInWithCodeTermsAndName PASSED
+
+CloudTest > cloudUserSoundMadeOnPhone1PlaysOnPhone2 STANDARD_OUT
+    SCREEN cloud-09-get-sounds 822x1782
+    SCREEN cloud-10-phone2-plays-it 822x1782
+
+CloudTest > cloudUserSoundMadeOnPhone1PlaysOnPhone2 PASSED
+
+CloudTest > cloudSaveOnlineThenOpenOnPhone2 STANDARD_OUT
+    SCREEN cloud-06-saved-online 822x1782
+    SCREEN cloud-07-phone2-online-list 822x1782
+    SCREEN cloud-08-phone2-opened 822x1782
+
+CloudTest > cloudSaveOnlineThenOpenOnPhone2 PASSED
+
+CloudTest > cloudOfflineThenBack STANDARD_OUT
+    SCREEN cloud-12-offline 822x1782
+    SCREEN cloud-13-back-online 822x1782
+
+CloudTest > cloudOfflineThenBack PASSED
+
+CloudTest > cloudClashKeepsBoth STANDARD_OUT
+    SCREEN cloud-11-two-phones 822x1782
+    SCREEN cloud-11b-merged 822x1782
+
+CloudTest > cloudClashKeepsBoth PASSED
+
+ExitReportsTest > firstStartIsHistoryThenAFreezeIsSent PASSED
+
+ExitReportsTest > ordinaryEndingsAndBackgroundCleanupSendNothing PASSED
+
+IdleRedrawTest > idleScreensStopDrawing SKIPPED
+
+JavaMathTest > sameAsJava PASSED
+
+JavaRandomTest > sameDraws PASSED
+
+MonkeyTest > monkeyRunsEverywhere STANDARD_OUT
+    MONKEY step 0 on Pads overlay=null
+    MONKEY step 50 on Perform overlay=null
+    MONKEY step 100 on Sounds overlay=null
+    MONKEY step 150 on Pads overlay=null
+    MONKEY step 200 on Pads overlay=null
+    MONKEY step 250 on Sounds overlay=null
+    MONKEY step 300 on Sounds overlay=null
+    MONKEY 320 actions, tab=Pads, desk=8 pieces, pads=17
+    SCREEN 42-after-monkey 822x1782
+
+MonkeyTest > monkeyRunsEverywhere PASSED
+
+NightStage1Test > nightStage1Flow STANDARD_OUT
+    SCREEN night1-01-specimen-play 736x1810
+    SCREEN night1-02-ladybug-listening 736x1810
+    SCREEN night1-03-everything-open 736x1810
+    SCREEN night1-04-back-to-play 736x1810
+    SCREEN night1-05-padiano-icons 736x1810
+    SCREEN night1-06-steps-bank-muted 736x1810
+    SCREEN night1-07-mixer-bank-muted 736x1810
+    SCREEN night1-08-mixer-fader 736x1810
+    SCREEN night1-09-repitch-line 736x1810
+    SCREEN night1-10-sixteen-pads 736x1810
+
+NightStage1Test > nightStage1Flow PASSED
+
+NightStage1Test > chordsFollowEveryScaleAndChordType STANDARD_OUT
+    SCREEN night1-p34-plain-major 736x1810
+    SCREEN night1-p34-after-minor 736x1810
+    SCREEN night1-p34-key-panel 736x1810
+
+NightStage1Test > chordsFollowEveryScaleAndChordType PASSED
+
+NightStage1Test > newLayoutTextNamesOnlyItsKeys PASSED
+
+NightStage2Test > familiesWashSlimeAndShapes STANDARD_OUT
+    SCREEN n2-01-play-wash-specimen 736x1810
+    SCREEN n2-02-hotkeys-flash 736x1810
+    SCREEN n2-03-swipe-floods-teal 736x1810
+    SCREEN n2-04-chord-slots-slime 736x1810
+    SCREEN n2-05-squares-slime 736x1810
+    SCREEN n2-06-slime-legend 736x1810
+    SCREEN n2-07-long-key 736x1810
+    SCREEN n2-08-square-key 736x1810
+    SCREEN n2-09-play-classic 736x1810
+    SCREEN n2-10-slime-classic 736x1810
+    SCREEN n2-11-slime-stage 736x1810
+
+NightStage2Test > familiesWashSlimeAndShapes PASSED
+
+NightStage3Test > barsOctopusAndNoteMode STANDARD_OUT
+    SCREEN night3-01-steps-bar-strip 736x1810
+    SCREEN night3-02-row-clear-asks 736x1810
+    SCREEN night3-03-roll-header-in-key 736x1810
+    SCREEN night3-04-padiano-octopus-chords 736x1810
+
+NightStage3Test > barsOctopusAndNoteMode PASSED
+
+NightStage4Test > stage4Cards STANDARD_OUT
+    SCREEN s4-short-name 736x1810
+    SCREEN s4-play-368 736x1810
+    SCREEN s4-synth-368 736x1810
+    SCREEN s4-perform-368 736x1810
+    SCREEN s4-perform-master 736x1810
+    SCREEN s4-perform-pad 736x1810
+    SCREEN s4-perform-scratch 736x1810
+    SCREEN s4-steps-scratch 736x1810
+    SCREEN s4-mixer-scratch 736x1810
+    SCREEN s4-roll-scratch 736x1810
+    SCREEN s4-jars 736x1810
+    SCREEN s4-fx-strip 736x1810
+    SCREEN s4-fx-full 736x1810
+
+NightStage4Test > stage4Cards PASSED
+
+NightStage5Test > creaturesPickLoopsBarsAndBanks STANDARD_OUT
+    SCREEN s5-01-caterpillar-and-inchworm 736x1810
+    SCREEN s5-02-steps-inchworm-playing 736x1810
+    SCREEN s5-03-play-earthworm-muted 736x1810
+
+NightStage5Test > creaturesPickLoopsBarsAndBanks PASSED
+
+NightStage6Test > synthObjects STANDARD_OUT
+    SCREEN n6-01-synth-objects 736x1810
+    SCREEN n6-02-holding-resonance 736x1810
+    SCREEN n6-03-sine-shut-furrowed 736x1810
+    SCREEN n6-04-square-open-driven 736x1810
+    SCREEN n6-05-morph-slow-attack 736x1810
+    SCREEN n6-06-midi-learn-brow 736x1810
+    SCREEN n6-07-stage 736x1810
+    SCREEN n6-08-classic 736x1810
+    SCREEN n6-09-fm-knobs 736x1810
+
+NightStage6Test > synthObjects PASSED
+
+RealtimeTest > realtimeHeartbeatAndARefreshedToken PASSED
+
+RealtimeTest > realtimePresenceIsClampedAndFollowsDiffs PASSED
+
+RealtimeTest > realtimeJoinCarriesTheTokenAndMyPresenceKey PASSED
+
+RealtimeTest > realtimeADroppedSocketDropsEveryChannelAndJoiningAgainReconnects PASSED
+
+RealtimeTest > realtimeARefusedJoinSaysWhy PASSED
+
+RealtimeTest > realtimeTrackAtMostEveryTwoSecondsAndOnlyWhenItChanged PASSED
+
+RealtimeTest > realtimeOpsAndMetaBroadcasts PASSED
+
+TogetherTest > liveEditArrivesAtOnceAndWhoIsHere STANDARD_OUT
+    SCREEN together-09-shaping-too 822x1782
+    SCREEN together-10-who-is-here 822x1782
+
+TogetherTest > liveEditArrivesAtOnceAndWhoIsHere PASSED
+
+TogetherTest > reviewerSignsInWithAPassword PASSED
+
+TogetherTest > togetherLeaveKeepsMyCopy PASSED
+
+TogetherTest > togetherInviteJoinAndBothEdit STANDARD_OUT
+    SCREEN together-01-share-sheet 822x1782
+    SCREEN together-02-invite-made 822x1782
+    SCREEN together-03-invite-signed-out 822x1782
+    SCREEN together-04-join-question 822x1782
+    SCREEN together-05-mia-messes 822x1782
+    SCREEN together-06-mia-share-sheet 822x1782
+
+TogetherTest > togetherInviteJoinAndBothEdit PASSED
+
+TogetherTest > togetherUndoTakesBackOnlyMine PASSED
+
+TogetherTest > noServerNoSessionNoLinks PASSED
+
+TogetherTest > linkListenThenMakeItMine STANDARD_OUT
+    SCREEN together-11-share-link 822x1782
+    SCREEN together-12-shared-link 822x1782
+
+TogetherTest > linkListenThenMakeItMine PASSED
+
+TogetherTest > historyRestoreForEveryone STANDARD_OUT
+    SCREEN together-13-history 822x1782
+
+TogetherTest > historyRestoreForEveryone PASSED
+
+TogetherTest > deleteAccountSaysWhatGoesAndWantsAFreshCode STANDARD_OUT
+    SCREEN together-15-delete-account 822x1782
+
+TogetherTest > deleteAccountSaysWhatGoesAndWantsAFreshCode PASSED
+
+TogetherTest > liveSocketDownThePollCarriesEverything PASSED
+
+TogetherTest > togetherPasteALinkAndASoundOfMine PASSED
+
+TogetherTest > togetherKilledAndReopenedLosesNothing PASSED
+
+TogetherTest > togetherRemovedMemberKeepsACopy STANDARD_OUT
+    SCREEN together-07-remove-question 822x1782
+    SCREEN together-08-blocked-people 822x1782
+
+TogetherTest > togetherRemovedMemberKeepsACopy PASSED
+
+TogetherTest > togetherTypeTheCode PASSED
+
+TogetherTest > reportAMessAndAPersonWithBlock STANDARD_OUT
+    SCREEN together-14-report 822x1782
+
+TogetherTest > reportAMessAndAPersonWithBlock PASSED
+
+TogetherTest > togetherHeldEditComesInAtTheNextLoop PASSED
+
+TogetherTest > liveRemovedMemberLosesTheChannel PASSED
+
+TogetherTest > vaultGiveASoundOfMine STANDARD_OUT
+    SCREEN together-16-vault 822x1782
+
+TogetherTest > vaultGiveASoundOfMine PASSED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/bigtest-1796919420548.json
+[Incubating] Problems report is available at: file:///home/runner/work/Mess-Machine/Mess-Machine/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 6m 2s
+55 actionable tasks: 54 executed, 1 up-to-date
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:compileKotlinJvm UP-TO-DATE
+> Task :core:compileJvmMainJava NO-SOURCE
+> Task :core:jvmProcessResources NO-SOURCE
+> Task :core:processJvmMainResources SKIPPED
+> Task :core:jvmMainClasses UP-TO-DATE
+> Task :core:jvmJar UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preReleaseBuild UP-TO-DATE
+
+> Task :app:configureCMakeRelWithDebInfo[arm64-v8a]
+Checking the license for package CMake 3.22.1 in /usr/local/lib/android/sdk/licenses
+License for package CMake 3.22.1 accepted.
+Preparing "Install CMake 3.22.1 v.3.22.1".
+"Install CMake 3.22.1 v.3.22.1" ready.
+Installing CMake 3.22.1 in /usr/local/lib/android/sdk/cmake/3.22.1
+"Install CMake 3.22.1 v.3.22.1" complete.
+"Install CMake 3.22.1 v.3.22.1" finished.
+
+> Task :app:buildCMakeRelWithDebInfo[arm64-v8a]
+> Task :app:configureCMakeRelWithDebInfo[armeabi-v7a]
+> Task :app:buildCMakeRelWithDebInfo[armeabi-v7a]
+> Task :app:configureCMakeRelWithDebInfo[x86_64]
+> Task :app:buildCMakeRelWithDebInfo[x86_64]
+> Task :app:mergeReleaseJniLibFolders
+> Task :ui:preBuild UP-TO-DATE
+> Task :ui:preReleaseBuild UP-TO-DATE
+> Task :ui:mergeReleaseJniLibFolders
+> Task :ui:mergeReleaseNativeLibs NO-SOURCE
+> Task :ui:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :ui:convertXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :ui:copyNonXmlValueResourcesForAndroidMain NO-SOURCE
+> Task :ui:copyReleaseJniLibsProjectOnly
+> Task :ui:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
+> Task :ui:generateResourceAccessorsForAndroidMain NO-SOURCE
+> Task :ui:convertXmlValueResourcesForCommonMain NO-SOURCE
+> Task :app:mergeReleaseNativeLibs
+> Task :ui:copyNonXmlValueResourcesForCommonMain UP-TO-DATE
+> Task :ui:prepareComposeResourcesTaskForCommonMain UP-TO-DATE
+> Task :ui:generateResourceAccessorsForCommonMain UP-TO-DATE
+> Task :ui:generateActualResourceCollectorsForAndroidMain UP-TO-DATE
+> Task :ui:generateComposeResClass UP-TO-DATE
+> Task :ui:generateExpectResourceCollectorsForCommonMain UP-TO-DATE
+> Task :ui:generateReleaseResValues
+> Task :ui:generateReleaseResources
+> Task :ui:packageReleaseResources
+> Task :ui:convertXmlValueResourcesForAndroidRelease NO-SOURCE
+> Task :ui:copyNonXmlValueResourcesForAndroidRelease NO-SOURCE
+> Task :ui:prepareComposeResourcesTaskForAndroidRelease NO-SOURCE
+> Task :ui:generateResourceAccessorsForAndroidRelease NO-SOURCE
+> Task :app:buildKotlinToolingMetadata
+> Task :ui:javaPreCompileRelease
+> Task :ui:parseReleaseLocalResources
+> Task :app:stripReleaseDebugSymbols
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:checkReleaseDuplicateClasses
+> Task :app:generateReleaseBuildConfig
+> Task :ui:generateReleaseRFile
+> Task :ui:writeReleaseAarMetadata
+> Task :app:extractReleaseNativeSymbolTables
+> Task :app:mergeReleaseNativeDebugMetadata
+> Task :app:checkReleaseAarMetadata
+> Task :app:generateReleaseResValues
+> Task :app:mapReleaseSourceSetPaths
+> Task :app:generateReleaseResources
+> Task :app:packageReleaseResources
+> Task :app:createReleaseCompatibleScreenManifests
+> Task :app:extractDeepLinksRelease
+> Task :ui:extractDeepLinksRelease
+> Task :app:parseReleaseLocalResources
+> Task :app:javaPreCompileRelease
+> Task :ui:prepareReleaseArtProfile
+> Task :ui:processReleaseManifest
+> Task :app:mergeReleaseArtProfile
+> Task :app:processReleaseMainManifest
+> Task :app:processReleaseManifest
+> Task :app:extractProguardFiles
+> Task :app:processReleaseManifestForPackage
+> Task :app:mergeReleaseStartupProfile
+> Task :app:mergeReleaseShaders
+> Task :app:compileReleaseShaders NO-SOURCE
+> Task :app:generateReleaseAssets UP-TO-DATE
+> Task :ui:mergeReleaseShaders
+> Task :ui:compileReleaseShaders NO-SOURCE
+> Task :app:mergeReleaseResources
+> Task :ui:copyReleaseComposeResourcesToAndroidAssets
+> Task :ui:generateReleaseAssets UP-TO-DATE
+> Task :ui:releaseAssetsCopyForAGP NO-SOURCE
+> Task :ui:mergeReleaseAssets
+> Task :app:mergeReleaseAssets
+> Task :app:extractReleaseVersionControlInfo
+> Task :app:processReleaseResources
+> Task :app:collectReleaseDependencies
+> Task :app:sdkReleaseDependencyData
+> Task :app:validateSigningRelease
+> Task :app:writeReleaseAppMetadata
+> Task :app:compressReleaseAssets
+> Task :app:writeReleaseSigningConfigVersions
+> Task :ui:stripReleaseDebugSymbols NO-SOURCE
+> Task :ui:copyReleaseJniLibsProjectAndLocalJars
+> Task :ui:extractDeepLinksForAarRelease
+> Task :ui:prepareLintJarForPublish
+> Task :ui:mapReleaseSourceSetPaths
+> Task :ui:mergeReleaseResources
+> Task :ui:verifyReleaseResources
+
+> Task :ui:compileReleaseKotlinAndroid
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/Creatures.kt:137:58 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/Creatures.kt:138:58 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/Creatures.kt:153:57 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/Creatures.kt:262:77 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/Creatures.kt:267:78 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/Octopus.kt:97:19 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+w: file:///home/runner/work/Mess-Machine/Mess-Machine/ui/src/commonMain/kotlin/com/tideclock/messmachine/ui/Slime.kt:134:17 'fun quadraticBezierTo(x1: Float, y1: Float, x2: Float, y2: Float): Unit' is deprecated. Use quadraticTo() for consistency with cubicTo().
+
+> Task :ui:compileReleaseJavaWithJavac NO-SOURCE
+> Task :ui:mergeReleaseGeneratedProguardFiles
+> Task :ui:exportReleaseConsumerProguardFiles
+> Task :ui:processReleaseJavaRes
+> Task :ui:bundleLibRuntimeToJarRelease
+> Task :ui:bundleLibCompileToJarRelease
+> Task :ui:extractReleaseAnnotations
+> Task :ui:mergeReleaseConsumerProguardFiles
+> Task :ui:mergeReleaseJavaResource
+> Task :ui:syncReleaseLibJars
+> Task :ui:bundleReleaseAar
+> Task :ui:assembleRelease
+> Task :app:compileReleaseKotlin
+> Task :app:compileReleaseJavaWithJavac
+> Task :app:mergeReleaseGeneratedProguardFiles
+> Task :app:processReleaseJavaRes
+> Task :app:mergeReleaseJavaResource
+> Task :app:expandReleaseArtProfileWildcards
+> Task :app:minifyReleaseWithR8
+> Task :app:convertShrunkResourcesToBinaryRelease
+> Task :app:optimizeReleaseResources
+> Task :app:compileReleaseArtProfile
+> Task :app:packageRelease
+> Task :app:createReleaseApkListingFileRedirect
+> Task :app:assembleRelease
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_8-1796919810897.json
+[Incubating] Problems report is available at: file:///home/runner/work/Mess-Machine/Mess-Machine/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 2m
+92 actionable tasks: 84 executed, 8 up-to-date
