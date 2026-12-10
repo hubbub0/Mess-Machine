@@ -309,6 +309,18 @@ jobs:
           emulator-options: ${{ env.MM_GPU_OPTS }}
           script: bash tools/phone-test.sh $(find built -name app-release.apk | head -1)
 
+      # Dec 10 (Tyler): a retry passes the build, but it is still a bug to resolve. A dying test phone was our own app
+      # once (the swipe glow), so every retry files a bug note in the app, with what the first run saw.
+      - name: File a bug note when the second try was needed
+        if: success() && steps.gone.outputs.again == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          first=$(tail -n 12 phone-out-first/steps.txt 2>/dev/null)
+          host=$(tail -n 8 phone-out-first/host.txt 2>/dev/null)
+          body=$(printf 'The test phone itself died during the phone test of build %s (%s) and the second try passed, so the build published. Still a bug to resolve: a dying test phone was our own app once (the swipe glow, Dec 7).\n\nLast steps of the first try:\n```\n%s\n```\nHost at the time:\n```\n%s\n```\nRun: https://github.com/%s/actions/runs/%s' "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" "$first" "$host" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
+          gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="[Bug] Test phone died, second try passed, build ${GITHUB_RUN_NUMBER}" -f body="$body" -f "labels[]=from-app" -f "labels[]=bug" >/dev/null || true
+
       - name: Tell Tyler when the nightly full test fails (a bug note in the app)
         if: failure() && github.event_name == 'workflow_dispatch' && inputs.long
         env:
