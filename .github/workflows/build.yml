@@ -10,11 +10,14 @@ on:
     paths-ignore: ['site/**', 'library/**']
   pull_request:
     paths-ignore: ['site/**', 'library/**']
+  # Dec 10 (Tyler): the long random runs moved out of everyday builds. nightly.yml starts this with long=true at
+  # 3:17 am Pacific, only on nights after something was pushed to main; a failure files a bug note.
   workflow_dispatch:
-  # Dec 10 (Tyler): the long random runs moved out of everyday builds; every night the full phone test runs on main
-  # and files a bug note when it fails. 3:17 am Pacific.
-  schedule:
-    - cron: "17 11 * * *"
+    inputs:
+      long:
+        description: "Full phone test (both long random runs); tests only, never publishes"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -250,7 +253,7 @@ jobs:
     timeout-minutes: 60
     env:
       # Dec 10: the long random runs on the nightly run and on a live release (branch release); one short run otherwise
-      MM_PHONE_LONG: ${{ (github.event_name == 'schedule' || github.ref == 'refs/heads/release') && '1' || '' }}
+      MM_PHONE_LONG: ${{ ((github.event_name == 'workflow_dispatch' && inputs.long) || github.ref == 'refs/heads/release') && '1' || '' }}
       # the emulator-runner defaults; a night/phone-gpu* branch tries Android's own software drawing instead
       MM_GPU_OPTS: ${{ startsWith(github.ref, 'refs/heads/night/phone-gpu') && '-no-window -gpu guest -no-snapshot -noaudio -no-boot-anim' || '-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim' }}
     steps:
@@ -306,7 +309,7 @@ jobs:
           script: bash tools/phone-test.sh $(find built -name app-release.apk | head -1)
 
       - name: Tell Tyler when the nightly full test fails (a bug note in the app)
-        if: failure() && github.event_name == 'schedule'
+        if: failure() && github.event_name == 'workflow_dispatch' && inputs.long
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -364,7 +367,7 @@ jobs:
   publish:
     needs: [apk, release, phone]
     # the nightly run only tests; it never republishes the download
-    if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
+    if: github.ref == 'refs/heads/main' && !(github.event_name == 'workflow_dispatch' && inputs.long)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -1,0 +1,27 @@
+name: Nightly full phone test
+
+# Dec 10 (Tyler): every night at 3:17 am Pacific, but only when something was pushed to main in the last day, start
+# the full phone test (both long random runs) on main. It tests only: the download is never republished from it.
+on:
+  schedule:
+    - cron: "17 11 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Anything pushed to main in the last day?
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          n=$(git log --since="24 hours ago" --oneline origin/main | wc -l)
+          if [ "$n" -gt 0 ]; then echo "$n new commits on main: starting the full phone test"; gh workflow run build.yml --ref main -f long=true
+          else echo "Nothing new on main since yesterday: no nightly run"; fi
