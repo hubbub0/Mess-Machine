@@ -1,0 +1,300 @@
+12-10 17:31:17.970   562  1978 V WindowManager: Queueing transition: TransitionRecord{2c72609 id=-1 type=CLOSE flags=0x0}
+12-10 17:31:17.979   562   584 V WindowManager: Sent Transition (#66) createdAt=12-10 17:31:17.876 via request=TransitionRequestInfo { type = CHANGE, triggerTask = null, pipTask = null, remoteTransition = RemoteTransition { remoteTransition = android.window.IRemoteTransition$Stub$Proxy@81e1a2f, appThread = null, debugName = null }, displayChange = null, flags = 0, debugId = 66 }
+12-10 17:31:17.979   562   584 V WindowManager:     startWCT=WindowContainerTransaction { changes = {} hops = [] errorCallbackToken=null taskFragmentOrganizer=null }
+12-10 17:31:17.980   562   584 V WindowManager:     info={id=66 t=CHANGE f=0x0 trk=0 r=[0@Point(0, 0)] c=[
+12-10 17:31:17.980   562   584 V WindowManager:         {WCT{RemoteToken{4cb12ea Task{d9fd905 #1 type=home}}} m=TO_BACK f=SHOW_WALLPAPER leash=Surface(name=Task=1)/@0xe8adf07 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0 taskParent=-1}
+12-10 17:31:17.980   562   584 V WindowManager:     ]}
+12-10 17:31:17.988  8267  8283 D LoaderTask: loadWorkspace
+12-10 17:31:17.989  8267  8283 D LoaderTask: Cancelled
+12-10 17:31:17.989   906  3805 V WindowManagerShell: onTransitionReady(transaction=2413771625099)
+12-10 17:31:17.989   906   945 V WindowManagerShell: onTransitionReady (#66) android.os.BinderProxy@a5f9508: {id=66 t=CHANGE f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{android.window.IWindowContainerToken$Stub$Proxy@fdcf9b4} m=TO_BACK f=SHOW_WALLPAPER leash=Surface(name=Task=1)/@0x3c706c6 sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0 taskParent=-1}]}
+12-10 17:31:17.989   906   945 V WindowManagerShell: Playing animation for (#66) android.os.BinderProxy@a5f9508@0
+12-10 17:31:17.989   906   945 V WindowManagerShell:  try firstHandler com.android.wm.shell.transition.RemoteTransitionHandler@199ed65
+12-10 17:31:17.989   906   945 V WindowManagerShell:  Delegate animation for (#66) to RemoteTransition { remoteTransition = android.window.IRemoteTransition$Stub$Proxy@64b14a1, appThread = null, debugName = null }
+12-10 17:31:17.989   906   945 V WindowManagerShell:  animated by firstHandler
+12-10 17:31:17.990   562  1978 W UserManagerService: Requested status bar icon for non-badged user 0
+12-10 17:31:17.990   906   945 V WindowManagerShell: Transition animation finished (aborted=false), notifying core (#66) android.os.BinderProxy@a5f9508@0
+12-10 17:31:17.992  8267  8283 D LauncherProvider: migrateGridIfNeeded: no grid migration needed
+12-10 17:31:17.992  8267  8283 D LoaderTask: loadWorkspace: loading default favorites
+12-10 17:31:17.992   562   584 V WindowManager: Finish Transition (#66): created at 12-10 17:31:17.876 collect-started=0.027ms request-sent=8.834ms started=15.691ms ready=97.468ms sent=102.276ms finished=115.927ms
+12-10 17:31:17.994  8267  8283 D LoaderTask: loadWorkspace: Packages with active install sessions: []
+12-10 17:31:17.998   562  1978 D ShortcutService: Getting shortcuts for launcher= com.google.android.apps.nexuslauncheruser=0 pkg=null
+12-10 17:31:17.998  8267  8283 D LoaderTask: No pinned shortcuts found for user UserHandle{0}
+12-10 17:31:18.001   906   945 V WindowManagerShell: Track 0 became idle
+12-10 17:31:18.001   906   945 V WindowManagerShell: All active transition animations finished
+12-10 17:31:18.001   906   945 V WindowManagerShell: Transition requested (#67): android.os.BinderProxy@284e423 TransitionRequestInfo { type = CLOSE, triggerTask = null, pipTask = null, remoteTransition = RemoteTransition { remoteTransition = android.window.IRemoteTransition$Stub$Proxy@629fd20, appThread = null, debugName = null }, displayChange = null, flags = 0, debugId = 67 }
+12-10 17:31:18.001   906   945 V WindowManagerShell: RemoteTransition directly requested for (#67) android.os.BinderProxy@284e423: RemoteTransition { remoteTransition = android.window.IRemoteTransition$Stub$Proxy@629fd20, appThread = null, debugName = null }
+12-10 17:31:18.006   562  1978 W UserManagerService: Requested status bar icon for non-badged user 0
+12-10 17:31:18.011   562   584 V WindowManager: Sent Transition (#67) createdAt=12-10 17:31:17.970 via request=TransitionRequestInfo { type = CLOSE, triggerTask = null, pipTask = null, remoteTransition = RemoteTransition { remoteTransition = android.window.IRemoteTransition$Stub$Proxy@c30c28, appThread = null, debugName = null }, displayChange = null, flags = 0, debugId = 67 }
+12-10 17:31:18.011   562   584 V WindowManager:     startWCT=WindowContainerTransaction { changes = {} hops = [] errorCallbackToken=null taskFragmentOrganizer=null }
+12-10 17:31:18.011   562   584 V WindowManager:     info={id=67 t=CLOSE f=0x0 trk=1 r=[] c=[]}
+12-10 17:31:18.013  1502  1502 I BgTaskExecutorImpl: (REDACTED) Starting %s background task %s.
+12-10 17:31:18.014   435   435 I BpBinder: onLastStrongRef automatically unlinking death recipients: 
+12-10 17:31:18.021  1502  8166 I NetworkRecognitionRnr: Using pair HTTP connection
+12-10 17:31:18.022  8267  8283 D LoaderTask: loadWorkspace
+12-10 17:31:18.022   562  1952 I AppWidgetServiceImpl: getAppWidgetIdsForHost() 0
+12-10 17:31:18.023  1502  2573 I A       : [Upload] Connected
+12-10 17:31:18.023   906  3805 V WindowManagerShell: onTransitionReady(transaction=2413771625109)
+12-10 17:31:18.023   906   945 V WindowManagerShell: onTransitionReady (#67) android.os.BinderProxy@284e423: {id=67 t=CLOSE f=0x0 trk=1 r=[] c=[]}
+12-10 17:31:18.023   906   945 V WindowManagerShell: No transition roots in (#67) android.os.BinderProxy@284e423@1 so abort
+12-10 17:31:18.024   906   945 V WindowManagerShell: Transition animation finished (aborted=true), notifying core (#67) android.os.BinderProxy@284e423@1
+12-10 17:31:18.024   562   584 V WindowManager: Finish Transition (#67): created at 12-10 17:31:17.970 collect-started=9.113ms request-sent=17.889ms started=34.415ms ready=34.407ms sent=41.381ms finished=54.407ms
+12-10 17:31:18.026   906   945 V WindowManagerShell: Track 1 became idle
+12-10 17:31:18.026   906   945 V WindowManagerShell: All active transition animations finished
+12-10 17:31:18.026   562  1952 W UserManagerService: Requested status bar icon for non-badged user 0
+12-10 17:31:18.035  1502  2573 I NetworkRecognitionRnr: Using pair HTTP connection
+12-10 17:31:18.036   562   587 I DisplayDeviceRepository: Display device changed: DisplayDeviceInfo{"Built-in Screen": uniqueId="local:4619827259835644672", 1080 x 2400, modeId 1, renderFrameRate 60.000004, defaultModeId 1, userPreferredModeId -1, supportedModes [{id=1, width=1080, height=2400, fps=60.000004, vsync=60.000004, synthetic=false, alternativeRefreshRates=[], supportedHdrTypes=[]}], colorMode 0, supportedColorModes [0], hdrCapabilities HdrCapabilities{mSupportedHdrTypes=[], mMaxLuminance=500.0, mMaxAverageLuminance=500.0, mMinLuminance=0.0}, allmSupported false, gameContentTypeSupported false, density 420, 420.0 x 420.0 dpi, appVsyncOff 1000000, presDeadline 16666666, cutout DisplayCutout{insets=Rect(0, 128 - 0, 0) waterfall=Insets{left=0, top=0, right=0, bottom=0} boundingRect={Bounds=[Rect(0, 0 - 0, 0), Rect(492, 0 - 610, 128), Rect(0, 0 - 0, 0), Rect(0, 0 - 0, 0)]} cutoutPathParserInfo={CutoutPathParserInfo{displayWidth=1080 displayHeight=2400 physicalDisplayWidth=1080 physicalDisplayHeight=2400 density={2.625} cutoutSpec={M 507,64 a 33,33 0 1 0 66,0 33,33 0 1 0 -66,0 Z @left} rotation={0} scale={1.0} physicalPixelDisplaySizeRatio={1.0}}} sideOverrides={}}, touch INTERNAL, rotation 0, type INTERNAL, address {port=0, model=0x401cec6a7a2b7b}, deviceProductInfo DeviceProductInfo{name=EMU_display_0, manufacturerPnpId=GGL, productId=1, modelYear=null, manufactureDate=ManufactureDate{week=27, year=2006}, connectionToSinkType=0}, state ON, committedState ON, frameRateOverride {uid=10209 frameRateHz=60.000004} , brightnessMinimum 0.0, brightnessMaximum 1.0, brightnessDefault 0.39763778, hdrSdrRatio NaN, roundedCorners RoundedCorners{[RoundedCorner{position=TopLeft, radius=28, center=Point(28, 28)}, RoundedCorner{position=TopRight, radius=28, center=Point(1052, 28)}, RoundedCorner{position=BottomRight, radius=28, center=Point(1052, 2372)}, RoundedCorner{position=BottomLeft, radius=28, center=Point(28, 2372)}]}, FLAG_ALLOWED_TO_BE_DEFAULT_DISPLAY, FLAG_ROTATES_WITH_CONTENT, FLAG_SECURE, FLAG_SUPPORTS_PROTECTED_BUFFERS, FLAG_TRUSTED, installOrientation 0, displayShape DisplayShape{ spec=-1893857183 displayWidth=1080 displayHeight=2400 physicalPixelDisplaySizeRatio=1.0 rotation=0 offsetX=0 offsetY=0 scale=1.0}}
+12-10 17:31:18.036  1502  2574 I A       : [Upload] Connected
+12-10 17:31:18.038  1502  1502 E A       : onError
+12-10 17:31:18.038  1502  1502 E A       : com.google.android.apps.gsa.shared.speech.b.l: errorCode: 65561, engine: 2
+12-10 17:31:18.038  1502  1502 E A       : 	at com.google.android.apps.gsa.staticplugins.bp.a.f.a(PG:23)
+12-10 17:31:18.038  1502  1502 E A       : 	at com.google.android.apps.gsa.s3.o.hi(PG:13)
+12-10 17:31:18.038  1502  1502 E A       : 	at com.google.ci.g.a.f.e(PG:9)
+12-10 17:31:18.038  1502  1502 E A       : 	at com.google.android.apps.gsa.speech.k.a.g.d(PG:162)
+12-10 17:31:18.038  1502  1502 E A       : 	at com.google.android.apps.gsa.speech.k.a.g.iO(PG:26)
+12-10 17:31:18.038  1502  1502 E A       : 	at com.google.android.apps.gsa.s3.p.c(PG:102)
+12-10 17:31:18.038  1502  1502 E A       : 	at com.google.android.apps.gsa.s3.q.run(PG:1)
+12-10 17:31:18.038  1502  1502 E A       : 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+12-10 17:31:18.038  1502  1502 E A       : 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-10 17:31:18.038  1502  1502 E A       : 	at com.google.android.apps.gsa.shared.util.c.a.e.run(PG:12)
+12-10 17:31:18.038  1502  1502 E A       : 	at com.google.android.apps.gsa.shared.util.c.a.bg.run(PG:3)
+12-10 17:31:18.038  1502  1502 E A       : 	at com.google.android.apps.gsa.shared.util.c.a.bg.run(PG:3)
+12-10 17:31:18.038  1502  1502 E A       : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-10 17:31:18.038  1502  1502 E A       : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-10 17:31:18.038  1502  1502 E A       : 	at java.lang.Thread.run(Thread.java:1012)
+12-10 17:31:18.038  1502  1502 E A       : 	at com.google.android.apps.gsa.shared.util.c.a.l.run(PG:42)
+12-10 17:31:18.038  1502  1502 E A       : Caused by: com.google.android.apps.gsa.shared.speech.b.n: errorCode: 65586, engine: 2
+12-10 17:31:18.038  1502  1502 E A       : 	at com.google.android.apps.gsa.s3.o.hi(PG:6)
+12-10 17:31:18.038  1502  1502 E A       : 	... 14 more
+12-10 17:31:18.038  1502  1502 E A       : Caused by: com.google.android.apps.gsa.shared.speech.b.j: errorCode: 401, engine: 2
+12-10 17:31:18.038  1502  1502 E A       : 	at com.google.android.apps.gsa.assistant.shared.n.i.b(PG:30)
+12-10 17:31:18.038  1502  1502 E A       : 	at com.google.android.apps.gsa.s3.producers.j.hs(PG:11)
+12-10 17:31:18.038  1502  1502 E A       : 	at com.google.android.apps.gsa.speech.k.a.g.d(PG:135)
+12-10 17:31:18.038  1502  1502 E A       : 	... 12 more
+12-10 17:31:18.041  1502  1502 E A       : onError
+12-10 17:31:18.041  1502  1502 E A       : com.google.android.apps.gsa.shared.speech.b.h: errorCode: 65572, engine: 2
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.apps.gsa.s3.r.c(PG:263)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.apps.gsa.s3.q.run(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at java.util.concurrent.Executors$RunnableAdapter.call(Executors.java:487)
+12-10 17:31:18.041  1502  1502 E A       : 	at java.util.concurrent.FutureTask.run(FutureTask.java:264)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.apps.gsa.shared.util.c.a.e.run(PG:12)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.apps.gsa.shared.util.c.a.bg.run(PG:3)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.apps.gsa.shared.util.c.a.bg.run(PG:3)
+12-10 17:31:18.041  1502  1502 E A       : 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1145)
+12-10 17:31:18.041  1502  1502 E A       : 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:644)
+12-10 17:31:18.041  1502  1502 E A       : 	at java.lang.Thread.run(Thread.java:1012)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.apps.gsa.shared.util.c.a.l.run(PG:42)
+12-10 17:31:18.041  1502  1502 E A       : Caused by: com.google.android.apps.gsa.shared.speech.b.n: errorCode: 65571, engine: 2
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.apps.gsa.s3.r.c(PG:164)
+12-10 17:31:18.041  1502  1502 E A       : 	... 10 more
+12-10 17:31:18.041  1502  1502 E A       : Caused by: com.google.android.apps.gsa.shared.n.d: Error code: 262211
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.libraries.gsa.c.a.a.p.l(PG:430)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.libraries.gsa.c.a.a.p.m(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.libraries.gsa.c.a.a.g.apply(PG:7)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.h.e(PG:3)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.j.run(PG:42)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.be.execute(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.i(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.b(PG:41)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.j.h(PG:13)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.libraries.gsa.c.a.a.p.h(PG:14)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.libraries.gsa.c.a.j.a(PG:48)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.libraries.gsa.c.a.h.apply(PG:19)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.h.e(PG:3)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.j.run(PG:42)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.be.execute(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.i(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.l(PG:95)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.p(PG:29)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.cf.run(PG:5)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.be.execute(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.i(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.l(PG:95)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.n(PG:15)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.i.f(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.j.run(PG:48)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.be.execute(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.i(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.l(PG:95)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.p(PG:29)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.cf.run(PG:5)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.be.execute(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.i(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.l(PG:95)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.n(PG:15)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.c.run(PG:120)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.be.execute(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.i(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.l(PG:95)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.d.p(PG:29)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.apps.gsa.shared.util.c.t.run(PG:5)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.be.execute(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.bi.c(PG:1)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.bi.b(PG:32)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.util.concurrent.cx.done(PG:3)
+12-10 17:31:18.041  1502  1502 E A       : 	at java.util.concurrent.FutureTask.finishCompletion(FutureTask.java:381)
+12-10 17:31:18.041  1502  1502 E A       : 	at java.util.concurrent.FutureTask.set(FutureTask.java:232)
+12-10 17:31:18.041  1502  1502 E A       : 	at java.util.concurrent.FutureTask.run(FutureTask.java:272)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.libraries.k.x.run(PG:3)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.common.n.c.c.run(PG:50)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.libraries.k.e.run(PG:8)
+12-10 17:31:18.041  1502  1502 E A       : 	at java.lang.Thread.run(Thread.java:1012)
+12-10 17:31:18.041  1502  1502 E A       : 	at com.google.android.libraries.k.d.b.run(PG:74)
+12-10 17:31:18.041  1502  1502 W A       : Failed to sync device settings.
+12-10 17:31:18.041  1502  1502 I A       : Retrying to sync device settings.
+12-10 17:31:18.042  1502  1502 W JobInfo : Job 'com.google.android.googlequicksearchbox/com.google.android.apps.gsa.tasks.BackgroundTasksJobService#-353' has a deadline with functional constraints and an extremely short time window of 0 ms (delay=480000, deadline=480000). The functional constraints are not likely to be satisfied when the job runs.
+12-10 17:31:18.042   562   991 W JobInfo : Job 'com.google.android.googlequicksearchbox/com.google.android.apps.gsa.tasks.BackgroundTasksJobService#-353' has a deadline with functional constraints and an extremely short time window of 0 ms (delay=480000, deadline=480000). The functional constraints are not likely to be satisfied when the job runs.
+12-10 17:31:18.042   562   991 W JobInfo : Job 'com.google.android.googlequicksearchbox/com.google.android.apps.gsa.tasks.BackgroundTasksJobService#-353' has a deadline with functional constraints and an extremely short time window of 0 ms (delay=480000, deadline=480000). The functional constraints are not likely to be satisfied when the job runs.
+12-10 17:31:18.045   562   991 W JobScheduler: Job didn't exist in JobStore: 9b932ca #u0a144/-353 com.google.android.googlequicksearchbox/com.google.android.apps.gsa.tasks.BackgroundTasksJobService
+12-10 17:31:18.880  8221  8243 I MessAudio: slow path while quiet, trying again
+12-10 17:31:18.880  8221  8243 D AAudio  : AAudioStream_requestStop(s#5) called
+12-10 17:31:18.880  8221  8243 D AAudioStream: setState(s#5) from 4 to 9
+12-10 17:31:18.880  8221  8243 D AudioTrack: stop(69): called with 197760 frames delivered
+12-10 17:31:18.880  8221  8243 D AAudio  : AAudioStream_close(s#5) called ---------------
+12-10 17:31:18.880  8221  8243 D AAudioStream: setState(s#5) from 9 to 11
+12-10 17:31:18.881  8221  8243 D AAudioStream: setState(s#5) from 11 to 12
+12-10 17:31:18.881  8221  8243 D AAudioStream: ~AudioStream(s#5) mPlayerBase strongCount = 2
+12-10 17:31:18.881  8221  8243 D AAudio  : AAudioStream_close(s#5) returned 0 ---------
+12-10 17:31:18.969  8267  8299 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(SysUIAnimation#4) as ready
+12-10 17:31:18.975  8267  8299 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(VRI[NexusLauncherActivity]#5) as ready
+12-10 17:31:18.996  8267  8299 E SurfaceSyncGroup: Failed to receive transaction ready in 1000ms. Marking SurfaceSyncGroup(SysUIAnimation#8) as ready
+12-10 17:31:19.018  8267  8267 D StateManager: goToState - fromState: Normal, toState: Normal, partial trace:
+12-10 17:31:19.018  8267  8267 D StateManager: 	at com.android.launcher3.statemanager.StateManager.moveToRestState(go/retraceme 31f9979659277bb965985aff1272c33e3c3c9e755b77166d20a2465454178f2c:4)
+12-10 17:31:19.018  8267  8267 D StateManager: 	at com.android.launcher3.statemanager.StateManager.moveToRestState(go/retraceme 31f9979659277bb965985aff1272c33e3c3c9e755b77166d20a2465454178f2c:1)
+12-10 17:31:19.018  8267  8267 D StateManager: 	at com.android.launcher3.statemanager.StatefulActivity.onStop(go/retraceme 31f9979659277bb965985aff1272c33e3c3c9e755b77166d20a2465454178f2c:34)
+12-10 17:31:19.019  8267  8267 D StatsLog: LAUNCHER_ONSTOP
+12-10 17:31:19.019   562  2144 I AppWidgetServiceImpl: setAppWidgetHidden() 0
+12-10 17:31:19.020   431   540 D audioserver: logFgsApiEnd: FGS Logger Transaction failed, -129
+12-10 17:31:19.022  8267  8267 D StatsLog: LAUNCHER_GOOGLE_SEARCH_RESTORE_LIST_SIZE_AFTER_ACTIVITY_RESTART
+12-10 17:31:19.022  8267  8267 D NexusLauncherModelDelegate: notifySmartspaceEvent: SmartspaceTargetEvent{mSmartspaceTarget=null, mSmartspaceActionId='null', mEventType=7}
+12-10 17:31:19.025  8267  8267 I Choreographer: Skipped 59 frames!  The application may be doing too much work on its main thread.
+12-10 17:31:19.027  8267  8267 D NexusLauncherModelDelegate: notifySmartspaceEvent: SmartspaceTargetEvent{mSmartspaceTarget=null, mSmartspaceActionId='null', mEventType=7}
+12-10 17:31:19.031   431   540 D audioserver: logFgsApiEnd: FGS Logger Transaction failed, -129
+12-10 17:31:19.037  8267  8267 W SurfaceSyncGroup: Adding transaction to a completed SurfaceSyncGroup(VRI[NexusLauncherActivity]#5).  Applying immediately
+12-10 17:31:19.039   562  1563 D ShortcutService: Getting shortcuts for launcher= com.google.android.apps.nexuslauncheruser=0 pkg=null
+12-10 17:31:19.040  8267  8283 D LoaderTask: sanitizeData
+12-10 17:31:19.040  8267  8283 D LoaderTask: bindWorkspace
+12-10 17:31:19.058  1417  1591 I AiAiEcho: AppPredictionInputConnectorImpl#createPredictionSession
+12-10 17:31:19.063  8267  8267 D ModelCallbacks: startBinding: hotseat layout was vertical: false and is setting to false
+12-10 17:31:19.065  8267  8267 D Launcher.Workspace: addInScreenFromBind: hotseat inflation with x = 0 and y = 0
+12-10 17:31:19.066  8267  8267 D Launcher.Workspace: addInScreenFromBind: hotseat inflation with x = 1 and y = 0
+12-10 17:31:19.066  8267  8267 D Launcher.Workspace: addInScreenFromBind: hotseat inflation with x = 2 and y = 0
+12-10 17:31:19.066  8267  8267 D Launcher.Workspace: addInScreenFromBind: hotseat inflation with x = 3 and y = 0
+12-10 17:31:19.072  8267  8287 D EGL_emulation: app_time_stats: avg=160.69ms min=44.59ms max=380.35ms count=3
+12-10 17:31:19.072  8267  8267 I SsCardPagerAdapter: [rmv] Rendering flag - enabled: false 
+12-10 17:31:19.072  8267  8267 I SsCardPagerAdapter: Use UI template for the feature: 1
+12-10 17:31:19.075  8267  8267 D SsBaseTemplateCard: No text view can be set up
+12-10 17:31:19.075  8267  8267 D SsBaseTemplateCard: Passed-in item info is null
+12-10 17:31:19.075  8267  8267 D SsBaseTemplateCard: Passed-in item info is null
+12-10 17:31:19.075  8267  8267 D SsBaseTemplateCard: Passed-in item info is null
+12-10 17:31:19.075  8267  8267 I SsBaseTemplateCard: Secondary card pane is null
+12-10 17:31:19.081  1417  1591 I AiAiEcho: AppPredictionInputConnectorImpl#createPredictionSession
+12-10 17:31:19.085  8267  8267 W SurfaceSyncGroup: Adding transaction to a completed SurfaceSyncGroup(VRI[NexusLauncherActivity]#5).  Applying immediately
+12-10 17:31:19.086  8267  8267 W SurfaceSyncGroup: Adding transaction to a completed SurfaceSyncGroup(VRI[NexusLauncherActivity]#5).  Applying immediately
+12-10 17:31:19.092   562  1952 D ActivityManager: sync unfroze 2587 com.google.android.apps.wallpaper for 7
+12-10 17:31:19.093  1417  1591 I AiAiEcho: AppPredictionInputConnectorImpl#createPredictionSession
+12-10 17:31:19.094  2587  8320 D DefaultGoogleWallpaperPreferences: getDefaultRecentWallpapers -> had defaults, returning
+12-10 17:31:19.095  8267  8283 D LoaderTask: sendFirstScreenBroadcast
+12-10 17:31:19.096  8267  8283 D LoaderTask: step 1 complete
+12-10 17:31:19.100  1417  1591 I AiAiEcho: Predicting[0]:  [CONTEXT sampling_count=5 ]
+12-10 17:31:19.100  1417  1591 I AiAiEcho: EchoTargets: 
+12-10 17:31:19.100  1417  1591 I AiAiEcho: Filtered by AiAi flag check: 
+12-10 17:31:19.100  1417  1591 I AiAiEcho: [CONTEXT ratelimit_period="10 SECONDS" ]
+12-10 17:31:19.100  1417  1591 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:  [CONTEXT ratelimit_period="10 SECONDS" ]
+12-10 17:31:19.100  1417  1591 I AiAiEcho: #remoteViewsTwiddler: feature disabled.
+12-10 17:31:19.101  1417  1591 I AiAiEcho: Predicting[0]:  [CONTEXT sampling_count=5 ]
+12-10 17:31:19.101  1417  1591 I AiAiEcho: EchoTargets: 
+12-10 17:31:19.101  1417  1591 I AiAiEcho: Filtered by AiAi flag check: 
+12-10 17:31:19.101  1417  1591 I AiAiEcho: [CONTEXT ratelimit_period="10 SECONDS" ]
+12-10 17:31:19.101  1417  1591 I AiAiEcho: Ranked targets strategy: SORT, count: 0, ranking metadata:  [CONTEXT ratelimit_period="10 SECONDS" ]
+12-10 17:31:19.101  1417  1591 I AiAiEcho: #remoteViewsTwiddler: feature disabled.
+12-10 17:31:19.101  1417  1591 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-10 17:31:19.102  1417  1591 I AiAiEcho: #postPredictionTargets: Sending updates to UISurface home with targets# 0 (types=[])
+12-10 17:31:19.110   364   394 I netd    : tetherGetStats() -> {[]} <0.27ms>
+12-10 17:31:19.123   562   665 D ActivityManager: freezing 1320 com.google.android.inputmethod.latin
+12-10 17:31:19.124   562   828 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-10 17:31:19.125   562   828 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-10 17:31:19.126   562   828 D InetDiagMessage: Destroyed live tcp sockets for uids={10152} in 2ms
+12-10 17:31:19.132  8221  8243 I AAudio  : AAudioStreamBuilder_openStream() called ----------------------------------------
+12-10 17:31:19.132  8221  8243 I AudioStreamBuilder: rate   =  48000, channels  = 2, channelMask = 0x80000003, format   = 5, sharing = EX, dir = OUTPUT
+12-10 17:31:19.132  8221  8243 I AudioStreamBuilder: device =      0, sessionId = -1, perfMode = 12, callback: ON with frames = 0
+12-10 17:31:19.132  8221  8243 I AudioStreamBuilder: usage  =      0, contentType = 0, inputPreset = 0, allowedCapturePolicy = 0
+12-10 17:31:19.132  8221  8243 I AudioStreamBuilder: privacy sensitive = false, opPackageName = (null), attributionTag = (null)
+12-10 17:31:19.132  8221  8243 D AudioStreamBuilder: build() EXCLUSIVE sharing mode not supported. Use SHARED.
+12-10 17:31:19.132  8221  8243 D dio.messmachine: PlayerBase::PlayerBase()
+12-10 17:31:19.133  8221  8243 D AudioStreamTrack: open(), request notificationFrames = -8, frameCount = 0
+12-10 17:31:19.133   431  7529 W AudioFlinger: createTrack_l(): mismatch between requested flags (00000104) and output flags (00000002)
+12-10 17:31:19.134   431  7529 D AudioFlinger: Client defaulted notificationFrames to 960 for frameCount 4360
+12-10 17:31:19.143  8221  8243 D AudioStreamTrack: open() flags changed from 0x00000104 to 0x00000000
+12-10 17:31:19.143  8221  8243 D AudioStreamTrack: open() perfMode changed from 12 to 10
+12-10 17:31:19.143  8221  8243 D AAudioStream: setState(s#6) from 0 to 2
+12-10 17:31:19.144  8221  8243 I AAudio  : AAudioStreamBuilder_openStream() returns 0 = AAUDIO_OK for s#6 ----------------
+12-10 17:31:19.144  8221  8243 D AAudio  : AAudioStream_requestStart(s#6) called --------------
+12-10 17:31:19.144  8221  8243 D AAudioStream: setState(s#6) from 2 to 3
+12-10 17:31:19.144   431  7536 D audioserver: logFgsApiBegin: FGS Logger Transaction failed, -129
+12-10 17:31:19.144  8221  8243 D AAudio  : AAudioStream_requestStart(s#6) returned 0 ---------
+12-10 17:31:19.152  8221  8231 D AudioStreamLegacy: onAudioDeviceUpdate(deviceId = 2)
+12-10 17:31:19.152  8221  8322 D AAudioStream: setState(s#6) from 3 to 4
+12-10 17:31:19.179  8267  8283 D LoaderTask: loadAllApps
+12-10 17:31:19.180  8267  8283 D LoaderTask: bindAllApps
+12-10 17:31:19.181   562  1978 D SearchUiPerUserService: Creating SearchSessionInfo for session Id=com.google.android.apps.nexuslauncher:d8642d6d-50f4-4613-9870-c9f888492260,0
+12-10 17:31:19.182  1417  1417 I AiAiEcho: SearchContextManagerImpl::setSearchContext resultTypes=[141151] extras=[Bundle[{launcher.maxInlineIcons=3, dynamic_ranking_m3_enabled=true, qs_tiles_asi_enabled=true, allowlist_enabled=false, one_search_enabled=true, system_clock=true, version_code=12, gms_play_query_lower_bound=2, gms_play_query_upper_bound=20, recent_search_block_enabled=true, gms_play_feature_supported=true, launcher.gridSize=4, showhiddentargets_enabled=false, ose_info=1}]] sessionId=[com.google.android.apps.nexuslauncher:d8642d6d-50f4-4613-9870-c9f888492260,0]
+12-10 17:31:19.184   562  1978 D SearchUiPerUserService: Storing callback for session Id=com.google.android.apps.nexuslauncher:d8642d6d-50f4-4613-9870-c9f888492260,0 and callback=android.os.BinderProxy@21c5ce9
+12-10 17:31:19.185  8267  8282 D SearchTargetUtil: query= size=1
+12-10 17:31:19.185  8267  8282 D SearchTargetUtil: layoutType=icon_row resultType=4096 packageName= extras=Bundle{aiai_settings_enabled=true,icon_container_enabled=true,zero_state_query_ready=true,zero_state_all_apps_web_suggest_count=3,rank=1.0,toast_settings_toggle_values=16777476,key_ipc_start=551923,hide_subtitle=true,enable_launch_animations=true,zero_state_qsb_web_suggest_count=10,}ParentID: null targetID: SESSION_INFO:0::zero_state_flags
+12-10 17:31:19.193  8267  8283 D LoaderTask: update icon cache
+12-10 17:31:19.193  8267  8283 D LoaderTask: save shortcuts in icon cache
+12-10 17:31:19.193  8267  8283 D LoaderTask: step 2 complete
+12-10 17:31:19.194   562  1952 D ShortcutService: Getting shortcuts for launcher= com.google.android.apps.nexuslauncheruser=0 pkg=null
+12-10 17:31:19.194  8267  8283 D LoaderTask: loadDeepShortcuts
+12-10 17:31:19.194  8267  8283 D LoaderTask: bindDeepShortcuts
+12-10 17:31:19.194  8267  8283 D LoaderTask: save deep shortcuts in icon cache
+12-10 17:31:19.194  8267  8283 D LoaderTask: step 3 complete
+12-10 17:31:19.195   562  1952 I AppWidgetServiceImpl: getInstalledProvidersForProfiles() 0
+12-10 17:31:19.196   562  1952 W ParceledListSlice: Element #25 is 19764 bytes.
+12-10 17:31:19.196   562  1952 W ParceledListSlice: Element #26 is 19800 bytes.
+12-10 17:31:19.196   562  1952 W ParceledListSlice: Element #27 is 19644 bytes.
+12-10 17:31:19.196   562  1952 W ParceledListSlice: Element #28 is 19552 bytes.
+12-10 17:31:19.196   562  1952 W ParceledListSlice: Element #29 is 19664 bytes.
+12-10 17:31:19.198  8267  8283 W PackageManager: Failure retrieving text 0x7f130786 in package com.android.systemui
+12-10 17:31:19.198  8267  8283 W PackageManager: android.content.res.Resources$NotFoundException: String resource ID #0x7f130786
+12-10 17:31:19.198  8267  8283 W PackageManager: 	at android.content.res.Resources.getText(Resources.java:466)
+12-10 17:31:19.198  8267  8283 W PackageManager: 	at android.app.ApplicationPackageManager.getText(ApplicationPackageManager.java:2405)
+12-10 17:31:19.198  8267  8283 W PackageManager: 	at android.appwidget.AppWidgetProviderInfo.loadDescription(AppWidgetProviderInfo.java:484)
+12-10 17:31:19.198  8267  8283 W PackageManager: 	at com.android.launcher3.model.WidgetItem.<init>(go/retraceme 31f9979659277bb965985aff1272c33e3c3c9e755b77166d20a2465454178f2c:4)
+12-10 17:31:19.198  8267  8283 W PackageManager: 	at com.android.launcher3.model.WidgetsModel.update(go/retraceme 31f9979659277bb965985aff1272c33e3c3c9e755b77166d20a2465454178f2c:72)
+12-10 17:31:19.198  8267  8283 W PackageManager: 	at com.android.launcher3.model.LoaderTask.run(go/retraceme 31f9979659277bb965985aff1272c33e3c3c9e755b77166d20a2465454178f2c:390)
+12-10 17:31:19.198  8267  8283 W PackageManager: 	at android.os.Handler.handleCallback(Handler.java:959)
+12-10 17:31:19.198  8267  8283 W PackageManager: 	at android.os.Handler.dispatchMessage(Handler.java:100)
+12-10 17:31:19.198  8267  8283 W PackageManager: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-10 17:31:19.198  8267  8283 W PackageManager: 	at android.os.Looper.loop(Looper.java:317)
+12-10 17:31:19.198  8267  8283 W PackageManager: 	at android.os.HandlerThread.run(HandlerThread.java:85)
+12-10 17:31:19.199   562  1952 I AppWidgetServiceImpl: getWidgetPreview() 0
+12-10 17:31:19.200   562  1952 I AppWidgetServiceImpl: getWidgetPreview() 0
+12-10 17:31:19.228  8267  8283 D LoaderTask: load widgets
+12-10 17:31:19.230  8267  8283 D LoaderTask: bindWidgets
+12-10 17:31:19.230  8267  8283 D LoaderTask: save widgets in icon cache
+12-10 17:31:19.231  8267  8283 D LoaderTask: finish icon update
+12-10 17:31:19.231  8267  8283 D QuickstepModelDelegate: Successfully registered for launcher snapshot logging!
+12-10 17:31:19.247  8267  8267 D SsBaseTemplateCard: No text view can be set up
+12-10 17:31:19.247  8267  8267 D SsBaseTemplateCard: Passed-in item info is null
+12-10 17:31:19.247  8267  8267 D SsBaseTemplateCard: Passed-in item info is null
+12-10 17:31:19.247  8267  8267 D SsBaseTemplateCard: Passed-in item info is null
+12-10 17:31:19.247  8267  8267 I SsBaseTemplateCard: Secondary card pane is null
+12-10 17:31:19.262  8267  8267 D SsBaseTemplateCard: No text view can be set up
+12-10 17:31:19.262  8267  8267 D SsBaseTemplateCard: Passed-in item info is null
+12-10 17:31:19.262  8267  8267 D SsBaseTemplateCard: Passed-in item info is null
+12-10 17:31:19.262  8267  8267 D SsBaseTemplateCard: Passed-in item info is null
+12-10 17:31:19.262  8267  8267 I SsBaseTemplateCard: Secondary card pane is null
+12-10 17:31:19.299  8221  8324 D ProfileInstaller: Installing profile for app.shotgunstudio.messmachine
+12-10 17:31:19.356   562   665 D ActivityManager: freezing 1478 com.android.providers.calendar
+12-10 17:31:19.357   562   828 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET, states=14
+12-10 17:31:19.357   562   828 D InetDiagMessage: Destroyed 0 sockets, proto=IPPROTO_TCP, family=AF_INET6, states=14
+12-10 17:31:19.357   562   828 D InetDiagMessage: Destroyed live tcp sockets for uids={10100} in 0ms
+12-10 17:31:19.987  8329  8329 W BpBinder: Linking to death on android.gui.ISurfaceComposer but there are no threads (yet?) listening to incoming transactions. See ProcessState::startThreadPool and ProcessState::setThreadPoolMaxThreadCount. Generally you should setup the binder threadpool before other initialization steps.
+12-10 17:31:19.987  8329  8329 W ProcessState: Extra binder thread started, but 0 threads requested. Do not use *startThreadPool when zero threads are requested.
+12-10 17:31:20.004   158   158 I hwservicemanager: getTransport: Cannot find entry android.hardware.graphics.mapper@4.0::IMapper/default in either framework or device VINTF manifest.
+12-10 17:31:20.004  8329  8330 I Gralloc4: mapper 4.x is not supported
+12-10 17:31:20.224     0     0 I servicemanager: Caller(pid=8329,uid=2000,sid=u:r:shell:s0) Could not find android.hardware.graphics.allocator.IAllocator/default in the VINTF manifest. No alternative instances declared in VINTF.
+12-10 17:31:20.087  8267  8267 E VRI[NexusLauncherActivity]: Timedout waiting to unpause for sync
+12-10 17:31:20.464     0     0 I logd    : logdr: UID=2000 GID=2000 PID=8331 n tail=0 logMask=99 pid=0 start=0ns deadline=0ns
