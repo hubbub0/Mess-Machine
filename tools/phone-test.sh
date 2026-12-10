@@ -170,8 +170,12 @@ if [ -z "$xy" ]; then note "pad 6: NOT FOUND"; fail=1; else
   # menus open in their own popup window, which carries no test names: look for the menu's words
   centre padmenu >/dev/null
   # the Edit tray (New layout) has test names; the old popup menu (Classic) only its words
-  grep -q -e 'resource-id="menu-hear"' -e 'resource-id="edit-tabs"' -e "✂ SAMPLE" -e "&#9986; SAMPLE" $OUT/ui-now.xml && note "pad menu: opened" || { note "pad menu: DID NOT OPEN"; fail=1; }
-  adb shell input keyevent KEYCODE_BACK; sleep 1
+  # Dec 10: on the new layouts the default swipe right opens the pad's FX strip (Dec 9); the same swipe closes it
+  if grep -q 'resource-id="fxstrip-' $OUT/ui-now.xml; then note "pad swipe right: FX strip opened"; adb shell input swipe $1 $2 $(( $1 + 260 )) $2 180; sleep 1
+  else
+    grep -q -e 'resource-id="menu-hear"' -e 'resource-id="edit-tabs"' -e "✂ SAMPLE" -e "&#9986; SAMPLE" $OUT/ui-now.xml && note "pad menu: opened" || { note "pad menu: DID NOT OPEN"; fail=1; }
+    adb shell input keyevent KEYCODE_BACK; sleep 1
+  fi
   infront "after pad menu"
   cx=$1; cy=$2; r=$(( W / 30 ))
   adb shell input motionevent DOWN $(( cx + r )) $cy
@@ -212,6 +216,13 @@ p=$(centre pad-1); e=$(centre open-padmenu)
 if [ -n "$p" ]; then
   if [ -n "$e" ]; then adb shell input tap $p; sleep 1; adb shell input tap $e; sleep 1; adb shell input tap $p; sleep 2
   else set -- $p; adb shell input swipe $1 $2 $(( $1 + 260 )) $2 180; sleep 2; fi
+  if [ -z "$e" ] && [ -z "$(centre edit-tabs)" ] && grep -q 'resource-id="fxstrip-' $OUT/ui-now.xml; then
+    # Dec 10: since Dec 9 no default swipe opens the Edit tray on the new layouts (HotKeys can); its drawers are
+    # covered by the big test. Here the FX strip opened: close it with the same swipe and check the app stays up.
+    note "edit tray: not on a default swipe since Dec 9 (FX strip opened)"; shot "11-fx-strip"
+    set -- $p; adb shell input swipe $1 $2 $(( $1 + 260 )) $2 180; sleep 1
+    [ -z "$(centre fxstrip-1)" ] && note "fx strip: the same swipe closed it" || { note "fx strip: the same swipe DID NOT close it"; fail=1; }
+  else
   for d in sound fx keys mod more; do
     t=$(centre edit-tab-$d)
     if [ -z "$t" ]; then note "edit tray $d: NOT FOUND"; fail=1; else adb shell input tap $t; sleep 1; shot "11-edit-$d"; fi
@@ -219,6 +230,7 @@ if [ -n "$p" ]; then
   # Back closes the tray and stays in the app
   adb shell input keyevent KEYCODE_BACK; sleep 1
   [ -z "$(centre tray)" ] && note "edit tray: Back closed it" || { note "edit tray: Back DID NOT close it"; fail=1; }
+  fi
   infront "after the edit tray"
 else note "edit tray: pad NOT FOUND"; fail=1; fi
 alive && note "skins and edit tray: running" || { note "skins and edit tray: NOT RUNNING"; fail=1; adb shell am start -n $PKG/$ACT; sleep 5; }
