@@ -25,7 +25,8 @@ permissions:
   issues: write
 
 concurrency:
-  group: build-${{ github.ref }}
+  # the nightly full test has its own group, so it never cancels an everyday build (or the other way round)
+  group: build-${{ github.ref }}${{ inputs.long && '-nightly' || '' }}
   cancel-in-progress: true
 
 jobs:
