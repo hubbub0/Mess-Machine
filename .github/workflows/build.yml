@@ -319,7 +319,10 @@ jobs:
           first=$(tail -n 12 phone-out-first/steps.txt 2>/dev/null)
           host=$(tail -n 8 phone-out-first/host.txt 2>/dev/null)
           body=$(printf 'The test phone itself died during the phone test of build %s (%s) and the second try passed, so the build published. Still a bug to resolve: a dying test phone was our own app once (the swipe glow, Dec 7).\n\nLast steps of the first try:\n```\n%s\n```\nHost at the time:\n```\n%s\n```\nRun: https://github.com/%s/actions/runs/%s' "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" "$first" "$host" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
-          gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="[Bug] Test phone died, second try passed, build ${GITHUB_RUN_NUMBER}" -f body="$body" -f "labels[]=from-app" -f "labels[]=bug" >/dev/null || true
+          # one open note for this, not one per build: later retries add a comment to it
+          open=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&labels=bug&per_page=100" --jq '[.[] | select(.title | startswith("[Bug] Test phone died"))][0].number' 2>/dev/null)
+          if [ -n "$open" ] && [ "$open" != "null" ]; then gh api "repos/${GITHUB_REPOSITORY}/issues/$open/comments" -f body="$body" >/dev/null || true
+          else gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="[Bug] Test phone died, second try passed, build ${GITHUB_RUN_NUMBER}" -f body="$body" -f "labels[]=from-app" -f "labels[]=bug" >/dev/null || true; fi
 
       - name: Tell Tyler when the nightly full test fails (a bug note in the app)
         if: failure() && github.event_name == 'workflow_dispatch' && inputs.long
