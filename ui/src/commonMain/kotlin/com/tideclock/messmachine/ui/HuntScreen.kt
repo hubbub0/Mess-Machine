@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -232,7 +233,7 @@ fun HuntCapture(state: AppState) {
                 if (take == null) return@pointerInput
                 var mode = 0  // 1 top edge, 2 bottom edge, 3 whole band
                 var startY = 0f; var lo0 = 0.0; var hi0 = 0.0
-                androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                detectVerticalDragGestures(
                     onDragStart = { o ->
                         val h = size.height.toFloat()
                         val yt = yOf(state.huntHi, h); val yb = yOf(state.huntLo, h)

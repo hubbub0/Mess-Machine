@@ -69,7 +69,8 @@ jobs:
 
       - name: Engine tests (the Kotlin engine in core/ on the JVM, no phone needed)
         if: steps.same.outputs.same != 'true'
-        run: ./gradlew :core:engineTest :core:roundTrip --stacktrace
+        # Dec 14: run 348 failed with no gradle.log, so this step's output now goes there too (ci-log shows it)
+        run: set -o pipefail; ./gradlew :core:engineTest :core:roundTrip --stacktrace 2>&1 | tee -a gradle.log
 
       # CMP step 5 (docs/CMP-PLAN.md): the shared module's common code (AppState, the widgets) must stay common, so it
       # is compiled the way the iPhone sees it, without Android or Java. Linux can do this check; linking needs a Mac.
