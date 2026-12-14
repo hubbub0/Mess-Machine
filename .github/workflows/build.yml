@@ -80,11 +80,21 @@ jobs:
 
       # Nov 25: run 201 lost its whole big test to one refused download of Robolectric's Android. Fetch it first, with
       # retries, into the local Maven folder Robolectric reads before it tries the network.
+      # Dec 14: run 351 lost 131 of 149 tests when Maven Central refused all five tries (429). Keep the file between
+      # runs, so Maven Central is only asked when the cache is empty.
+      - name: Keep Robolectric's Android between runs
+        if: steps.same.outputs.same != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric/android-all-instrumented
+          key: robolectric-android-all-14-10818077-i6
+
       - name: Fetch Robolectric's Android (with retries)
         if: steps.same.outputs.same != 'true'
         run: |
           v=14-robolectric-10818077-i6; d=~/.m2/repository/org/robolectric/android-all-instrumented/$v; mkdir -p $d
           u=https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented/$v/android-all-instrumented-$v
+          if [ -s $d/android-all-instrumented-$v.jar ] && [ -s $d/android-all-instrumented-$v.pom ]; then echo "kept from the cache"; ls -la $d; exit 0; fi
           for i in 1 2 3 4 5; do curl -fsSL --retry 3 -o $d/android-all-instrumented-$v.pom $u.pom && curl -fsSL --retry 3 -o $d/android-all-instrumented-$v.jar $u.jar && break; echo "try $i failed"; sleep 30; done
           ls -la $d
 
