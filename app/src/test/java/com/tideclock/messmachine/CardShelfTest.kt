@@ -56,7 +56,8 @@ class CardShelfTest {
         while (!ok()) { if (System.currentTimeMillis() > end) throw AssertionError("Timed out waiting for $what"); Thread.sleep(20); settle() }
         settle()
     }
-    private fun has(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    // unmerged: the card face is one clickable, which folds the creature and stats into its own node
+    private fun has(tag: String) = rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
     private fun tap(tag: String) { rule.onNodeWithTag(tag).also { try { it.performScrollTo() } catch (_: AssertionError) {} }.performClick(); rule.mainClock.advanceTimeBy(400); settle() }
     private fun shot(name: String) {
         settle()
