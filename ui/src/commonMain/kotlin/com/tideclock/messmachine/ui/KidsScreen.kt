@@ -96,7 +96,7 @@ fun KidsScreen(state: AppState) {
                 for (i in 0 until 8) KidKey(state, i, Modifier.weight(1f).fillMaxHeight())
             }
         }
-        if (state.toast != null) T(state.toast ?: "", size = 18.sp, color = C.Cream, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 130.dp)
+        if (state.toast != null) T(state.toast ?: "", size = 18.sp, color = C.Cream, modifier = Modifier.align(Alignment.TopCenter).padding(top = 84.dp, start = 12.dp, end = 12.dp)
             .background(C.Ink, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 8.dp).tagged("kids-toast"))
         if (exiting) GrownUps(state) { exiting = false }
     }
@@ -186,11 +186,24 @@ private fun Stoplight(playing: Boolean, modifier: Modifier, onTap: () -> Unit) {
     }
 }
 
+/** A big key with a picture a kid can read (a red dot to record, a curled arrow for Oops) and a small word under it. */
 @Composable
 private fun BigKey(word: String, col: Color, lit: Boolean, tag: String, modifier: Modifier, onTap: () -> Unit) {
-    Box(modifier.clip(RoundedCornerShape(16.dp)).background(if (lit) col else col.copy(alpha = .55f))
-        .border(if (lit) 5.dp else 3.dp, if (lit) C.Cream else C.Ink, RoundedCornerShape(16.dp)).clickable { onTap() }.tagged(tag), contentAlignment = Alignment.Center) {
-        T(word.uppercase(), size = 18.sp, color = C.Ink, family = Stencil, lines = 1)
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(if (lit) col else col.copy(alpha = .55f))
+        .border(if (lit) 5.dp else 3.dp, if (lit) C.Cream else C.Ink, RoundedCornerShape(16.dp)).clickable { onTap() }.tagged(tag).padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.weight(1f).fillMaxWidth()) {
+            val s = minOf(size.width, size.height); val c = Offset(size.width / 2, size.height / 2)
+            if (word == "Record") {
+                drawCircle(Color(0xFF1A1414), s * .42f, c)
+                drawCircle(if (lit) Color(0xFFFF3B30) else Color(0xFFB71C1C), s * .34f, c)
+            } else {
+                drawArc(Color(0xFF1A1414), 200f, 250f, false, Offset(c.x - s * .32f, c.y - s * .32f), Size(s * .64f, s * .64f), style = Stroke(s * .11f, cap = StrokeCap.Round))
+                val tip = Offset(c.x - s * .30f, c.y - s * .12f)
+                drawPath(Path().apply { moveTo(tip.x - s * .16f, tip.y - s * .06f); lineTo(tip.x + s * .12f, tip.y - s * .12f); lineTo(tip.x - s * .02f, tip.y + s * .16f); close() }, Color(0xFF1A1414))
+            }
+        }
+        T(word.uppercase(), size = 12.sp, color = C.Ink, family = Stencil, lines = 1)
     }
 }
 
