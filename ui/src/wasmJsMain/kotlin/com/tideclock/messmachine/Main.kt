@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.font.FontFamily
@@ -23,10 +24,15 @@ import com.tideclock.messmachine.ui.MessMachineApp
 @JsFun("(f) => window.mm.ready(f)") private external fun whenReady(f: () -> Unit)
 @JsFun("(f) => window.mm.onHide(f)") private external fun onHide(f: () -> Unit)
 @JsFun("(f) => window.mm.onShow(f)") private external fun onShow(f: () -> Unit)
+/** MM-P3: the page calls f each time a sound pack lands behind the app (index.html). */
+@JsFun("(f) => window.mm.onSounds && window.mm.onSounds(f)") private external fun onSounds(f: () -> Unit)
+/** MM-P3: the first screen is up, so the page may start on the other sound packs. */
+@JsFun("() => window.mm.drawn && window.mm.drawn()") private external fun drawn()
 
 /**
- * The web build's way in (docs/WEB-CMP.md): the page loads the sounds and the saved files first (window.mm.ready),
- * then the whole app runs here, the same AppState and screens as on the phone. A browser has no system fonts to fall
+ * The web build's way in (docs/WEB-CMP.md): the page loads the saved files and the starter mess's sounds first
+ * (window.mm.ready; MM-P3: the other sound packs come in behind the app, and each one that lands loads the pad sounds
+ * that were missing, through AppState.soundsArrived), then the whole app runs here, the same AppState and screens as on the phone. A browser has no system fonts to fall
  * back on, so the symbols and emoji the screens use (arrows, stars, the bug) come in two small fonts, preloaded
  * before the first frame so the fonts' fallback finds them.
  */
@@ -44,6 +50,7 @@ fun main() {
         onHide { state.saveNow(); state.cloudBackground(); state.onScreen = false; if (!state.playing) state.audio.stop() }
         onShow { state.onScreen = true; state.audio.start() }
         startMidi(state)
+        onSounds { state.soundsArrived() }
         jsOnMediaStop { state.stopFromNotification() }
         // a share or invite link opened the page (Nov 29: links open the play page): the shared mess or the invite
         jsLinkIn().let { if (it.isNotEmpty()) state.cloudLink(it) }
@@ -57,7 +64,10 @@ fun main() {
                 }
                 fonts = true
             }
-            if (fonts) MessMachineApp(remember { state })
+            if (fonts) {
+                MessMachineApp(remember { state })
+                LaunchedEffect(Unit) { withFrameNanos { }; withFrameNanos { }; drawn() }
+            }
         }
     }
 }

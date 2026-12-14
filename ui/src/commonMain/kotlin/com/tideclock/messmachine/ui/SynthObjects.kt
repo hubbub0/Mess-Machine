@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -92,12 +93,27 @@ private fun partsOf(kind: String): List<ObjPart> = when (kind) {
         ObjPart("fenv", Rect(40f, 6f, 120f, 42f)), ObjPart("cut", Rect(35f, 48f, 125f, 74f)),
         ObjPart("res", Rect(62f, 79f, 98f, 115f)), ObjPart("drive", Rect(40f, 120f, 120f, 138f)),
     )
+    // MM-P21 (Dec 8): the Full view's second Mouth (oscillator 2), the cauldron (mixer) and the second Letter
+    "mouth2" -> listOf(ObjPart("w2", Rect(8f, 22f, 152f, 138f)))
+    "cauldron" -> listOf(
+        ObjPart("spread", Rect(20f, 2f, 140f, 40f)), ObjPart("uni", Rect(20f, 40f, 140f, 70f)),
+        ObjPart("noise", Rect(24f, 70f, 136f, 100f)), ObjPart("sub", Rect(24f, 100f, 136f, 144f)),
+    )
+    "letter2" -> listOf(ObjPart("fa", Rect(14f, 26f, 80f, 144f)), ObjPart("fr", Rect(80f, 26f, 146f, 144f)))
     else -> listOf(ObjPart("aa", Rect(14f, 26f, 80f, 144f)), ObjPart("ar", Rect(80f, 26f, 146f, 144f)))
 }
 
 /** Which part a touch at (x, y) in drawing units lands on. */
 private fun objHit(kind: String, x: Float, y: Float): String = when (kind) {
     "mouth" -> "w1"
+    "mouth2" -> "w2"
+    "cauldron" -> when {
+        y < 40f -> "spread"
+        y < 70f -> "uni"
+        y < 100f -> "noise"
+        else -> "sub"
+    }
+    "letter2" -> if (x < 80f) "fa" else "fr"
     "eye" -> when {
         y < 44f -> "fenv"
         hypot(x - 80f, y - 97f) <= 24f -> "res"
@@ -139,23 +155,28 @@ fun SynthObjects(state: AppState, pad: Int, sp: Synth.Patch) {
             }
             ObjCell("letter", "Letter", "envelope", teal, ctl, Modifier.weight(1f)) { letter(ks.getValue("aa"), ks.getValue("ar"), teal) }
         }
-        // while a part is held: its name and value, the same words the knob shows; otherwise the last one, dimmed
-        val id = held.ifEmpty { last }
-        val pm = param(id)
-        val shape = RoundedCornerShape(10.dp)
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp).height(40.dp).background(C.Well, shape).border(1.dp, C.Card2, shape)
-                .padding(horizontal = 12.dp).tagged("obj-readout"),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-        ) {
-            if (pm != null) {
-                val on = held.isNotEmpty()
-                val here = MidiTarget("knob", pad, 0, id)
-                val badge = if (!state.midiMapOn) "" else if (state.midiCursor == here) "turn a knob" else state.midiMappedTo(here)
-                T(pm.name, size = 14.sp, color = if (on) (if (id == "w1") lime else teal) else C.Dim, lines = 1)
-                if (badge.isEmpty()) T(pm.show(sp.get(id)), size = 14.sp, color = if (on) C.Cream else C.Dim, lines = 1, family = Mono, weight = FontWeight.Bold)
-                else T(badge.uppercase(), size = 12.sp, color = C.Yellow, lines = 1, family = Mono)
-            }
+        ObjReadout(state, pad, sp, held, last) { if (it == "w1") lime else teal }
+    }
+}
+
+/** While a part is held: its name and value, the same words the knob shows; otherwise the last one, dimmed. */
+@Composable
+private fun ObjReadout(state: AppState, pad: Int, sp: Synth.Patch, held: String, last: String, colorOf: (String) -> Color) {
+    val id = held.ifEmpty { last }
+    val pm = sp.kind.params.firstOrNull { it.id == id }
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp).height(40.dp).background(C.Well, shape).border(1.dp, C.Card2, shape)
+            .padding(horizontal = 12.dp).tagged("obj-readout"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+    ) {
+        if (pm != null) {
+            val on = held.isNotEmpty()
+            val here = MidiTarget("knob", pad, 0, id)
+            val badge = if (!state.midiMapOn) "" else if (state.midiCursor == here) "turn a knob" else state.midiMappedTo(here)
+            T(pm.name, size = 14.sp, color = if (on) colorOf(id) else C.Dim, lines = 1)
+            if (badge.isEmpty()) T(pm.show(sp.get(id)), size = 14.sp, color = if (on) C.Cream else C.Dim, lines = 1, family = Mono, weight = FontWeight.Bold)
+            else T(badge.uppercase(), size = 12.sp, color = C.Yellow, lines = 1, family = Mono)
         }
     }
 }
@@ -449,7 +470,7 @@ private fun DrawScope.eye(kCut: Float, kRes: Float, kEnv: Float, env: Float, drv
 
 /* ---------------- the Letter ---------------- */
 
-private fun DrawScope.letter(a: Float, rel: Float, teal: Color) {
+private fun DrawScope.letter(a: Float, rel: Float, teal: Color, stamp: Int = 0) {
     val rnd = Rnd(55)
     val l = 26f; val rr = 134f; val top = 30f; val base = 98f; val sus = 48f
     val ax = l + 4 + a * 44; val rx = rr - 4 - rel * 44
@@ -485,8 +506,277 @@ private fun DrawScope.letter(a: Float, rel: Float, teal: Color) {
     ink(Sk().m(16f, 92f).l(80f, 122f).l(144f, 90f))
     ink(Sk().m(14f, 141f).l(62f, 114f).m(146f, 142f).l(98f, 114f))
     drawRect(STAMP, Offset(112f, 98f), Size(22f, 24f))
-    ink(spiral(123f, 110f, 7f, 2.4f), 1.4f)
+    // MM-P21: the filter envelope's Letter wears a different stamp, a lightning bolt, so the two never get mixed up
+    if (stamp == 1) {
+        val bolt = Sk().m(126f, 101f).l(117f, 111f).l(123f, 111f).l(118f, 120f).l(129f, 108f).l(123f, 108f).z()
+        fill(bolt, VEIN)
+        ink(bolt, 1.2f)
+    } else ink(spiral(123f, 110f, 7f, 2.4f), 1.4f)
     ink(Sk().m(112f, 98f).l(134f, 98f).l(134f, 122f).l(112f, 122f).z(), 1.4f, dash = floatArrayOf(2f, 2f))
     fill(seal, VEIN)
     ink(seal, 1.4f)
+}
+
+/* ---------------- MM-P21: the Full view ---------------- */
+
+/*
+ * MM-P21 (Dec 8, Tyler accepted): in the Analog synth's Full view the LFO is a UFO. Its lights fill for Rate (drag the
+ * saucer up or down); a tap on the saucer steps the Shape, and the beams take that wave. Each beam aims at what it
+ * wobbles: the Mouth for pitch, the Eye for the filter, the Letter for volume and the Mouth's corner for width.
+ * Pulling a beam down fills and thickens it (its depth); no beam means no wobble. Under them: a second, smaller Mouth
+ * for oscillator 2, a cauldron for the mixer (sludge Sub, fizz Noise, floating eyeballs Unison, steam width Spread)
+ * and a second Letter with a lightning stamp for the filter envelope. Every other knob (and the Voice keys) stays a
+ * knob under the objects. The same pen, paper and marker as MM-P20, flat shapes only (no soft gradients, build 318).
+ */
+
+/** The Full view's object parts, in the order the readout falls back through. */
+val FULL_OBJ_IDS = listOf("lrate", "lshape", "lpitch", "lcut", "lamp", "lpw", "w1", "cut", "res", "fenv", "drive", "aa", "ar",
+    "w2", "sub", "noise", "uni", "spread", "fa", "fr")
+
+/** A beam: the LFO depth it is, where it leaves the saucer and where it lands, in stage units (320 wide). */
+private class Beam(val id: String, val sx: Float, val sy: Float, val tx: Float, val ty: Float, val lime: Boolean) {
+    /** The beam's x where it crosses height y (its straight line, before the wave). */
+    fun xAt(y: Float): Float { val t = ((y - sy) / (ty - sy)).coerceIn(0f, 1f); return sx + (tx - sx) * t }
+}
+
+// the stage: the UFO up top, then the Mouth, Eye and Letter, each 100 units wide (their 160 drawing units * .625)
+private const val STAGE_W = 320f
+private const val UFO_H = 92f
+private const val OBJ_W = 100f
+private val OBJ_X = floatArrayOf(4f, 110f, 216f)
+private const val SAUCER_X = 160f
+private const val SAUCER_Y = 34f
+private const val TAG_Y = 70f
+
+/** Where each beam lands: on the objects as the row below draws them (drawing units * .625 + the object's corner). */
+private val BEAMS = listOf(
+    Beam("lpitch", 136f, 46f, OBJ_X[0] + 80f * .625f, UFO_H + 33f * .625f, true),  // the Mouth's upper lip
+    Beam("lpw", 150f, 47f, OBJ_X[0] + 146f * .625f, UFO_H + 62f * .625f, true),  // the Mouth's right corner
+    Beam("lcut", 170f, 47f, OBJ_X[1] + 80f * .625f, UFO_H + 48f * .625f, false),  // the top of the Eye
+    Beam("lamp", 184f, 46f, OBJ_X[2] + 80f * .625f, UFO_H + 30f * .625f, false),  // the Letter's page
+)
+
+/** Which part of the UFO a touch at (x, y) in stage units lands on: "lrate" (the saucer), a beam's id, or "". */
+private fun ufoHit(x: Float, y: Float): String {
+    if (y < 50f && abs(x - SAUCER_X) < 74f) return "lrate"
+    if (y < 40f) return ""
+    var best = ""; var bd = 22f
+    for (b in BEAMS) { val d = abs(b.xAt(y) - x); if (d < bd) { bd = d; best = b.id } }
+    return best
+}
+
+/** The LFO's wave, -1..1 at phase p (cycles), for Shape s: sine, triangle, saw, square, random (a step a cycle). */
+private fun lfoWave(p: Float, s: Int): Float {
+    val f = p - floor(p)
+    return when (s) {
+        0 -> sin(2 * PI.toFloat() * f)
+        1 -> 1 - 4 * abs(f - .5f)
+        2 -> 2 * f - 1
+        3 -> if (f < .5f) 1f else -1f
+        else -> { val n = floor(p).toInt(); val r = ((n * 7919 + 104729) % 1000 + 1000) % 1000; r / 500f - 1 }
+    }
+}
+
+/** The Full view of the Analog synth: the UFO over the Mouth, Eye and Letter; then Mouth 2, the cauldron, Letter 2. */
+@Composable
+fun SynthFullObjects(state: AppState, pad: Int, sp: Synth.Patch) {
+    @Suppress("UNUSED_VARIABLE") val v = state.version
+    var held by remember { mutableStateOf("") }
+    var last by remember { mutableStateOf("lrate") }
+    fun param(id: String): Synth.Param? = sp.kind.params.firstOrNull { it.id == id }
+    val ks = FULL_OBJ_IDS.associateWith { id -> (param(id)?.toKnob(sp.get(id)) ?: 0.0).toFloat() }
+    val ctl = ObjCtl(
+        param = { id -> param(id) },
+        value = { id -> sp.get(id) },
+        put = { id, x, c -> state.midiAim(MidiTarget("knob", pad, 0, id)); state.setSynth(pad, id, x, c) },
+        aim = { id -> state.midiAim(MidiTarget("knob", pad, 0, id)) },
+        hold = { id -> held = id; if (id.isNotEmpty()) last = id },
+    )
+    val lime = C.Lime
+    val teal = C.Teal
+    val now by rememberUpdatedState(ctl)
+    val shapeNow by rememberUpdatedState(sp.get("lshape").toInt())
+    Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp, end = 4.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val u = maxWidth / STAGE_W
+            // the row of objects is drawn the same way as on the Simple view, just placed where the beams aim
+            val objH = u * OBJ_W * 150f / 160f
+            Box(Modifier.fillMaxWidth().height(u * UFO_H + objH + 40.dp)) {
+                ObjCell("mouth", "Mouth", "oscillator", lime, ctl, Modifier.offset(x = u * OBJ_X[0], y = u * UFO_H).width(u * OBJ_W)) {
+                    mouth(sp.get("w1").toFloat(), ks.getValue("w1"), lime)
+                }
+                ObjCell("eye", "Eye", "filter", teal, ctl, Modifier.offset(x = u * OBJ_X[1], y = u * UFO_H).width(u * OBJ_W)) {
+                    eye(ks.getValue("cut"), ks.getValue("res"), ks.getValue("fenv"), sp.get("fenv").toFloat(), sp.get("drive").toFloat(), ks.getValue("drive"), teal)
+                }
+                ObjCell("letter", "Letter", "envelope", teal, ctl, Modifier.offset(x = u * OBJ_X[2], y = u * UFO_H).width(u * OBJ_W)) {
+                    letter(ks.getValue("aa"), ks.getValue("ar"), teal)
+                }
+                // the UFO's own touch area: the saucer (drag for Rate, tap for Shape) and the beams under it (pull down)
+                Box(
+                    Modifier.fillMaxWidth().height(u * UFO_H).tagged("obj-ufo").pointerInput(Unit) {
+                        awaitEachGesture {
+                            val d = awaitFirstDown(requireUnconsumed = false)
+                            val k0 = size.width / STAGE_W
+                            val id = ufoHit(d.position.x / k0, d.position.y / k0)
+                            if (id.isEmpty()) return@awaitEachGesture
+                            val pm = now.param(id) ?: return@awaitEachGesture
+                            now.hold(id)
+                            var k = pm.toKnob(now.value(id))
+                            var lastY = d.position.y
+                            var moved = false
+                            var lifted = false
+                            val span = 200.dp.toPx()
+                            val slop = 6.dp.toPx()
+                            while (true) {
+                                val ev = awaitPointerEvent()
+                                val c = ev.changes.firstOrNull { it.id == d.id } ?: break
+                                if (!c.pressed) { lifted = true; break }
+                                if (!moved && abs(c.position.y - d.position.y) + abs(c.position.x - d.position.x) < slop) continue
+                                moved = true
+                                // the saucer turns up like every object (drag up); a beam is pulled down out of the saucer
+                                val dy = (c.position.y - lastY) / span
+                                k = (k + (if (id == "lrate") -dy else dy).toDouble()).coerceIn(0.0, 1.0)
+                                lastY = c.position.y
+                                now.put(id, pm.fromKnob(k), false)
+                                c.consume()
+                            }
+                            if (moved) now.put(id, pm.fromKnob(k), true)
+                            else if (lifted) {
+                                if (id == "lrate") {
+                                    // a tap on the saucer steps the Shape; the readout says which
+                                    val sh = now.param("lshape")
+                                    if (sh != null) { now.hold("lshape"); now.put("lshape", ((shapeNow + 1) % sh.choices.size).toDouble(), true) }
+                                } else now.aim(id)
+                            }
+                            now.hold("")
+                        }
+                    },
+                ) {
+                    // each beam's grab spot, where a test (or the FAQ) finds it
+                    for (b in BEAMS) Box(Modifier.offset(x = u * (b.xAt(TAG_Y) - 12f), y = u * (TAG_Y - 12f)).size(u * 24f, u * 24f).tagged("obj-beam-${b.id}"))
+                    Box(Modifier.offset(x = u * (SAUCER_X - 60f), y = u * 14f).size(u * 120f, u * 34f).tagged("obj-saucer"))
+                }
+                // the UFO and its beams over everything (it takes no touches; the box above does)
+                Canvas(Modifier.fillMaxWidth().height(u * UFO_H + objH)) {
+                    val k = size.width / STAGE_W
+                    withTransform({ scale(k, k, Offset.Zero) }) {
+                        ufo(ks.getValue("lrate"), sp.get("lshape").toInt(), BEAMS.map { it to ks.getValue(it.id) }, lime, teal)
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+            ObjCell("mouth2", "Mouth 2", "oscillator 2", lime, ctl, Modifier.weight(.8f)) { mouth(sp.get("w2").toFloat(), ks.getValue("w2"), lime) }
+            ObjCell("cauldron", "Cauldron", "mixer", lime, ctl, Modifier.weight(1.2f)) {
+                cauldron(ks.getValue("sub"), ks.getValue("noise"), sp.get("uni").toInt(), ks.getValue("spread"), lime)
+            }
+            ObjCell("letter2", "Letter 2", "filter envelope", teal, ctl, Modifier.weight(1f)) { letter(ks.getValue("fa"), ks.getValue("fr"), teal, stamp = 1) }
+        }
+        ObjReadout(state, pad, sp, held, last) { if (it in setOf("w1", "w2", "lpitch", "lpw", "sub", "noise", "uni", "spread")) lime else teal }
+    }
+}
+
+/** The saucer, its Rate lights, the Shape in its dome and the four beams, in stage units. */
+private fun DrawScope.ufo(rate: Float, shape: Int, beams: List<Pair<Beam, Float>>, lime: Color, teal: Color) {
+    // beams first, so they come out from under the saucer
+    for ((b, k) in beams) {
+        val c = if (b.lime) lime else teal
+        val len = hypot(b.tx - b.sx, b.ty - b.sy)
+        val nx = -(b.ty - b.sy) / len; val ny = (b.tx - b.sx) / len
+        if (k <= 0.001f) {
+            // no beam, no wobble: a faint dotted line shows where one would be
+            ink(Sk().m(b.sx, b.sy).l(b.tx, b.ty), 1f, c.copy(alpha = .55f), floatArrayOf(2f, 4f))
+            continue
+        }
+        // the cone of light widens with depth
+        val half = 2f + 9f * k
+        val cone = Sk().m(b.sx - 3f * nx, b.sy - 3f * ny).l(b.sx + 3f * nx, b.sy + 3f * ny).l(b.tx + half * nx, b.ty + half * ny).l(b.tx - half * nx, b.ty - half * ny).z()
+        fill(cone, c, .18f + .3f * k)
+        // the beam itself takes the LFO's wave; Rate sets how many waves fit along it
+        val cycles = 2f + 6f * rate
+        val amp = 1.5f + 4.5f * k
+        val wave = Sk()
+        val n = 90
+        for (i in 0..n) {
+            val t = i / n.toFloat()
+            val o = amp * lfoWave(t * cycles, shape) * minOf(1f, t * 6f)
+            val x = b.sx + (b.tx - b.sx) * t + nx * o; val y = b.sy + (b.ty - b.sy) * t + ny * o
+            if (i == 0) wave.m(x, y) else wave.l(x, y)
+        }
+        val w = 1.2f + 4.5f * k
+        drawPath(wave.path(.6f), INK, style = Stroke(w + 1.8f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(wave.path(.6f), c, style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawCircle(INK, 2.2f + 1.5f * k, Offset(b.tx, b.ty))
+        drawCircle(c, 1.2f + 1.5f * k, Offset(b.tx, b.ty))
+    }
+    val cx = SAUCER_X; val cy = SAUCER_Y
+    val dome = Sk().m(cx - 26, cy - 2).c(cx - 24, cy - 26, cx + 24, cy - 26, cx + 26, cy - 2).z()
+    val disc = Sk().m(cx - 64, cy + 2).c(cx - 60, cy - 10, cx + 60, cy - 10, cx + 64, cy + 2).c(cx + 58, cy + 16, cx - 58, cy + 16, cx - 64, cy + 2).z()
+    sticker(dome, 8f)
+    sticker(disc, 8f)
+    fill(dome, PAPER)
+    // the Shape, drawn small in the dome
+    val g = Sk()
+    for (i in 0..40) { val t = i / 40f; val x = cx - 15 + 30 * t; val y = cy - 12 - 6 * lfoWave(t * 1.5f, shape); if (i == 0) g.m(x, y) else g.l(x, y) }
+    ink(g, 1.6f, teal)
+    ink(dome)
+    fill(disc, PAPER)
+    ink(disc)
+    // the Rate lights along the rim: they fill left to right as Rate goes up, the last one part way
+    val n = 7
+    for (i in 0 until n) {
+        val x = cx - 48 + i * 16f; val y = cy + 4 + abs(i - 3) * -.6f
+        val f = (rate * n - i).coerceIn(0f, 1f)
+        drawCircle(PAPER, 4.6f, Offset(x, y))
+        if (f > 0f) drawCircle(teal, 4.6f * (.35f + .65f * f), Offset(x, y))
+        drawCircle(INK, 4.6f, Offset(x, y), style = Stroke(1.4f))
+    }
+    stip(cx - 40, cy - 6, .9f, cx + 38, cy - 5, 1f, cx + 30, cy + 11, .8f)
+}
+
+/* ---------------- the cauldron ---------------- */
+
+private fun DrawScope.cauldron(kSub: Float, kNoise: Float, uni: Int, kSpread: Float, lime: Color) {
+    val rnd = Rnd(77)
+    val l = 24f; val r = 136f; val rim = 74f; val bot = 140f
+    val pot = Sk().m(l, rim).c(l - 6, rim + 40, l + 20, bot, 80f, bot).c(r - 20, bot, r + 6, rim + 40, r, rim).z()
+    val lip = Sk().m(l - 6, rim - 4).c(l, rim - 12, r, rim - 12, r + 6, rim - 4).c(r, rim + 6, l, rim + 6, l - 6, rim - 4).z()
+    // steam: puffs rising from the pot, spread out as wide as Spread says
+    val steam = Sk()
+    val spread = 6f + 52f * kSpread
+    for (i in 0 until 5) {
+        val x0 = 80f + (i - 2) * spread / 2f; val y0 = rim - 12
+        steam.m(x0, y0)
+        var y = y0; var x = x0
+        while (y > 6f) { steam.q(x - 5 + (i - 2) * kSpread * 3, y - 5, x + (i - 2) * kSpread * 2.2f, y - 10); y -= 10; x += (i - 2) * kSpread * 2.2f }
+    }
+    sticker(pot, 9f)
+    sticker(lip, 6f)
+    // the sludge (Sub) fills the pot from the bottom
+    part(pot, Rect(l, rim, r, bot), kSub, lime, outline = false)
+    clipPath(pot.path(0f)) {
+        // fizz (Noise): bubbles in the brew, more the noisier
+        val nb = (kNoise * 14).roundToInt()
+        for (i in 0 until 14) {
+            val x = l + 10 + rnd.next() * (r - l - 20); val y = rim + 8 + rnd.next() * 36; val rr = 1.6f + rnd.next() * 2.4f
+            if (i >= nb) continue
+            drawCircle(PAPER, rr, Offset(x, y))
+            drawCircle(INK, rr, Offset(x, y), style = Stroke(1.1f))
+        }
+    }
+    ink(pot)
+    fill(lip, GUM)
+    ink(lip)
+    // floating eyeballs (Unison): one per voice, bobbing on the surface
+    for (i in 0 until uni.coerceIn(1, 5)) {
+        val x = 80f + (i - (uni - 1) / 2f) * 18f; val y = rim - 8 + (if (i % 2 == 0) 0f else 3f)
+        drawCircle(PAPER, 6.5f, Offset(x, y))
+        drawCircle(INK, 6.5f, Offset(x, y), style = Stroke(1.6f))
+        drawCircle(lime, 3f, Offset(x + 1, y + 1))
+        drawCircle(INK, 1.4f, Offset(x + 1, y + 1))
+    }
+    ink(steam, 1.6f)
+    // stubby legs
+    ink(Sk().m(42f, 132f).l(36f, 146f).m(118f, 132f).l(124f, 146f), 2.4f)
+    stip(30f, 90f, 1f, 130f, 96f, 1.1f, 60f, 128f, .9f)
 }

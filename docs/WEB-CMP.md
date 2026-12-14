@@ -14,6 +14,20 @@ web app on the `web-engine` branch, which can no longer follow the app (its engi
 - First version placeholders: the Workbench (import, mic), notes, packs, speech, the updater, the mouth mic and the
   speaker test. MIDI is not wired yet.
 
+## First screen first (MM-P3, Dec 8 2026)
+
+Tyler's ruling: load the app and the sound pack the starter mess uses, then show the screen; the other packs load in
+the background, and a sound not loaded yet plays as soon as it arrives. Android is unchanged.
+
+- `tools/web-pack.py` puts library.json, the guide and the 16 sounds of the first-launch mess (DEFAULT_KIT and
+  STARTER_BANK, read from Project.kt) in pack 0, about 1.2 MB; index.json says `"first": 1`. Its fetch shim also starts
+  both app WebAssembly files downloading at once instead of one after the other.
+- `index.html` waits for the saved files, the fonts and pack 0 only. The other packs start once the app has drawn its
+  first screen (`mm.drawn`, from Main.kt; 8 s after start at the latest), two at a time, and each one calls
+  `AppState.soundsArrived`, which loads any pad sound still missing. `mm.allSounds` turns true when all are in.
+- Measured (headless Chromium, 412 x 915, 10 Mbps, 4x slower CPU, gzip like Netlify, the run 52 build re-packed):
+  the first painted screen went from 21.6 s (22.6 MB before it) to 9.0 to 9.2 s (7.4 MB before it).
+
 ## Sound off the screen thread (Nov 29 2026)
 
 Why: a page has one thread for the screen and, until now, the sound. Compose redrew nonstop (about 100% busy idle in a

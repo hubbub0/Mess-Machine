@@ -127,9 +127,13 @@ fun SynthScreen(state: AppState) {
         // Nov 29 (Tyler: "packed too loosely"): one flow of fixed-width knobs, each section's name a small cell inline,
         // so a wide screen fills its rows instead of spreading four knobs across it
         if (state.synthView == "full") {
+            // MM-P21 (Dec 8): the Analog synth's Full view is the UFO over the objects; the knobs left under them are
+            // the ones no object shows (the Voice keys and knobs stay as they were)
+            val analog = sp.kind == Synth.ANALOG
+            if (analog) SynthFullObjects(state, pad, sp)
             Wrap(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp), gap = 4.dp) {
                 for (g in sp.kind.params.map { it.group }.distinct()) {
-                    val ps = sp.kind.params.filter { it.group == g && it.id != "mode" && it.id != "model" }
+                    val ps = sp.kind.params.filter { it.group == g && it.id != "mode" && it.id != "model" && !(analog && it.id in FULL_OBJ_IDS) }
                     if (ps.isEmpty()) continue
                     androidx.compose.foundation.layout.Box(Modifier.width(40.dp).height(76.dp).tagged("knobs-${g.lowercase().replace(' ', '-')}-chips"),
                         contentAlignment = Alignment.CenterStart) {

@@ -655,6 +655,13 @@ class AppState(
         }
     }
 
+    /**
+     * MM-P3 (Dec 8): the web page shows the app once the starter mess's sounds are in and fetches the rest behind it.
+     * Each batch that lands calls this, so a pad whose sound was not there yet loads it and plays from then on.
+     * Android has every sound from the start and never calls it.
+     */
+    fun soundsArrived() { loadKit() }
+
     /** Decode any pad sounds that are not ready yet, then let the engine hear them. */
     private fun loadKit() {
         // SE-15: granular synths' sources load like pad sounds
