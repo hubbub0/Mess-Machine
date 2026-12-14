@@ -193,6 +193,59 @@ object SoundCards {
 
     fun of(s: Sample): Card = card(features(s.data, s.rate))
 
+    /**
+     * MM-P81 (Dec 14): one live column for the Hunt screen's spectrogram: the newest 2048 samples (zero-padded),
+     * Hann-windowed, as [rows] log-spaced bands from 40 Hz up, each 0 to 1 on a 70 dB scale under [ref] (512 is a
+     * full-scale sine through this window, so quiet stays dark).
+     */
+    fun column(x: FloatArray, rate: Int, ref: Double = 512.0, rows: Int = 48): FloatArray {
+        val n = 2048; val re = DoubleArray(n); val im = DoubleArray(n)
+        val off = x.size - n
+        for (i in 0 until n) { val j = off + i; val v = if (j >= 0 && j < x.size) x[j].toDouble() else 0.0; re[i] = v * (.5 - .5 * cos(2 * PI * i / (n - 1))) }
+        fft(re, im)
+        val half = n / 2; val binHz = rate.toDouble() / n; val fLo = 40.0; val fHi = min(16000.0, rate / 2.0)
+        val col = DoubleArray(rows)
+        for (k in 1 until half) {
+            val f = k * binHz; if (f < fLo) continue
+            val r = min(rows - 1, floor(ln(f / fLo) / ln(fHi / fLo) * rows).toInt()); val m = hypot(re[k], im[k])
+            if (m > col[r]) col[r] = m
+        }
+        val mx = max(1e-9, ref)
+        return FloatArray(rows) { max(0.0, (20 * kotlin.math.log10(col[it] / mx + 1e-9) + 70) / 70).toFloat() }
+    }
+
+    /**
+     * MM-P81: isolate part of a sound, the Hunt screen's filters. A high pass at [loHz] and a low pass at [hiHz], each two
+     * Butterworth biquads (24 dB an octave); a cut at the edge (loHz <= 20, hiHz >= half the rate) is left off. Both
+     * together are the band pass. The result is normalised back to the original's peak, so isolating never just makes
+     * a sound quieter.
+     */
+    fun isolate(s: Sample, loHz: Double, hiHz: Double): Sample {
+        var y = s.data.copyOf()
+        val nyq = s.rate / 2.0
+        if (loHz > 20 && loHz < nyq * .98) repeat(2) { y = biquad(y, s.rate, loHz, high = true) }
+        if (hiHz < nyq * .98 && hiHz > 20) repeat(2) { y = biquad(y, s.rate, hiHz, high = false) }
+        var p0 = 0f; for (v in s.data) p0 = max(p0, abs(v))
+        var p1 = 0f; for (v in y) p1 = max(p1, abs(v))
+        if (p1 > 1e-6f && p0 > 0f) { val g = p0 / p1; for (i in y.indices) y[i] *= g }
+        return Sample(s.key + "~iso", y, s.rate)
+    }
+
+    /** One RBJ Butterworth biquad (Q 0.7071), low or high pass. */
+    private fun biquad(x: FloatArray, rate: Int, hz: Double, high: Boolean): FloatArray {
+        val w = 2 * PI * hz / rate; val cw = cos(w); val alpha = sin(w) / (2 * 0.70710678)
+        val b0 = if (high) (1 + cw) / 2 else (1 - cw) / 2; val b1 = if (high) -(1 + cw) else 1 - cw; val b2 = b0
+        val a0 = 1 + alpha; val a1 = -2 * cw; val a2 = 1 - alpha
+        val out = FloatArray(x.size)
+        var x1 = 0.0; var x2 = 0.0; var y1 = 0.0; var y2 = 0.0
+        for (i in x.indices) {
+            val xi = x[i].toDouble()
+            val yi = (b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0
+            x2 = x1; x1 = xi; y2 = y1; y1 = yi; out[i] = yi.toFloat()
+        }
+        return out
+    }
+
     /** The site's ringShape: 48 points of how loud each slice of the sound is, smoothed, 0 to 1. */
     fun shape(spec: List<FloatArray>): FloatArray {
         val n = 48; val out = FloatArray(n) { .5f }

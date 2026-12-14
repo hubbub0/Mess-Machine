@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -36,7 +37,8 @@ import kotlinx.coroutines.delay
 import kotlin.time.TimeSource
 
 /*
- * MM-P78 (Dec 13, Tyler accepted the design review): the Hunt sheet. Your level and what it opens next, capture,
+ * MM-P78 (Dec 13, Tyler accepted the design review): the aRPGio sheet (Tyler named the mode Dec 14; the code calls
+ * it Hunt). The Hunt screen inside it (MM-P81, Dec 14) is where you capture sounds. Your level and what it opens next, capture,
  * your cards, and the jar keepers. A mimic battle: the keeper plays a one-bar phrase on its jar's sounds, four beats
  * count you in, and you answer on four big pads holding your cards. Scored on the same steps on the same pad (one step
  * either way counts); 60 wins. Hunt's rules are in core/engine/Hunt.kt.
@@ -61,11 +63,12 @@ fun HuntScreen(state: AppState) {
     var battle by remember { mutableStateOf(-1) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).tagged("hunt-sheet")) {
         if (battle >= 0) { MimicBattle(state, battle) { battle = -1 }; return@Column }
+        if (state.huntScreen) { HuntCapture(state); return@Column }
         val c = state.career
         val lvl = c.level
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("LEVEL $lvl", size = 22.sp, color = C.Yellow, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f).tagged("hunt-level"))
-            Btn(if (state.huntMode) "Full mode" else "Play Hunt", { state.switchMode(!state.huntMode) }, small = true, onColor = C.Purple, tag = "hunt-mode")
+            Btn(if (state.huntMode) "Full mode" else "Play aRPGio", { state.switchMode(!state.huntMode) }, small = true, onColor = C.Purple, tag = "hunt-mode")
         }
         // XP to the next level
         val lo = Hunt.xpFor(lvl); val hi = Hunt.xpFor(lvl + 1)
@@ -75,12 +78,12 @@ fun HuntScreen(state: AppState) {
         }
         T("${c.xp} XP · ${hi - c.xp} to level ${lvl + 1} · ${c.wins} won, ${c.losses} lost, ${c.captures} captured", size = 11.sp, color = C.Dim, lines = 2, modifier = Modifier.padding(top = 4.dp))
         Hunt.nextUnlock(lvl)?.let { g -> T("NEXT: ${g.title.uppercase()} AT LEVEL ${g.level}", size = 11.sp, color = C.Cream, spacing = .06.em, modifier = Modifier.padding(top = 6.dp).tagged("hunt-next")) }
-        if (!state.huntMode) Note("You're in Full mode, where everything is open. Play Hunt switches to your career: its own messes, your cards, and tools that open as you level.", modifier = Modifier.padding(top = 8.dp))
+        if (!state.huntMode) Note("You're in Full mode, where everything is open. Play aRPGio switches to your career: its own messes, your cards, and tools that open as you level.", modifier = Modifier.padding(top = 8.dp))
 
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn(if (state.micOn) "Stop" else "Capture", { if (!state.huntMode) state.switchMode(true); state.toggleMic() }, small = true, on = state.micOn, onColor = C.Riot, tag = "hunt-capture", modifier = Modifier.weight(1f))
+            Btn("Hunt", { if (!state.huntMode) state.switchMode(true); state.huntScreen = true }, small = true, onColor = C.Riot, tag = "hunt-capture", modifier = Modifier.weight(1f))
         }
-        Note("Capture records a sound with the mic. Whatever you catch becomes a card, with its own element and stats.", modifier = Modifier.padding(top = 4.dp))
+        Note("Hunt: record a sound, see what it is made of, isolate the part you want, and keep it as a card.", modifier = Modifier.padding(top = 4.dp))
 
         T("YOUR CARDS (${c.owned.size})", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
         for (row in c.owned.chunked(4)) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -196,3 +199,117 @@ private fun MimicBattle(state: AppState, keeper: Int, onClose: () -> Unit) {
         }
     }
 }
+
+
+/**
+ * MM-P81 (Dec 14, Tyler: "a screen just for capturing sounds that shows spectrographic analysis... as you unlock
+ * things, you can isolate... band pass and low pass and high pass"): the Hunt screen. Listen rolls a live spectrogram
+ * (Android; other platforms show the take's picture once it is in). The take shows as its sound picture with the band
+ * you keep: drag the top edge down (low pass), the bottom edge up (high pass), or the middle to slide the band (band
+ * pass), each opening with your aRPGio level (Full mode: all open). The card it would make updates as you go. Keep
+ * saves the isolated sound to Your Workbench and, in aRPGio, makes it one of your cards.
+ */
+@Composable
+fun HuntCapture(state: AppState) {
+    @Suppress("UNUSED_VARIABLE") val cv = state.careerV
+    val take = state.huntTake
+    val card = state.huntCard
+    val fLo = 40.0; val fHi = 16000.0
+    fun yOf(f: Double, h: Float): Float = (h * (1 - (kotlin.math.ln(f.coerceIn(fLo, fHi) / fLo) / kotlin.math.ln(fHi / fLo)))).toFloat()
+    fun fOf(y: Float, h: Float): Double = fLo * kotlin.math.exp((1 - y / h).coerceIn(0f, 1f) * kotlin.math.ln(fHi / fLo))
+    var dragLo by remember { mutableStateOf(-1.0) }
+    var dragHi by remember { mutableStateOf(-1.0) }
+    val lo = if (dragLo > 0) dragLo else state.huntLo
+    val hi = if (dragHi > 0) dragHi else state.huntHi
+    Column(Modifier.fillMaxWidth().tagged("hunt-screen")) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            T("HUNT", size = 22.sp, color = C.Riot, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
+            Btn("Back", { if (state.huntListening) state.huntListen(); state.huntScreen = false }, small = true, tag = "hunt-back")
+        }
+        // the picture: live while listening, then the take's sound picture with the kept band
+        Box(Modifier.fillMaxWidth().height(180.dp).padding(top = 8.dp).background(Color(0xFF18161A)).tagged("hunt-picture")
+            .pointerInput(take != null) {
+                if (take == null) return@pointerInput
+                var mode = 0  // 1 top edge, 2 bottom edge, 3 whole band
+                var startY = 0f; var lo0 = 0.0; var hi0 = 0.0
+                androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                    onDragStart = { o ->
+                        val h = size.height.toFloat()
+                        val yt = yOf(state.huntHi, h); val yb = yOf(state.huntLo, h)
+                        startY = o.y; lo0 = state.huntLo; hi0 = state.huntHi
+                        mode = when { kotlin.math.abs(o.y - yt) < 40f -> 1; kotlin.math.abs(o.y - yb) < 40f -> 2; o.y > yt && o.y < yb -> 3; else -> 0 }
+                    },
+                    onDragEnd = {
+                        if (dragLo > 0 || dragHi > 0) state.huntBand(if (dragLo > 0) dragLo else lo0, if (dragHi > 0) dragHi else hi0, wholeBand = mode == 3)
+                        dragLo = -1.0; dragHi = -1.0; mode = 0
+                    },
+                    onDragCancel = { dragLo = -1.0; dragHi = -1.0; mode = 0 },
+                ) { ch, _ ->
+                    val h = size.height.toFloat()
+                    when (mode) {
+                        1 -> dragHi = fOf(ch.position.y, h)
+                        2 -> dragLo = fOf(ch.position.y, h)
+                        3 -> { val k = fOf(ch.position.y, h) / fOf(startY, h); dragLo = lo0 * k; dragHi = hi0 * k }
+                    }
+                }
+            },
+        ) {
+            Canvas(Modifier.fillMaxWidth().height(172.dp)) {
+                val pal = listOf(Color(0xFF18161A), Color(0xFF461E6E), Color(0xFFFF4FA3), Color(0xFFFFD23F), Color(0xFFFFFAEB))
+                fun shade(t: Float): Color { val u = t.coerceIn(0f, .9999f) * 4f; val i = u.toInt(); return lerp(pal[i], pal[i + 1], u - i) }
+                if (take == null) {
+                    // live columns, newest at the right
+                    val cols = state.huntCols.toList(); val w = size.width / 96f
+                    for ((x, col) in cols.withIndex()) { val ch = size.height / col.size
+                        for (y in col.indices) if (col[y] > .03f) drawRect(shade(col[y]), Offset(size.width - (cols.size - x) * w, size.height - (y + 1) * ch), Size(w + .5f, ch + .5f)) }
+                } else if (card != null) {
+                    val pw = com.tideclock.messmachine.engine.SoundCards.PIC_W; val ph = com.tideclock.messmachine.engine.SoundCards.PIC_H
+                    val cw = size.width / pw; val ch = size.height / ph
+                    for (x in 0 until pw) for (y in 0 until ph) { val t = card.pic[y * pw + x]; if (t > .02f) drawRect(shade(t), Offset(x * cw, size.height - (y + 1) * ch), Size(cw + .5f, ch + .5f)) }
+                }
+                if (take != null) {
+                    // the band you keep: dimmed outside, brass edges
+                    val yt = yOf(hi, size.height); val yb = yOf(lo, size.height)
+                    drawRect(Color.Black.copy(alpha = .55f), Offset.Zero, Size(size.width, yt))
+                    drawRect(Color.Black.copy(alpha = .55f), Offset(0f, yb), Size(size.width, size.height - yb))
+                    drawLine(Hw.Brass, Offset(0f, yt), Offset(size.width, yt), 3.dp.toPx())
+                    drawLine(Hw.Brass, Offset(0f, yb), Offset(size.width, yb), 3.dp.toPx())
+                }
+            }
+        }
+        T(when {
+            state.huntListening -> "LISTENING. MAKE A SOUND, THEN STOP."
+            take == null -> "LISTEN TO START A HUNT."
+            else -> "KEEPING ${fmtHz(lo)} TO ${fmtHz(hi)}"
+        }, size = 10.sp, color = C.Dim, family = Mono, lines = 1, modifier = Modifier.padding(top = 4.dp).tagged("hunt-band"))
+        if (take != null) {
+            // what each edge needs, while it is still locked
+            val need = listOf(com.tideclock.messmachine.engine.Hunt.Gate.HUNT_LOW to "TOP EDGE", com.tideclock.messmachine.engine.Hunt.Gate.HUNT_HIGH to "BOTTOM EDGE", com.tideclock.messmachine.engine.Hunt.Gate.HUNT_BAND to "SLIDING THE BAND")
+                .filter { !state.huntAllows(it.first) }.joinToString(" · ") { "${it.second} AT LEVEL ${it.first.level}" }
+            if (need.isNotEmpty()) T(need, size = 9.5.sp, color = C.Purple, lines = 2, modifier = Modifier.padding(top = 2.dp).tagged("hunt-locks"))
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.size(72.dp).sticker(PenPaper, shadow = 2.dp, border = 2.dp, borderColor = PenInk)) {
+                    if (card != null) Canvas(Modifier.size(72.dp)) { creature(card, elementColor(card.element)) }
+                }
+                Column(Modifier.weight(1f).tagged("hunt-card-preview")) {
+                    if (card == null) T("MEASURING…", size = 12.sp, color = C.Dim)
+                    else {
+                        T("${card.element.title.uppercase()} · ${card.rarity.uppercase()} · ${card.note}", size = 13.sp, color = elementColor(card.element), lines = 1)
+                        T("POW ${card.pow}  GUT ${card.gut}  SPD ${card.spd}  WRD ${card.wrd}", size = 11.sp, color = C.Cream, family = Mono, lines = 1)
+                        T(card.ability.first, size = 10.sp, color = C.Dim, lines = 1)
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (take == null) Btn(if (state.huntListening) "Stop" else "Listen", { state.huntListen() }, small = true, on = state.huntListening, onColor = C.Riot, tag = "hunt-listen", modifier = Modifier.weight(1f))
+            else {
+                Btn("Hear", { state.huntHear() }, small = true, tag = "hunt-hear", modifier = Modifier.weight(1f))
+                Btn("Keep", { state.huntKeep() }, small = true, enabled = card != null, onColor = C.Lime, tag = "hunt-keep", modifier = Modifier.weight(1f))
+                Btn("Toss", { state.huntToss() }, small = true, tag = "hunt-toss", modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+private fun fmtHz(f: Double): String = if (f >= 1000) "${(f / 100).toInt() / 10.0} KHZ" else "${f.toInt()} HZ"

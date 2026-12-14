@@ -35,6 +35,12 @@ interface Bench {
     /** sample the mic; done gets the take when stopped or at 30 s */
     fun startMic(trim: Boolean = true, auto: Boolean = false, done: (Sample?) -> Unit)
     fun stopMic()
+    /**
+     * MM-P81 (Dec 14): live mic samples while a take records, for the Hunt screen's spectrogram (called off the main
+     * thread, about 20 times a second). null stops it. A platform without it ignores it: the Hunt screen then shows the
+     * take's picture once it is in.
+     */
+    fun listen(cb: ((FloatArray) -> Unit)?) {}
     fun isRecording(): Boolean
     fun trimSilence(s: Sample): Sample?
 }

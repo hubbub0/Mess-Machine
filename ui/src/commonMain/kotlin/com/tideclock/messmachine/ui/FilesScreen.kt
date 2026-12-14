@@ -185,7 +185,7 @@ fun SettingsScreen(state: AppState) {
         }
         // MM-P78 (Dec 13, Tyler: a switch, Full mode available whenever): Full has everything open; Hunt is the game
         SetGroup("MODE") {
-            PickSlider(listOf("Full" to null, "Hunt" to null), if (state.huntMode) 1 else 0, { state.switchMode(it == 1) }, tags = listOf("set-mode-full", "set-mode-hunt"), tag = "set-mode", icons = false)
+            PickSlider(listOf("Full" to null, "aRPGio" to null), if (state.huntMode) 1 else 0, { state.switchMode(it == 1) }, tags = listOf("set-mode-full", "set-mode-hunt"), tag = "set-mode", icons = false)
             // what the two modes mean is in the FAQ (set-mode*): Settings carries no explanation sentences
         }
         if (wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

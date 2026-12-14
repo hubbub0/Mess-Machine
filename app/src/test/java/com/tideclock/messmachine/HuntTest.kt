@@ -136,12 +136,33 @@ class HuntTest {
         settle()
         assertTrue("the shelf shows the card's level in Hunt", has("card-level"))
 
+        // ---- the Hunt screen (MM-P81): a take, its card, the band by level, keep
+        state.openHunt(); state.huntScreen = true; settle()
+        assertTrue("the Hunt screen opens in the aRPGio sheet", has("hunt-screen"))
+        val chirp = FloatArray(44100) { i -> ((kotlin.math.sin(i * 2 * Math.PI * 200 / 44100) + kotlin.math.sin(i * 2 * Math.PI * 6000 / 44100)) * .4).toFloat() }
+        state.huntTakeArrived(Sample("hunt-test", chirp, 44100))
+        waitFor("the take's card") { state.huntCard != null }
+        shot("hunt-04-take")
+        val wide = state.huntCard!!
+        assertTrue("level ${state.career.level}: the low pass is open", state.huntAllows(Hunt.Gate.HUNT_LOW))
+        state.huntBand(20.0, 1000.0)
+        assertEquals("the top edge moves (low pass)", 1000.0, state.huntHi, .01)
+        waitFor("the isolated card") { state.huntCard != null }
+        assertTrue("cutting the highs moves the card down the wheel", state.huntCard!!.element.ordinal < wide.element.ordinal)
+        if (!state.huntAllows(Hunt.Gate.HUNT_HIGH)) { state.huntBand(500.0, 1000.0); assertEquals("the bottom edge stays locked below its level", 20.0, state.huntLo, .01) }
+        val ownedBefore = state.career.owned.size; val capsBefore = state.career.captures
+        state.huntKeep()
+        waitFor("the kept hunt") { state.career.captures == capsBefore + 1 }
+        assertEquals("keeping makes a new card", ownedBefore + 1, state.career.owned.size)
+        assertTrue("the screen clears for the next hunt", state.huntTake == null)
+        state.huntScreen = false; state.overlay = null; settle()
+
         // ---- back to Full: Full's mess untouched, nothing locked
         state.switchMode(false); settle()
         assertFalse(state.huntMode)
         assertEquals("Full's mess comes back", fullKit, state.project.kit.toList())
         assertEquals("with its tempo", 133, state.project.bpm)
-        assertTrue("Full mode is never locked", Hunt.Gate.entries.all { state.huntAllows(it) })
+        assertTrue("Full mode is never locked, Hunt filters included", Hunt.Gate.entries.all { state.huntAllows(it) })
         state.tab = Tab.Synth; settle()
         assertEquals(Tab.Synth, state.tab)
 

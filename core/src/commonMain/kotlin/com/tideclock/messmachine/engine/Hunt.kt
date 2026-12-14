@@ -6,7 +6,8 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 /**
- * MM-P78 (Dec 13, Tyler accepted the design review): Hunt mode's rules, as plain data and pure functions so the engine
+ * MM-P78 (Dec 13, Tyler accepted the design review): aRPGio mode's rules (named Dec 14 by Tyler; the code still says
+ * Hunt for the mode, and "the Hunt screen" is its capture screen, MM-P81), as plain data and pure functions so the engine
  * test can check them. The screens live in the shared UI; nothing here touches audio.
  *
  * - You start with four plain sounds and level up by winning mimic battles and capturing sounds with the mic.
@@ -21,11 +22,11 @@ object Hunt {
     /** The app's tools in the order Hunt opens them, with the player level each needs. */
     enum class Gate(val level: Int, val title: String) {
         PADS4(1, "Four pads"), STEPS(1, "Steps"), CAPTURE(1, "Capture with the mic"),
-        BANK_FULL(2, "All 16 pads"), CLICK(2, "The click"),
+        BANK_FULL(2, "All 16 pads"), CLICK(2, "The click"), HUNT_LOW(2, "Hunt: the low pass"),
         FX(3, "FX vials"),
-        HOLD_REPEAT(4, "Hold and Repeat"),
+        HOLD_REPEAT(4, "Hold and Repeat"), HUNT_HIGH(4, "Hunt: the high pass"),
         PADIANO(5, "The Padiano"),
-        CHORDS(6, "Chords"),
+        CHORDS(6, "Chords"), HUNT_BAND(6, "Hunt: the band pass"),
         BANKS(7, "Banks 2 to 4"),
         ROLL(8, "The Roll"),
         SYNTH(9, "The Synth"),

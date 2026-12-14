@@ -1284,6 +1284,26 @@ public class EngineTest {
       check(starterOk, "hunt: the four starter sounds are in the library");
       check(h.keeperOpen(0, new java.util.HashSet<>()) && !h.keeperOpen(1, new java.util.HashSet<>()) && h.keeperOpen(1, java.util.Set.of("thumps")), "hunt: keepers open one after another");
     }
+    // MM-P81 (Dec 14): the Hunt screen's filters and live column
+    {
+      Sample hatS = lib.load("samples/pot-lid-hat.wav");
+      SoundCards.Card before = SoundCards.INSTANCE.of(hatS);
+      Sample lowOnly = SoundCards.INSTANCE.isolate(hatS, 0, 400);
+      SoundCards.Card after = SoundCards.INSTANCE.of(lowOnly);
+      check(before.getElement() == SoundCards.Element.STATIC && after.getElement().ordinal() < before.getElement().ordinal(),
+        "hunt: a low pass on the hat moves its element down the wheel (" + before.getElement() + " to " + after.getElement() + ")");
+      Sample kickS = lib.load("samples/basement-kick.wav");
+      SoundCards.Card highOnly = SoundCards.INSTANCE.of(SoundCards.INSTANCE.isolate(kickS, 3000, 22050));
+      check(highOnly.getElement().ordinal() > SoundCards.INSTANCE.of(kickS).getElement().ordinal(), "hunt: a high pass on the kick moves it up the wheel (" + highOnly.getElement() + ")");
+      float pk0 = 0, pk1 = 0; for (float v : hatS.data) pk0 = Math.max(pk0, Math.abs(v)); for (float v : lowOnly.data) pk1 = Math.max(pk1, Math.abs(v));
+      check(Math.abs(pk0 - pk1) < 1e-3, "hunt: isolating keeps the sound's peak level");
+      check(SoundCards.INSTANCE.isolate(hatS, 0, 22050).data.length == hatS.data.length, "hunt: no cut leaves the length alone");
+      float[] tone = new float[4096]; for (int ti = 0; ti < tone.length; ti++) tone[ti] = (float) Math.sin(ti * 2 * Math.PI * 1000 / 44100);
+      float[] colm = SoundCards.INSTANCE.column(tone, 44100, 512.0, 48); int best = 0; for (int ci = 1; ci < colm.length; ci++) if (colm[ci] > colm[best]) best = ci;
+      check(colm.length == 48 && colm[best] > .9 && best > 18 && best < 30, "hunt: a 1 kHz tone lights one band near the middle (" + best + ")");
+      float[] quiet = SoundCards.INSTANCE.column(new float[2048], 44100, 512.0, 48); float qmax = 0; for (float v : quiet) qmax = Math.max(qmax, v);
+      check(qmax < .05, "hunt: silence stays dark");
+    }
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
     mouthTests();

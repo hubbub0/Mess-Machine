@@ -96,3 +96,5 @@ data class XySetup(
 const val MIC_FOR_MOUTH = -2
 /** askMicFor: the quick note (bug button) wants the mic. */
 const val MIC_FOR_NOTE = -3
+/** MM-P81: the mic was asked for by the Hunt screen. */
+const val MIC_FOR_HUNT = -4

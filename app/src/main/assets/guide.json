@@ -1,22 +1,19 @@
 {
-  "title": "Hunt mode: the game inside Mess Machine",
+  "title": "aRPGio mode, and the Hunt screen",
   "thisBuild": [
-    "Settings has a Mode switch: Full (everything open, as always) or Hunt, the game. Flip it any time; each mode keeps its own messes, so Full's messes wait untouched.",
-    "Hunt starts you on four plain sounds. Win battles and capture sounds to level up; each level opens another tool, in the order the lessons teach them (pads 5 to 16 at level 2, FX at 3, up to Synth Full and MIDI at 15).",
-    "Menu, Hunt: your level, what opens next, your cards and the jar keepers. Battle a keeper: it plays a bar, four beats count you in, and you play it back on four big pads. 60 out of 100 wins its seal, XP and one of its jar's sounds.",
-    "Capture: in Hunt, any mic take becomes a card with its own element and stats.",
-    "Cards level as they battle: a socket at card levels 2, 4 and 7 gives that pad another FX vial in Hunt, and stats grow 3 a level. Never louder.",
-    "Under the pads on Play, the picked pad's Sound Card: a creature drawn from that sound's own shape, its element (Mud, Bone, Flesh, Glass or Static), its note and four stats: POW (how hard it hits), GUT (how long it lasts), SPD (how fast it lands), WRD (how weird it is). Tap the card to flip it to the sound picture.",
-    "Pick another pad and the card swaps. Pull its bar down to shrink it to one line, or turn it off in Settings (Sound card under the pads). Opening the FX panel or a Padiano there takes its place."
+    "The game mode is called aRPGio now (Settings, Mode: Full or aRPGio). Everything else about it is the same: four starter sounds, levels that open the tools, battles with the jar keepers.",
+    "Menu, aRPGio, then Hunt: the new capture screen. Listen and the sound picture rolls as you record (low notes at the bottom). Stop, and you see what you caught and the creature it makes.",
+    "Isolate the part you want before you keep it: drag the band's top edge down to cut the highs (opens at level 2), its bottom edge up to cut the lows (level 4), or slide the whole band (level 6). The card's element and stats change as you cut: lose the lows and a Mud creature can turn Glass.",
+    "Keep saves it to Your Workbench and, in aRPGio, makes it one of your cards. In Full mode the Hunt screen works too, with every filter open."
   ],
   "watch": [
-    "Does the battle timing feel fair? One step early or late should still count.",
-    "Is the level pace right, or is it too slow to open the tools you want?",
-    "In Full mode, is anything ever locked? It never should be."
+    "Does the live sound picture keep up while you record?",
+    "Does cutting the band change the creature the way you'd expect?",
+    "Is level 2 too early or too late for the first filter?"
   ],
   "limits": [
-    "The Ring (teams of three) is the next Hunt update.",
-    "Cards don't earn XP from your own loops yet, only from battles.",
-    "Synth pads have no card yet."
+    "Mimic battles against other people need accounts first.",
+    "The Ring and the arpeggio ideas are next, once you pick which arpeggio ideas to build.",
+    "The live picture is Android only for now; the web shows the picture once the take is in."
   ]
 }

@@ -652,9 +652,12 @@ The site's source is kept in `site/` (build with `python3 build.py` next to the 
 - Workbench sounds (chops, resamples, uploads, mic takes) live in the site's browser storage, so they do not come across yet. Those pads load empty and the app says how many.
 - The phone has no keyboard shortcuts for pads.
 
-## Hunt mode (MM-P78, Dec 13)
+## aRPGio mode (MM-P78, Dec 13; Tyler named it Dec 14)
 
-The game is a switch in the same app (Settings, Mode). Rules live in `core/engine/Hunt.kt`, screens in
+The game is a switch in the same app (Settings, Mode: Full or aRPGio). The code still calls the mode Hunt; "the Hunt
+screen" (MM-P81) is its capture screen. Tyler, Dec 14: "Hunt mode was supposed to be a special screen... for capturing
+sounds that shows spectrographic analysis... band pass and low pass and high pass to isolate parts of the sound", and
+the Ring is where cards battle. Mimic battles stay, and against humans too once accounts exist. Rules live in `core/engine/Hunt.kt`, screens in
 `ui/HuntScreen.kt`, the lock switch and mode switch in AppState's Hunt section.
 
 - Full mode is never locked: `huntAllows` returns true whenever Hunt is off. Every lock calls `huntLocked(gate)`.
@@ -669,7 +672,13 @@ The game is a switch in the same app (Settings, Mode). Rules live in `core/engin
 - Mimic battle: `Hunt.phrase(seed, keeper)` (always a downbeat, more hits for later keepers), answer on four pads,
   `Hunt.score` (same slot, one step either way, extra hits count against), 60 wins. A win: the keeper's seal (the next
   keeper opens), XP and one unowned sound from its jar.
-- Next: the Ring (MM-P79), card XP from your own loops, MM-P80 Daily Monstrosity once accounts exist.
+- Hunt screen (MM-P81): live spectrogram while the mic listens (Android), then the take's picture with the band you
+  keep; the low pass (top edge) opens at level 2, the high pass (bottom edge) at 4, sliding the band at 6. The card
+  of the isolated sound updates as you cut. Keep saves to Your Workbench and makes a card.
+- Open (Dec 14): which arpeggio ideas (A: arp attack in the Ring, B: arp mimic battles, C: Repeat's arp patterns as
+  level rewards); whether Hunt can also hunt inside your own recordings and imports (Tyler unsure; mic only for now).
+- Next: the Ring (MM-P79), card XP from your own loops, mimic battles against people and MM-P80 Daily Monstrosity
+  once accounts exist.
 
 ## Wishlist
 

@@ -80,7 +80,7 @@ fun SoundsScreen(state: AppState, pickFor: Int?) {
         else -> state.lib.inCab(cab)
     }).let { all -> if (state.huntMode) all.filter { state.huntOwns(it.key) } else all }
     Column(Modifier.fillMaxSize()) {
-        if (state.huntMode) Note("HUNT: YOUR ${state.career.owned.size} CARDS. CAPTURE OR WIN SOUNDS FOR MORE.", color = C.Purple, modifier = Modifier.padding(start = 14.dp, top = 8.dp).tagged("hunt-sounds"))
+        if (state.huntMode) Note("aRPGio: your ${state.career.owned.size} cards. Hunt or win sounds for more.", color = C.Purple, modifier = Modifier.padding(start = 14.dp, top = 8.dp).tagged("hunt-sounds"))
         // each view at its own width; on a narrow phone Packs drops to a second line (equal shares cut every word short there)
         Wrap(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), gap = 6.dp) {
             Btn("By type", { state.soundsMode = "type"; q = "" }, on = mode == "type", small = true, tag = "mode-type")

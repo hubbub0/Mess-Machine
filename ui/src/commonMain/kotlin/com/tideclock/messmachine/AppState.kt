@@ -1936,7 +1936,7 @@ class AppState(
 
     fun putOnPad(pad: Int, key: String) {
         // MM-P78: in Hunt, only sounds you own go on pads, and pads 5 to 16 wait for level 2
-        if (huntMode && !huntOwns(key)) { say("In Hunt you play the sounds you own. Capture it with the mic or win it in a battle first."); return }
+        if (huntMode && !huntOwns(key)) { say("In aRPGio you play the sounds you own. Hunt it with the mic or win it in a battle first."); return }
         if (pad >= 4 && huntLocked(Hunt.Gate.BANK_FULL)) return
         bench.item(key)?.let { b -> if (b.kind == "chop" && !project.edits.containsKey(key)) project.setEdit(key, SoundEdit().also { it.st = b.st; it.en = b.en }) }
         notes.trail("put ${lib.titleOf(key)} on pad ${pad + 1}")
@@ -6193,7 +6193,7 @@ class AppState(
      */
     fun huntLocked(g: Hunt.Gate): Boolean {
         if (huntAllows(g)) return false
-        say("${g.title} opens at Hunt level ${g.level}. You are level ${career.level}: win battles and capture sounds to level up.")
+        say("${g.title} opens at aRPGio level ${g.level}. You are level ${career.level}: win battles and hunt sounds to level up.")
         notes.trail("hunt locked ${g.name}")
         return true
     }
@@ -6224,8 +6224,8 @@ class AppState(
         if (tab != Tab.Pads && tab != Tab.Sounds && tab != Tab.Steps) tabState.value = Tab.Pads
         replaceProject(loadCurrent(), prefs.getString(if (hunt) "fileId-hunt" else "fileId-full", null))
         notes.trail("mode ${if (hunt) "hunt" else "full"}")
-        say(if (hunt) "Hunt mode, level ${career.level}. Your Full mode messes wait where you left them."
-            else "Full mode: everything is open. Your Hunt career waits where you left it.")
+        say(if (hunt) "aRPGio mode, level ${career.level}. Your Full mode messes wait where you left them."
+            else "Full mode: everything is open. Your aRPGio career waits where you left it.")
         careerV++
     }
 
@@ -6286,6 +6286,120 @@ class AppState(
         notes.trail("hunt battle ${k.cab} $score ${if (won) "won" else "lost"}")
         return (if (won) "${k.name}: \"${k.lo}\" You win, $score out of 100." else "${k.name} wins, $score out of 100. ${Hunt.WIN_AT} wins.") +
             " +${if (won) Hunt.XP_WIN else Hunt.XP_LOSS} XP." + prize + levelUpLine(before)
+    }
+
+    // ---- Dec 14: the Hunt screen (MM-P81), aRPGio's capture screen ----
+
+    /** The Hunt screen is open inside the aRPGio sheet. */
+    var huntScreen by mutableStateOf(false)
+    /** Live spectrogram columns while the mic listens, newest last (at most 96). */
+    val huntCols = androidx.compose.runtime.mutableStateListOf<FloatArray>()
+    var huntListening by mutableStateOf(false)
+        private set
+    /** The take on the Hunt screen, before you keep or toss it. */
+    var huntTake by mutableStateOf<Sample?>(null)
+        private set
+    /** The part of the take you isolate, in Hz: a high pass at [huntLo], a low pass at [huntHi]. */
+    var huntLo by mutableStateOf(20.0)
+        private set
+    var huntHi by mutableStateOf(20000.0)
+        private set
+    /** The card the isolated take makes, or null while it is measured. */
+    var huntCard by mutableStateOf<com.tideclock.messmachine.engine.SoundCards.Card?>(null)
+        private set
+    private var huntGen = 0
+
+    /** Listen or stop: the mic records a take (up to 30 s) while the spectrogram rolls; stopping brings the take in. */
+    fun huntListen() {
+        if (huntListening) { bench.stopMic(); return }
+        if (micOn) { say("The mic is busy."); return }
+        if (!device.hasMicPermission()) { askMicFor = MIC_FOR_HUNT; return }
+        if (mouthOn) switchMouth(false)
+        huntCols.clear(); huntTake = null; huntCard = null
+        huntListening = true
+        notes.trail("hunt listen")
+        val rate = 44100
+        val ring = FloatArray(2048); var filled = 0
+        bench.listen { chunk ->
+            // keep the newest 2048 samples, then post one column for the picture
+            if (chunk.size >= ring.size) chunk.copyInto(ring, 0, chunk.size - ring.size)
+            else { ring.copyInto(ring, 0, chunk.size); chunk.copyInto(ring, ring.size - chunk.size); }
+            filled += chunk.size
+            val col = com.tideclock.messmachine.engine.SoundCards.column(ring, rate)
+            main.post { huntCols.add(col); while (huntCols.size > 96) huntCols.removeAt(0) }
+        }
+        bench.startMic(true) { take -> main.post { bench.listen(null); huntListening = false; huntTakeArrived(take) } }
+    }
+
+    /** A take reached the Hunt screen (the mic, or a test): the band opens wide and its card is measured. */
+    fun huntTakeArrived(take: Sample?) {
+        if (take == null || take.data.isEmpty()) { say("Nothing came through the mic."); return }
+        huntTake = take
+        huntLo = 20.0; huntHi = take.rate / 2.0
+        notes.trail("hunt take ${fmt(take.seconds(), 1)} s")
+        huntMeasure()
+    }
+
+    /**
+     * Move the isolated band. Each edge opens with your level: the low pass (the top edge) at the level that opens
+     * Hunt: the low pass, the high pass (the bottom edge) later, and dragging the whole band (the band pass) last.
+     */
+    fun huntBand(lo: Double, hi: Double, wholeBand: Boolean = false) {
+        val take = huntTake ?: return
+        val nyq = take.rate / 2.0
+        var l = lo.coerceIn(20.0, nyq); var h = hi.coerceIn(20.0, nyq)
+        if (wholeBand) { if (huntLocked(Hunt.Gate.HUNT_BAND)) return }
+        else {
+            if (h != huntHi && huntLocked(Hunt.Gate.HUNT_LOW)) h = huntHi
+            if (l != huntLo && huntLocked(Hunt.Gate.HUNT_HIGH)) l = huntLo
+        }
+        if (h < l * 1.25) return
+        if (l == huntLo && h == huntHi) return
+        huntLo = l; huntHi = h
+        huntMeasure()
+    }
+
+    private fun huntMeasure() {
+        val take = huntTake ?: return
+        val g = ++huntGen; val lo = huntLo; val hi = huntHi
+        huntCard = null
+        worker.execute {
+            val c = try { com.tideclock.messmachine.engine.SoundCards.of(com.tideclock.messmachine.engine.SoundCards.isolate(take, lo, hi)) } catch (_: Exception) { null }
+            main.post { if (g == huntGen) huntCard = c }
+        }
+    }
+
+    /** Hear the isolated take. */
+    fun huntHear() {
+        val take = huntTake ?: return
+        val iso = com.tideclock.messmachine.engine.SoundCards.isolate(take, huntLo, huntHi)
+        engine.preview(iso, SoundEdit(), 0)
+    }
+
+    /** Toss the take and listen again. */
+    fun huntToss() { huntTake = null; huntCard = null; huntCols.clear(); notes.trail("hunt toss") }
+
+    /**
+     * Keep it: the isolated take is saved to your Workbench, becomes one of your cards (in aRPGio mode, with the XP a
+     * capture gives) and the Hunt screen clears for the next one.
+     */
+    fun huntKeep() {
+        val take = huntTake ?: return
+        val c = huntCard
+        val lo = huntLo; val hi = huntHi
+        val title = (c?.let { "${it.element.title} ${it.rarity}" } ?: "Hunted") + " ${bench.count("hunt") + 1}"
+        busy = "Keeping it…"
+        worker.execute {
+            val iso = com.tideclock.messmachine.engine.SoundCards.isolate(take, lo, hi)
+            val key = try { bench.addSample("hunt", title, iso, project.bpm.toDouble(), 0) } catch (_: Exception) { "" }
+            main.post {
+                busy = null
+                if (key.isEmpty()) { say("That one got away: it could not be saved."); return@post }
+                huntTake = null; huntCard = null; huntCols.clear()
+                notes.trail("hunt keep $title")
+                if (huntMode) huntCapture(key) else say("Kept as \"$title\" in Your Workbench.")
+            }
+        }
     }
 
     /** The Hunt sheet: your level, the next tool, your cards and the keepers. */

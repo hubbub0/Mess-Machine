@@ -131,6 +131,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             state.askMicFor = -1
             if (ok && pad == com.tideclock.messmachine.MIC_FOR_NOTE) state.bugTap()
             else if (ok && pad == com.tideclock.messmachine.MIC_FOR_MOUTH) state.switchMouth(true)
+            else if (ok && pad == com.tideclock.messmachine.MIC_FOR_HUNT) state.huntListen()
             else if (ok && pad >= 0) { if (state.autoAfterAsk) { state.autoAfterAsk = false; state.autoSampleTo(pad) } else state.recordToPad(pad) }
             else if (!ok) state.say("The mic needs permission. You can allow it in the phone's settings for Mess Machine.")
         }
@@ -204,7 +205,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                     Overlay.Packs -> Sheet(state, "Packs", Family.Source) { PacksScreen(state) }
                     Overlay.Learn -> Sheet(state, "Learn", Family.Places) { LearnScreen(state) }
                     // MM-P78 (Dec 13): Hunt mode's sheet
-                    Overlay.Hunt -> Sheet(state, "Hunt", Family.Places) { HuntScreen(state) }
+                    Overlay.Hunt -> Sheet(state, "aRPGio", Family.Places) { HuntScreen(state) }
                     Overlay.Mouth -> Sheet(state, "Mouth control", Family.Play) { MouthScreen(state) }
                     Overlay.Account -> Sheet(state, "Account") { AccountScreen(state) }
                     is Overlay.Share -> Sheet(state, "Share") { ShareScreen(state, o.cloudId) }
@@ -429,7 +430,7 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
                 Triple("Settings", "settings") { state.overlay = Overlay.Settings },
                 Triple("Notes for Claude" + state.waitingNotes.size.let { if (it > 0) " ($it waiting)" else "" }, "notes-open") { state.overlay = Overlay.Notes },
                 Triple("Learn: lessons for every feature", "learn") { state.overlay = Overlay.Learn },
-                Triple(if (state.huntMode) "Hunt: level ${state.career.level}, cards and battles" else "Hunt: the game mode", "hunt-open") { state.openHunt() },
+                Triple(if (state.huntMode) "aRPGio: level ${state.career.level}, hunt and battle" else "aRPGio: the game mode", "hunt-open") { state.openHunt() },
                 Triple("Mouth control: wub with your voice", "mouth") { state.overlay = Overlay.Mouth },
                 Triple("MIDI map: teach your keyboard", "midimap-open") { state.switchMidiMap(true) },
                 Triple("Redo", "redo") { state.redo() },
