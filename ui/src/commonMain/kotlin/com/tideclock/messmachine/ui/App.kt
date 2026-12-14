@@ -124,6 +124,8 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
         // Lock: back does nothing but remind you how to unlock; the screen is pinned if you chose that
         // MM-P35 (Dec 9): Back brings the bars back after a clean screen
         BackHandler(enabled = state.cleanScreen && !state.locked) { state.setClean(false) }
+        // MM-P67: in Kids mode Back does nothing (a grown-up leaves by the X in the corner)
+        BackHandler(enabled = state.kidsMode) { }
         BackHandler(enabled = state.locked) { state.say(if (state.layout == "classic") "Locked. Hold the lock on the dock for a second to unlock." else "Locked. Hold the lock in the perform row for a second to unlock.") }
         // a pad asked to record: ask for the mic, then record onto it
         val micPerm = rememberAsk(Perm.MIC) { ok ->
@@ -139,8 +141,10 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
         val dn = LocalDensity.current
         UiLook.widthDp = screenWidthDp() / state.uiScale
         CompositionLocalProvider(LocalDensity provides Density(dn.density * state.uiScale, dn.fontScale), LocalLocked provides state.locked, LocalHelp provides state.helpOn) {
+        // MM-P67: Kids mode is the whole screen; nothing else of the app is drawn under it
+        if (state.kidsMode) Box(Modifier.fillMaxSize().tagsAsIds().background(C.Paper).grit().safeDrawingPadding()) { KidsScreen(state) }
         // test tags show up as view ids, so the phone test on the emulator can find things by name
-        Box(Modifier.fillMaxSize().tagsAsIds().background(C.Paper).grit().safeDrawingPadding().watchTouches(state)) {
+        else Box(Modifier.fillMaxSize().tagsAsIds().background(C.Paper).grit().safeDrawingPadding().watchTouches(state)) {
             PulseBackdrop(state)
             Column(Modifier.fillMaxSize()) {
                 // MM-P35 (Dec 9): with the screen cleaned (a swipe down on Bail) the top bar and the bottom rows step aside
@@ -157,7 +161,8 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                 Row(Modifier.weight(1f).fillMaxWidth().closeStripOnTap(state)) {
                 // MM-P37 (Dec 9): the bottom rows can sit down an edge; the perform row goes with them as the side dock
                 val side = if (state.cleanScreen) "" else state.barsSide
-                if (!state.cleanScreen && (state.layout != "new" || side == "left")) Dock(state)
+                // MM-P64: the perform row (and the side dock it becomes) opens at Cocoon
+                if (!state.cleanScreen && (state.layout != "new" || (side == "left" && state.opens(com.tideclock.messmachine.Feat.PERFORM)))) Dock(state)
                 if (side == "left") SideBars(state, "left")
                 Box(Modifier.weight(1f).fillMaxHeight().tagged("screen-${state.tab.label}")) {
                     // pages change with a short fade instead of a hard cut (note #5)
@@ -174,11 +179,11 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                         }
                     }
                 }
-                if (side == "right") { SideBars(state, "right"); if (state.layout == "new") Dock(state) }
+                if (side == "right") { SideBars(state, "right"); if (state.layout == "new" && state.opens(com.tideclock.messmachine.Feat.PERFORM)) Dock(state) }
                 }
                 val bottom = !state.cleanScreen && state.barsSide.isEmpty()
                 // build 107: the perform row swipes up from the bottom bar, on every page
-                if (bottom && state.layout == "new") PerformRow(state)
+                if (bottom && state.layout == "new" && state.opens(com.tideclock.messmachine.Feat.PERFORM)) PerformRow(state)
                 // Edit, Hold and chords stay under whatever page you play on (build 84)
                 if (bottom && (state.tab == Tab.Pads || state.tab == Tab.Console || state.tab == Tab.Synth)) BottomDock(state)
                 }
@@ -234,6 +239,8 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             if (state.shortFor != null) ShortNameDialog(state)
             // What the FAQ goes over everything: while it is on, a tap explains instead of pressing
             FaqOverlay(state)
+            // MM-P65: a level that just opened, over everything
+            LevelUpCard(state)
             if (state.quickText != null) QuickNoteBar(state, Modifier.align(Alignment.BottomStart))
             // over every sheet too (the Messes sheet is where a clash is most often seen)
             state.twoPhones?.let { TwoPhonesBanner(state, it, Modifier.align(Alignment.TopCenter).padding(top = 56.dp, start = 8.dp, end = 8.dp)) }
@@ -430,8 +437,9 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
                 Triple("Notes for Claude" + state.waitingNotes.size.let { if (it > 0) " ($it waiting)" else "" }, "notes-open") { state.overlay = Overlay.Notes },
                 Triple("Learn: lessons for every feature", "learn") { state.overlay = Overlay.Learn },
                 Triple(if (state.huntMode) "Hunt: level ${state.career.level}, cards and battles" else "Hunt: the game mode", "hunt-open") { state.openHunt() },
-                Triple("Mouth control: wub with your voice", "mouth") { state.overlay = Overlay.Mouth },
-                Triple("MIDI map: teach your keyboard", "midimap-open") { state.switchMidiMap(true) },
+                // MM-P64: Mouth control and the MIDI map open at Moth
+                if (!state.opens(com.tideclock.messmachine.Feat.MOUTH)) null else Triple("Mouth control: wub with your voice", "mouth") { state.overlay = Overlay.Mouth },
+                if (!state.opens(com.tideclock.messmachine.Feat.MIDI)) null else Triple("MIDI map: teach your keyboard", "midimap-open") { state.switchMidiMap(true) },
                 Triple("Redo", "redo") { state.redo() },
             )) {
                 androidx.compose.material3.DropdownMenuItem(
@@ -732,22 +740,23 @@ fun Tabs(state: AppState) {
             return@Row
         }
         if (state.look != "classic") {
-            for (t in com.tideclock.messmachine.BAR_TABS) {
+            for (t in state.barTabs) {
                 val play = t == Tab.Pads
                 val on = state.tab == t || (play && state.tab == Tab.Console) || (t == Tab.Steps && state.tab == Tab.Roll)
                 val icon = when (t) { Tab.Pads -> "Play tab"; Tab.Synth -> "Synth"; Tab.Steps -> "Steps"; Tab.Roll -> "Roll"; Tab.Song -> "Song"; Tab.Perform -> "FX"; else -> "Sounds" }
-                BarBtn(state, t.label, icon, { if (play) state.openPlay() else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}", word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label, modifier = Modifier.weight(1f))
+                BarBtn(state, t.label, icon, { if (play) state.openPlay() else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}", word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label, modifier = Modifier.weight(1f).levelGlow(state, tabFeat(t)))
             }
             HomePlayKey(state)
             return@Row
         }
         // Pads and Desk share one Play tab: its views (Pads, Keys, My Desk) switch at the top of the page
-        for (t in com.tideclock.messmachine.BAR_TABS) {
+        for (t in state.barTabs) {
             val play = t == Tab.Pads
             val on = state.tab == t || (play && state.tab == Tab.Console) || (t == Tab.Steps && state.tab == Tab.Roll)
             Box(
                 Modifier
                     .weight(1f)
+                    .levelGlow(state, tabFeat(t))
                     .height(34.dp)
                     .background(if (on) C.Yellow else C.Ink)
                     .border(if (on) 3.dp else 0.dp, C.Cream)
@@ -779,14 +788,14 @@ fun TabSlot(state: AppState, modifier: Modifier) {
         }.padding(horizontal = 3.dp, vertical = 3.dp).tagged("tab-slot"),
         horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        for (t in com.tideclock.messmachine.BAR_TABS) {
+        for (t in state.barTabs) {
             val play = t == Tab.Pads
             val on = state.tab == t || (play && state.tab == Tab.Console) || (t == Tab.Steps && state.tab == Tab.Roll)
             val icon = when (t) { Tab.Pads -> "Play tab"; Tab.Synth -> "Synth"; Tab.Steps -> "Steps"; Tab.Roll -> "Roll"; Tab.Song -> "Song"; Tab.Perform -> "FX"; else -> "Sounds" }
             val word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label
             val res = Icons.all[icon]?.first
             Column(
-                Modifier.weight(1f).clickable(enabled = !state.locked) { if (play) state.openPlay() else state.tab = t }.tagged("tab-${t.label}")
+                Modifier.weight(1f).levelGlow(state, tabFeat(t)).clickable(enabled = !state.locked) { if (play) state.openPlay() else state.tab = t }.tagged("tab-${t.label}")
                     .semantics { selected = on }.alpha(if (state.locked) .45f else 1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -853,7 +862,8 @@ fun LoopStrip(state: AppState) {
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             // Nov 24 (Tyler's video: "song feels a little bit too big"): the Loop and Song switch is only as wide as its words
-            PickSlider(listOf("Loop" to null, (if (P.songMode) "Song on" else "Song") to null), if (state.songOpen) 1 else 0, { state.songOpen = it == 1 },
+            // MM-P64: Song mode opens at Caterpillar
+            if (state.opens(com.tideclock.messmachine.Feat.SONG)) PickSlider(listOf("Loop" to null, (if (P.songMode) "Song on" else "Song") to null), if (state.songOpen) 1 else 0, { state.songOpen = it == 1 },
                 Modifier.width(190.dp), tags = listOf("loop-tab-loop", "loop-song"), tag = "loopside-chips", onColor = C.Yellow, icons = false)
             Spacer(Modifier.weight(1f))
             if (state.songOpen) SongPlayKeys(state)

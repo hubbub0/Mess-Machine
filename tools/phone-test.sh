@@ -81,6 +81,17 @@ m=re.search(r'resource-id=\"$1\"[^>]*?bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d
 print('%d %d'%((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2) if m else '')"
 }
 
+textc() {
+  lim 60 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  lim 30 adb shell cat /sdcard/ui.xml > $OUT/ui-now.xml
+  python3 - "$1" "$OUT/ui-now.xml" <<'PY'
+import sys,re
+t=open(sys.argv[2],encoding='utf-8',errors='ignore').read()
+for m in re.finditer(r'text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t):
+    if re.search(sys.argv[1],m[1],re.I): print('%d %d'%((int(m[2])+int(m[4]))//2,(int(m[3])+int(m[5]))//2)); break
+PY
+}
+
 adb install -r -g "$APK" || { note "install failed"; exit 1; }
 host "start"
 sampler & SAMPLER=$!
@@ -117,6 +128,19 @@ note "cold start after the Baseline Profile is compiled: $t ms"
 sleep 8; shot 03-relaunch
 alive && note "relaunch: running" || { note "relaunch: NOT RUNNING"; fail=1; }
 infront "relaunch"
+
+# 2b. MM-P64 (Dec 14): a fresh install starts at level 1 (Grub): Play and Sounds, no Synth or Seq tab. Then Settings,
+#     Everything on, so the rest of this run walks the whole app
+lv1=$(centre tab-Pads); syn=$(centre tab-Synth)
+if [ -n "$lv1" ] && [ -z "$syn" ]; then note "level 1: Play shows, the Synth tab waits"; else note "level 1: NOT AS EXPECTED (play='$lv1' synth='$syn')"; fail=1; fi
+shot 03b-level-1
+m=$(centre menu); [ -n "$m" ] && { adb shell input tap $m; sleep 1; }
+st=$(textc "SETTINGS"); [ -n "$st" ] && { adb shell input tap $st; sleep 2; }
+ev=$(centre set-everything)
+if [ -z "$ev" ]; then note "Everything on: NOT FOUND"; fail=1; else adb shell input tap $ev; sleep 1; note "Everything on: tapped"; fi
+d=$(centre done); [ -n "$d" ] && { adb shell input tap $d; sleep 1; }
+syn=$(centre tab-Synth)
+if [ -n "$syn" ]; then note "Everything on: the Synth tab is out"; else note "Everything on: Synth tab STILL HIDDEN"; fail=1; fi
 
 # 3. every tab, found by its tag (Back is never pressed here: with no sheet open it leaves the app,
 #    and build 44's run tapped the home screen for this whole section because of that)
@@ -190,16 +214,6 @@ alive && note "gestures: running" || { note "gestures: NOT RUNNING"; fail=1; adb
 
 # 3d. the overhaul on the release APK: every colour skin on the Play tab, then the Edit tray's five drawers
 #     (R8 shrinks the release build; this is where a stripped class or a bad colour would show)
-textc() {
-  lim 60 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  lim 30 adb shell cat /sdcard/ui.xml > $OUT/ui-now.xml
-  python3 - "$1" "$OUT/ui-now.xml" <<'PY'
-import sys,re
-t=open(sys.argv[2],encoding='utf-8',errors='ignore').read()
-for m in re.finditer(r'text="([^"]*)"[^>]*?bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',t):
-    if re.search(sys.argv[1],m[1],re.I): print('%d %d'%((int(m[2])+int(m[4]))//2,(int(m[3])+int(m[5]))//2)); break
-PY
-}
 close_sheets
 adb shell input tap $(centre tab-Pads); sleep 1
 for sk in classic stage specimen; do  # Dec 7: Felt and Paper and Rust are gone; Specimen (the default) last

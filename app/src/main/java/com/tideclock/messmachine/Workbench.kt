@@ -64,7 +64,7 @@ class Workbench(app: Context, private val lib: Library) : Bench {
     override fun item(key: String): BenchItem? = items.firstOrNull { keyOf(it) == key }
 
     private fun group(kind: String) = when (kind) {
-        "imp" -> "Imports"; "mic" -> "Mic takes"; "rs" -> "Resampled loops"; "take" -> "Saved edits"; else -> "Chops"
+        "imp" -> "Imports"; "mic" -> "Mic takes"; "kid" -> "Kids voice"; "rs" -> "Resampled loops"; "take" -> "Saved edits"; else -> "Chops"
     }
 
     private fun register(b: BenchItem) {

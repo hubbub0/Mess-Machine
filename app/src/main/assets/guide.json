@@ -1,22 +1,23 @@
 {
-  "title": "Hunt mode: the game inside Mess Machine",
+  "title": "Levels, Kids mode and the UFO",
   "thisBuild": [
-    "Settings has a Mode switch: Full (everything open, as always) or Hunt, the game. Flip it any time; each mode keeps its own messes, so Full's messes wait untouched.",
-    "Hunt starts you on four plain sounds. Win battles and capture sounds to level up; each level opens another tool, in the order the lessons teach them (pads 5 to 16 at level 2, FX at 3, up to Synth Full and MIDI at 15).",
-    "Menu, Hunt: your level, what opens next, your cards and the jar keepers. Battle a keeper: it plays a bar, four beats count you in, and you play it back on four big pads. 60 out of 100 wins its seal, XP and one of its jar's sounds.",
-    "Capture: in Hunt, any mic take becomes a card with its own element and stats.",
-    "Cards level as they battle: a socket at card levels 2, 4 and 7 gives that pad another FX vial in Hunt, and stats grow 3 a level. Never louder.",
-    "Under the pads on Play, the picked pad's Sound Card: a creature drawn from that sound's own shape, its element (Mud, Bone, Flesh, Glass or Static), its note and four stats: POW (how hard it hits), GUT (how long it lasts), SPD (how fast it lands), WRD (how weird it is). Tap the card to flip it to the sound picture.",
-    "Pick another pad and the card swaps. Pull its bar down to shrink it to one line, or turn it off in Settings (Sound card under the pads). Opening the FX panel or a Padiano there takes its place."
+    "A new install now starts small, at level 1 (Grub), and opens up as you do the lessons: Inchworm, Caterpillar, Cocoon, Moth. Your phone already had the app, so it starts at Moth with everything open.",
+    "When a level opens, What the FAQ pops up and says what's new, and the new keys glow for a moment. Learn shows one jar per level and says which lessons open the next one. Skip ahead opens it now.",
+    "Settings, Everything on: every level open in one tap. Turn it off to try the levels from where your lessons left you.",
+    "Settings, Kids mode: the whole app becomes one screen. Eight big creature pads, three jars of sounds, a stoplight for Play and Stop, a red key that records four bars, snail, bunny and cheetah speeds, eight keys that can't hit a wrong note, and Oops.",
+    "Kids mode's microphone creature records a voice while held (up to four seconds) and plays it on a tap. It stays on this phone.",
+    "To leave Kids mode, hold the X in its corner for three seconds and answer the sum. Leave and clear deletes the kids' loops and the voice.",
+    "Synth page, Full view: the LFO is a UFO. Its beams point at what it wobbles (pitch, filter, volume, width); pull a beam down for more. The cauldron is the mixer, and the second Mouth and Letter are oscillator 2 and the filter envelope.",
+    "The web version shows the app once the starter sounds are in and loads the rest while you play."
   ],
   "watch": [
-    "Does the battle timing feel fair? One step early or late should still count.",
-    "Is the level pace right, or is it too slow to open the tools you want?",
-    "In Full mode, is anything ever locked? It never should be."
+    "Turn off Everything on and walk the levels: is Grub small enough, and does each level open the right things?",
+    "Hand Kids mode to a kid: can they make a loop and play it back with no help?",
+    "Kids mode: can you get out with the X and the sum, and can a kid not?"
   ],
   "limits": [
-    "The Ring (teams of three) is the next Hunt update.",
-    "Cards don't earn XP from your own loops yet, only from battles.",
-    "Synth pads have no card yet."
+    "Kids mode has no animal sounds yet: the first jar is Music until you pick a kid set from the Vault.",
+    "The pad menu (hold a pad) still shows everything at every level.",
+    "The Mess Machine listing stays 'not designed for children' for January 1 (MM-P68)."
   ]
 }

@@ -9,6 +9,11 @@ package com.tideclock.messmachine
 class VoiceClip(val file: String, val ms: Int)
 
 val VOICE_LINES: Map<String, VoiceClip> = mapOf(
+    // MM-P65 (Dec 14): What the FAQ announces each level
+    "Inchworm! Banks two to four, pad swipes, Repeat and the Seq tab are yours." to VoiceClip("level-2.mp3", 5952),
+    "Caterpillar! The Padiano, Chords, the Roll and Song mode just crawled out. The loop key swipes now too." to VoiceClip("level-3.mp3", 7848),
+    "Cocoon! The Synth tab, XY spheres, FX strips and the Perform row. Go wild." to VoiceClip("level-4.mp3", 6960),
+    "Moth! Everything is open. The Mixer, Automation, Mouth control, MIDI, layouts, skins and My Desk." to VoiceClip("level-5.mp3", 8016),
     "Back to bank 1." to VoiceClip("pads-2.mp3", 1259),
     "Back to the pads: menu, Settings, Play layout, Pads." to VoiceClip("desk-3.mp3", 5500),
     "Bail: one tap closes everything open and lands on Play." to VoiceClip("speed-8.mp3", 4539),

@@ -186,6 +186,11 @@ fun SettingsScreen(state: AppState) {
         // MM-P78 (Dec 13, Tyler: a switch, Full mode available whenever): Full has everything open; Hunt is the game
         SetGroup("MODE") {
             PickSlider(listOf("Full" to null, "Hunt" to null), if (state.huntMode) 1 else 0, { state.switchMode(it == 1) }, tags = listOf("set-mode-full", "set-mode-hunt"), tag = "set-mode", icons = false)
+            // MM-P66 (Tyler's go, Dec 13): every level open in one tap; MM-P67: Kids mode, one screen for small hands
+            if (!state.huntMode) {
+                SwitchLine("Everything on", state.learnLevel >= com.tideclock.messmachine.Levels.TOP, { state.switchEverything(state.learnLevel < com.tideclock.messmachine.Levels.TOP) }, "set-everything")
+                SwitchLine("Kids mode", state.kidsMode, { state.switchKids(true) }, "set-kids")
+            }
             // what the two modes mean is in the FAQ (set-mode*): Settings carries no explanation sentences
         }
         if (wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -241,7 +246,10 @@ fun LookSettings(state: AppState) {
         SetLabel("PAD SIZE")
         PickSlider(listOf("Small" to null, "Medium" to null, "Big" to null), listOf("small", "medium", "big").indexOf(state.padSize).coerceAtLeast(1),
             { state.pickPadSize(listOf("small", "medium", "big")[it]) }, tags = listOf("padsize-small", "padsize-medium", "padsize-big"), tag = "padsize-chips")
+        // MM-P64: skins and the button looks open at Moth
+        val skins = state.opens(com.tideclock.messmachine.Feat.SKINS)
         // build 5 of the overhaul: colour skins. The Look below is the button skin; any skin goes with any Look
+        if (skins) {
         SetLabel("SKIN")
         Wrap(Modifier.tagged("skin-chips"), gap = 6.dp) {
             Skins.all.forEach { k ->
@@ -254,12 +262,15 @@ fun LookSettings(state: AppState) {
             Btn("Panel", { state.pickLook("panel") }, on = state.look == "panel", onColor = C.Yellow, small = true, tight = true, tag = "look-panel")
             Btn("Classic", { state.pickLook("classic") }, on = state.look == "classic", small = true, tight = true, tag = "look-classic")
         }
+        }
         if (state.look != "classic") SwitchLine("Words under icons", state.proWords, { state.switchProWords() }, "look-words")
         if (state.look == "panel") SwitchLine("Tabs in a slot (off: keys)", state.tabSlot, { state.switchTabSlot() }, "look-tabslot")
         if (state.look == "panel" && state.proWords) SwitchLine("Words on plates (off: stamped)", state.wordPlate, { state.switchWordPlate() }, "look-wordplate")
         // Nov 21: a quarter bigger everywhere, for playing at 70 to 80 percent view size
         SwitchLine("Large keys", state.largeKeys, { state.switchLargeKeys(!state.largeKeys) }, "look-large")
         // build 107: where things live. New is the default; Classic puts back build 104's Menu, FX and side dock
+        // MM-P64: layouts and My Desk open at Moth
+        if (state.opens(com.tideclock.messmachine.Feat.LAYOUTS)) {
         SetLabel("LAYOUT")
         Wrap(Modifier.tagged("layout-chips"), gap = 6.dp) {
             Btn("New", { state.pickLayout("new") }, on = state.layout == "new", onColor = C.Teal, small = true, tight = true, tag = "layout-new")
@@ -272,6 +283,7 @@ fun LookSettings(state: AppState) {
             val desk = state.playView == com.tideclock.messmachine.Tab.Console
             Btn("Pads", { state.pickPlayLayout(false) }, on = !desk, small = true, tight = true, tag = "layout-pads")
             Btn("My Desk", { state.pickPlayLayout(true) }, on = desk, onColor = C.Teal, small = true, tight = true, tag = "layout-desk")
+        }
         }
     }
 }

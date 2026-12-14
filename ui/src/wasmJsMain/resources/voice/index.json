@@ -450,5 +450,21 @@
 "Bail: one tap closes everything open and lands on Play.": {
 "f": "speed-8.mp3",
 "ms": 4539
+},
+"Inchworm! Banks two to four, pad swipes, Repeat and the Seq tab are yours.": {
+"f": "level-2.mp3",
+"ms": 5952
+},
+"Caterpillar! The Padiano, Chords, the Roll and Song mode just crawled out. The loop key swipes now too.": {
+"f": "level-3.mp3",
+"ms": 7848
+},
+"Cocoon! The Synth tab, XY spheres, FX strips and the Perform row. Go wild.": {
+"f": "level-4.mp3",
+"ms": 6960
+},
+"Moth! Everything is open. The Mixer, Automation, Mouth control, MIDI, layouts, skins and My Desk.": {
+"f": "level-5.mp3",
+"ms": 8016
 }
 }
