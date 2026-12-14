@@ -104,7 +104,8 @@ fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
  */
 @Composable
 fun AutomationKey(state: AppState) {
-    Btn("Automation", { state.pickAutoRec(!state.autoRec) }, on = state.autoRec, small = true, onColor = C.Riot, tag = "auto-rec", family = Family.Record)
+    // MM-P64: Automation opens at Moth
+    if (state.opens(com.tideclock.messmachine.Feat.AUTOMATION)) Btn("Automation", { state.pickAutoRec(!state.autoRec) }, on = state.autoRec, small = true, onColor = C.Riot, tag = "auto-rec", family = Family.Record)
 }
 
 /** A worn metal plate with a brass trim and four screws: the master section's look. */
@@ -255,7 +256,7 @@ private fun Modifier.playNotes(state: AppState, pad: Int, key: Any, origin: Orig
                         }
                         val det = dets.getOrPut(c.id) { CircleDetector(36.dp.toPx()) }
                         val start = starts[c.id]
-                        if (start != null && det.add(c.position)) {
+                        if (start != null && state.opens(com.tideclock.messmachine.Feat.XY) && det.add(c.position)) {
                             val now = active[c.id]
                             if (now != start) { if (now != null) state.pianoUp(pad, now); state.pianoDown(pad, start); active[c.id] = start }
                             val cc = origin.at + det.center()

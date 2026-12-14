@@ -1,19 +1,23 @@
 {
-  "title": "Tool cards, and keepers that play arpeggios",
+  "title": "Levels, Kids mode and the UFO",
   "thisBuild": [
-    "aRPGio has tool cards now: Click, Hold, Repeat, Arp and Chord. Your level gives you each one, and the same level opens that tool in the app (the arp patterns in Repeat now open at level 5).",
-    "On the aRPGio sheet, tap a tool card to bring it into your next mimic battle. It changes what your presses play: Click forgives two steps of timing, Hold counts every hit on a pad you hold (once a battle), Repeat plays every other step while held, Arp climbs your pads while held, Chord makes one tap count for a whole chord.",
-    "The keepers make the pick matter: the Foreman plays a run up its pads (an arpeggio), the Choir Director adds a chord, the Garage Band does both. Hold a pad with Arp to answer a run in one press.",
-    "Also in this build: the Hunt screen from last night (it failed to build then). Menu, aRPGio, Hunt: record, see the sound picture, cut the band, keep the creature."
+    "A new install now starts small, at level 1 (Grub), and opens up as you do the lessons: Inchworm, Caterpillar, Cocoon, Moth. Your phone already had the app, so it starts at Moth with everything open.",
+    "When a level opens, What the FAQ pops up and says what's new, and the new keys glow for a moment. Learn shows one jar per level and says which lessons open the next one. Skip ahead opens it now.",
+    "Settings, Everything on: every level open in one tap. Turn it off to try the levels from where your lessons left you.",
+    "Settings, Kids mode: the whole app becomes one screen. Eight big creature pads, three jars of sounds, a stoplight for Play and Stop, a red key that records four bars, snail, bunny and cheetah speeds, eight keys that can't hit a wrong note, and Oops.",
+    "Kids mode's microphone creature records a voice while held (up to four seconds) and plays it on a tap. It stays on this phone.",
+    "To leave Kids mode, hold the X in its corner for three seconds and answer the sum. Leave and clear deletes the kids' loops and the voice.",
+    "Synth page, Full view: the LFO is a UFO. Its beams point at what it wobbles (pitch, filter, volume, width); pull a beam down for more. The cauldron is the mixer, and the second Mouth and Letter are oscillator 2 and the filter envelope.",
+    "The web version shows the app once the starter sounds are in and loads the rest while you play."
   ],
   "watch": [
-    "Does Arp against the Foreman feel like a smart pick, or like cheating?",
-    "Is holding a pad on the battle pads easy to do in time?",
-    "Does the Hunt screen's sound picture keep up while you record?"
+    "Turn off Everything on and walk the levels: is Grub small enough, and does each level open the right things?",
+    "Hand Kids mode to a kid: can they make a loop and play it back with no help?",
+    "Kids mode: can you get out with the X and the sum, and can a kid not?"
   ],
   "limits": [
-    "Tool cards in the Ring wait for the Ring itself.",
-    "Mimic battles against other people need accounts first.",
-    "The live sound picture is Android only for now."
+    "Kids mode has no animal sounds yet: the first jar is Music until you pick a kid set from the Vault.",
+    "The pad menu (hold a pad) still shows everything at every level.",
+    "The Mess Machine listing stays 'not designed for children' for January 1 (MM-P68)."
   ]
 }

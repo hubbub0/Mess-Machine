@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
@@ -168,9 +169,13 @@ private fun RowScope.BankButtons(state: AppState) {
     // Nov 23 (Tyler: "tapping Click isn't working most of the time"): the live settings are not Compose state; reading
     // liveV makes this redraw when one changes (Click toggled, but its key only showed it on the next redraw)
     @Suppress("UNUSED_VARIABLE") val lvBump = state.liveV
+    // MM-P64: banks 2 to 4 open at Inchworm; before that the worm stays away and bank 1 is all there is
+    if (!state.opens(com.tideclock.messmachine.Feat.BANKS)) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+    else {
     T("BANK", size = 11.sp, color = C.Dim, spacing = .1.em)
     // MM-P23 (Dec 7): the four banks as Tyler's earthworm (Creatures.kt). Tap a ring picks, hold mutes (Nov 21), as the chips did
-    Earthworm(state, "banks", { "bank-$it" }, if (state.keysMode) -1 else state.bank, !state.keysMode && !LocalLocked.current, Modifier.weight(1f))
+    Earthworm(state, "banks", { "bank-$it" }, if (state.keysMode) -1 else state.bank, !state.keysMode && !LocalLocked.current, Modifier.weight(1f).levelGlow(state, com.tideclock.messmachine.Feat.BANKS))
+    }
     // Nov 22 (Tyler: "click and count should be just on the main screen"): in the room the Sample key left
     // Nov 24: on a wide screen they moved up to the top bar, on every page
     if (!topClick()) {
@@ -195,7 +200,7 @@ private fun dockKeys(state: AppState): ArrayList<DockKey> {
                 }
             })
             // the picked pad's FannyPack: one tap zips it open under its row, or shut
-            if (state.tab != com.tideclock.messmachine.Tab.Synth) keys.add(DockKey("pack-toggle", 6, listOf("Pack")) { m ->
+            if (state.tab != com.tideclock.messmachine.Tab.Synth && state.opens(com.tideclock.messmachine.Feat.PAD_SWIPES)) keys.add(DockKey("pack-toggle", 6, listOf("Pack")) { m ->
                 BarBtn(state, "Pack", "Pack", { state.togglePack(state.project.sel) }, on = state.project.sel in state.keyboards, onColor = C.Teal,
                     enabled = !state.locked && !state.keysMode && state.project.kit.getOrNull(state.project.sel).orEmpty().isNotEmpty(), tag = "pack-toggle", word = "Pack", modifier = m)
             })
@@ -203,44 +208,49 @@ private fun dockKeys(state: AppState): ArrayList<DockKey> {
             // Nov 29 (Tyler's review: "edit doesn't particularly need to exist anymore ... fanny pack doesn't really need to
             // exist anymore", the swipes do both): their places go to MIDI, Mixer and Re-pitch. The pad menu still opens
             // from a pad (hold), anchored on the MIDI key.
-            keys.add(DockKey("midi-key", 0, listOf("MIDI")) { m ->
+            if (state.opens(com.tideclock.messmachine.Feat.MIDI)) keys.add(DockKey("midi-key", 0, listOf("MIDI")) { m ->
                 Box(m, contentAlignment = Alignment.Center) {
                     BarBtn(state, "MIDI", "MIDI map", { state.switchMidiMap() }, on = state.midiMapOn, onColor = C.Yellow, enabled = !state.locked, tag = "midi-key", word = "MIDI", modifier = Modifier.fillMaxWidth())
                     if (state.padMenu >= 0) PadMenu(state, state.padMenu)
                 }
             })
-            keys.add(DockKey("mixer-key", 6, listOf("Mixer")) { m ->
+            if (state.opens(com.tideclock.messmachine.Feat.MIXER)) keys.add(DockKey("mixer-key", 6, listOf("Mixer")) { m ->
                 BarBtn(state, "Mixer", "Desk", { state.switchMixerView() }, on = state.mixerOn && state.tab == com.tideclock.messmachine.Tab.Steps, onColor = C.Teal,
                     enabled = !state.locked, tag = "mixer-key", word = "Mixer", modifier = m)
             })
-            if (state.tab != com.tideclock.messmachine.Tab.Synth) keys.add(DockKey("repitch-key", 6, listOf("Re-pitch")) { m ->
+            if (state.tab != com.tideclock.messmachine.Tab.Synth && state.opens(com.tideclock.messmachine.Feat.REPITCH)) keys.add(DockKey("repitch-key", 6, listOf("Re-pitch")) { m ->
                 BarBtn(state, "Re-pitch", "Tuning fork", { state.repitchPicked() }, onColor = C.Pink,
                     enabled = !state.locked && state.project.kit.getOrNull(state.project.sel).orEmpty().isNotEmpty(), tag = "repitch-key", word = "Re-pitch", modifier = m)
             })
         }
+        // MM-P64: before the MIDI key opens (Moth), the pad menu (a hold on a pad) hangs off Hold instead
+        val menuOnHold = state.layout != "classic" && !state.opens(com.tideclock.messmachine.Feat.MIDI)
         keys.add(DockKey("hold-toggle", 3, listOf("Hold", "Last", "8/8")) { m ->
-            BarBtn(state, if (!state.holdOn) "○ Hold" else if (state.holdCount == 0) "● Last" else "● ${state.latched.size}/${state.holdCount}", "Hold", { state.switchHold() },
-                on = state.holdOn, onColor = C.Yellow, tag = "hold-toggle", word = if (!state.holdOn) "Hold" else if (state.holdCount == 0) "Last" else "${state.latched.size}/${state.holdCount}", modifier = m)
+            Box(m, contentAlignment = Alignment.Center) {
+                BarBtn(state, if (!state.holdOn) "○ Hold" else if (state.holdCount == 0) "● Last" else "● ${state.latched.size}/${state.holdCount}", "Hold", { state.switchHold() },
+                    on = state.holdOn, onColor = C.Yellow, tag = "hold-toggle", word = if (!state.holdOn) "Hold" else if (state.holdCount == 0) "Last" else "${state.latched.size}/${state.holdCount}", modifier = Modifier.fillMaxWidth())
+                if (menuOnHold && state.padMenu >= 0) PadMenu(state, state.padMenu)
+            }
         })
-        keys.add(DockKey("chords-toggle", 2, listOf("Chords")) { m ->
-            BarBtn(state, if (state.chordMode == "off") "○ Chords" else "● Chords", "Chords", { state.toggleChords() }, on = state.chordMode != "off", onColor = C.Teal, tag = "chords-toggle", word = "Chords", modifier = m)
+        if (state.opens(com.tideclock.messmachine.Feat.CHORDS)) keys.add(DockKey("chords-toggle", 2, listOf("Chords")) { m ->
+            BarBtn(state, if (state.chordMode == "off") "○ Chords" else "● Chords", "Chords", { state.toggleChords() }, on = state.chordMode != "off", onColor = C.Teal, tag = "chords-toggle", word = "Chords", modifier = m.levelGlow(state, com.tideclock.messmachine.Feat.CHORDS))
         })
         // the perform effects (stutter, echo throw, tape stop...), moved down from the view row (Nov 18)
-        if (state.layout == "classic") { if (state.tab == com.tideclock.messmachine.Tab.Pads) keys.add(DockKey("fx-toggle", 1, listOf("FX")) { m ->
+        if (state.layout == "classic") { if (state.tab == com.tideclock.messmachine.Tab.Pads && state.opens(com.tideclock.messmachine.Feat.FX)) keys.add(DockKey("fx-toggle", 1, listOf("FX")) { m ->
             BarBtn(state, "FX", "FX", { state.showFx = !state.showFx }, on = state.showFx, onColor = C.Pink, tag = "fx-toggle", word = "FX", modifier = m)
         }) }
         // build 107: Repeat sits beside Hold (the throws moved into the perform row); Edit, then Repeat, for its rate
-        else keys.add(DockKey("repeat-toggle", 1, listOf("Repeat")) { m ->
-            BarBtn(state, if (state.live.nr) "● Repeat" else "○ Repeat", "Repeat", { state.switchRepeat() }, on = state.live.nr, onColor = C.Pink, tag = "repeat-toggle", word = "Repeat", modifier = m)
+        else if (state.opens(com.tideclock.messmachine.Feat.REPEAT)) keys.add(DockKey("repeat-toggle", 1, listOf("Repeat")) { m ->
+            BarBtn(state, if (state.live.nr) "● Repeat" else "○ Repeat", "Repeat", { state.switchRepeat() }, on = state.live.nr, onColor = C.Pink, tag = "repeat-toggle", word = "Repeat", modifier = m.levelGlow(state, com.tideclock.messmachine.Feat.REPEAT))
         })
         // Nov 21 (second video): MUTE turns the pads into mute switches (hold it, or tap it to stay on); DROP, held,
         // leaves only the pads you touch
-        keys.add(DockKey("mute-key", 4, listOf("Mute")) { m ->
+        if (state.opens(com.tideclock.messmachine.Feat.MUTE_DROP)) keys.add(DockKey("mute-key", 4, listOf("Mute")) { m ->
             PressKey({ down, quick -> if (down) state.muteHeld = true else { state.muteHeld = false; if (quick) state.switchMuteMode() } }, m) {
                 BarBtn(state, "Mute", "Mute", {}, on = state.muting, onColor = Hw.Oxblood, enabled = !state.locked, tag = "mute-key", word = "Mute", modifier = Modifier.fillMaxWidth())
             }
         })
-        keys.add(DockKey("drop-key", 5, listOf("Drop")) { m ->
+        if (state.opens(com.tideclock.messmachine.Feat.MUTE_DROP)) keys.add(DockKey("drop-key", 5, listOf("Drop")) { m ->
             PressKey({ down, _ -> state.drop(down) }, m) {
                 BarBtn(state, "Drop", "Drop", {}, on = state.dropOn, onColor = C.Pink, enabled = !state.locked, tag = "drop-key", word = "Drop", modifier = Modifier.fillMaxWidth())
             }
@@ -296,7 +306,9 @@ fun BottomDock(state: AppState) {
                 }
             // Nov 21 fix: the chord shows only while Chords is on (it used to show the last one with Chords off)
             val keyText = "${Theory.NN[P.root]} ${P.scale.lowercase()}" + (if (state.chordMode != "off") " · " + chordName(state.chordMode).lowercase() else "") + if (state.keysBarOpen) " ▾" else " ▴"
-            if (state.look == "classic") Btn(keyText, { state.switchKeysBar() }, small = true, tight = true, tier = Tier.Quiet, tag = "keysbar-open", modifier = Modifier.weight(1f))
+            // MM-P64: the key panel opens at Caterpillar
+            if (!state.opens(com.tideclock.messmachine.Feat.KEY_PANEL)) Spacer(Modifier.weight(1f))
+            else if (state.look == "classic") Btn(keyText, { state.switchKeysBar() }, small = true, tight = true, tier = Tier.Quiet, tag = "keysbar-open", modifier = Modifier.weight(1f))
             // Nov 21 video: in the panel Look the key reads out on an amber LCD like BPM and Loop (the pink key tile was left over)
             else if (UiLook.panel) Box(Modifier.weight(1f).padding(start = 4.dp, end = 2.dp).heightIn(min = 40.dp).lcd().clickable { state.switchKeysBar() }.tagged("keysbar-open")
                 .padding(horizontal = 8.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
@@ -589,7 +601,7 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
                         if (s0 != null) {
                             lastXy = sphereXy(s0, state.xyOf(pi).four, origin.at + c.position)
                             state.xyMove(pi, lastXy.first, lastXy.second, true)
-                        } else if (!state.keysMode && state.project.kit[pi].isNotEmpty() && det.add(c.position)) {
+                        } else if (!state.keysMode && state.project.kit[pi].isNotEmpty() && state.opens(com.tideclock.messmachine.Feat.XY) && det.add(c.position)) {
                             val cc = origin.at + det.center()
                             val s1 = AppState.Sphere(pi, Int.MIN_VALUE, cc.x, cc.y, xyDp(state.xyOf(pi).size).toPx() * .5f)
                             sph = s1
@@ -802,7 +814,7 @@ fun SideBars(state: AppState, side: String) {
                 for (k in dockKeys(state)) k.body(Modifier.fillMaxWidth())
                 Box(Modifier.fillMaxWidth().height(2.dp).background(if (UiLook.panel) Hw.Brass.copy(alpha = .5f) else C.Card2))
             }
-            for (t in com.tideclock.messmachine.BAR_TABS) {
+            for (t in state.barTabs) {
                 val play = t == com.tideclock.messmachine.Tab.Pads
                 val on = state.tab == t || (play && state.tab == com.tideclock.messmachine.Tab.Console) || (t == com.tideclock.messmachine.Tab.Steps && state.tab == com.tideclock.messmachine.Tab.Roll)
                 val icon = when (t) { com.tideclock.messmachine.Tab.Pads -> "Play tab"; com.tideclock.messmachine.Tab.Synth -> "Synth"; com.tideclock.messmachine.Tab.Steps -> "Steps"; com.tideclock.messmachine.Tab.Roll -> "Roll"; com.tideclock.messmachine.Tab.Song -> "Song"; com.tideclock.messmachine.Tab.Perform -> "FX"; else -> "Sounds" }

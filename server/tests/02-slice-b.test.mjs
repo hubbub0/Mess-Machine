@@ -244,7 +244,7 @@ export default async function (T) {
   T.err('members as a stranger', await T.rpc(S, 'members', { p_mess: m }), 'not_found');
   const im = await T.mess(O, 'Invites');
   const inv = await T.rpc(O, 'make_invite', { p_mess: im });
-  T.ok('make_invite: an id, a 32 character base64url token, an expiry 7 days out', inv, (v) => /^[A-Za-z0-9_-]{32}$/.test(v.token) && v.id && Object.keys(v).sort().join() === 'expires_at,id,token'
+  T.ok('make_invite: an id, a 32 character base64url token, a 10 character code, an expiry 7 days out', inv, (v) => /^[A-Za-z0-9_-]{32}$/.test(v.token) && /^[A-HJKMNP-Z2-9]{10}$/.test(v.code) && v.id && Object.keys(v).sort().join() === 'code,expires_at,id,token'
     && Math.abs(new Date(v.expires_at) - Date.now() - 7 * 86400000) < 60000);
   const stored = await T.one('select token_hash, uses_left from public.invites where id = $1', [inv.ok.id]);
   T.check('only the sha256 of the token is kept, single use', stored.token_hash === (await import('./lib.mjs')).sha(inv.ok.token) && stored.uses_left === 1

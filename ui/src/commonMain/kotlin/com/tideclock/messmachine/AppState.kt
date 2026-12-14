@@ -5,6 +5,7 @@ import kotlin.jvm.JvmField
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -196,8 +197,15 @@ class AppState(
     /** Bumped whenever the career changes, so its screens redraw. */
     var careerV by mutableIntStateOf(0)
         private set
-    private val messDir get() = File(filesDir, if (huntMode) "hunt/messes" else "messes").also { it.mkdirs() }
-    private val currentFile get() = File(filesDir, if (huntMode) "hunt/current.json" else "current.json")
+    /**
+     * MM-P67 (Dec 9 proposal, Tyler's go Dec 13): Kids mode replaces the whole app with one screen. It keeps its own
+     * mess under kids/ (apart from yours), and it stays on across restarts until a grown-up leaves it.
+     */
+    var kidsMode by mutableStateOf(prefs.getBoolean("kidsMode", false))
+        private set
+    private val modeDir get() = if (kidsMode) "kids/" else if (huntMode) "hunt/" else ""
+    private val messDir get() = File(filesDir, modeDir + "messes").also { it.mkdirs() }
+    private val currentFile get() = File(filesDir, modeDir + "current.json")
     /** Built before the mess loads, so pads that use your own sounds find them. */
     val bench: Bench = plat.bench(lib)
 
@@ -269,7 +277,67 @@ class AppState(
 
     /** MM-P59 (Dec 9): the Speed guide counts as a lesson for the lesson jars once it has run to its end. */
     var speedGuideDone by mutableStateOf(prefs.getBoolean("speedGuideDone", false))
-    fun markSpeedGuideDone() { if (!speedGuideDone) { speedGuideDone = true; prefs.edit().putBoolean("speedGuideDone", true).apply() } }
+    fun markSpeedGuideDone() { if (!speedGuideDone) { speedGuideDone = true; prefs.edit().putBoolean("speedGuideDone", true).apply(); checkLevelUp() } }
+
+    /*
+     * MM-P64 to MM-P66 (Tyler's go, Dec 13): five levels opened by lessons (Levels.kt). 0 until the first start decides:
+     * a brand new install starts at 1, everyone else at 5 (nothing taken away).
+     */
+    var learnLevel by mutableIntStateOf(prefs.getInt("learnLevel", 0))
+        private set
+    /** A level just opened: What the FAQ's card shows it (0: none). */
+    var levelUpShow by mutableIntStateOf(0)
+    /** What the last level opened, glowing once its card closes. */
+    var glowFeats by mutableStateOf<Set<Feat>>(emptySet())
+        private set
+
+    /** The tab bar's tabs at this level: Seq opens at Inchworm, Synth and Perform at Cocoon. */
+    val barTabs: List<Tab> get() = BAR_TABS.filter { when (it) { Tab.Steps -> opens(Feat.STEPS); Tab.Synth -> opens(Feat.SYNTH); Tab.Perform -> opens(Feat.PERFORM); else -> true } }
+
+    /** Is this showing? Hunt keeps its own gates, and a lesson shows everything it might teach. */
+    fun opens(f: Feat): Boolean = learnLevel >= f.level || huntMode || tut != null || lessonStarting
+    /** True while a lesson sets itself up (before tut is set), so its setup can open what it teaches. */
+    private var lessonStarting = false
+
+    private fun moveToLevel(n: Int, announce: Boolean) {
+        val lv = n.coerceIn(1, Levels.TOP)
+        if (lv == learnLevel) return
+        val up = lv > learnLevel
+        learnLevel = lv
+        prefs.edit().putInt("learnLevel", lv).apply()
+        notes.trail("level $lv ${Levels.of(lv).name}")
+        if (up && announce) {
+            glowFeats = emptySet()
+            levelUpShow = lv
+            speakLine(Levels.of(lv).line)
+        }
+    }
+
+    /** After a lesson ends: did it open the next level (or more)? Each level that opens gets its own card, highest last. */
+    fun checkLevelUp() {
+        val e = Levels.earned(tutsDone, speedGuideDone)
+        if (e > learnLevel && learnLevel > 0) moveToLevel(e, true)
+    }
+
+    /** The level-up card closes: what that level opened glows for a few seconds. */
+    fun closeLevelUp() {
+        val lv = levelUpShow
+        levelUpShow = 0
+        stopSpeaking()
+        if (lv <= 1) return
+        glowFeats = Levels.opensAt(lv).toSet()
+        main.postDelayed({ glowFeats = emptySet() }, 6000)
+    }
+
+    /** MM-P66: Skip ahead on the Learn page opens the next level at once. */
+    fun skipAhead() { if (learnLevel < Levels.TOP) moveToLevel(learnLevel + 1, true) }
+
+    /** MM-P66: Settings' Everything on: every level open in one tap. Off goes back to what the lessons earned. */
+    fun switchEverything(on: Boolean) {
+        if (on) moveToLevel(Levels.TOP, false)
+        else moveToLevel(Levels.earned(tutsDone, speedGuideDone), false)
+        notes.trail("everything ${if (on) "on" else "off"}")
+    }
     /** How many bonus packs the lesson jars have opened: one per full jar of three. */
     fun rewardPacksOpen(done: Int): Int = done / 3
     fun startSpeedGuide() { overlay = null; tab = Tab.Pads; keysMode = false; stepMode = false; speedPaused = false; speedStop = 0; notes.trail("speed guide") }
@@ -293,6 +361,9 @@ class AppState(
             // MM-P78: in Hunt, a page opens once your level reaches it (never in Full)
             val gate = when (v) { Tab.Synth -> Hunt.Gate.SYNTH; Tab.Roll -> Hunt.Gate.ROLL; Tab.Perform -> Hunt.Gate.MASTER; else -> null }
             if (gate != null && huntLocked(gate)) return
+            // MM-P64: a page whose level has not opened stays shut (its tab is hidden too)
+            val feat = when (v) { Tab.Steps -> Feat.STEPS; Tab.Roll -> Feat.ROLL; Tab.Synth -> Feat.SYNTH; Tab.Perform -> Feat.PERFORM; Tab.Console -> Feat.DESK; else -> null }
+            if (feat != null && !opens(feat)) return
             if (v != tabState.value) { notes.trail("tab ${v.label}"); markHelpSeen(tabState.value.label); loopStripOpen = false }
             if (v == Tab.Pads || v == Tab.Console) { playDesk = v == Tab.Console; prefs.edit().putBoolean("playDesk", playDesk).apply() }
             tabState.value = v
@@ -437,6 +508,11 @@ class AppState(
 
     /** Start a lesson on a practice mess. Your mess is kept in a file until the lesson ends (even if the app is closed). */
     fun startTutorial(t: Tutorial) {
+        lessonStarting = true
+        try { startTutorialNow(t) } finally { lessonStarting = false }
+    }
+
+    private fun startTutorialNow(t: Tutorial) {
         if (tut == null) {
             val j = project.toJson()
             tutBackup = j
@@ -500,10 +576,16 @@ class AppState(
         tutLive?.let { b -> setLive { nr = b.nr; rec = b.rec; arp = b.arp; nrStyle = b.nrStyle; nrPat = b.nrPat; nrRate = b.nrRate } }
         tutChord?.let { if (it != chordMode) { chordMode = it; version++ } }
         tutLive = null; tutChord = null
+        // MM-P64: back from a lesson, nothing its level has not opened stays out
+        if (!opens(Feat.PERFORM) && performOpen) performOpen = false
+        val shut = when (tab) { Tab.Steps -> Feat.STEPS; Tab.Roll -> Feat.ROLL; Tab.Synth -> Feat.SYNTH; Tab.Perform -> Feat.PERFORM; else -> null }
+        if (shut != null && !opens(shut)) tabState.value = Tab.Pads
+        if (!opens(Feat.BANKS)) bank = 0
         if (finished) {
             tutsDone = tutsDone + t.id
             prefs.edit().putStringSet("tutsDone", tutsDone).apply()
             say("${t.title}: done. Your mess is back.")
+            checkLevelUp()
         } else say("Lesson stopped. Your mess is back.")
     }
 
@@ -583,6 +665,11 @@ class AppState(
         val seen = prefs.getInt("guideSeen", 0)
         // a brand new install (never saw a guide, no working mess yet) gets the start card; people updating get the build notes
         val newInstall = seen == 0 && !currentFile.exists() && !File(currentFile.path + ".bak").exists()
+        // MM-P64: a brand new install starts at Grub; a phone that already had the app starts with everything open
+        if (learnLevel == 0) {
+            learnLevel = if (newInstall && !com.tideclock.messmachine.ui.UiFlags.testing) 1 else Levels.TOP
+            prefs.edit().putInt("learnLevel", learnLevel).apply()
+        }
         if (crash != null) overlay = Overlay.Notes
         else if (newInstall) overlay = Overlay.Start
         else if (guideOn && seen != device.buildCode && guide.isNotEmpty()) overlay = Overlay.Notes
@@ -620,6 +707,8 @@ class AppState(
         for (f in listOf(currentFile, File(currentFile.path + ".bak"))) {
             try { if (f.exists()) return Project.fromJson(f.readText(), lib::has).project } catch (_: Exception) {}
         }
+        // MM-P67: Kids mode starts on its three jars, the Padiano's sound and the voice pad
+        if (kidsMode) return Project.fromJson(Kids.starterJson(kidsVoiceKey()), lib::has).project
         // MM-P78: a new Hunt career starts on its four plain sounds, one empty bar
         if (huntMode) return huntStarter()
         return Project.fourBars(Project.fullBank(Project.demo()))
@@ -654,6 +743,13 @@ class AppState(
             if (sid != null) try { if (messFile(sid).exists()) writeSafe(messFile(sid), json) } catch (_: Exception) {}
         }
     }
+
+    /**
+     * MM-P3 (Dec 8): the web page shows the app once the starter mess's sounds are in and fetches the rest behind it.
+     * Each batch that lands calls this, so a pad whose sound was not there yet loads it and plays from then on.
+     * Android has every sound from the start and never calls it.
+     */
+    fun soundsArrived() { loadKit() }
 
     /** Decode any pad sounds that are not ready yet, then let the engine hear them. */
     private fun loadKit() {
@@ -1042,11 +1138,11 @@ class AppState(
     var clonePickerOpen by mutableStateOf(false)
     /** Which control the clone picker hangs under: the top bar's loop key, the strip's, or Clone to. */
     var clonePickerAt by mutableStateOf("key")
-    fun openClonePicker(at: String = "key") { notes.trail("clone picker $at"); clonePickerAt = at; clonePickerOpen = true }
+    fun openClonePicker(at: String = "key") { if (!opens(Feat.LOOP_SWIPES)) return; notes.trail("clone picker $at"); clonePickerAt = at; clonePickerOpen = true }
 
     /** The loop key's swipes, from any page: up adds a bar, down drops one, right doubles, left flips Now and Wait bar. */
     fun loopKeySwipe(dir: String) {
-        if (locked) return
+        if (locked || !opens(Feat.LOOP_SWIPES)) return
         notes.trail("loop key $dir")
         when (dir) {
             "up" -> { val n = project.pat().len; addBar(); if (project.pat().len != n) sayTop("Loop ${Project.LETTERS[project.cur]}: ${project.pat().len / 16} bars.") }
@@ -1153,6 +1249,7 @@ class AppState(
         lastFrame = now
         engine.countUi.let { if (it != countNow) countNow = it }
         mouthTick()
+        if (kidsMode) kidsTick()
         if (winStart == 0L) winStart = now
         if (now - winStart > 10_000_000_000L) {
             val secs = (now - winStart) / 1e9
@@ -1644,6 +1741,7 @@ class AppState(
 
     fun switchMidiMap(v: Boolean = !midiMapOn) {
         if (v && huntLocked(Hunt.Gate.SYNTH_FULL_MIDI)) return
+        if (v && !opens(Feat.MIDI)) return
         midiMapOn = v
         midiLastCc = -1
         notes.trail("midi map ${if (v) "on" else "off"}")
@@ -2869,7 +2967,15 @@ class AppState(
     fun setSwipe(dir: String, act: String) { swipe[dir] = act; prefs.edit().putString("swipe-$dir", act).apply(); notes.trail("hotkey $dir $act"); washAll = true }
 
     /** Whether a swipe this way does anything (HotKeys), so only a real swipe cancels the hit under it. */
-    fun swipeDoes(dir: String): Boolean = padFlick && sphere == null && !locked && (swipe[dir] ?: "off") != "off"
+    fun swipeDoes(dir: String): Boolean = padFlick && sphere == null && !locked && (swipe[dir] ?: "off").let { it != "off" && swipeOpens(it) }
+
+    /** MM-P64: pad swipes open at Inchworm; the Padiano swipe at Caterpillar, the FX strip at Cocoon. */
+    fun swipeOpens(act: String): Boolean = when (act) {
+        "padiano" -> opens(Feat.PADIANO)
+        "fx" -> opens(Feat.FX)
+        "off" -> false
+        else -> opens(Feat.PAD_SWIPES)
+    }
 
     /** A swipe off pad d (on screen) toward dir: does whatever HotKeys says. */
     fun padSwipe(tag: String, dir: String) {
@@ -2881,7 +2987,7 @@ class AppState(
     fun padSwipeAt(pad: Int, dir: String, tag: String?) {
         if (!padFlick || sphere != null || locked) return
         val act = swipe[dir] ?: "off"
-        if (act == "off") return
+        if (act == "off" || !swipeOpens(act)) return
         val k = project.kit.getOrNull(pad).orEmpty()
         if (k.isEmpty() && act != "edit") return
         if (pad < Project.NPADS && project.sel != pad) selectPad(pad, false)
@@ -3009,6 +3115,7 @@ class AppState(
     fun toggleKeyboard(pad: Int) {
         if (pad in keyboards) { keyboards.remove(pad); return }
         if (huntLocked(Hunt.Gate.PADIANO)) return
+        if (!opens(Feat.PADIANO)) return
         if (project.kit[pad].isEmpty()) { say("Put a sound on pad ${pad + 1} first."); return }
         val b = pad / Project.BANK
         val row = (pad % Project.BANK) / 4
@@ -3133,6 +3240,7 @@ class AppState(
 
     /** One tap between chords and single notes (Tyler, Nov 17): Off remembers what was on. */
     fun toggleChords() {
+        if (chordMode == "off" && !opens(Feat.CHORDS)) return
         if (chordMode != "off") { lastChordMode = chordMode; prefs.edit().putString("chordLast", chordMode).apply(); pickChordMode("off") }
         else {
             pickChordMode(lastChordMode)
@@ -3571,6 +3679,7 @@ class AppState(
     var autoRec by mutableStateOf(prefs.getBoolean("autoRec", false)); private set
     fun pickAutoRec(on: Boolean) {
         if (on && huntLocked(Hunt.Gate.AUTO_MIXER)) return
+        if (on && !opens(Feat.AUTOMATION)) return
         autoRec = on
         prefs.edit().putBoolean("autoRec", on).apply()
         notes.trail("automation ${if (on) "on" else "off"}")
@@ -3740,7 +3849,7 @@ class AppState(
     /** The perform row is up (new layout). */
     var performOpen by mutableStateOf(prefs.getBoolean("performOpen", false))
         private set
-    fun switchPerform(v: Boolean) { performOpen = v; prefs.edit().putBoolean("performOpen", v).apply() }
+    fun switchPerform(v: Boolean) { if (v && !opens(Feat.PERFORM)) return; performOpen = v; prefs.edit().putBoolean("performOpen", v).apply() }
     fun switchRepeat() { if (!live.nr && huntLocked(Hunt.Gate.HOLD_REPEAT)) return; setLive { nr = !nr }; notes.trail("repeat ${if (live.nr) "on" else "off"}") }
     fun toggleDockItem(t: String) {
         if (!dockItems.remove(t)) dockItems.add(t)
@@ -4163,6 +4272,8 @@ class AppState(
         if (micOn) { bench.stopMic(); return }
         micPad = pad
         startMic()
+        // MM-P69: the voice pad's take is a few seconds at most, held or not (the mic may have just been allowed)
+        if (kidsMode && pad == Kids.VOICE_PAD) main.postDelayed({ if (kidsVoiceRecording) bench.stopMic() }, Kids.VOICE_MS)
     }
 
     /** Auto sample (Nov 24, Tyler's video): the mic waits on this pad and the next sound it hears lands on it. */
@@ -4209,9 +4320,20 @@ class AppState(
         busy = "Saving the take…"
         worker.execute {
             // a take remembers the tempo the mess was at (shown with the sound; it does not make the take follow tempo)
-            val key = bench.addSample("mic", "Mic take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), 0)
+            // MM-P69: a take in Kids mode is the voice pad's, kept apart (kind "kid") and deleted when Kids mode is cleared
+            val kid = kidsMode
+            val key = if (kid) bench.addSample("kid", "Kids voice", take, project.bpm.toDouble(), 0)
+                else bench.addSample("mic", "Mic take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), 0)
             main.post {
                 busy = null
+                if (kid) {
+                    val old = kidsVoiceKey()
+                    prefs.edit().putString("kidsVoice", key).apply()
+                    putOnPad(Kids.VOICE_PAD, key)
+                    if (old.isNotEmpty() && old != key) try { bench.remove(old) } catch (_: Exception) {}
+                    say("Got your voice! Tap the microphone to hear it.")
+                    return@post
+                }
                 huntCapture(key)
                 if (pad >= 0) {
                     putOnPad(pad, key)
@@ -4305,7 +4427,7 @@ class AppState(
     /** Nov 29 (Tyler): Mixer on the bottom bar: opens the Mixer view, or goes back to the pads from it. */
     fun switchMixerView() {
         if (mixerOn && tab == Tab.Steps) { mixerOn = false; tab = Tab.Pads }
-        else { if (huntLocked(Hunt.Gate.AUTO_MIXER)) return; mixerOn = true; tab = Tab.Steps }
+        else { if (huntLocked(Hunt.Gate.AUTO_MIXER) || !opens(Feat.MIXER)) return; mixerOn = true; tab = Tab.Steps }
         notes.trail("mixer ${mixerOn}")
     }
     fun unpitch(key: String) {
@@ -5944,9 +6066,10 @@ class AppState(
      * selected pad and has a sound (or while washAll is on); empty pads never.
      */
     fun swipeWashFor(tag: String): Map<String, com.tideclock.messmachine.ui.Family> = when {
-        tag in DOCK_FLICK -> mapOf("up" to com.tideclock.messmachine.ui.Family.Tools)
+        tag in DOCK_FLICK -> if (opens(Feat.PERFORM)) mapOf("up" to com.tideclock.messmachine.ui.Family.Tools) else emptyMap()
         tag == "rec" -> mapOf("down" to com.tideclock.messmachine.ui.Family.Record)
         // Dec 9 (MM-P38): the loop key swipes all four ways
+        (tag == "loop-open" || tag == "loop-key") && !opens(Feat.LOOP_SWIPES) -> emptyMap()
         tag == "loop-open" || tag == "loop-key" -> com.tideclock.messmachine.ui.Family.Transport.let { f -> mapOf("up" to f, "down" to f, "left" to f, "right" to f) }
         tag == "synth-tile" -> padWash(synthTilePad, true)
         tag.startsWith("pad-") -> {
@@ -6228,6 +6351,100 @@ class AppState(
             else "Full mode: everything is open. Your aRPGio career waits where you left it.")
         careerV++
     }
+
+    /* ---------------- MM-P67 Kids mode and MM-P69 the voice pad ---------------- */
+
+    /** The voice take kept for the voice pad (a Workbench key, kind "kid"), or empty. It never leaves the phone. */
+    fun kidsVoiceKey(): String = prefs.getString("kidsVoice", "") ?: ""
+
+    /** Turn Kids mode on (Settings) or off (only after the grown-up sum). Its mess lives under kids/, apart from yours. */
+    fun switchKids(on: Boolean) {
+        if (on == kidsMode || tut != null) return
+        if (on && huntMode) { say("Kids mode starts from Full mode. Switch Mode to Full first."); return }
+        if (playing) stop()
+        if (micOn) bench.stopMic()
+        syncClose()
+        saveNow()
+        if (on) prefs.edit().putString("fileId-full", fileId).apply()
+        kidsMode = on
+        prefs.edit().putBoolean("kidsMode", on).apply()
+        File(filesDir, "kids").mkdirs()
+        keyboards.clear(); showFx = false; holdOn = false; mixerOn = false; keysMode = false; stepMode = false
+        overlay = null; tray = null; padMenu = -1; loopStripOpen = false; performOpen = false; keysBarOpen = false
+        if (on) { if (chordMode != "off") pickChordMode("off"); kidsRecEnd = 0L }
+        tabState.value = Tab.Pads
+        replaceProject(loadCurrent(), if (on) null else prefs.getString("fileId-full", null))
+        bank = 0
+        notes.trail("kids ${if (on) "on" else "off"}")
+        if (!on) say("Back to Mess Machine. The kids' mess waits for next time.")
+    }
+
+    /** Leave and clear (after the sum): the kids' mess and the voice take are deleted from the phone. */
+    fun clearKids() {
+        if (kidsMode) switchKids(false)
+        val v = kidsVoiceKey()
+        try { wipe(File(filesDir, "kids")) } catch (_: Exception) {}
+        for (b in bench.items.filter { it.kind == "kid" }.toList()) try { bench.remove(bench.keyOf(b)) } catch (_: Exception) {}
+        if (v.isNotEmpty() && bench.item(v) != null) try { bench.remove(v) } catch (_: Exception) {}
+        prefs.edit().putString("kidsVoice", "").apply()
+        notes.trail("kids cleared")
+        say("Kids mode cleared: the kids' loops and the voice are gone from this phone.")
+    }
+
+    private fun wipe(f: File) { f.listFiles()?.forEach { wipe(it) }; f.delete() }
+
+    /** A jar: its eight sounds are their own bank, so a loop made with another jar keeps playing. */
+    fun kidsJar(j: Int) { if (kidsMode && j in Kids.JARS.indices) { bank = j; notes.trail("kids jar ${Kids.JARS[j].first}") } }
+
+    /** Snail, bunny or cheetah. */
+    fun kidsSpeed(i: Int) { Kids.SPEEDS.getOrNull(i)?.let { setBpm(it.second); notes.trail("kids speed ${it.first}") } }
+
+    /** When the 4-bar take ends (device millis), 0 when none runs. */
+    var kidsRecEnd by mutableLongStateOf(0L)
+        private set
+
+    /** The big red key: plays from the top and records four bars of taps, then stops recording by itself. */
+    fun kidsRecord() {
+        if (kidsRecEnd > 0L) { kidsRecEnd = 0L; setLive { rec = false }; return }
+        setLive { rec = true }
+        if (!playing) { follow = true; undoSessionStart(); engine.play(0); playing = true }
+        kidsRecEnd = device.nowMillis() + 4L * 4L * 60_000L / project.bpm.coerceAtLeast(60)
+        notes.trail("kids record")
+    }
+
+    /** Called with every frame: the 4-bar take ends on time. */
+    private fun kidsTick() {
+        if (kidsRecEnd > 0L && (device.nowMillis() >= kidsRecEnd || !playing)) { kidsRecEnd = 0L; setLive { rec = false } }
+    }
+
+    /** The stoplight: green plays, red stops. */
+    fun kidsPlayStop() { if (playing) { stop(); if (kidsRecEnd > 0L) { kidsRecEnd = 0L; setLive { rec = false } } } else togglePlay() }
+
+    /** A kid pad (0 to 7) on the jar showing. */
+    fun kidsPadDown(i: Int) { if (bank !in Kids.JARS.indices) bank = 0; padDown(i) }
+    fun kidsPadUp(i: Int) = padUp(i)
+
+    /** The eight Padiano keys: a pentatonic scale on the keys sound, so no note sounds wrong. */
+    fun kidsKeyDown(i: Int) { Kids.KEY_NOTES.getOrNull(i)?.let { pianoDown(Kids.KEYS_PAD, it) } }
+    fun kidsKeyUp(i: Int) { Kids.KEY_NOTES.getOrNull(i)?.let { pianoUp(Kids.KEYS_PAD, it) } }
+
+    /** True while the voice pad records. */
+    val kidsVoiceRecording get() = micOn && micPad == Kids.VOICE_PAD
+
+    /** The voice pad, tapped: play the voice (or say how to make one). */
+    fun kidsVoiceTap() {
+        if (project.kit.getOrNull(Kids.VOICE_PAD).isNullOrEmpty()) { say("Hold the microphone to record your voice."); return }
+        engine.down(4100, Kids.VOICE_PAD, intArrayOf(0), false, false, -1f)
+        main.postDelayed({ engine.up(4100) }, 60)
+    }
+
+    /** The voice pad, held: record a few seconds (it stops on its own after four). Kept on this phone only. */
+    fun kidsVoiceHold() {
+        if (micOn) return
+        if (!device.hasMicPermission()) { askMicFor = Kids.VOICE_PAD; return }
+        recordToPad(Kids.VOICE_PAD)
+    }
+    fun kidsVoiceLetGo() { if (kidsVoiceRecording) bench.stopMic() }
 
     /** In Hunt, the sounds you may put on pads: the ones you own. Full mode: all of them. */
     fun huntOwns(key: String): Boolean = !huntMode || key in career.owned || Project.isSynth(key)

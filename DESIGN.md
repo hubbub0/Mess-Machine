@@ -128,6 +128,14 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-12-14 Tyler's go (Dec 13, 11:46 PM: "Definitely make the undone Mess Machine ones, like the Kids mode and the
+  UFO"): built MM-P3 (web opens on the starter sounds) and MM-P21 (the UFO) from the Hubbub worker's Dec 8 commit,
+  MM-P64 to MM-P66 (levels Grub to Moth, opened by lessons; installs before this build start at Moth; locks hidden,
+  never greyed; Skip ahead and Everything on), MM-P67 (Kids mode) and MM-P69 (the voice pad, kept on the phone).
+  MM-P68: the January 1 listing stays "not designed for children" and Kids mode is described as a feature for parents
+  to hand the phone over; no kid-styled store art. Declaring a children's audience waits for a Families policy review
+  of the whole app (crash reports, bug notes, accounts, the mic). The app has no animal sounds, so Kids mode's first
+  jar is Music until Tyler picks a kid set; MM-P70, P72 and P73 are still open.
 - 2026-12-13 Design review and Sound Cards (doc: claude.ai/artifact/1XzALmxdtDUzUZ49ndFMzb). Tyler: "proceed with all
   proposed edits as long as we can roll back", and the Jan 1 launch is delayed. Accepted: MM-P74 label fixes (F1 to F6,
   plus F8 short names without BW; F7 dropped because nine vials across a phone leave no room for flat names), MM-P75

@@ -12,7 +12,7 @@
 </style>
 </head>
 <body>
-<div id="wait"><div><b>Mess Machine</b><span id="waitline">Loading the sounds...</span></div></div>
+<div id="wait"><div><b>Mess Machine</b><span id="waitline">Loading...</span></div></div>
 <div id="app"></div>
 <script>
 /* The page side of the web build (docs/WEB-CMP.md): files, assets, Back, the picker, the mic, MIDI, the network for
@@ -290,9 +290,20 @@ window.mm = (() => {
   // pause and come back
   mm.onHide = f => document.addEventListener('visibilitychange', () => { if (document.hidden) f(); });
   mm.onShow = f => document.addEventListener('visibilitychange', () => { if (!document.hidden) f(); });
-  // start: the app's sounds, its fallback fonts and the saved files load first
-  let go = null, loaded = false;
-  mm.ready = f => { go = f; if (loaded) { document.getElementById('wait').remove(); f(); } };
+  // start: the saved files, the fallback fonts and the starter mess's sounds load first, then the app shows.
+  // MM-P3 (Dec 8, Tyler): the other sound packs load behind it (tools/web-pack.py puts the starter mess's sounds in
+  // the first pack, and index.json says how many packs come first). Each pack that lands tells the app (mm.onSounds),
+  // which loads any pad sound it could not find yet, so a sound not loaded yet plays as soon as it arrives.
+  let go = null, loaded = false, rest = null, more = [];
+  mm.allSounds = false;
+  mm.onSounds = f => { more.push(f); };
+  const arrived = () => { for (const f of more) { try { f(); } catch (e) {} } };
+  // the rest start once the app has drawn its first screen (mm.drawn, from Main.kt) and its own fonts and icons are
+  // in, so they never hold that screen up; 8 s after the app starts at the latest
+  const kick = () => { if (rest) { const r = rest; rest = null; r(); } };
+  mm.drawn = () => { setTimeout(kick, 1200); };
+  const start = () => { document.getElementById('wait').remove(); go(); setTimeout(kick, 8000); };
+  mm.ready = f => { go = f; if (loaded) start(); };
   (async () => {
     db = await idb();
     if (db) await new Promise(res => { try { const t = db.transaction('files', 'readonly'); const r = t.objectStore('files').openCursor();
@@ -302,17 +313,33 @@ window.mm = (() => {
       try { localStorage.setItem('mmf:?', '1'); localStorage.removeItem('mmf:?'); mm.store = 'local'; } catch (e) {}
       for (const k of lsKeys()) { try { const o = JSON.parse(localStorage.getItem(k)); const p = k.slice(4); files.set(p, b64(o.b)); times.set(p, o.t); parents(p); } catch (e) {} }
     }
-    await Promise.all(['mm_symbols.ttf', 'mm_emoji.ttf'].map(async n => { try { const r = await fetch(n); if (r.ok) files.set('font:' + n, new Uint8Array(await r.arrayBuffer())); } catch (e) {} }));
+    const fonts = Promise.all(['mm_symbols.ttf', 'mm_emoji.ttf'].map(async n => { try { const r = await fetch(n); if (r.ok) files.set('font:' + n, new Uint8Array(await r.arrayBuffer())); } catch (e) {} }));
     const list = await (await fetch('assets/index.json')).json();
-    let done = 0; const line = document.getElementById('waitline');
+    const line = document.getElementById('waitline');
     if (Array.isArray(list)) {
+      let done = 0;
       await Promise.all(list.map(async p => { const r = await fetch('assets/' + p); files.set('asset:' + p, new Uint8Array(await r.arrayBuffer())); done++; line.textContent = 'Loading the sounds... ' + done + ' of ' + list.length; }));
+      mm.allSounds = true;
     } else {
       // a claude.ai artifact will not serve every file type, so there the assets come as base64 packs (tools/web-pack.py)
-      await Promise.all(list.packs.map(async p => { const o = await (await fetch('assets/' + p)).json(); for (const k in o) files.set('asset:' + k, b64(o[k])); done++; line.textContent = 'Loading the sounds... ' + done + ' of ' + list.packs.length; }));
+      const pack = async p => { const o = await (await fetch('assets/' + p)).json(); for (const k in o) files.set('asset:' + k, b64(o[k])); };
+      const n = Math.max(0, Math.min(list.packs.length, list.first == null ? list.packs.length : list.first));
+      await Promise.all(list.packs.slice(0, n).map(pack));
+      const later = list.packs.slice(n);
+      // the rest, two at a time once the app is up (so they do not hold up the app's own download)
+      rest = () => {
+        let i = 0, left = later.length;
+        if (!left) { mm.allSounds = true; return; }
+        const next = () => { if (i >= later.length) return; const p = later[i++];
+          const one = (tries) => pack(p).then(() => { arrived(); if (--left === 0) mm.allSounds = true; next(); },
+            () => { if (tries < 3) setTimeout(() => one(tries + 1), 1500 * (tries + 1)); else { if (--left === 0) mm.allSounds = true; next(); } });
+          one(0); };
+        next(); next();
+      };
     }
+    await fonts;
     loaded = true;
-    if (go) { document.getElementById('wait').remove(); go(); }
+    if (go) start();
   })().catch(e => { document.getElementById('waitline').textContent = 'The sounds did not load: ' + e.message; });
   return mm;
 })();

@@ -151,10 +151,11 @@ class NightStage6Test {
         rule.runOnUiThread { state.pickSkin("classic") }
         shot("n6-08-classic")
         rule.runOnUiThread { state.pickSkin("specimen") }
-        // Full view keeps its knobs
+        // MM-P21 (Dec 8): the Full view shows the objects too, under the UFO; the knobs no object shows stay knobs
         at("synthview-full").performClick(); settle()
-        rule.onNodeWithTag("knob-cut").assertExists()
-        assertTrue("no objects on Full", rule.onAllNodesWithTag("obj-eye").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("knob-track").assertExists()
+        rule.onNodeWithTag("obj-ufo").assertExists()
+        assertTrue("Cutoff is the Eye's lid on Full too", rule.onAllNodesWithTag("knob-cut").fetchSemanticsNodes().isEmpty())
         at("synthview-simple").performClick(); settle()
         // and other kinds keep theirs on Simple
         at("synthkind-fm").performClick(); settle()
