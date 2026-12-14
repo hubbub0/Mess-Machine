@@ -71,6 +71,9 @@ object Icons {
         "Random steps" to (Res.drawable.ic_random_steps to "shape"),
         "Sample" to (Res.drawable.ic_sample to "source"),
         "Settings" to (Res.drawable.ic_settings to "tool"),
+        // MM-P75 (Dec 13): the Menu sheet's Settings (the Menu key keeps the only gear) and Account
+        "Screwdriver" to (Res.drawable.ic_screwdriver to "tool"),
+        "Account" to (Res.drawable.ic_account to "tool"),
         "Copy" to (Res.drawable.ic_copy to "tool"),
         "Paste" to (Res.drawable.ic_paste to "tool"),
         "Clear" to (Res.drawable.ic_clear to "record"),

@@ -87,7 +87,7 @@ fun ConsoleScreen(state: AppState) {
                 Btn("Save a copy", { state.copyDesk() }, small = true, tag = "desk-copy")
                 Btn("Delete", { state.deleteDesk() }, small = true, enabled = state.desks.size > 1, tier = Tier.Danger, tag = "desk-delete")
             }
-            Help("Drag a piece to move it, drag its pink corner to resize it. 📌 pins it in place, ⚙ picks its pad and size, ✕ takes it off. Pieces can overlap; the one you touched last sits on top.",
+            Help("Drag a piece to move it, drag its pink corner to resize it. 📌 pins it in place, the screwdriver picks its pad and size, ✕ takes it off. Pieces can overlap; the one you touched last sits on top.",
                 modifier = Modifier.padding(bottom = 10.dp))
         }
         if (state.console.isEmpty()) Note("Nothing here yet.", modifier = Modifier.padding(vertical = 20.dp))
@@ -156,7 +156,8 @@ private fun DeskPiece(state: AppState, i: Int, m: Module, col: Dp, unit: Dp, arr
                 Row(Modifier.fillMaxWidth().background(C.Ink.copy(alpha = .9f)).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     T(name.uppercase(), size = 10.sp, color = if (m.pinned) C.Yellow else C.Pink, lines = 1, spacing = .06.em, modifier = Modifier.weight(1f))
                     Box {
-                        T("⚙", size = 14.sp, modifier = Modifier.clickable { gear = true }.padding(horizontal = 6.dp).tagged("mod-gear-$i"))
+                        // MM-P75 (Dec 13): a screwdriver, not a gear (the Menu key keeps the only gear)
+                        Box(Modifier.clickable { gear = true }.padding(horizontal = 6.dp).tagged("mod-gear-$i")) { Icons.named("Screwdriver")?.let { InlayIcon(it, 18.dp, true, "Piece settings") } }
                         DropdownMenu(expanded = gear, onDismissRequest = { gear = false }, modifier = Modifier.background(C.Ink)) {
                             ModuleControls(state, i, m)
                         }

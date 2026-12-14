@@ -128,6 +128,20 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-12-13 Design review and Sound Cards (doc: claude.ai/artifact/1XzALmxdtDUzUZ49ndFMzb). Tyler: "proceed with all
+  proposed edits as long as we can roll back", and the Jan 1 launch is delayed. Accepted: MM-P74 label fixes (F1 to F6,
+  plus F8 short names without BW; F7 dropped because nine vials across a phone leave no room for flat names), MM-P75
+  (Play triangle, Stop square, Synth tab as the Mouth, Menu sheet in the pixel set with Settings as a screwdriver, one
+  gear in the app), MM-P76 the Card Shelf (picked pad's Sound Card under the pads on Play), MM-P77 the card analyzer in
+  the engine (port of the site's features() and cardOf()), MM-P78 Hunt mode, MM-P79 the Ring. Hunt mode is a switch in
+  the same app (Settings, Mode: Full or Hunt, flip any time; Tyler asked), not the EXP app: its own career save and
+  messes, locks only inside Hunt through one lock switch that is fully open in Full, captures made in Hunt usable in
+  Full, nothing from Full moves into Hunt. Sound levels add sockets, range and a second version, never volume. Each
+  card ships as its own commit so any one can be reverted (Android will not install an older build over a newer one
+  without an uninstall, which deletes messes). Proposed, open: MM-P80 Daily Monstrosity (Tyler's idea: a daily vote on
+  reviewed submitted sounds, the winner is that day's catchable monster in Hunt, the month's winners become Sick
+  Sounds #N with credit; needs accounts and moderation).
+
 - 2026-12-04 Tyler's Dec 1 to Dec 4 notes, filed as Hubbub cards MM-P6 to MM-P14 and accepted together ("just implement
   all these changes"): Mixer faders in two rows of 8 (a Vial took every touch, so the old sideways row never scrolled);
   Re-pitch reads the opening note of a long chop that runs into other sound when the whole chop has no sure key (built

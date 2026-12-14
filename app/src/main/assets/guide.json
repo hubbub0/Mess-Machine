@@ -1,6 +1,9 @@
 {
-  "title": "Small fixes from the Dec 13 design review",
+  "title": "Clearer Play and Stop, a Mouth for the Synth tab, and small fixes",
   "thisBuild": [
+    "Play is a plain triangle and Stop a plain square, so you can find them mid-song without looking twice.",
+    "The Synth tab's icon is the synth's own toothy Mouth. The Menu key keeps the only gear; Settings in the menu, the Padiano's settings key and the Console's piece settings are a screwdriver.",
+    "The Menu sheet shows the app's own pixel icons instead of emoji.",
     "The ladybug on the Menu key moved to the key's top corner, so the word MENU shows in full.",
     "The key readout at the end of the perform row is two lines (C over MINOR), so it no longer cuts off.",
     "MUD FILTER on the Perform tab breaks between its words instead of mid-word.",
@@ -10,9 +13,10 @@
     "Brotherwife pads show short names without BW (Garage Snare, Garage Bass). The sound picker still shows the full names."
   ],
   "watch": [
+    "Do Play and Stop read instantly now?",
+    "Does the green Mouth read as the Synth tab?",
     "Tap the ladybug in its new corner: does it still start a note easily?",
-    "Is the two-line key readout easy to read at a glance?",
-    "Do the Garage names feel right for the Brotherwife sounds?"
+    "Is the two-line key readout easy to read at a glance?"
   ],
   "limits": [
     "Sound Cards and Hunt mode are being built next; nothing of them is in this build yet.",

@@ -422,17 +422,19 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
             // accounts: the Account entry is there only on a build with a server (state.store is null otherwise)
             val store = state.store
             for ((label, tag, act) in listOfNotNull(
-                Triple("☰  Messes", "messes") { state.refreshFiles(); state.cloudRefresh(); state.overlay = Overlay.Files },
-                if (store == null) null else Triple(if (store.state == com.tideclock.messmachine.cloud.CloudStore.OUT) "👤  Sign in to save online" else "👤  Account", "acct-open") { state.overlay = Overlay.Account },
-                Triple("⚙  Settings", "settings") { state.overlay = Overlay.Settings },
-                Triple("🐞  Notes for Claude" + state.waitingNotes.size.let { if (it > 0) " ($it waiting)" else "" }, "notes-open") { state.overlay = Overlay.Notes },
-                Triple("🎓  Learn: lessons for every feature", "learn") { state.overlay = Overlay.Learn },
-                Triple("👄  Mouth control: wub with your voice", "mouth") { state.overlay = Overlay.Mouth },
-                Triple("🎛  MIDI map: teach your keyboard", "midimap-open") { state.switchMidiMap(true) },
-                Triple("↷  Redo", "redo") { state.redo() },
+                Triple("Messes", "messes") { state.refreshFiles(); state.cloudRefresh(); state.overlay = Overlay.Files },
+                if (store == null) null else Triple(if (store.state == com.tideclock.messmachine.cloud.CloudStore.OUT) "Sign in to save online" else "Account", "acct-open") { state.overlay = Overlay.Account },
+                Triple("Settings", "settings") { state.overlay = Overlay.Settings },
+                Triple("Notes for Claude" + state.waitingNotes.size.let { if (it > 0) " ($it waiting)" else "" }, "notes-open") { state.overlay = Overlay.Notes },
+                Triple("Learn: lessons for every feature", "learn") { state.overlay = Overlay.Learn },
+                Triple("Mouth control: wub with your voice", "mouth") { state.overlay = Overlay.Mouth },
+                Triple("MIDI map: teach your keyboard", "midimap-open") { state.switchMidiMap(true) },
+                Triple("Redo", "redo") { state.redo() },
             )) {
                 androidx.compose.material3.DropdownMenuItem(
                     text = { T(label, size = 15.sp, weight = FontWeight.Medium) },
+                    // MM-P75 (Dec 13): the app's own pixel icons, not emoji (Settings is a screwdriver: one gear in the app)
+                    leadingIcon = { MENU_ICONS[tag]?.let { n -> Icons.named(n) }?.let { InlayIcon(it, 26.dp, tag != "redo" || state.canRedo, label) } },
                     onClick = { open = false; act() },
                     enabled = tag != "redo" || state.canRedo,
                     modifier = Modifier.tagged(tag),
@@ -441,6 +443,10 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** MM-P75: the Menu sheet's icons, by item tag. */
+private val MENU_ICONS = mapOf("messes" to "Messes", "acct-open" to "Account", "settings" to "Screwdriver", "notes-open" to "Notes (bug)",
+    "learn" to "Learn", "mouth" to "Mouth", "midimap-open" to "MIDI map", "redo" to "Redo")
 
 /** SE-6: how each repeat treats a held note. Cut stops it at the next repeat, Ring lets it play out, Flow holds it and pulses its volume. */
 val REPEAT_STYLES = listOf("cut" to "Cut each repeat", "ring" to "Let repeats ring", "flow" to "Flow (hold and pulse)")

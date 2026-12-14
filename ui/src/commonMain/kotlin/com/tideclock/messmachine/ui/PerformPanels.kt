@@ -321,7 +321,7 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
             // MM-P28 (Dec 7): the Synth and settings keys wear the drawn Synth and gear icons
             if (synthBtn && com.tideclock.messmachine.engine.Project.isSynth(k)) StripIconKey("◎", "Synth", { state.selectPad(pad, false); state.tab = com.tideclock.messmachine.Tab.Synth }, tag = "piano-synth-$pad")
             Btn("XY", { showXy = !showXy }, on = showXy, onColor = C.Pink, small = true, tag = "piano-xy-$pad")
-            StripIconKey("⚙", "Settings", { showSet = !showSet }, on = showSet, tag = "piano-set-$pad", tier = Tier.Quiet)
+            StripIconKey("⚙", "Screwdriver", { showSet = !showSet }, on = showSet, tag = "piano-set-$pad", tier = Tier.Quiet)
             if (close) Btn("✕", { state.toggleKeyboard(pad) }, small = true, tag = "piano-close-$pad", tier = Tier.Quiet)
         }
         GlideRow(state, pad)

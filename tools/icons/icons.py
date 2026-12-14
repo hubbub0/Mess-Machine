@@ -536,3 +536,7 @@ def _():
 # Nov 29: the Sample sheet pack (icons_nov29.py)
 import icons_nov29 as _n29
 _n29.register(I, icon)
+
+# Dec 13 (MM-P75): plain Play and Stop, the Synth tab's toothy Mouth, and the Menu sheet's Screwdriver and Account
+import icons_dec13 as _d13
+I.update(_d13.D)
