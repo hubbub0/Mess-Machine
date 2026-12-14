@@ -203,6 +203,8 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                     Overlay.AudioCheck -> Sheet(state, "Latency") { AudioCheckScreen(state) }
                     Overlay.Packs -> Sheet(state, "Packs", Family.Source) { PacksScreen(state) }
                     Overlay.Learn -> Sheet(state, "Learn", Family.Places) { LearnScreen(state) }
+                    // MM-P78 (Dec 13): Hunt mode's sheet
+                    Overlay.Hunt -> Sheet(state, "Hunt", Family.Places) { HuntScreen(state) }
                     Overlay.Mouth -> Sheet(state, "Mouth control", Family.Play) { MouthScreen(state) }
                     Overlay.Account -> Sheet(state, "Account") { AccountScreen(state) }
                     is Overlay.Share -> Sheet(state, "Share") { ShareScreen(state, o.cloudId) }
@@ -427,6 +429,7 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
                 Triple("Settings", "settings") { state.overlay = Overlay.Settings },
                 Triple("Notes for Claude" + state.waitingNotes.size.let { if (it > 0) " ($it waiting)" else "" }, "notes-open") { state.overlay = Overlay.Notes },
                 Triple("Learn: lessons for every feature", "learn") { state.overlay = Overlay.Learn },
+                Triple(if (state.huntMode) "Hunt: level ${state.career.level}, cards and battles" else "Hunt: the game mode", "hunt-open") { state.openHunt() },
                 Triple("Mouth control: wub with your voice", "mouth") { state.overlay = Overlay.Mouth },
                 Triple("MIDI map: teach your keyboard", "midimap-open") { state.switchMidiMap(true) },
                 Triple("Redo", "redo") { state.redo() },
@@ -446,7 +449,7 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
 
 /** MM-P75: the Menu sheet's icons, by item tag. */
 private val MENU_ICONS = mapOf("messes" to "Messes", "acct-open" to "Account", "settings" to "Screwdriver", "notes-open" to "Notes (bug)",
-    "learn" to "Learn", "mouth" to "Mouth", "midimap-open" to "MIDI map", "redo" to "Redo")
+    "learn" to "Learn", "hunt-open" to "Star", "mouth" to "Mouth", "midimap-open" to "MIDI map", "redo" to "Redo")
 
 /** SE-6: how each repeat treats a held note. Cut stops it at the next repeat, Ring lets it play out, Flow holds it and pulses its volume. */
 val REPEAT_STYLES = listOf("cut" to "Cut each repeat", "ring" to "Let repeats ring", "flow" to "Flow (hold and pulse)")

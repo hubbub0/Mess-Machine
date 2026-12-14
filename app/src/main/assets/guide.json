@@ -1,29 +1,22 @@
 {
-  "title": "Sound Cards: every sound grows a creature",
+  "title": "Hunt mode: the game inside Mess Machine",
   "thisBuild": [
+    "Settings has a Mode switch: Full (everything open, as always) or Hunt, the game. Flip it any time; each mode keeps its own messes, so Full's messes wait untouched.",
+    "Hunt starts you on four plain sounds. Win battles and capture sounds to level up; each level opens another tool, in the order the lessons teach them (pads 5 to 16 at level 2, FX at 3, up to Synth Full and MIDI at 15).",
+    "Menu, Hunt: your level, what opens next, your cards and the jar keepers. Battle a keeper: it plays a bar, four beats count you in, and you play it back on four big pads. 60 out of 100 wins its seal, XP and one of its jar's sounds.",
+    "Capture: in Hunt, any mic take becomes a card with its own element and stats.",
+    "Cards level as they battle: a socket at card levels 2, 4 and 7 gives that pad another FX vial in Hunt, and stats grow 3 a level. Never louder.",
     "Under the pads on Play, the picked pad's Sound Card: a creature drawn from that sound's own shape, its element (Mud, Bone, Flesh, Glass or Static), its note and four stats: POW (how hard it hits), GUT (how long it lasts), SPD (how fast it lands), WRD (how weird it is). Tap the card to flip it to the sound picture.",
-    "Pick another pad and the card swaps. Pull its bar down to shrink it to one line, or turn it off in Settings (Sound card under the pads). Opening the FX panel or a Padiano there takes its place.",
-    "Play is a plain triangle and Stop a plain square, so you can find them mid-song without looking twice.",
-    "The Synth tab's icon is the synth's own toothy Mouth. The Menu key keeps the only gear; Settings in the menu, the Padiano's settings key and the Console's piece settings are a screwdriver.",
-    "The Menu sheet shows the app's own pixel icons instead of emoji.",
-    "The ladybug on the Menu key moved to the key's top corner, so the word MENU shows in full.",
-    "The key readout at the end of the perform row is two lines (C over MINOR), so it no longer cuts off.",
-    "MUD FILTER on the Perform tab breaks between its words instead of mid-word.",
-    "The PERFORM ROW strip's side arrows are drawn, so they show on every screen.",
-    "Picked tiles on Synth, Seq and Perform keep their names fully visible on every screen size.",
-    "The Sounds tab's chip rows fade out on the right where there is more to scroll.",
-    "Brotherwife pads show short names without BW (Garage Snare, Garage Bass). The sound picker still shows the full names."
+    "Pick another pad and the card swaps. Pull its bar down to shrink it to one line, or turn it off in Settings (Sound card under the pads). Opening the FX panel or a Padiano there takes its place."
   ],
   "watch": [
-    "Do the cards feel like the sounds? A kick should look and score different from a hat.",
-    "Does the shelf get in the way of anything you use that space for?",
-    "Do Play and Stop read instantly now?",
-    "Does the green Mouth read as the Synth tab?"
+    "Does the battle timing feel fair? One step early or late should still count.",
+    "Is the level pace right, or is it too slow to open the tools you want?",
+    "In Full mode, is anything ever locked? It never should be."
   ],
   "limits": [
-    "Hunt mode (levels, capture, battles) is next; the cards only show for now.",
-    "Synth pads have no card yet.",
-    "The throw vials keep their sideways names: at nine vials across a phone there is no room for names lying flat.",
-    "Square keys kept their old icon size (MM-P27 still open)."
+    "The Ring (teams of three) is the next Hunt update.",
+    "Cards don't earn XP from your own loops yet, only from battles.",
+    "Synth pads have no card yet."
   ]
 }

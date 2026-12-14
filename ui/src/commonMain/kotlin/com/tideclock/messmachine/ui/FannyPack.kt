@@ -151,13 +151,18 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
     val ft = com.tideclock.messmachine.engine.Engine.T_FILTER
     val rt = com.tideclock.messmachine.engine.Engine.T_RES
     // Dec 9 (Tyler, C1): the pad's own volume sits first among the vials, so it is right there with the effects
-    val all = listOf(LEVEL_VIAL to "Level") + FX_STRIP + listOf(ft to "Cut", rt to "Res")
+    val every = listOf(LEVEL_VIAL to "Level") + FX_STRIP + listOf(ft to "Cut", rt to "Res")
+    // MM-P78 (Dec 13): in Hunt, the pad's Level plus one vial per socket its card has grown (FX opens at level 3)
+    val room = state.huntVials(pad)
+    val all = if (room >= every.size - 1) every else every.take(1 + room)
     // the vials grow with the screen (a Fold's inner screen gets tall ones) and with Large keys
     // Nov 24 (Tyler's video: "these guys are way too tall, they eat up so much space"): shorter, most of all on a wide screen
     val vialH = ((UiLook.widthDp / 5.5f).coerceIn(92f, 128f) * UiLook.big).dp
     val nameSp = if (UiLook.widthDp > 560) 10f * UiLook.big else if (underRow) 9.5f * UiLook.big else 7.5f * UiLook.big
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).tagged("fxstrip-$pad")) {
         T("FX · PAD ${pad + 1}", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(bottom = 6.dp))
+        if (all.size < every.size) Note(if (room == 0) "HUNT: FX VIALS OPEN AT LEVEL 3, AND A CARD GROWS ITS FIRST SOCKET AT CARD LEVEL 2." else "HUNT: THIS CARD HAS $room OF ${every.size - 1} VIALS. BATTLE WITH IT TO GROW MORE.",
+            color = C.Purple, modifier = Modifier.padding(bottom = 6.dp).tagged("hunt-vials"))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
             Select("Load", state.fxPresets().map { it.first to it.first }, { state.loadFxPreset(pad, it) }, tag = "fxpreset-load", modifier = Modifier.weight(1f))
             Btn("Save", { state.saveFxPreset(pad) }, small = true, tight = true, tag = "fxpreset-save", modifier = Modifier.weight(1f))

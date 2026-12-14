@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.tideclock.messmachine.engine.Bake
 import com.tideclock.messmachine.engine.Engine
+import com.tideclock.messmachine.engine.Hunt
 import com.tideclock.messmachine.engine.Json
 import com.tideclock.messmachine.engine.Library
 import com.tideclock.messmachine.engine.Project
@@ -137,6 +138,8 @@ sealed class Overlay {
     data class Share(val cloudId: String) : Overlay()
     /** Accounts, Slice F: give one of your Workbench sounds to the Vault. */
     data class Vault(val key: String) : Overlay()
+    /** MM-P78: the Hunt sheet (level, cards, keepers) and a mimic battle against a keeper. */
+    data object Hunt : Overlay()
 }
 
 /** A saved mess in the list. colors and grid draw its little picture: bank 1's pads, and its first loop with something in it. */
@@ -180,8 +183,21 @@ class AppState(
     // CMP step 4: files go through MFile (imported as File); Android's store is java.io.File underneath (set above)
     private val filesDir = File(plat.filesDir)
     private val cacheDir = File(plat.cacheDir)
-    private val messDir = File(filesDir, "messes").also { it.mkdirs() }
-    private val currentFile = File(filesDir, "current.json")
+    /**
+     * MM-P78 (Dec 13, Tyler: a switch, Full mode available whenever): Full or Hunt. Hunt keeps its own working mess,
+     * saved messes and career under hunt/, so flipping back to Full finds your messes untouched.
+     */
+    var huntMode by mutableStateOf(prefs.getString("mode", "full") == "hunt")
+        private set
+    private val careerFile = File(filesDir, "hunt/career.json")
+    /** Hunt's career: level, owned cards, card XP, keepers beaten. Kept whichever mode is on. */
+    var career: Hunt.Career = try { if (careerFile.exists()) Hunt.Career.fromJson(careerFile.readText()) else Hunt.Career.fresh() } catch (_: Exception) { Hunt.Career.fresh() }
+        private set
+    /** Bumped whenever the career changes, so its screens redraw. */
+    var careerV by mutableIntStateOf(0)
+        private set
+    private val messDir get() = File(filesDir, if (huntMode) "hunt/messes" else "messes").also { it.mkdirs() }
+    private val currentFile get() = File(filesDir, if (huntMode) "hunt/current.json" else "current.json")
     /** Built before the mess loads, so pads that use your own sounds find them. */
     val bench: Bench = plat.bench(lib)
 
@@ -274,6 +290,9 @@ class AppState(
         get() = tabState.value
         set(v) {
             // Nov 24 (Tyler's video): going to another page puts the loop strip away
+            // MM-P78: in Hunt, a page opens once your level reaches it (never in Full)
+            val gate = when (v) { Tab.Synth -> Hunt.Gate.SYNTH; Tab.Roll -> Hunt.Gate.ROLL; Tab.Perform -> Hunt.Gate.MASTER; else -> null }
+            if (gate != null && huntLocked(gate)) return
             if (v != tabState.value) { notes.trail("tab ${v.label}"); markHelpSeen(tabState.value.label); loopStripOpen = false }
             if (v == Tab.Pads || v == Tab.Console) { playDesk = v == Tab.Console; prefs.edit().putBoolean("playDesk", playDesk).apply() }
             tabState.value = v
@@ -601,6 +620,8 @@ class AppState(
         for (f in listOf(currentFile, File(currentFile.path + ".bak"))) {
             try { if (f.exists()) return Project.fromJson(f.readText(), lib::has).project } catch (_: Exception) {}
         }
+        // MM-P78: a new Hunt career starts on its four plain sounds, one empty bar
+        if (huntMode) return huntStarter()
         return Project.fourBars(Project.fullBank(Project.demo()))
     }
 
@@ -626,8 +647,10 @@ class AppState(
         val json = project.toJson()
         // accounts: a mess edited together has no unsaved state, so its file in Messes follows the screen too
         val sid = if (sync != null) syncLocal else null
+        // MM-P78: the file is picked now, so a save queued just before a mode switch lands in the mode it came from
+        val cur = currentFile
         worker.execute {
-            try { writeSafe(currentFile, json) } catch (_: Exception) {}
+            try { writeSafe(cur, json) } catch (_: Exception) {}
             if (sid != null) try { if (messFile(sid).exists()) writeSafe(messFile(sid), json) } catch (_: Exception) {}
         }
     }
@@ -1212,7 +1235,7 @@ class AppState(
     fun cycleCountIn() { countInBars = (countInBars + 1) % 3; prefs.edit().putInt("countIn", countInBars).apply()
         sayTop(if (countInBars == 0) "No count-in." else "With Rec on, Play counts in ${countInBars} bar${if (countInBars > 1) "s" else ""} first.") }
     /** The metronome. On out of the box (Tyler, Nov 22) and remembered. */
-    fun switchClick() { setLive { click = !click }; prefs.edit().putBoolean("click", live.click).apply() }
+    fun switchClick() { if (!live.click && huntLocked(Hunt.Gate.CLICK)) return; setLive { click = !click }; prefs.edit().putBoolean("click", live.click).apply() }
 
     /** Stop; pressed again while already stopped it hushes everything (the Hush button is gone). */
     fun stop() {
@@ -1269,6 +1292,8 @@ class AppState(
 
     /** emptyTop: on an empty pad, whether the touch was above the slash (record) or below it (pick a sound). */
     fun padDown(d: Int, emptyTop: Boolean? = null) {
+        // MM-P78: in Hunt, pads 5 to 16 open at level 2
+        if (!keysMode && bank * Project.BANK + d >= 4 && huntLocked(Hunt.Gate.BANK_FULL)) { downIds[d] = -1; return }
         // Dec 9 (MM-P52): with Undo held, a pad takes back its own hits from the last take
         if (undoHeld && !keysMode) { undoPad(bank * Project.BANK + d); downIds[d] = -1; return }
         if (midiMapOn) midiAim(MidiTarget("pad", d))
@@ -1618,6 +1643,7 @@ class AppState(
     }
 
     fun switchMidiMap(v: Boolean = !midiMapOn) {
+        if (v && huntLocked(Hunt.Gate.SYNTH_FULL_MIDI)) return
         midiMapOn = v
         midiLastCc = -1
         notes.trail("midi map ${if (v) "on" else "off"}")
@@ -1864,6 +1890,7 @@ class AppState(
     }
 
     fun pickChordMode(m: String) {
+        if (m != "off" && huntLocked(Hunt.Gate.CHORDS)) return
         if (m == "make") { openSetMaker(); return }
         // MM-P14: a mess played with one of your own sets carries it, so it travels when the mess is shared
         if (m.startsWith("set:") && m.substring(4) in ownSets) {
@@ -1908,6 +1935,9 @@ class AppState(
     /* ---------------- sounds on pads ---------------- */
 
     fun putOnPad(pad: Int, key: String) {
+        // MM-P78: in Hunt, only sounds you own go on pads, and pads 5 to 16 wait for level 2
+        if (huntMode && !huntOwns(key)) { say("In Hunt you play the sounds you own. Capture it with the mic or win it in a battle first."); return }
+        if (pad >= 4 && huntLocked(Hunt.Gate.BANK_FULL)) return
         bench.item(key)?.let { b -> if (b.kind == "chop" && !project.edits.containsKey(key)) project.setEdit(key, SoundEdit().also { it.st = b.st; it.en = b.en }) }
         notes.trail("put ${lib.titleOf(key)} on pad ${pad + 1}")
         sync?.hint(com.tideclock.messmachine.cloud.Ops.padPut(pad))
@@ -2564,6 +2594,7 @@ class AppState(
         Overlay.Notes -> "notes"
         Overlay.Packs -> "packs"
         Overlay.Learn -> "learn"
+        Overlay.Hunt -> "hunt"
         Overlay.Mouth -> "mouth control"
         Overlay.AudioCheck -> "latency"
         Overlay.Start -> "start card"
@@ -2977,6 +3008,7 @@ class AppState(
     /** One piano per row of pads: it drops right under the row its pad sits in. */
     fun toggleKeyboard(pad: Int) {
         if (pad in keyboards) { keyboards.remove(pad); return }
+        if (huntLocked(Hunt.Gate.PADIANO)) return
         if (project.kit[pad].isEmpty()) { say("Put a sound on pad ${pad + 1} first."); return }
         val b = pad / Project.BANK
         val row = (pad % Project.BANK) / 4
@@ -3267,6 +3299,7 @@ class AppState(
     }
 
     fun switchHold(v: Boolean = !holdOn) {
+        if (v && huntLocked(Hunt.Gate.HOLD_REPEAT)) return
         holdOn = v
         prefs.edit().putBoolean("holdOn", v).apply()
         notes.trail("hold ${if (v) "on" else "off"}")
@@ -3537,6 +3570,7 @@ class AppState(
      */
     var autoRec by mutableStateOf(prefs.getBoolean("autoRec", false)); private set
     fun pickAutoRec(on: Boolean) {
+        if (on && huntLocked(Hunt.Gate.AUTO_MIXER)) return
         autoRec = on
         prefs.edit().putBoolean("autoRec", on).apply()
         notes.trail("automation ${if (on) "on" else "off"}")
@@ -3707,7 +3741,7 @@ class AppState(
     var performOpen by mutableStateOf(prefs.getBoolean("performOpen", false))
         private set
     fun switchPerform(v: Boolean) { performOpen = v; prefs.edit().putBoolean("performOpen", v).apply() }
-    fun switchRepeat() { setLive { nr = !nr }; notes.trail("repeat ${if (live.nr) "on" else "off"}") }
+    fun switchRepeat() { if (!live.nr && huntLocked(Hunt.Gate.HOLD_REPEAT)) return; setLive { nr = !nr }; notes.trail("repeat ${if (live.nr) "on" else "off"}") }
     fun toggleDockItem(t: String) {
         if (!dockItems.remove(t)) dockItems.add(t)
         prefs.edit().putString("dock", dockItems.joinToString(",")).apply()
@@ -4178,6 +4212,7 @@ class AppState(
             val key = bench.addSample("mic", "Mic take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), 0)
             main.post {
                 busy = null
+                huntCapture(key)
                 if (pad >= 0) {
                     putOnPad(pad, key)
                     say("Got it, ${fmt(take.seconds(), 1)} seconds. It is on pad ${pad + 1} and in Your Workbench.") // format-ok: only a pad number goes in
@@ -4270,7 +4305,7 @@ class AppState(
     /** Nov 29 (Tyler): Mixer on the bottom bar: opens the Mixer view, or goes back to the pads from it. */
     fun switchMixerView() {
         if (mixerOn && tab == Tab.Steps) { mixerOn = false; tab = Tab.Pads }
-        else { mixerOn = true; tab = Tab.Steps }
+        else { if (huntLocked(Hunt.Gate.AUTO_MIXER)) return; mixerOn = true; tab = Tab.Steps }
         notes.trail("mixer ${mixerOn}")
     }
     fun unpitch(key: String) {
@@ -6146,6 +6181,115 @@ class AppState(
     /** The card on the shelf shows its front (the creature) or its back (the sound picture). */
     var cardBack by mutableStateOf(false)
     fun flipCard() { cardBack = !cardBack; notes.trail("card flipped ${if (cardBack) "back" else "front"}") }
+
+    // ---- Dec 13: Hunt mode (MM-P78) ----
+
+    /** In Hunt, whether a tool is open yet. Always true in Full mode. */
+    fun huntAllows(g: Hunt.Gate): Boolean = !huntMode || career.level >= g.level
+
+    /**
+     * The lock switch every Hunt lock goes through. Full mode: never locked. Hunt: locked until your level reaches the
+     * tool; a locked tap says which level opens it, and does nothing else.
+     */
+    fun huntLocked(g: Hunt.Gate): Boolean {
+        if (huntAllows(g)) return false
+        say("${g.title} opens at Hunt level ${g.level}. You are level ${career.level}: win battles and capture sounds to level up.")
+        notes.trail("hunt locked ${g.name}")
+        return true
+    }
+
+    /** A new career's mess: the four starter sounds on pads 1 to 4, one empty bar. */
+    private fun huntStarter(): Project {
+        val kit = Hunt.Career.STARTER.joinToString(",") { "\"" + it + "\"" }
+        return Project.fromJson("{\"kit\":[$kit],\"pats\":[{\"steps\":{}}]}", lib::has).project
+    }
+
+    private fun saveCareer() {
+        val json = career.toJson(); careerV++
+        worker.execute { try { File(filesDir, "hunt").mkdirs(); writeSafe(careerFile, json) } catch (_: Exception) {} }
+    }
+
+    /**
+     * Settings, Mode: Full or Hunt, any time. Playback stops, the open mess saves where it belongs, then the other
+     * mode's working mess opens. Full mode's messes and settings are never touched by Hunt.
+     */
+    fun switchMode(hunt: Boolean) {
+        if (hunt == huntMode || tut != null) return
+        if (playing) stop()
+        saveNow()
+        prefs.edit().putString(if (huntMode) "fileId-hunt" else "fileId-full", fileId).apply()
+        huntMode = hunt
+        prefs.edit().putString("mode", if (hunt) "hunt" else "full").apply()
+        keyboards.clear(); showFx = false; holdOn = false; mixerOn = false
+        if (tab != Tab.Pads && tab != Tab.Sounds && tab != Tab.Steps) tabState.value = Tab.Pads
+        replaceProject(loadCurrent(), prefs.getString(if (hunt) "fileId-hunt" else "fileId-full", null))
+        notes.trail("mode ${if (hunt) "hunt" else "full"}")
+        say(if (hunt) "Hunt mode, level ${career.level}. Your Full mode messes wait where you left them."
+            else "Full mode: everything is open. Your Hunt career waits where you left it.")
+        careerV++
+    }
+
+    /** In Hunt, the sounds you may put on pads: the ones you own. Full mode: all of them. */
+    fun huntOwns(key: String): Boolean = !huntMode || key in career.owned || Project.isSynth(key)
+
+    /** FX vials a pad's card may use in Hunt: one per socket its card has grown, none before FX opens (level 3). */
+    fun huntVials(pad: Int): Int {
+        if (!huntMode) return Int.MAX_VALUE
+        if (!huntAllows(Hunt.Gate.FX)) return 0
+        val k = project.kit.getOrNull(pad).orEmpty()
+        return Hunt.sockets(career.cardLevelOf(k))
+    }
+
+    /** A mic take made in Hunt is a capture: it becomes one of your cards, and you get XP. */
+    private fun huntCapture(key: String) {
+        if (!huntMode) return
+        if (career.own(key)) {
+            career.captures++
+            val before = career.level
+            career.xp += Hunt.XP_CAPTURE
+            saveCareer()
+            val c = cardFor(key)
+            val what = if (c != null) "a ${c.rarity.lowercase()} ${c.element.title} creature" else "a new creature"
+            main.postDelayed({ say("Captured $what! +${Hunt.XP_CAPTURE} XP." + levelUpLine(before)) }, 1200)
+        }
+    }
+
+    private fun levelUpLine(before: Int): String {
+        val now = career.level
+        if (now <= before) return ""
+        val opened = Hunt.Gate.entries.filter { it.level in (before + 1)..now }.joinToString(", ") { it.title }
+        return " Level $now!" + if (opened.isNotEmpty()) " Open now: $opened." else ""
+    }
+
+    /**
+     * A mimic battle ended: [score] 0 to 100 against [keeper] with the four cards on [team]. A win gives XP, a seal
+     * from the keeper (the next keeper opens) and one of its jar's sounds as a new card; a loss still gives some XP.
+     * Each card that played gains XP. Returns the line to show.
+     */
+    fun huntBattleDone(keeper: Int, score: Int, team: List<String>): String {
+        val k = Hunt.KEEPERS[keeper]
+        val won = score >= Hunt.WIN_AT
+        val before = career.level
+        career.xp += if (won) Hunt.XP_WIN else Hunt.XP_LOSS
+        if (won) career.wins++ else career.losses++
+        for (t in team.distinct()) if (t.isNotEmpty()) career.cardXp[t] = (career.cardXp[t] ?: 0) + Hunt.CARD_XP_BATTLE
+        var prize = ""
+        if (won) {
+            career.beaten.add(k.cab)
+            val pool = lib.inCab(k.cab).map { it.key }.filter { it !in career.owned }
+            if (pool.isNotEmpty()) {
+                val pick = pool[(score * 7 + career.wins * 13 + keeper) % pool.size]
+                career.own(pick); prize = " You won ${lib.titleOf(pick)}."
+            }
+        }
+        saveCareer()
+        notes.trail("hunt battle ${k.cab} $score ${if (won) "won" else "lost"}")
+        return (if (won) "${k.name}: \"${k.lo}\" You win, $score out of 100." else "${k.name} wins, $score out of 100. ${Hunt.WIN_AT} wins.") +
+            " +${if (won) Hunt.XP_WIN else Hunt.XP_LOSS} XP." + prize + levelUpLine(before)
+    }
+
+    /** The Hunt sheet: your level, the next tool, your cards and the keepers. */
+    fun openHunt() { overlay = Overlay.Hunt; notes.trail("hunt sheet") }
 
     companion object {
         /** How the review account's password travels through the store's code step (never typed by anyone else). */

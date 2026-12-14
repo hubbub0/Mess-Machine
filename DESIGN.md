@@ -652,6 +652,25 @@ The site's source is kept in `site/` (build with `python3 build.py` next to the 
 - Workbench sounds (chops, resamples, uploads, mic takes) live in the site's browser storage, so they do not come across yet. Those pads load empty and the app says how many.
 - The phone has no keyboard shortcuts for pads.
 
+## Hunt mode (MM-P78, Dec 13)
+
+The game is a switch in the same app (Settings, Mode). Rules live in `core/engine/Hunt.kt`, screens in
+`ui/HuntScreen.kt`, the lock switch and mode switch in AppState's Hunt section.
+
+- Full mode is never locked: `huntAllows` returns true whenever Hunt is off. Every lock calls `huntLocked(gate)`.
+- Hunt keeps `hunt/current.json`, `hunt/messes/` and `hunt/career.json`; Full keeps its own files. A mode switch
+  stops playback, saves the open mess where it belongs and opens the other mode's mess.
+- Start: four sounds (`Hunt.Career.STARTER`). XP: win 30, loss 10, capture 15. Level = 1 + floor(sqrt(xp / 20)).
+- Gates (level): four pads, Steps, capture 1; pads 5 to 16, click 2; FX vials 3; Hold and Repeat 4; Padiano 5;
+  Chords 6; banks 2 to 4 at 7; Roll 8; Synth 9; Perform (master throws) 10; Automation and Mixer 12; Synth Full and
+  MIDI 15.
+- Cards: card level = 1 + floor(sqrt(cardXp / 12)) (the site's ringLvl), 6 card XP per battle. Sockets at card levels
+  2, 4, 7 = FX vials that pad shows in Hunt. Stats +3 a level, capped at 130. Never volume.
+- Mimic battle: `Hunt.phrase(seed, keeper)` (always a downbeat, more hits for later keepers), answer on four pads,
+  `Hunt.score` (same slot, one step either way, extra hits count against), 60 wins. A win: the keeper's seal (the next
+  keeper opens), XP and one unowned sound from its jar.
+- Next: the Ring (MM-P79), card XP from your own loops, MM-P80 Daily Monstrosity once accounts exist.
+
 ## Wishlist
 
 Ideas Tyler tags "wishlist" go here, not into the build.

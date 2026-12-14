@@ -1260,6 +1260,30 @@ public class EngineTest {
         && SoundCards.Element.STATIC.beats(SoundCards.Element.MUD), "sound cards: each element beats the next two around the wheel");
       check(SoundCards.INSTANCE.of(new Sample("silence", new float[44100], 44100)).getShape().length == 48, "sound cards: silence still gets a card");
     }
+    // MM-P78 (Dec 13): Hunt mode's rules
+    {
+      Hunt h = Hunt.INSTANCE;
+      check(h.level(0) == 1 && h.level(20) == 2 && h.level(319) == 4 && h.level(320) == 5 && h.level(1620) == 10, "hunt: player levels at 20, 320, 1620 XP");
+      check(h.sockets(1) == 0 && h.sockets(2) == 1 && h.sockets(4) == 2 && h.sockets(7) == 3 && h.sockets(20) == 3, "hunt: card sockets at levels 2, 4 and 7");
+      check(h.grown(128, 5) == 130 && h.grown(50, 3) == 56, "hunt: stats grow 3 a level, capped at 130");
+      boolean ordered = true; int lastLvl = 0; for (Hunt.Gate g : Hunt.Gate.values()) { if (g.getLevel() < lastLvl) ordered = false; lastLvl = g.getLevel(); }
+      check(ordered && h.unlocked(1).contains(Hunt.Gate.STEPS) && !h.unlocked(1).contains(Hunt.Gate.ROLL) && h.unlocked(8).contains(Hunt.Gate.ROLL), "hunt: tools open in order (Roll at level 8)");
+      java.util.List<Hunt.Hit> call = h.phrase(7, 0, 4), call2 = h.phrase(7, 0, 4);
+      check(call.equals(call2) && call.get(0).getStep() == 0 && call.size() >= 4, "hunt: a keeper's phrase is the same for the same seed and starts on the downbeat (" + call.size() + " hits)");
+      check(h.score(call, call) == 100, "hunt: a perfect answer scores 100");
+      java.util.List<Hunt.Hit> late = new java.util.ArrayList<>(); for (Hunt.Hit x : call) late.add(new Hunt.Hit(Math.min(15, x.getStep() + 1), x.getSlot()));
+      check(h.score(call, late) >= 75, "hunt: a step late still counts: " + h.score(call, late));
+      java.util.List<Hunt.Hit> mash = new java.util.ArrayList<>(); for (int hst = 0; hst < 16; hst++) for (int hsl = 0; hsl < 4; hsl++) mash.add(new Hunt.Hit(hst, hsl));
+      check(h.score(call, mash) < Hunt.WIN_AT, "hunt: mashing every pad on every step does not win: " + h.score(call, mash));
+      check(h.score(call, new java.util.ArrayList<>()) == 0, "hunt: silence scores 0");
+      check(h.phrase(3, 5, 4).size() > h.phrase(3, 0, 4).size(), "hunt: later keepers play longer phrases");
+      Hunt.Career c = Hunt.Career.Companion.fresh(); c.setXp(345); c.getBeaten().add("thumps"); c.getCardXp().put("samples/wet-clap.wav", 50); c.own("hit:x");
+      Hunt.Career back = Hunt.Career.Companion.fromJson(c.toJson());
+      check(back.getXp() == 345 && back.getLevel() == 5 && back.getOwned().size() == 5 && back.getBeaten().contains("thumps") && back.cardLevelOf("samples/wet-clap.wav") == 3, "hunt: a career survives a save");
+      boolean starterOk = true; for (String k : Hunt.Career.Companion.getSTARTER()) if (!lib.has(k) || lib.load(k) == null) starterOk = false;
+      check(starterOk, "hunt: the four starter sounds are in the library");
+      check(h.keeperOpen(0, new java.util.HashSet<>()) && !h.keeperOpen(1, new java.util.HashSet<>()) && h.keeperOpen(1, java.util.Set.of("thumps")), "hunt: keepers open one after another");
+    }
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
     mouthTests();

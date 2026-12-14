@@ -53,6 +53,7 @@ fun CardShelf(state: AppState) {
     val key = state.selKey()
     if (key.isEmpty() || com.tideclock.messmachine.engine.Project.isSynth(key)) return
     @Suppress("UNUSED_VARIABLE") val v = state.sheetV
+    @Suppress("UNUSED_VARIABLE") val cv = state.careerV
     val card = state.cardFor(key)
     val name = state.shortOf(key).ifEmpty { state.lib.titleOf(key) }
     Column(Modifier.fillMaxWidth().widthIn(max = 560.rdp).padding(top = 14.dp).tagged("card-shelf")) {
@@ -79,7 +80,10 @@ fun CardShelf(state: AppState) {
                 T(name.uppercase(), size = 14.sp, color = PenInk, lines = 2, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal)
                 T("${card.element.title.uppercase()} · ${card.note} · ${card.rarity.uppercase()}", size = 10.sp, color = PenInk.copy(alpha = .75f), lines = 1, family = Mono,
                     modifier = Modifier.padding(top = 2.dp, bottom = 6.dp).tagged("card-kind"))
-                for ((stat, n) in listOf("POW" to card.pow, "GUT" to card.gut, "SPD" to card.spd, "WRD" to card.wrd)) StatBar(stat, n, col, stat == card.top)
+                // MM-P78: in Hunt, stats grow 3 a card level (capped at 130) and the card shows its level and sockets
+                val cl = if (state.huntMode) state.career.cardLevelOf(key) else 1
+                if (state.huntMode) T("CARD LEVEL $cl · ${com.tideclock.messmachine.engine.Hunt.sockets(cl)} FX SOCKETS", size = 9.5.sp, color = Color(0xFF6A3DB0), lines = 1, family = Mono, modifier = Modifier.padding(bottom = 4.dp).tagged("card-level"))
+                for ((stat, n) in listOf("POW" to card.pow, "GUT" to card.gut, "SPD" to card.spd, "WRD" to card.wrd)) StatBar(stat, com.tideclock.messmachine.engine.Hunt.grown(n, cl).coerceAtMost(99), col, stat == card.top)
                 T(card.ability.first.uppercase() + ": " + card.ability.second, size = 9.5.sp, color = PenInk, lines = 2, modifier = Modifier.padding(top = 6.dp))
             }
         }

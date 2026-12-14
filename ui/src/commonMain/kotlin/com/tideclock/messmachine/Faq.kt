@@ -278,6 +278,13 @@ object Faq {
         Line("set-card-shelf", "Sound card", "Shows the picked pad's Sound Card under the pads on Play. Off leaves that space empty."),
         Line("card-face", "Sound card", "The picked pad's creature, grown from its own sound: its element (Mud, Bone, Flesh, Glass or Static), its note, and how hard it hits (POW), how long it lasts (GUT), how fast it lands (SPD) and how weird it is (WRD). Tap to flip to the sound picture."),
         Line("card-strip", "Sound card", "The picked pad's card on one line. Pull its bar up for the whole card."),
+        // Dec 13: Hunt mode (MM-P78)
+        Line("set-mode*", "Mode", "Full: everything open. Hunt: the game. You start with four sounds, capture sounds with the mic and battle the jar keepers to level up, and each level opens another tool. Flip back to Full any time; each mode keeps its own messes."),
+        Line("hunt-open", "Hunt", "Hunt mode's sheet: your level, what opens next, your cards and the keepers to battle."),
+        Line("hunt-mode", "Hunt or Full", "Switches between Hunt (the game, with its own messes) and Full (everything open)."),
+        Line("hunt-capture", "Capture", "Records a sound with the mic. In Hunt, whatever you catch becomes one of your cards, with its own element and stats, and gives you XP."),
+        Line("hunt-card", "Your card", "One of the sounds you own in Hunt, with its card level and FX sockets. Tap to hear it."),
+        Line("battle-*", "Mimic battle", "The keeper plays a bar on its jar's sounds; after four beats, play it back on your four cards. The same steps on the same pad score; one step early or late still counts. 60 out of 100 wins a seal, XP and one of the keeper's sounds."),
         Line("learn-jars", "Lesson jars", "Each lesson you finish drops a sound in a jar. Three fill a jar, and a full jar opens a bonus pack. The Speed guide counts as one."),
         Line("set-latency", "Latency", "What the phone adds to each sound right now. Test opens the full check."),
         Line("faq-guy", "What the FAQ", "He explains what you tap, and talks you through the lessons."),
