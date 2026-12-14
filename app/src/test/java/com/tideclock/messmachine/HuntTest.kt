@@ -59,7 +59,8 @@ class HuntTest {
     }
     // unmerged: the card face is one clickable, which folds the creature and stats into its own node
     private fun has(tag: String) = rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
-    private fun tap(tag: String) { rule.onNodeWithTag(tag).also { try { it.performScrollTo() } catch (_: AssertionError) {} }.performClick(); rule.mainClock.advanceTimeBy(400); settle() }
+    // a message can sit over the button (run 354: the capture's message covered the first keeper's Battle), so clear it first
+    private fun tap(tag: String) { state.toast = null; settle(); rule.onNodeWithTag(tag).also { try { it.performScrollTo() } catch (_: AssertionError) {} }.performClick(); rule.mainClock.advanceTimeBy(400); settle() }
     private fun shot(name: String) {
         settle()
         val dir = File("build/screens").also { it.mkdirs() }

@@ -143,8 +143,8 @@ private fun ToolCard(state: AppState, t: Hunt.Tool, modifier: Modifier) {
             contentAlignment = Alignment.Center,
         ) {
             val icon = when (t) { Hunt.Tool.CLICK -> "Click"; Hunt.Tool.HOLD -> "Hold"; Hunt.Tool.REPEAT -> "Repeat"; Hunt.Tool.CHORD -> "Chords"; Hunt.Tool.ARP -> null }
-            if (icon != null) Icons.named(icon)?.let { InlayIcon(it, 26.dp, have, t.title) }
-            else Canvas(Modifier.size(26.dp)) {
+            if (icon != null) Icons.named(icon)?.let { InlayIcon(it, 40.dp, have, t.title) }
+            else Canvas(Modifier.size(40.dp)) {
                 // the arp: four steps climbing
                 val w = size.width / 4
                 for (i in 0 until 4) drawRect(if (have) PenInk else C.Dim, Offset(i * w + 1, size.height * (1 - (i + 1) / 4f)), Size(w - 2, size.height * (i + 1) / 4f))
