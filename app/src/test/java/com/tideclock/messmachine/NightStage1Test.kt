@@ -110,7 +110,8 @@ class NightStage1Test {
         assertEquals("Play first, then Synth, Seq, Perform, Sounds, then the return-to-play key", tabsLeft.sorted(), tabsLeft)
         val bug = rule.onNodeWithTag("notes").fetchSemanticsNode().boundsInRoot
         val menu = rule.onNodeWithTag("menu").fetchSemanticsNode().boundsInRoot
-        assertTrue("the ladybug sits at the Menu key's bottom left ($bug in $menu)", bug.left <= menu.left + menu.width / 2 && bug.top >= menu.top && bug.top < menu.bottom)
+        // MM-P74 F2 (Dec 13): the top-left corner of the cap, clear of the MENU plate under it (it covered the M before)
+        assertTrue("the ladybug sits at the Menu key's top left, off its label ($bug in $menu)", bug.left <= menu.left + menu.width / 2 && bug.top >= menu.top - 1f && bug.bottom <= menu.top + menu.height / 2)
         assertFalse("and never over the key's middle, where a tap opens the menu ($bug, $menu)", bug.contains(menu.center))
         // a tap on Menu still opens the menu
         rule.onNodeWithTag("menu").performClick(); settle()
