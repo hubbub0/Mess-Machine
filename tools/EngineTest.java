@@ -1225,6 +1225,41 @@ public class EngineTest {
     wrapTests(rate, p, lib);
     timingTest(p, lib);
     relayTest(rate, p, lib);
+    // MM-P77 (Dec 13): Sound Cards. Ten sounds against the site's own features()/cardOf() run on the same audio
+    // (shared/fixtures/cards.json, made by running the site's code): same element and pitch, stats within 2 points,
+    // and the same sound always gets the same card.
+    {
+      String[][] ref = {
+      {"samples/basement-kick.wav", "mud", "63", "56", "96", "3", "35"},
+      {"samples/wet-clap.wav", "glass", "92", "23", "71", "33", "90"},
+      {"samples/pot-lid-hat.wav", "static", "78", "13", "95", "63", "116"},
+      {"samples/goblin-burp.wav", "mud", "43", "76", "55", "29", "39"},
+      {"samples/rusty-hinge.wav", "glass", "15", "88", "36", "55", "88"},
+      {"samples/servo-whine.wav", "glass", "34", "80", "50", "55", "84"},
+      {"samples/tape-wobble-chord.wav", "bone", "22", "93", "36", "20", "59"},
+      {"samples/sub-drop.wav", "mud", "44", "85", "62", "2", "43"},
+      {"samples/bubble-pop.wav", "flesh", "60", "26", "97", "49", "79"},
+      {"samples/bw-cymbal-wash.wav", "glass", "68", "48", "56", "41", "84"},
+      };
+      int cardMiss = 0; StringBuilder cardWhy = new StringBuilder();
+      for (String[] r : ref) {
+        Sample cs = lib.load(r[0]);
+        SoundCards.Card c = SoundCards.INSTANCE.of(cs);
+        int[] want = {Integer.parseInt(r[2]), Integer.parseInt(r[3]), Integer.parseInt(r[4]), Integer.parseInt(r[5])};
+        int[] cgot = {c.getPow(), c.getGut(), c.getSpd(), c.getWrd()};
+        boolean ok = c.getElement().getId().equals(r[1]) && Math.abs(c.getMidi() - Integer.parseInt(r[6])) <= 1;
+        for (int si = 0; si < 4; si++) if (Math.abs(cgot[si] - want[si]) > 2) ok = false;
+        if (!ok) { cardMiss++; cardWhy.append(" ").append(r[0]).append(" got ").append(c.getElement().getId()).append(java.util.Arrays.toString(cgot)).append(" midi ").append(c.getMidi()).append(" want ").append(r[1]).append(java.util.Arrays.toString(want)).append(" midi ").append(r[6]); }
+      }
+      check(cardMiss == 0, "sound cards: 10 sounds match the site's cards within 2 points" + cardWhy);
+      Sample ck = lib.load("samples/basement-kick.wav");
+      SoundCards.Card c1 = SoundCards.INSTANCE.of(ck), c2 = SoundCards.INSTANCE.of(ck);
+      check(c1.getPow() == c2.getPow() && c1.getGut() == c2.getGut() && c1.getSpd() == c2.getSpd() && c1.getWrd() == c2.getWrd() && c1.getElement() == c2.getElement()
+        && java.util.Arrays.equals(c1.getShape(), c2.getShape()) && c1.getShape().length == 48, "sound cards: the same sound always gets the same card");
+      check(SoundCards.Element.MUD.beats(SoundCards.Element.BONE) && SoundCards.Element.MUD.beats(SoundCards.Element.FLESH) && !SoundCards.Element.MUD.beats(SoundCards.Element.GLASS)
+        && SoundCards.Element.STATIC.beats(SoundCards.Element.MUD), "sound cards: each element beats the next two around the wheel");
+      check(SoundCards.INSTANCE.of(new Sample("silence", new float[44100], 44100)).getShape().length == 48, "sound cards: silence still gets a card");
+    }
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
     mouthTests();

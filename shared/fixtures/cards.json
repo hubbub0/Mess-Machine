@@ -1,0 +1,112 @@
+{
+ "samples/basement-kick.wav": {
+  "el": "mud",
+  "POW": 63,
+  "GUT": 56,
+  "SPD": 96,
+  "WRD": 3,
+  "note": "B",
+  "midi": 35,
+  "top": "SPD",
+  "rarity": "Odd"
+ },
+ "samples/wet-clap.wav": {
+  "el": "glass",
+  "POW": 92,
+  "GUT": 23,
+  "SPD": 71,
+  "WRD": 33,
+  "note": "F#",
+  "midi": 90,
+  "top": "POW",
+  "rarity": "Odd"
+ },
+ "samples/pot-lid-hat.wav": {
+  "el": "static",
+  "POW": 78,
+  "GUT": 13,
+  "SPD": 95,
+  "WRD": 63,
+  "note": "G#",
+  "midi": 116,
+  "top": "SPD",
+  "rarity": "Rare"
+ },
+ "samples/goblin-burp.wav": {
+  "el": "mud",
+  "POW": 43,
+  "GUT": 76,
+  "SPD": 55,
+  "WRD": 29,
+  "note": "D#",
+  "midi": 39,
+  "top": "GUT",
+  "rarity": "Odd"
+ },
+ "samples/rusty-hinge.wav": {
+  "el": "glass",
+  "POW": 15,
+  "GUT": 88,
+  "SPD": 36,
+  "WRD": 55,
+  "note": "E",
+  "midi": 88,
+  "top": "GUT",
+  "rarity": "Odd"
+ },
+ "samples/servo-whine.wav": {
+  "el": "glass",
+  "POW": 34,
+  "GUT": 80,
+  "SPD": 50,
+  "WRD": 55,
+  "note": "C",
+  "midi": 84,
+  "top": "GUT",
+  "rarity": "Odd"
+ },
+ "samples/tape-wobble-chord.wav": {
+  "el": "bone",
+  "POW": 22,
+  "GUT": 93,
+  "SPD": 36,
+  "WRD": 20,
+  "note": "B",
+  "midi": 59,
+  "top": "GUT",
+  "rarity": "Odd"
+ },
+ "samples/sub-drop.wav": {
+  "el": "mud",
+  "POW": 44,
+  "GUT": 85,
+  "SPD": 62,
+  "WRD": 2,
+  "note": "G",
+  "midi": 43,
+  "top": "GUT",
+  "rarity": "Odd"
+ },
+ "samples/bubble-pop.wav": {
+  "el": "flesh",
+  "POW": 60,
+  "GUT": 26,
+  "SPD": 97,
+  "WRD": 49,
+  "note": "G",
+  "midi": 79,
+  "top": "SPD",
+  "rarity": "Odd"
+ },
+ "samples/bw-cymbal-wash.wav": {
+  "el": "glass",
+  "POW": 68,
+  "GUT": 48,
+  "SPD": 56,
+  "WRD": 41,
+  "note": "C",
+  "midi": 84,
+  "top": "POW",
+  "rarity": "Common"
+ }
+}
