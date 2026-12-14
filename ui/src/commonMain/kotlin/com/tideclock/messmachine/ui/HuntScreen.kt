@@ -3,6 +3,7 @@ package com.tideclock.messmachine.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -63,7 +64,11 @@ fun huntTeam(state: AppState): List<String> {
 fun HuntScreen(state: AppState) {
     @Suppress("UNUSED_VARIABLE") val cv = state.careerV
     var battle by remember { mutableStateOf(-1) }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).tagged("hunt-sheet")) {
+    // Dec 14 (run 353: the keepers sat below the screen once tool cards were added): the sheet scrolls, except in a
+    // battle or on the Hunt screen, where a drag belongs to the pads and the band
+    val scroll = androidx.compose.foundation.rememberScrollState()
+    val scrolls = battle < 0 && !state.huntScreen
+    Column(Modifier.fillMaxWidth().then(if (scrolls) Modifier.verticalScroll(scroll) else Modifier).padding(horizontal = 16.dp, vertical = 8.dp).tagged("hunt-sheet")) {
         if (battle >= 0) { MimicBattle(state, battle) { battle = -1 }; return@Column }
         if (state.huntScreen) { HuntCapture(state); return@Column }
         val c = state.career
