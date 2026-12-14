@@ -186,8 +186,7 @@ fun SettingsScreen(state: AppState) {
         // MM-P78 (Dec 13, Tyler: a switch, Full mode available whenever): Full has everything open; Hunt is the game
         SetGroup("MODE") {
             PickSlider(listOf("Full" to null, "Hunt" to null), if (state.huntMode) 1 else 0, { state.switchMode(it == 1) }, tags = listOf("set-mode-full", "set-mode-hunt"), tag = "set-mode", icons = false)
-            Note(if (state.huntMode) "Hunt: level ${state.career.level}. Your own messes and cards; tools open as you level. Full mode's messes wait untouched." else "Full: everything open. Hunt is the game: start with four sounds, capture and battle, level up to open the tools.",
-                modifier = Modifier.padding(top = 6.dp))
+            // what the two modes mean is in the FAQ (set-mode*): Settings carries no explanation sentences
         }
         if (wide) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) { LookSettings(state) }
