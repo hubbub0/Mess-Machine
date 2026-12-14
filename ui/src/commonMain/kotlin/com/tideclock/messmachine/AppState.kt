@@ -6258,8 +6258,25 @@ class AppState(
         val now = career.level
         if (now <= before) return ""
         val opened = Hunt.Gate.entries.filter { it.level in (before + 1)..now }.joinToString(", ") { it.title }
-        return " Level $now!" + if (opened.isNotEmpty()) " Open now: $opened." else ""
+        val tools = Hunt.Tool.entries.filter { it.gate.level in (before + 1)..now }.joinToString(", ") { it.title }
+        return " Level $now!" + (if (opened.isNotEmpty()) " Open now: $opened." else "") + (if (tools.isNotEmpty()) " New tool card: $tools." else "")
     }
+
+    /** The tool card you bring into mimic battles (Dec 14, Tyler's utility cards), saved; null brings none. */
+    var huntTool by mutableStateOf(Hunt.Tool.entries.firstOrNull { it.name == prefs.getString("hunt-tool", "") })
+        private set
+
+    /** Picks the tool card for battles; a tap on the one you bring puts it back. A card above your level says when it comes. */
+    fun pickHuntTool(t: Hunt.Tool?) {
+        if (t != null && career.level < t.gate.level) { say("${t.title} is a tool card you get at aRPGio level ${t.gate.level}. ${t.does}"); return }
+        huntTool = if (huntTool == t) null else t
+        prefs.edit().putString("hunt-tool", huntTool?.name ?: "").apply()
+        notes.trail("hunt tool ${huntTool?.name}")
+        huntTool?.let { say("Bringing ${it.title}: ${it.does}") }
+    }
+
+    /** The tool a battle uses: the one you picked, when your level still has it. */
+    fun battleTool(): Hunt.Tool? = huntTool?.takeIf { career.level >= it.gate.level }
 
     /**
      * A mimic battle ended: [score] 0 to 100 against [keeper] with the four cards on [team]. A win gives XP, a seal

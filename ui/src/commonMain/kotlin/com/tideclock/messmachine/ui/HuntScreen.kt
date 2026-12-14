@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -92,13 +93,20 @@ fun HuntScreen(state: AppState) {
             repeat(4 - row.size) { Box(Modifier.weight(1f)) }
         }
 
+        // Dec 14 (Tyler's utility cards): your level gives you tool cards; bring one into a battle
+        T("TOOL CARDS · BRING ONE TO A BATTLE", size = 12.sp, color = C.Yellow, spacing = .1.em, lines = 1, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (t in Hunt.Tool.entries) ToolCard(state, t, Modifier.weight(1f))
+        }
+        Note(state.battleTool()?.let { "${it.title}: ${it.does}" } ?: "No tool: each tap is one hit.", modifier = Modifier.padding(top = 4.dp).tagged("tool-does"))
+
         T("KEEPERS", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
         for ((i, k) in Hunt.KEEPERS.withIndex()) {
             val open = Hunt.keeperOpen(i, c.beaten)
             Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).tagged("keeper-$i"), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     T(k.name.uppercase() + if (k.cab in c.beaten) " · BEATEN" else "", size = 13.sp, color = if (open) C.Cream else C.Dim, lines = 1)
-                    T(state.lib.cab(k.cab).name, size = 10.sp, color = C.Dim, lines = 1)
+                    T(state.lib.cab(k.cab).name + when { Hunt.playsChords(i) && Hunt.playsRuns(i) -> " · plays runs and chords"; Hunt.playsRuns(i) -> " · plays runs"; else -> "" }, size = 10.sp, color = C.Dim, lines = 1)
                 }
                 Btn(if (open) "Battle" else "Locked", { if (!state.huntMode) state.switchMode(true); battle = i }, small = true, enabled = open && c.owned.isNotEmpty(), onColor = C.Pink, tag = "battle-$i")
             }
@@ -119,6 +127,29 @@ private fun MiniCard(state: AppState, key: String, modifier: Modifier) {
     }
 }
 
+/** A tool card: its picture, name and the level that gives it; lit when you bring it. */
+@Composable
+private fun ToolCard(state: AppState, t: Hunt.Tool, modifier: Modifier) {
+    val have = state.career.level >= t.gate.level
+    val bring = state.battleTool() == t
+    Column(modifier.clickable { state.pickHuntTool(t) }.tagged("tool-${t.name.lowercase()}"), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(.8f).sticker(if (bring) C.Teal else if (have) PenPaper else C.Card2, shadow = 2.dp, border = 2.dp, borderColor = if (bring) C.Yellow else PenInk),
+            contentAlignment = Alignment.Center,
+        ) {
+            val icon = when (t) { Hunt.Tool.CLICK -> "Click"; Hunt.Tool.HOLD -> "Hold"; Hunt.Tool.REPEAT -> "Repeat"; Hunt.Tool.CHORD -> "Chords"; Hunt.Tool.ARP -> null }
+            if (icon != null) Icons.named(icon)?.let { InlayIcon(it, 26.dp, have, t.title) }
+            else Canvas(Modifier.size(26.dp)) {
+                // the arp: four steps climbing
+                val w = size.width / 4
+                for (i in 0 until 4) drawRect(if (have) PenInk else C.Dim, Offset(i * w + 1, size.height * (1 - (i + 1) / 4f)), Size(w - 2, size.height * (i + 1) / 4f))
+            }
+        }
+        T(t.title.uppercase(), size = 9.sp, color = if (have) C.Cream else C.Dim, lines = 1, modifier = Modifier.padding(top = 3.dp))
+        T(if (have) (if (bring) "BRINGING" else "TAP TO BRING") else "LV ${t.gate.level}", size = 7.5.sp, color = if (bring) C.Teal else C.Dim, lines = 1, family = Mono)
+    }
+}
+
 /** The battle's steps: the keeper plays, four beats count you in, you answer, the score. */
 private enum class Phase { Listen, Count, Answer, Done }
 
@@ -131,12 +162,16 @@ private fun MimicBattle(state: AppState, keeper: Int, onClose: () -> Unit) {
     val call = remember(keeper, seed) { Hunt.phrase(seed, keeper, minOf(4, team.size).coerceAtLeast(1)) }
     val bpm = state.project.bpm.coerceIn(70, 120)
     val stepMs = 60000L / bpm / 4
+    val tool = remember(keeper) { state.battleTool() }
     var phase by remember { mutableStateOf(Phase.Listen) }
     var lit by remember { mutableIntStateOf(-1) }
     var beat by remember { mutableIntStateOf(0) }
     var result by remember { mutableStateOf("") }
-    val answer = remember { mutableStateListOf<Hunt.Hit>() }
+    val presses = remember { mutableStateListOf<Hunt.Press>() }
+    // the step each pad went down on while it is held, -1 when up
+    val down = remember { IntArray(4) { -1 } }
     var start by remember { mutableStateOf(TimeSource.Monotonic.markNow()) }
+    fun stepNow(): Int = ((start.elapsedNow().inWholeMilliseconds + stepMs / 2) / stepMs).toInt()
 
     LaunchedEffect(keeper) {
         state.say("${k.name}: \"${k.hi}\"")
@@ -148,10 +183,22 @@ private fun MimicBattle(state: AppState, keeper: Int, onClose: () -> Unit) {
         }
         phase = Phase.Count
         for (b in 4 downTo 1) { beat = b; delay(stepMs * 4) }
-        answer.clear(); start = TimeSource.Monotonic.markNow(); phase = Phase.Answer
-        delay(stepMs * 16 + stepMs / 2)
+        presses.clear(); down.fill(-1); start = TimeSource.Monotonic.markNow(); phase = Phase.Answer
+        // a held pad sounds what the tool plays: Repeat every other step, Arp climbing the pads
+        for (st in 0 until 16) {
+            for (i in 0 until 4) { val d = down[i]; val n = st - d
+                if (d < 0 || n <= 0) continue
+                if (tool == Hunt.Tool.REPEAT && n % 2 == 0) team.getOrNull(i)?.let { state.preview(it) }
+                if (tool == Hunt.Tool.ARP && team.isNotEmpty()) team.getOrNull((i + n) % minOf(4, team.size))?.let { state.preview(it) }
+            }
+            delay(stepMs)
+        }
+        delay(stepMs / 2)
+        // pads still held when the bar ends come up at its end
+        for (i in 0 until 4) if (down[i] in 0..15) { presses.add(Hunt.Press(i, down[i], 16)); down[i] = -1 }
         phase = Phase.Done
-        val score = Hunt.score(call, answer.toList())
+        val slots = minOf(4, team.size).coerceAtLeast(1)
+        val score = Hunt.score(call, Hunt.answer(presses.toList(), tool, call, slots), Hunt.window(tool))
         result = state.huntBattleDone(keeper, score, team)
         state.say(result)
     }
@@ -159,7 +206,7 @@ private fun MimicBattle(state: AppState, keeper: Int, onClose: () -> Unit) {
     Column(Modifier.fillMaxWidth().tagged("battle")) {
         T(k.name.uppercase(), size = 18.sp, color = C.Pink, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal)
         T(when (phase) {
-            Phase.Listen -> "LISTEN: ${k.name} plays a bar."
+            Phase.Listen -> "LISTEN: ${k.name} plays a bar." + (tool?.let { " You bring ${it.title}: ${it.does}" } ?: "")
             Phase.Count -> "YOUR TURN IN $beat"
             Phase.Answer -> "PLAY IT BACK on your pads."
             Phase.Done -> result
@@ -181,11 +228,12 @@ private fun MimicBattle(state: AppState, keeper: Int, onClose: () -> Unit) {
                                 awaitFirstDown()
                                 if (key != null) {
                                     state.preview(key)
-                                    if (phase == Phase.Answer) {
-                                        val ms = start.elapsedNow().inWholeMilliseconds
-                                        val st = ((ms + stepMs / 2) / stepMs).toInt()
-                                        if (st in 0..15) answer.add(Hunt.Hit(st, i))
-                                    }
+                                    val st = stepNow()
+                                    val live = phase == Phase.Answer && st in 0..15
+                                    if (live) down[i] = st
+                                    waitForUpOrCancellation()
+                                    // the press counts from the step it went down to the step it came up (a tap: one step)
+                                    if (live && down[i] == st) { presses.add(Hunt.Press(i, st, maxOf(st + 1, minOf(16, stepNow())))); down[i] = -1 }
                                 }
                             }
                         },

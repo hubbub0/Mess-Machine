@@ -1,19 +1,19 @@
 {
-  "title": "aRPGio mode, and the Hunt screen",
+  "title": "Tool cards, and keepers that play arpeggios",
   "thisBuild": [
-    "The game mode is called aRPGio now (Settings, Mode: Full or aRPGio). Everything else about it is the same: four starter sounds, levels that open the tools, battles with the jar keepers.",
-    "Menu, aRPGio, then Hunt: the new capture screen. Listen and the sound picture rolls as you record (low notes at the bottom). Stop, and you see what you caught and the creature it makes.",
-    "Isolate the part you want before you keep it: drag the band's top edge down to cut the highs (opens at level 2), its bottom edge up to cut the lows (level 4), or slide the whole band (level 6). The card's element and stats change as you cut: lose the lows and a Mud creature can turn Glass.",
-    "Keep saves it to Your Workbench and, in aRPGio, makes it one of your cards. In Full mode the Hunt screen works too, with every filter open."
+    "aRPGio has tool cards now: Click, Hold, Repeat, Arp and Chord. Your level gives you each one, and the same level opens that tool in the app (the arp patterns in Repeat now open at level 5).",
+    "On the aRPGio sheet, tap a tool card to bring it into your next mimic battle. It changes what your presses play: Click forgives two steps of timing, Hold counts every hit on a pad you hold (once a battle), Repeat plays every other step while held, Arp climbs your pads while held, Chord makes one tap count for a whole chord.",
+    "The keepers make the pick matter: the Foreman plays a run up its pads (an arpeggio), the Choir Director adds a chord, the Garage Band does both. Hold a pad with Arp to answer a run in one press.",
+    "Also in this build: the Hunt screen from last night (it failed to build then). Menu, aRPGio, Hunt: record, see the sound picture, cut the band, keep the creature."
   ],
   "watch": [
-    "Does the live sound picture keep up while you record?",
-    "Does cutting the band change the creature the way you'd expect?",
-    "Is level 2 too early or too late for the first filter?"
+    "Does Arp against the Foreman feel like a smart pick, or like cheating?",
+    "Is holding a pad on the battle pads easy to do in time?",
+    "Does the Hunt screen's sound picture keep up while you record?"
   ],
   "limits": [
+    "Tool cards in the Ring wait for the Ring itself.",
     "Mimic battles against other people need accounts first.",
-    "The Ring and the arpeggio ideas are next, once you pick which arpeggio ideas to build.",
-    "The live picture is Android only for now; the web shows the picture once the take is in."
+    "The live sound picture is Android only for now."
   ]
 }

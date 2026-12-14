@@ -1284,6 +1284,50 @@ public class EngineTest {
       check(starterOk, "hunt: the four starter sounds are in the library");
       check(h.keeperOpen(0, new java.util.HashSet<>()) && !h.keeperOpen(1, new java.util.HashSet<>()) && h.keeperOpen(1, java.util.Set.of("thumps")), "hunt: keepers open one after another");
     }
+    // Dec 14 (Tyler: "utility cards like Hold, Arp, Chord"): tool cards, keeper runs and chords
+    {
+      Hunt h = Hunt.INSTANCE;
+      check(h.tools(1).isEmpty() && h.tools(2).equals(java.util.List.of(Hunt.Tool.CLICK)) && h.tools(5).contains(Hunt.Tool.ARP) && !h.tools(5).contains(Hunt.Tool.CHORD) && h.tools(6).contains(Hunt.Tool.CHORD),
+        "tools: Click at level 2, Hold and Repeat at 4, Arp at 5, Chord at 6");
+      boolean runOk = true, chordOk = true, earlyPlain = true;
+      for (int sd = 1; sd <= 20; sd++) {
+        java.util.List<Hunt.Hit> p3 = h.phrase(sd, 3, 4), p4 = h.phrase(sd, 4, 4), p1 = h.phrase(sd, 1, 4);
+        boolean run = false;
+        for (Hunt.Hit x : p3) { boolean all = true; for (int i = 1; i < 4; i++) if (!p3.contains(new Hunt.Hit(x.getStep() + i, (x.getSlot() + i) % 4))) all = false; if (all) run = true; }
+        if (!run) runOk = false;
+        java.util.Set<Integer> steps = new java.util.HashSet<>(); boolean stacked = false; for (Hunt.Hit x : p4) if (!steps.add(x.getStep())) stacked = true;
+        if (!stacked) chordOk = false;
+        java.util.Set<Integer> s1 = new java.util.HashSet<>(); for (Hunt.Hit x : p1) if (!s1.add(x.getStep())) earlyPlain = false;
+      }
+      check(runOk, "tools: the Foreman always plays a run up the pads");
+      check(chordOk, "tools: the Choir Director always plays a chord");
+      check(earlyPlain, "tools: early keepers play one pad at a time");
+      java.util.List<Hunt.Hit> run4 = java.util.List.of(new Hunt.Hit(4, 1), new Hunt.Hit(5, 2), new Hunt.Hit(6, 3), new Hunt.Hit(7, 0));
+      java.util.List<Hunt.Press> hold4 = java.util.List.of(new Hunt.Press(1, 4, 8));
+      check(h.score(run4, h.answer(hold4, Hunt.Tool.ARP, run4, 4)) == 100 && h.score(run4, h.answer(hold4, null, run4, 4)) == 25,
+        "tools: one held press with Arp answers a run (100), without it a quarter (" + h.score(run4, h.answer(hold4, null, run4, 4)) + ")");
+      java.util.List<Hunt.Hit> chord = java.util.List.of(new Hunt.Hit(0, 0), new Hunt.Hit(8, 1), new Hunt.Hit(8, 3));
+      java.util.List<Hunt.Press> two = java.util.List.of(new Hunt.Press(0, 0, 1), new Hunt.Press(1, 8, 9));
+      check(h.score(chord, h.answer(two, Hunt.Tool.CHORD, chord, 4)) == 100 && h.score(chord, h.answer(two, null, chord, 4)) < 70, "tools: Chord: one tap on a keeper's chord counts for all of it");
+      java.util.List<Hunt.Hit> evens = java.util.List.of(new Hunt.Hit(0, 0), new Hunt.Hit(2, 0), new Hunt.Hit(4, 0), new Hunt.Hit(6, 0));
+      java.util.List<Hunt.Press> long0 = java.util.List.of(new Hunt.Press(0, 0, 8));
+      check(h.score(evens, h.answer(long0, Hunt.Tool.HOLD, evens, 4)) == 100 && h.score(evens, h.answer(long0, Hunt.Tool.REPEAT, evens, 4)) == 100 && h.score(evens, h.answer(long0, null, evens, 4)) == 25,
+        "tools: Hold and Repeat answer a pad played every other step with one press");
+      java.util.List<Hunt.Hit> late2 = java.util.List.of(new Hunt.Hit(2, 0));
+      java.util.List<Hunt.Press> tap0 = java.util.List.of(new Hunt.Press(0, 0, 1));
+      check(h.score(late2, h.answer(tap0, null, late2, 4), h.window(null)) == 0 && h.score(late2, h.answer(tap0, Hunt.Tool.CLICK, late2, 4), h.window(Hunt.Tool.CLICK)) == 100, "tools: Click lets two steps off count");
+      java.util.List<Hunt.Hit> lateHold = java.util.List.of(new Hunt.Hit(1, 0), new Hunt.Hit(3, 0));
+      check(h.score(lateHold, h.answer(java.util.List.of(new Hunt.Press(0, 0, 6)), Hunt.Tool.HOLD, lateHold, 4)) == 100, "tools: Hold does not count the hit the press answers twice");
+      // no tool turns mashing into a win: every pad held the whole bar
+      int worst = 0;
+      for (Hunt.Tool t : Hunt.Tool.values()) for (int k = 0; k < 6; k++) {
+        java.util.List<Hunt.Hit> cl = h.phrase(11, k, 4);
+        java.util.List<Hunt.Press> all = new java.util.ArrayList<>(); for (int tsl = 0; tsl < 4; tsl++) all.add(new Hunt.Press(tsl, 0, 16));
+        java.util.List<Hunt.Press> taps = new java.util.ArrayList<>(); for (int tst = 0; tst < 16; tst++) for (int tsl = 0; tsl < 4; tsl++) taps.add(new Hunt.Press(tsl, tst, tst + 1));
+        worst = Math.max(worst, Math.max(h.score(cl, h.answer(all, t, cl, 4), h.window(t)), h.score(cl, h.answer(taps, t, cl, 4), h.window(t))));
+      }
+      check(worst < Hunt.WIN_AT, "tools: mashing or holding every pad never wins with any tool (best " + worst + ")");
+    }
     // MM-P81 (Dec 14): the Hunt screen's filters and live column
     {
       Sample hatS = lib.load("samples/pot-lid-hat.wav");

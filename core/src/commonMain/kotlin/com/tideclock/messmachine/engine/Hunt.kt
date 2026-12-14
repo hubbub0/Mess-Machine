@@ -25,7 +25,7 @@ object Hunt {
         BANK_FULL(2, "All 16 pads"), CLICK(2, "The click"), HUNT_LOW(2, "Hunt: the low pass"),
         FX(3, "FX vials"),
         HOLD_REPEAT(4, "Hold and Repeat"), HUNT_HIGH(4, "Hunt: the high pass"),
-        PADIANO(5, "The Padiano"),
+        PADIANO(5, "The Padiano"), ARP(5, "The arp (Repeat's up and down patterns)"),
         CHORDS(6, "Chords"), HUNT_BAND(6, "Hunt: the band pass"),
         BANKS(7, "Banks 2 to 4"),
         ROLL(8, "The Roll"),
@@ -59,6 +59,60 @@ object Hunt {
     fun unlocked(level: Int): List<Gate> = Gate.entries.filter { it.level <= level }
     fun nextUnlock(level: Int): Gate? = Gate.entries.firstOrNull { it.level > level }
 
+    /**
+     * Tool cards (Tyler, Dec 14: "utility cards like Hold, Arp, Chord"). Your level gives you the card and the card is
+     * the tool: the same gate opens it in the app. You bring one into a mimic battle, where it changes what your
+     * presses play. Picking the one that fits the keeper is the strategy: the Foreman plays runs (Arp answers them),
+     * the Choir Director plays chords (Chord answers them). In the Ring (MM-P79, not built yet) they modify a card.
+     */
+    enum class Tool(val gate: Gate, val title: String, val does: String) {
+        CLICK(Gate.CLICK, "Click", "Timing: two steps early or late still count."),
+        HOLD(Gate.HOLD_REPEAT, "Hold", "Once a battle, hold a pad up to half a bar: every hit the keeper plays on it while you hold counts."),
+        REPEAT(Gate.HOLD_REPEAT, "Repeat", "Hold a pad and it plays every other step."),
+        ARP(Gate.ARP, "Arp", "Hold a pad and it climbs your pads, one a step. Answers a keeper's run."),
+        CHORD(Gate.CHORDS, "Chord", "One tap on a keeper's chord counts for every note in it."),
+    }
+    fun tools(level: Int): List<Tool> = Tool.entries.filter { it.gate.level <= level }
+    /** How far off a hit may be and still count, in steps. */
+    fun window(tool: Tool?): Int = if (tool == Tool.CLICK) 2 else 1
+    /** Half a bar: the longest Hold. */
+    const val HOLD_MAX = 8
+
+    /** One press on a battle pad: which pad, the step it went down and the step it came up (a tap: up = down + 1). */
+    data class Press(val slot: Int, val down: Int, val up: Int)
+
+    /**
+     * What your presses play with the tool you brought, as hits to score against the call. Without a tool (or with
+     * Click) each press is one hit where it went down.
+     */
+    fun answer(presses: List<Press>, tool: Tool?, call: List<Hit>, slots: Int = 4): List<Hit> {
+        val out = ArrayList<Hit>()
+        val w = window(tool)
+        // Hold holds once a battle: the longest press, up to half a bar
+        val held = if (tool == Tool.HOLD) presses.maxByOrNull { it.up - it.down } else null
+        for (p in presses) {
+            out.add(Hit(p.down, p.slot))
+            val end = minOf(16, maxOf(p.up, p.down + 1))
+            when (tool) {
+                Tool.HOLD -> if (p === held) {
+                    val stop = minOf(end, p.down + HOLD_MAX)
+                    // the hit the press itself answers is not added twice
+                    val first = call.filter { it.slot == p.slot && abs(it.step - p.down) <= w }.minByOrNull { abs(it.step - p.down) }
+                    for (c in call) if (c.slot == p.slot && c != first && c.step > p.down && c.step < stop) out.add(Hit(c.step, p.slot))
+                }
+                Tool.REPEAT -> { var st = p.down + 2; while (st < end) { out.add(Hit(st, p.slot)); st += 2 } }
+                Tool.ARP -> for (st in p.down + 1 until end) out.add(Hit(st, (p.slot + st - p.down) % maxOf(1, slots)))
+                Tool.CHORD -> {
+                    // the call's step this tap lands on, when the keeper plays this pad there with others
+                    val at = call.filter { it.slot == p.slot && abs(it.step - p.down) <= w }.minByOrNull { abs(it.step - p.down) }?.step
+                    if (at != null) for (c in call) if (c.step == at && c.slot != p.slot) out.add(Hit(p.down, c.slot))
+                }
+                else -> {}
+            }
+        }
+        return out
+    }
+
     /** The jar keepers you battle, easiest first (the site's KEEPERS). The heap waits for every seal. */
     class Keeper(val cab: String, val name: String, val level: Int, val hi: String, val lo: String)
     val KEEPERS = listOf(
@@ -69,6 +123,10 @@ object Hunt {
         Keeper("tones", "The Choir Director", 5, "You are flat. All of you. Flat.", "Fine. You were in tune."),
         Keeper("bw", "The Garage Band", 6, "One, two, one two three four.", "We will be back. We are always back."),
     )
+    /** From the Foreman on, keepers play a run (an arpeggio) up their four sounds; from the Choir Director, chords. */
+    fun playsRuns(keeperIndex: Int): Boolean = keeperIndex >= 3
+    fun playsChords(keeperIndex: Int): Boolean = keeperIndex >= 4
+
     /** A keeper is open once the one before it is beaten (the first always is). */
     fun keeperOpen(i: Int, beaten: Set<String>): Boolean = i == 0 || KEEPERS.getOrNull(i - 1)?.cab in beaten
 
@@ -86,20 +144,36 @@ object Hunt {
         val on = BooleanArray(16); on[0] = true
         var n = 1; var guard = 0
         while (n < count && guard++ < 200) { val st = if (next(3) == 0) next(16) else next(8) * 2; if (!on[st]) { on[st] = true; n++ } }
-        return (0 until 16).filter { on[it] }.map { Hit(it, if (it == 0) 0 else next(slots)) }
+        val hits = (0 until 16).filter { on[it] }.map { Hit(it, if (it == 0) 0 else next(slots)) }.toMutableList()
+        val runAt = HashSet<Int>()
+        if (slots >= 2 && playsRuns(keeperIndex)) {
+            // a run up the pads: four steps in a row starting on beat 2 or 3
+            val r = if (next(2) == 0) 4 else 8
+            val s0 = next(slots)
+            hits.removeAll { it.step in r until r + 4 }
+            for (i in 0 until 4) { hits.add(Hit(r + i, (s0 + i) % slots)); runAt.add(r + i) }
+        }
+        if (slots >= 2 && playsChords(keeperIndex)) {
+            // one or two chords: a second pad on a hit outside the run
+            val free = hits.filter { it.step !in runAt && it.step != 0 }
+            val want = if (keeperIndex >= 5) 2 else 1
+            for (h in free.take(want)) hits.add(Hit(h.step, (h.slot + 1 + next(slots - 1)) % slots))
+        }
+        return hits.distinct().sortedWith(compareBy({ it.step }, { it.slot }))
     }
 
     /**
      * How well an answer mimics the call, 0 to 100: each call hit matched at most once by an answer hit on the same slot
      * within one step; extra hits count against you.
      */
-    fun score(call: List<Hit>, answer: List<Hit>): Int {
+    @kotlin.jvm.JvmOverloads
+    fun score(call: List<Hit>, answer: List<Hit>, window: Int = 1): Int {
         if (call.isEmpty()) return 0
         val used = BooleanArray(answer.size)
         var matched = 0
         for (c in call) {
-            var best = -1; var bestD = 2
-            for ((i, a) in answer.withIndex()) if (!used[i] && a.slot == c.slot) { val d = abs(a.step - c.step); if (d < bestD) { bestD = d; best = i } }
+            var best = -1; var bestD = window + 1
+            for ((i, a) in answer.withIndex()) if (!used[i] && a.slot == c.slot) { val d = abs(a.step - c.step); if (d < bestD && d <= window) { bestD = d; best = i } }
             if (best >= 0) { used[best] = true; matched++ }
         }
         return (100.0 * matched / maxOf(call.size, answer.size)).toInt()

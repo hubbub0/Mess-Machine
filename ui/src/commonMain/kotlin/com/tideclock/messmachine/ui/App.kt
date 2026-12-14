@@ -463,7 +463,7 @@ fun RepeatControls(state: AppState, tag: String = "repeat") {
     // Nov 23 (Tyler: "tapping Click isn't working most of the time"): the live settings are not Compose state; reading
     // liveV makes this redraw when one changes (Click toggled, but its key only showed it on the next redraw)
     @Suppress("UNUSED_VARIABLE") val lvBump = state.liveV
-    Btn("Repeat", { state.setLive { nr = !nr } }, on = state.live.nr, onColor = C.Pink, small = true, tag = tag)
+    Btn("Repeat", { state.switchRepeat() }, on = state.live.nr, onColor = C.Pink, small = true, tag = tag)
     // Nov 21 note: the rate and the pattern are two choices, not one list
     Select(
         "Rate " + rateName(state.live.nrRate) + styleShort(state.live.nrStyle),
@@ -475,7 +475,7 @@ fun RepeatControls(state: AppState, tag: String = "repeat") {
     Select(
         "Pattern " + repeatPatternWord(state),
         listOf("rep", "up", "down", "updown", "rand").map { "a$it" to arpName(it) } + REPEAT_PATTERNS.map { (p, n) -> "p$p" to "Rests: $n" },
-        { v -> if (v.startsWith("a")) { val a = v.substring(1); state.setLive { arp = a; if (a != "rep") nr = true } } else { val p = v.substring(1); state.setLive { nrPat = p; if (p.isNotEmpty()) nr = true } } },
+        { v -> if (v.startsWith("a")) { val a = v.substring(1); if (a == "rep" || !state.huntLocked(com.tideclock.messmachine.engine.Hunt.Gate.ARP)) state.setLive { arp = a; if (a != "rep") nr = true } } else { val p = v.substring(1); state.setLive { nrPat = p; if (p.isNotEmpty()) nr = true } } },
         tag = "$tag-pattern",
     )
 }

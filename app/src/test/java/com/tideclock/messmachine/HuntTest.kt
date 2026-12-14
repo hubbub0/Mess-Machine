@@ -136,6 +136,18 @@ class HuntTest {
         settle()
         assertTrue("the shelf shows the card's level in Hunt", has("card-level"))
 
+        // ---- tool cards (Dec 14): your level gives them; you bring one into battles
+        state.openHunt(); settle()
+        assertTrue("level 3 holds the Click tool card", Hunt.Tool.CLICK in Hunt.tools(state.career.level) && Hunt.Tool.CHORD !in Hunt.tools(state.career.level))
+        tap("tool-click")
+        assertEquals("a tap brings Click", Hunt.Tool.CLICK, state.battleTool())
+        tap("tool-chord")
+        assertEquals("Chord waits for level 6, so Click stays", Hunt.Tool.CLICK, state.battleTool())
+        shot("hunt-03b-tools")
+        tap("tool-click")
+        assertEquals("a second tap brings none", null, state.battleTool())
+        state.overlay = null; settle()
+
         // ---- the Hunt screen (MM-P81): a take, its card, the band by level, keep
         state.openHunt(); state.huntScreen = true; settle()
         assertTrue("the Hunt screen opens in the aRPGio sheet", has("hunt-screen"))
