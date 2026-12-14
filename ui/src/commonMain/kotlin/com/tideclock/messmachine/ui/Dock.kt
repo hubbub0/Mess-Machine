@@ -82,7 +82,15 @@ fun PerformRow(state: AppState) {
                 .tagged("perform-handle"),
             contentAlignment = Alignment.Center,
         ) {
-            T((if (state.performOpen) "▾ PERFORM ROW" else "▴ PERFORM ROW") + "   ◂ ▸", size = 10.sp, color = C.Dim, family = Mono, spacing = .12.em)
+            // MM-P74 F3 (Dec 13): the side arrows are drawn, not typed: the web's Mono font has no ◂ ▸ and showed two empty boxes
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                T(if (state.performOpen) "▾ PERFORM ROW" else "▴ PERFORM ROW", size = 10.sp, color = C.Dim, family = Mono, spacing = .12.em)
+                androidx.compose.foundation.Canvas(Modifier.padding(start = 10.dp).size(18.dp, 8.dp)) {
+                    val h = size.height; val w = h * .8f
+                    drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(w, 0f); lineTo(0f, h / 2); lineTo(w, h); close() }, C.Dim)
+                    drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(size.width - w, 0f); lineTo(size.width, h / 2); lineTo(size.width - w, h); close() }, C.Dim)
+                }
+            }
         }
         // an early return inside Column breaks Compose's bookkeeping when the row closes (a crash on switching layouts): wrap instead
         if (state.performOpen) PerformBody(state)

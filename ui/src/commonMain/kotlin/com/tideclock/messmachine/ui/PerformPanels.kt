@@ -64,7 +64,7 @@ fun FxPanel(state: AppState, xyHeight: Dp = 180.dp) {
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)) {
-                T(if (state.xyHP) "THIN FILTER" else "MUD FILTER", size = 13.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
+                T(if (state.xyHP) "THIN\nFILTER" else "MUD\nFILTER", size = 13.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
                 Btn("Low pass", { state.switchXyHP(false) }, on = !state.xyHP, small = true, onColor = C.Teal)
                 Btn("High pass", { state.switchXyHP(true) }, on = state.xyHP, small = true, onColor = C.Teal)
             }
@@ -90,7 +90,7 @@ fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
             for ((i, p) in names.withIndex()) ThrowVial(state, p.first, p.second, C.Letters[i % C.Letters.size], Modifier.weight(1f))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)) {
-            T(if (state.xyHP) "THIN FILTER" else "MUD FILTER", size = 13.sp, color = Hw.Brass, spacing = .1.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
+            T(if (state.xyHP) "THIN\nFILTER" else "MUD\nFILTER", size = 13.sp, color = Hw.Brass, spacing = .1.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
             Btn("Low pass", { state.switchXyHP(false) }, on = !state.xyHP, small = true, onColor = C.Teal)
             Btn("High pass", { state.switchXyHP(true) }, on = state.xyHP, small = true, onColor = C.Teal)
         }

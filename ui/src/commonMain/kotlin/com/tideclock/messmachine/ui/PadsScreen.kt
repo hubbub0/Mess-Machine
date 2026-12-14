@@ -298,7 +298,8 @@ fun BottomDock(state: AppState) {
             // Nov 21 video: in the panel Look the key reads out on an amber LCD like BPM and Loop (the pink key tile was left over)
             else if (UiLook.panel) Box(Modifier.weight(1f).padding(start = 4.dp, end = 2.dp).heightIn(min = 40.dp).lcd().clickable { state.switchKeysBar() }.tagged("keysbar-open")
                 .padding(horizontal = 8.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
-                T(keyText.uppercase(), size = 13.sp, color = Hw.Amber, lines = 1, family = Lcd, weight = androidx.compose.ui.text.font.FontWeight.Normal)
+                // MM-P74 F5 (Dec 13): two lines, the root over the scale, so a narrow phone shows "C / MINOR", not "C MINOR..."
+                T(keyText.uppercase().replaceFirst(" ", "\n"), size = 12.sp, color = Hw.Amber, lines = 2, family = Lcd, weight = androidx.compose.ui.text.font.FontWeight.Normal)
             }
             else Row(Modifier.weight(1f).clickable { state.switchKeysBar() }.tagged("keysbar-open"), verticalAlignment = Alignment.CenterVertically) {
                 PixIcon("Key and scale", 30.dp)

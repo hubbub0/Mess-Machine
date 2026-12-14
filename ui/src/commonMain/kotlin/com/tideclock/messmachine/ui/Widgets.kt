@@ -328,15 +328,23 @@ fun enamel(lit: Boolean): androidx.compose.ui.graphics.ColorFilter {
  * An icon from Tyler's drawings, inlaid in a key: drawn at a whole-number multiple of its 40 pixels so the pixel art
  * stays crisp (no uneven pixels), with a dark engraved shadow under it for depth.
  */
+/**
+ * The size an inlay icon really draws at: the nearest whole multiple of its 40 px art (a 26 dp icon on a 2.6x screen is
+ * 68 px: 2x, 80 px, not 1x and half the size). Up to a fifth bigger than asked is fine (Nov 22: the art has a clear
+ * margin). MM-P74 F1 (Dec 13): on a 1x screen (a desktop browser) the art can't go below 40 px, so it lands bigger than
+ * asked; whoever lays out around an icon reads this instead of assuming the asked size.
+ */
+fun inlaySide(maxDp: androidx.compose.ui.unit.Dp, dens: androidx.compose.ui.unit.Density): androidx.compose.ui.unit.Dp {
+    val px = with(dens) { maxDp.toPx() }
+    var k = maxOf(1, kotlin.math.floor(px / 40f + .5f).toInt())  // Java's Math.round: halves go up
+    if (k > 1 && 40f * k > px * 1.22f) k--
+    return with(dens) { (40f * k).toDp() }
+}
+
 @Composable
 fun InlayIcon(res: org.jetbrains.compose.resources.DrawableResource, maxDp: androidx.compose.ui.unit.Dp, lit: Boolean, label: String, modifier: Modifier = Modifier) {
     val dens = androidx.compose.ui.platform.LocalDensity.current
-    val px = with(dens) { maxDp.toPx() }
-    // the nearest whole multiple (a 26 dp icon on a 2.6x screen is 68 px: 2x, 80 px, not 1x and half the size)
-    var k = maxOf(1, kotlin.math.floor(px / 40f + .5f).toInt())  // Java's Math.round: halves go up
-    // Nov 22: up to a fifth bigger than asked is fine (the art has a clear margin), so an icon lands on 2x, not 1x
-    if (k > 1 && 40f * k > px * 1.22f) k--
-    val side = with(dens) { (40f * k).toDp() }
+    val side = inlaySide(maxDp, dens)
     val img = org.jetbrains.compose.resources.imageResource(res)
     Box(modifier.size(side)) {
         androidx.compose.foundation.Image(img, null, Modifier.size(side).offset(1.dp, 1.5.dp), filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
@@ -849,7 +857,7 @@ fun Modifier.fadeScroll(scroll: ScrollState): Modifier = this
     .drawWithContent {
         drawContent()
         if (scroll.canScrollForward) {
-            val f = 28.dp.toPx().coerceAtMost(size.width / 3)
+            val f = 56.dp.toPx().coerceAtMost(size.width / 3)  // MM-P74 F6 (Dec 13): wider, so the cut reads as "more this way"
             drawRect(
                 Brush.horizontalGradient(0f to Color.Black, ((size.width - f) / size.width) to Color.Black, 1f to Color.Transparent),
                 blendMode = BlendMode.DstIn,
@@ -875,7 +883,10 @@ fun PickSlider(
     val shown = if (drag >= 0) drag else picked
     val hasIcon = icons && stops.any { it.second?.let { s -> Icons.named(s) } != null }
     val iconDp = 30.rdp * UiLook.big
-    val h = if (hasIcon) iconDp + 26.dp else (40f * UiLook.big).rdp
+    // MM-P74 F1: room for the icon as it really draws (bigger than asked on a 1x screen), so the picked stop's label
+    // clears its block's lip instead of being cut off
+    val drawn = maxOf(iconDp, inlaySide(iconDp, androidx.compose.ui.platform.LocalDensity.current))
+    val h = if (hasIcon) drawn + 26.dp else (40f * UiLook.big).rdp
     androidx.compose.foundation.layout.BoxWithConstraints(
         modifier.fillMaxWidth().height(h + 6.dp).alpha(if (enabled) 1f else .45f)
             .drawBehind {
