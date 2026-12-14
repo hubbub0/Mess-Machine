@@ -282,6 +282,8 @@ fun PlaySettings(state: AppState) {
             if (on && !notif.granted) notif.ask()
         }, "set-bgplay")
         SwitchLine("Pad buzz", state.buzz, { state.switchBuzz(!state.buzz) }, "set-buzz")
+        // MM-P76 (Dec 13): the picked pad's Sound Card under the pads on Play
+        SwitchLine("Sound card under the pads", state.cardShelf, { state.switchCardShelf(!state.cardShelf) }, "set-card-shelf")
         // Nov 18: the finer time grid lets live hits record exactly where they were played
         SwitchLine("Record exactly where I hit (off: snap to 16ths)", state.live.recExact, { state.switchRecExact() }, "set-recexact")
         // Nov 24 (Tyler's video): trim the quiet off both ends of a new recording

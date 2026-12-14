@@ -47,6 +47,8 @@ object SoundCards {
     class Card(
         val element: Element, val pow: Int, val gut: Int, val spd: Int, val wrd: Int,
         val midi: Int, val note: String, val top: String, val rarity: String, val shape: FloatArray,
+        /** The sound picture for the card's back: [PIC_W] columns by [PIC_H] rows (low notes at row 0), 0 to 1 on a 70 dB scale. */
+        val pic: FloatArray,
     ) {
         /** The site's signature ability for the top stat: its name and what it does. */
         val ability: Pair<String, String> get() = ABILITY.getValue(top)
@@ -164,7 +166,29 @@ object SoundCards {
         val top = listOf("POW" to pow, "GUT" to gut, "SPD" to spd, "WRD" to wrd).sortedByDescending { it.second }.first().first
         val hi = listOf(pow, gut, spd, wrd).count { it >= 72 }
         val rarity = if (hi >= 3 || (wrd >= 80 && hi >= 2)) "Cursed" else if (hi == 2) "Rare" else if (hi == 1) "Odd" else "Common"
-        return Card(el, pow, gut, spd, wrd, midi, NOTES[((midi % 12) + 12) % 12], top, rarity, shape(f.spec))
+        return Card(el, pow, gut, spd, wrd, midi, NOTES[((midi % 12) + 12) % 12], top, rarity, shape(f.spec), picture(f.spec))
+    }
+
+    const val PIC_W = 48
+    const val PIC_H = 24
+
+    /** The site's drawSpec, shrunk to a small grid: each cell the loudest bin it covers, in dB under the loudest, 0 to 1. */
+    fun picture(spec: List<FloatArray>): FloatArray {
+        val out = FloatArray(PIC_W * PIC_H)
+        if (spec.isEmpty()) return out
+        var mx = 1e-9f; for (c in spec) for (v in c) if (v > mx) mx = v
+        val rows = spec[0].size
+        for (x in 0 until PIC_W) {
+            val c0 = x * spec.size / PIC_W; val c1 = max(c0 + 1, (x + 1) * spec.size / PIC_W)
+            for (y in 0 until PIC_H) {
+                val r0 = y * rows / PIC_H; val r1 = max(r0 + 1, (y + 1) * rows / PIC_H)
+                var m = 0f
+                for (ci in c0 until min(c1, spec.size)) for (ri in r0 until min(r1, rows)) if (spec[ci][ri] > m) m = spec[ci][ri]
+                val db = 20 * kotlin.math.log10(m / mx + 1e-9f)
+                out[y * PIC_W + x] = max(0f, (db + 70f) / 70f)
+            }
+        }
+        return out
     }
 
     fun of(s: Sample): Card = card(features(s.data, s.rate))

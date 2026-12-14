@@ -6118,6 +6118,35 @@ class AppState(
         return "**Sample:** " + lib.titleOf(k) + " (" + k + "), re-pitch: " + (repitchLine(k) ?: "not run") + "\n"
     }
 
+    // ---- Dec 13: Sound Cards (MM-P77 measures, MM-P76 shows) ----
+
+    /** Cards measured so far, by sound key. Filled on the worker, read by the Card Shelf. */
+    val cards = androidx.compose.runtime.mutableStateMapOf<String, com.tideclock.messmachine.engine.SoundCards.Card>()
+    private val cardsPending = HashSet<String>()
+
+    /**
+     * The card for a sound, or null while it is being measured (it is measured once, off the screen thread, and kept).
+     * Synth pads and empty pads have none.
+     */
+    fun cardFor(key: String?): com.tideclock.messmachine.engine.SoundCards.Card? {
+        if (key.isNullOrEmpty() || Project.isSynth(key)) return null
+        cards[key]?.let { return it }
+        if (cardsPending.add(key)) worker.execute {
+            val c = try { (lib.get(key) ?: lib.load(key))?.let { com.tideclock.messmachine.engine.SoundCards.of(it) } } catch (_: Exception) { null }
+            main.post { cardsPending.remove(key); if (c != null) cards[key] = c }
+        }
+        return null
+    }
+
+    /** MM-P76: the Card Shelf under the pads on Play. Settings can turn it off; on to start. */
+    var cardShelf by mutableStateOf(prefs.getBoolean("card-shelf", true))
+        private set
+    fun switchCardShelf(v: Boolean) { cardShelf = v; prefs.edit().putBoolean("card-shelf", v).apply(); notes.trail("card shelf $v") }
+
+    /** The card on the shelf shows its front (the creature) or its back (the sound picture). */
+    var cardBack by mutableStateOf(false)
+    fun flipCard() { cardBack = !cardBack; notes.trail("card flipped ${if (cardBack) "back" else "front"}") }
+
     companion object {
         /** How the review account's password travels through the store's code step (never typed by anyone else). */
         const val REVIEW_MARK = "pw:"

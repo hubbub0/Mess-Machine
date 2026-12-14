@@ -1,6 +1,8 @@
 {
-  "title": "Clearer Play and Stop, a Mouth for the Synth tab, and small fixes",
+  "title": "Sound Cards: every sound grows a creature",
   "thisBuild": [
+    "Under the pads on Play, the picked pad's Sound Card: a creature drawn from that sound's own shape, its element (Mud, Bone, Flesh, Glass or Static), its note and four stats: POW (how hard it hits), GUT (how long it lasts), SPD (how fast it lands), WRD (how weird it is). Tap the card to flip it to the sound picture.",
+    "Pick another pad and the card swaps. Pull its bar down to shrink it to one line, or turn it off in Settings (Sound card under the pads). Opening the FX panel or a Padiano there takes its place.",
     "Play is a plain triangle and Stop a plain square, so you can find them mid-song without looking twice.",
     "The Synth tab's icon is the synth's own toothy Mouth. The Menu key keeps the only gear; Settings in the menu, the Padiano's settings key and the Console's piece settings are a screwdriver.",
     "The Menu sheet shows the app's own pixel icons instead of emoji.",
@@ -13,13 +15,14 @@
     "Brotherwife pads show short names without BW (Garage Snare, Garage Bass). The sound picker still shows the full names."
   ],
   "watch": [
+    "Do the cards feel like the sounds? A kick should look and score different from a hat.",
+    "Does the shelf get in the way of anything you use that space for?",
     "Do Play and Stop read instantly now?",
-    "Does the green Mouth read as the Synth tab?",
-    "Tap the ladybug in its new corner: does it still start a note easily?",
-    "Is the two-line key readout easy to read at a glance?"
+    "Does the green Mouth read as the Synth tab?"
   ],
   "limits": [
-    "Sound Cards and Hunt mode are being built next; nothing of them is in this build yet.",
+    "Hunt mode (levels, capture, battles) is next; the cards only show for now.",
+    "Synth pads have no card yet.",
     "The throw vials keep their sideways names: at nine vials across a phone there is no room for names lying flat.",
     "Square keys kept their old icon size (MM-P27 still open)."
   ]

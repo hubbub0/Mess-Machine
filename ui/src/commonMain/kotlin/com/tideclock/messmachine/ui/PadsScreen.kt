@@ -108,6 +108,8 @@ fun PadsScreen(state: AppState) {
             }
         }
         if (state.showFx) FxPanel(state)
+        // MM-P76 (Dec 13): the Card Shelf, in the space kept free under the pads (MM-P1); a sheet opened there takes its place
+        if (state.cardShelf && !state.keysMode && !state.stepMode && !state.showFx && state.keyboards.isEmpty()) CardShelf(state)
         if (!state.keysMode && state.keyboards.isEmpty()) {
             Help(
                 "Tap a pad to play it. On an empty pad, the top corner records and the bottom corner picks a sound. Swipe a pad up to mute it, down for its Padiano, right for its FX (Edit there opens everything about it). " +

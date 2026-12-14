@@ -274,6 +274,10 @@ object Faq {
         Line("padsize-*", "Pad size", "How big the pads are: Small, Medium or Big."),
         Line("fx-edit", "Edit", "This pad's Edit tray: Sample, XY, Star and its sound settings."),
         Line("set-voice", "Voice", "What the FAQ reads each lesson step and Speed guide line out loud. Off keeps him quiet."),
+        // Dec 13: Sound Cards (MM-P76)
+        Line("set-card-shelf", "Sound card", "Shows the picked pad's Sound Card under the pads on Play. Off leaves that space empty."),
+        Line("card-face", "Sound card", "The picked pad's creature, grown from its own sound: its element (Mud, Bone, Flesh, Glass or Static), its note, and how hard it hits (POW), how long it lasts (GUT), how fast it lands (SPD) and how weird it is (WRD). Tap to flip to the sound picture."),
+        Line("card-strip", "Sound card", "The picked pad's card on one line. Pull its bar up for the whole card."),
         Line("learn-jars", "Lesson jars", "Each lesson you finish drops a sound in a jar. Three fill a jar, and a full jar opens a bonus pack. The Speed guide counts as one."),
         Line("set-latency", "Latency", "What the phone adds to each sound right now. Test opens the full check."),
         Line("faq-guy", "What the FAQ", "He explains what you tap, and talks you through the lessons."),
