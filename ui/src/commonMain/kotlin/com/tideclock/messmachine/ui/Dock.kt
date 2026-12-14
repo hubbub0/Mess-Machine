@@ -497,7 +497,7 @@ private fun RepeatMenu(state: AppState, open: Boolean, part: String = "rate", on
             T("PLAYS", size = 10.sp, color = C.Dim, spacing = .12.em, modifier = Modifier.padding(bottom = 4.dp))
             Wrap(Modifier.padding(bottom = 10.dp).testTag("arp-chips"), gap = 6.dp) {
                 for ((a, n) in listOf("rep" to "Repeat", "up" to "Up", "down" to "Down", "updown" to "Up-down", "rand" to "Random")) {
-                    Btn(n, { onClose(); state.setLive { arp = a; if (a != "rep") nr = true } }, on = state.live.arp == a, onColor = C.Teal, small = true, tag = "rate-a$a")
+                    Btn(n, { onClose(); if (a == "rep" || !state.huntLocked(com.tideclock.messmachine.engine.Hunt.Gate.ARP)) state.setLive { arp = a; if (a != "rep") nr = true } }, on = state.live.arp == a, onColor = C.Teal, small = true, tag = "rate-a$a")
                 }
             }
             RepeatPatternPicker(state)

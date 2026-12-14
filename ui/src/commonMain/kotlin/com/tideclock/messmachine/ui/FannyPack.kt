@@ -161,7 +161,7 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
     val nameSp = if (UiLook.widthDp > 560) 10f * UiLook.big else if (underRow) 9.5f * UiLook.big else 7.5f * UiLook.big
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).tagged("fxstrip-$pad")) {
         T("FX · PAD ${pad + 1}", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(bottom = 6.dp))
-        if (all.size < every.size) Note(if (room == 0) "HUNT: FX VIALS OPEN AT LEVEL 3, AND A CARD GROWS ITS FIRST SOCKET AT CARD LEVEL 2." else "HUNT: THIS CARD HAS $room OF ${every.size - 1} VIALS. BATTLE WITH IT TO GROW MORE.",
+        if (all.size < every.size) Note(if (room == 0) "aRPGio: FX vials open at level 3, and a card grows its first socket at card level 2." else "aRPGio: this card has $room of ${every.size - 1} vials. Battle with it to grow more.",
             color = C.Purple, modifier = Modifier.padding(bottom = 6.dp).tagged("hunt-vials"))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
             Select("Load", state.fxPresets().map { it.first to it.first }, { state.loadFxPreset(pad, it) }, tag = "fxpreset-load", modifier = Modifier.weight(1f))

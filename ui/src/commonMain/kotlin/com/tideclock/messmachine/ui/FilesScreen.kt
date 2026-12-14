@@ -185,7 +185,7 @@ fun SettingsScreen(state: AppState) {
         }
         // MM-P78 (Dec 13, Tyler: a switch, Full mode available whenever): Full has everything open; Hunt is the game
         SetGroup("MODE") {
-            PickSlider(listOf("Full" to null, "Hunt" to null), if (state.huntMode) 1 else 0, { state.switchMode(it == 1) }, tags = listOf("set-mode-full", "set-mode-hunt"), tag = "set-mode", icons = false)
+            PickSlider(listOf("Full" to null, "aRPGio" to null), if (state.huntMode) 1 else 0, { state.switchMode(it == 1) }, tags = listOf("set-mode-full", "set-mode-hunt"), tag = "set-mode", icons = false)
             // MM-P66 (Tyler's go, Dec 13): every level open in one tap; MM-P67: Kids mode, one screen for small hands
             if (!state.huntMode) {
                 SwitchLine("Everything on", state.learnLevel >= com.tideclock.messmachine.Levels.TOP, { state.switchEverything(state.learnLevel < com.tideclock.messmachine.Levels.TOP) }, "set-everything")

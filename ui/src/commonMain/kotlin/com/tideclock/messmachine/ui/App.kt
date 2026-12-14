@@ -133,6 +133,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             state.askMicFor = -1
             if (ok && pad == com.tideclock.messmachine.MIC_FOR_NOTE) state.bugTap()
             else if (ok && pad == com.tideclock.messmachine.MIC_FOR_MOUTH) state.switchMouth(true)
+            else if (ok && pad == com.tideclock.messmachine.MIC_FOR_HUNT) state.huntListen()
             else if (ok && pad >= 0) { if (state.autoAfterAsk) { state.autoAfterAsk = false; state.autoSampleTo(pad) } else state.recordToPad(pad) }
             else if (!ok) state.say("The mic needs permission. You can allow it in the phone's settings for Mess Machine.")
         }
@@ -209,7 +210,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                     Overlay.Packs -> Sheet(state, "Packs", Family.Source) { PacksScreen(state) }
                     Overlay.Learn -> Sheet(state, "Learn", Family.Places) { LearnScreen(state) }
                     // MM-P78 (Dec 13): Hunt mode's sheet
-                    Overlay.Hunt -> Sheet(state, "Hunt", Family.Places) { HuntScreen(state) }
+                    Overlay.Hunt -> Sheet(state, "aRPGio", Family.Places) { HuntScreen(state) }
                     Overlay.Mouth -> Sheet(state, "Mouth control", Family.Play) { MouthScreen(state) }
                     Overlay.Account -> Sheet(state, "Account") { AccountScreen(state) }
                     is Overlay.Share -> Sheet(state, "Share") { ShareScreen(state, o.cloudId) }
@@ -436,7 +437,7 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
                 Triple("Settings", "settings") { state.overlay = Overlay.Settings },
                 Triple("Notes for Claude" + state.waitingNotes.size.let { if (it > 0) " ($it waiting)" else "" }, "notes-open") { state.overlay = Overlay.Notes },
                 Triple("Learn: lessons for every feature", "learn") { state.overlay = Overlay.Learn },
-                Triple(if (state.huntMode) "Hunt: level ${state.career.level}, cards and battles" else "Hunt: the game mode", "hunt-open") { state.openHunt() },
+                Triple(if (state.huntMode) "aRPGio: level ${state.career.level}, hunt and battle" else "aRPGio: the game mode", "hunt-open") { state.openHunt() },
                 // MM-P64: Mouth control and the MIDI map open at Moth
                 if (!state.opens(com.tideclock.messmachine.Feat.MOUTH)) null else Triple("Mouth control: wub with your voice", "mouth") { state.overlay = Overlay.Mouth },
                 if (!state.opens(com.tideclock.messmachine.Feat.MIDI)) null else Triple("MIDI map: teach your keyboard", "midimap-open") { state.switchMidiMap(true) },
@@ -470,7 +471,7 @@ fun RepeatControls(state: AppState, tag: String = "repeat") {
     // Nov 23 (Tyler: "tapping Click isn't working most of the time"): the live settings are not Compose state; reading
     // liveV makes this redraw when one changes (Click toggled, but its key only showed it on the next redraw)
     @Suppress("UNUSED_VARIABLE") val lvBump = state.liveV
-    Btn("Repeat", { state.setLive { nr = !nr } }, on = state.live.nr, onColor = C.Pink, small = true, tag = tag)
+    Btn("Repeat", { state.switchRepeat() }, on = state.live.nr, onColor = C.Pink, small = true, tag = tag)
     // Nov 21 note: the rate and the pattern are two choices, not one list
     Select(
         "Rate " + rateName(state.live.nrRate) + styleShort(state.live.nrStyle),
@@ -482,7 +483,7 @@ fun RepeatControls(state: AppState, tag: String = "repeat") {
     Select(
         "Pattern " + repeatPatternWord(state),
         listOf("rep", "up", "down", "updown", "rand").map { "a$it" to arpName(it) } + REPEAT_PATTERNS.map { (p, n) -> "p$p" to "Rests: $n" },
-        { v -> if (v.startsWith("a")) { val a = v.substring(1); state.setLive { arp = a; if (a != "rep") nr = true } } else { val p = v.substring(1); state.setLive { nrPat = p; if (p.isNotEmpty()) nr = true } } },
+        { v -> if (v.startsWith("a")) { val a = v.substring(1); if (a == "rep" || !state.huntLocked(com.tideclock.messmachine.engine.Hunt.Gate.ARP)) state.setLive { arp = a; if (a != "rep") nr = true } } else { val p = v.substring(1); state.setLive { nrPat = p; if (p.isNotEmpty()) nr = true } } },
         tag = "$tag-pattern",
     )
 }

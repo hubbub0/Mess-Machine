@@ -239,6 +239,8 @@ class Workbench(app: Context, private val lib: Library) : Bench {
                 while (recording && out.size < rate * 30) {
                     val n = rec.read(buf, 0, buf.size)
                     for (i in 0 until maxOf(0, n)) out.add(buf[i] / 32768f)
+                    // MM-P81: the Hunt screen's live spectrogram
+                    tap?.let { t -> if (n > 0) t(FloatArray(n) { buf[it] / 32768f }) }
                     if (!auto || n <= 0) continue
                     var e = 0.0
                     for (i in 0 until n) { val v = buf[i] / 32768.0; e += v * v }
@@ -264,6 +266,9 @@ class Workbench(app: Context, private val lib: Library) : Bench {
     }
 
     override fun stopMic() { recording = false }
+
+    @Volatile private var tap: ((FloatArray) -> Unit)? = null
+    override fun listen(cb: ((FloatArray) -> Unit)?) { tap = cb }
     override fun isRecording() = recording
 
     /**

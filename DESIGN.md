@@ -660,16 +660,19 @@ The site's source is kept in `site/` (build with `python3 build.py` next to the 
 - Workbench sounds (chops, resamples, uploads, mic takes) live in the site's browser storage, so they do not come across yet. Those pads load empty and the app says how many.
 - The phone has no keyboard shortcuts for pads.
 
-## Hunt mode (MM-P78, Dec 13)
+## aRPGio mode (MM-P78, Dec 13; Tyler named it Dec 14)
 
-The game is a switch in the same app (Settings, Mode). Rules live in `core/engine/Hunt.kt`, screens in
+The game is a switch in the same app (Settings, Mode: Full or aRPGio). The code still calls the mode Hunt; "the Hunt
+screen" (MM-P81) is its capture screen. Tyler, Dec 14: "Hunt mode was supposed to be a special screen... for capturing
+sounds that shows spectrographic analysis... band pass and low pass and high pass to isolate parts of the sound", and
+the Ring is where cards battle. Mimic battles stay, and against humans too once accounts exist. Rules live in `core/engine/Hunt.kt`, screens in
 `ui/HuntScreen.kt`, the lock switch and mode switch in AppState's Hunt section.
 
 - Full mode is never locked: `huntAllows` returns true whenever Hunt is off. Every lock calls `huntLocked(gate)`.
 - Hunt keeps `hunt/current.json`, `hunt/messes/` and `hunt/career.json`; Full keeps its own files. A mode switch
   stops playback, saves the open mess where it belongs and opens the other mode's mess.
 - Start: four sounds (`Hunt.Career.STARTER`). XP: win 30, loss 10, capture 15. Level = 1 + floor(sqrt(xp / 20)).
-- Gates (level): four pads, Steps, capture 1; pads 5 to 16, click 2; FX vials 3; Hold and Repeat 4; Padiano 5;
+- Gates (level): four pads, Steps, capture 1; pads 5 to 16, click 2; FX vials 3; Hold and Repeat 4; Padiano and the arp 5;
   Chords 6; banks 2 to 4 at 7; Roll 8; Synth 9; Perform (master throws) 10; Automation and Mixer 12; Synth Full and
   MIDI 15.
 - Cards: card level = 1 + floor(sqrt(cardXp / 12)) (the site's ringLvl), 6 card XP per battle. Sockets at card levels
@@ -677,7 +680,25 @@ The game is a switch in the same app (Settings, Mode). Rules live in `core/engin
 - Mimic battle: `Hunt.phrase(seed, keeper)` (always a downbeat, more hits for later keepers), answer on four pads,
   `Hunt.score` (same slot, one step either way, extra hits count against), 60 wins. A win: the keeper's seal (the next
   keeper opens), XP and one unowned sound from its jar.
-- Next: the Ring (MM-P79), card XP from your own loops, MM-P80 Daily Monstrosity once accounts exist.
+- Hunt screen (MM-P81): live spectrogram while the mic listens (Android), then the take's picture with the band you
+  keep; the low pass (top edge) opens at level 2, the high pass (bottom edge) at 4, sliding the band at 6. The card
+  of the isolated sound updates as you cut. Keep saves to Your Workbench and makes a card.
+- Tool cards (Tyler, Dec 14: "utility cards like Hold, Arp, Chord... use them in mimic... and in Ring battles to
+  modify/improve your cards"). `Hunt.Tool`: Click (level 2), Hold and Repeat (4), Arp (5, a new gate: Repeat's up and
+  down patterns lock until then), Chord (6). Your level gives the card and the card is the tool: one system, no
+  separate drops. You bring one into a mimic battle (Hunt sheet, tap to bring, `huntTool` saved as "hunt-tool").
+  Presses are recorded with how long they are held (`Hunt.Press`), and `Hunt.answer` turns them into hits by tool:
+  Click widens timing to two steps; Hold (once a battle, up to half a bar) counts every hit the keeper plays on the
+  held pad; Repeat plays every other step while held; Arp climbs the pads a step at a time while held; Chord makes one
+  tap on a keeper's chord count for all its notes. The keepers make the pick matter: from the Foreman on they play a
+  four-step run up their pads (the arpeggio), from the Choir Director one chord, the Garage Band two. The engine test
+  checks every tool answers its pattern and that mashing or holding every pad never wins with any tool.
+- This covers the arpeggio ideas B (arp battles) and C (the arp as a level reward). A (arps in the Ring) waits for the
+  Ring: there a tool card sockets into a creature card for a fight (Arp: three quick weaker hits; Chord: the team
+  hits together; Hold: guard; Repeat: a second hit next turn; Click: move first). Not built.
+- Open (Dec 14): whether Hunt can also hunt inside your own recordings and imports (Tyler unsure; mic only for now).
+- Next: the Ring (MM-P79), card XP from your own loops, mimic battles against people and MM-P80 Daily Monstrosity
+  once accounts exist.
 
 ## Wishlist
 
