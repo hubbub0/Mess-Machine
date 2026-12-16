@@ -12,6 +12,7 @@ class TutCtx {
     var v0 = 0
     var bpm0 = 0
     var num0 = 0.0
+    var taps0 = 0
     var kit0 = 0
     var con0 = 0
     var fav0 = 0
@@ -67,6 +68,19 @@ object Tutorials {
     }
     private val openSample = TutStep("Swipe left off the pad: its Sample sheet opens.", { s -> toSample(s) }) { s, _ -> s.overlay is Overlay.Doctor }
     private val closeSheet = TutStep("Take the sheet off: tap the screw in its corner.", t("done")) { s, _ -> s.overlay == null }
+
+    /**
+     * MM-P103 (Tyler, Dec 15: "the kid tutorial must be made and used"): Kids mode's own lesson, five steps in the
+     * FAQ guy's voice, on a fresh kids' mess. It opens by itself the first time Kids mode shows; the FAQ guy in the
+     * corner starts it again. Not in the Learn list and not counted toward levels.
+     */
+    val kids = Tutorial("kids", "Kids", "Make a song", "Tap, repeat, chords, record, play back.", listOf(
+        TutStep("Tap a creature. Every one makes a sound!", t("kids-pad-0")) { s, c -> played(s, c, 1) },
+        TutStep("Tap Repeat, then hold a creature down. It plays again and again!", t("kids-repeat")) { s, c -> s.kidsRepeat > 0 && played(s, c, 4) },
+        TutStep("Tap the chord key. Now each big key plays three notes at once. Try one!", t("kids-chords")) { s, c -> s.kidsChords && s.kidsChordTaps > c.taps0 },
+        TutStep("Tap the big red key, then play! It records four bars.", t("kids-rec")) { s, c -> if (s.kidsRecEnd > 0L) c.seen.add("kids-rec"); "kids-rec" in c.seen && s.kidsRecEnd == 0L },
+        TutStep("Tap the stoplight to stop. Tap it again to hear your song!", t("kids-play")) { s, c -> if (!s.playing) c.seen.add("kids-stop"); "kids-stop" in c.seen && s.playing },
+    ), setup = { s -> s.kidsLessonSetup() })
 
     val all: List<Tutorial> = listOf(
         Tutorial("pads", "Start here", "Pads and banks", "Play pads, switch banks, find a pad's menu.", listOf(

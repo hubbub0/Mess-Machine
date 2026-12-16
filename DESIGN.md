@@ -135,7 +135,7 @@ One line each, dated, with the reason and who decided (BT-2). Older decisions li
   tutorial), 104 (Clean now, Split later), 105 (Unplay). Held for his review: 84 to 87 (icons, Play and Stop, Octave Puss,
   Settings key), 96 (fonts), 97 (sound fingerprint), 98 (synth bodies). Not answered: 88 (sidebar; his "Approved" after
   the icon remark is unclear), 90 (Key box and 8 chord sets), 99 to 101 (effect controls, Pedal Station, Vox). Pedal
-  Station input: both, phone mic first. Built so far: 82 and 83 (both proven by engine tests that fail on the old code).
+  Station input: both, phone mic first. Built so far: 82 and 83 (both proven by engine tests that fail on the old code). Dec 16: built 89, 91, 92, 93 (only the icons those cards use; the full set waits on 84), 94, 95, 103 (Kids chords, Repeat, the kids' lesson) and 104 (Clean, engine test: hiss down over 10 dB, a tone within 1.5 dB). 102 and 105 next.
 - 2026-12-14 Tyler's go (Dec 13, 11:46 PM: "Definitely make the undone Mess Machine ones, like the Kids mode and the
   UFO"): built MM-P3 (web opens on the starter sounds) and MM-P21 (the UFO) from the Hubbub worker's Dec 8 commit,
   MM-P64 to MM-P66 (levels Grub to Moth, opened by lessons; installs before this build start at Moth; locks hidden,

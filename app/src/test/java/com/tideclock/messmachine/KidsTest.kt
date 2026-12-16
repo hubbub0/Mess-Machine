@@ -151,6 +151,77 @@ class KidsTest {
         assertTrue(has("tab-Pads"))
     }
 
+    /** MM-P103: the chord key swaps eight notes for four chord keys, Repeat steps off, eighths, sixteenths, and the kids' lesson runs on its own practice mess. */
+    @Test fun kidsChordsRepeatAndLesson() {
+        val grownNr = state.live.nr; val grownRate = state.live.nrRate
+        state.switchKids(true); settle()
+        waitFor("the kids' sounds to load") { state.project.kit.filter { it.isNotEmpty() }.all { state.lib.loaded(it) } }
+        fun render(blocks: Int) { repeat(blocks) { state.engine.render(FloatArray(512), 256) } }
+
+        // chords
+        assertFalse(state.kidsChords)
+        tap("kids-chords")
+        assertTrue(state.kidsChords)
+        for (i in 0 until 4) assertTrue("chord key $i", has("kids-chord-$i"))
+        assertFalse("the eight keys step aside", has("kids-key-0"))
+        val t0 = state.engine.triggers
+        state.kidsChordDown(0); render(4); state.kidsChordUp(0); render(2)
+        assertTrue("a chord key plays (${state.engine.triggers - t0} notes)", state.engine.triggers > t0)
+        shot("kids-04-chords")
+        tap("kids-chords")
+        assertTrue("the eight keys come back", has("kids-key-0"))
+
+        // repeat
+        assertEquals("Repeat starts off in Kids mode", 0, state.kidsRepeat)
+        tap("kids-repeat")
+        assertEquals(1, state.kidsRepeat); assertTrue(state.live.nr); assertEquals(2.0, state.live.nrRate, 1e-9)
+        val t1 = state.engine.triggers
+        state.kidsPadDown(1); render(200); state.kidsPadUp(1); render(2)
+        assertTrue("a held creature repeats (${state.engine.triggers - t1} hits)", state.engine.triggers - t1 >= 3)
+        tap("kids-repeat")
+        assertEquals(2, state.kidsRepeat); assertEquals(1.0, state.live.nrRate, 1e-9)
+        shot("kids-05-repeat")
+        tap("kids-repeat")
+        assertEquals(0, state.kidsRepeat); assertFalse(state.live.nr)
+
+        // the lesson: on a fresh kids' mess, five steps, and the kids' own mess comes back
+        state.kidsSpeed(2); settle()
+        val kidsBpm = state.project.bpm
+        tap("kids-lesson")
+        assertEquals("kids", state.tut?.id)
+        assertTrue(has("tut-card"))
+        assertEquals("the practice mess is a kids' mess", Kids.JARS[0].second, state.project.kit.take(8).toList())
+        waitFor("the lesson's sounds to load") { state.project.kit.filter { it.isNotEmpty() }.all { state.lib.loaded(it) } }
+        shot("kids-06-lesson")
+        state.kidsPadDown(0); render(4); state.kidsPadUp(0); state.tutTick(); settle()
+        assertEquals("step 1: tap a creature", 1, state.tutStep)
+        tap("kids-repeat")
+        state.kidsPadDown(1); render(200); state.kidsPadUp(1); state.tutTick(); settle()
+        assertEquals("step 2: Repeat and hold", 2, state.tutStep)
+        if (!state.kidsChords) tap("kids-chords")
+        state.kidsChordDown(2); render(4); state.kidsChordUp(2); state.tutTick(); settle()
+        assertEquals("step 3: a chord", 3, state.tutStep)
+        tap("kids-rec"); state.tutTick()
+        assertEquals("recording has not ended yet", 3, state.tutStep)
+        tap("kids-rec"); state.tutTick(); settle()
+        assertEquals("step 4: record", 4, state.tutStep)
+        tap("kids-play"); state.tutTick()
+        tap("kids-play"); state.tutTick(); settle()
+        assertEquals("the lesson ends", null, state.tut)
+        assertEquals("the kids' own mess is back", kidsBpm, state.project.bpm)
+        assertTrue(state.kidsMode)
+        assertFalse("the kids' lesson is not a grown-up level lesson", "kids" in state.tutsDone)
+
+        // leaving while the lesson runs ends it and leaves
+        tap("kids-lesson")
+        assertEquals("kids", state.tut?.id)
+        state.switchKids(false); settle()
+        assertFalse(state.kidsMode)
+        assertEquals(null, state.tut)
+        assertEquals("the grown-up Repeat comes back", grownNr, state.live.nr)
+        assertEquals(grownRate, state.live.nrRate, 1e-9)
+    }
+
     @Test fun kidsModeSurvivesARestart() {
         state.switchKids(true); settle()
         state.saveNow(); Thread.sleep(300); settle()

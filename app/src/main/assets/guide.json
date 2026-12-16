@@ -1,18 +1,22 @@
 {
-  "title": "No more clicks, and auto chop that hears every hit",
+  "title": "Pins on the throws, cleaner screens, and Kids gets chords",
   "thisBuild": [
-    "Gate and Pump no longer click when they drop in and out. Their edges now ramp over 3 ms instead of jumping.",
-    "Auto chop finds the quiet hits after a loud one. It used to stop near the start of a sound.",
-    "Chop has a new Gap slider: how long it waits after a cut before it may cut again.",
-    "In Auto, the wave now shows what chop heard: pink is how hard each moment hits, yellow is the line a hit must clear, and the shading after each cut is its wait.",
-    "By note is now called By pitch."
+    "Throws: each one has a pin under it. Lit means it stays on after you let go. Tap the pin to change it. Edit in the header opens a throw's settings.",
+    "XY: one header, and a two-way XY shows an X box and a Y box. Tap one to pick what that direction moves.",
+    "Seq: the banks and bars sit in one well, and Random drums, Clear bar and Clear loop are pictures now (dice, dumpsters).",
+    "Every clear that throws something away is a red dumpster key with what it throws inside: loop, auto, bar, song.",
+    "The key panel is grouped into wells: Key, Chords, Chord colour, Hold.",
+    "Sample sheet: the Shape sliders have pictures on the left, and Clean takes steady room noise out of a sound. It saves a new copy and swaps it onto the pads.",
+    "Kids mode: a chord key gives four big chord keys with faces, a Repeat key (tap for slow, again for fast, again for off), and a five step lesson the FAQ guy talks through. It opens by itself the first time, and the FAQ guy at the top starts it again."
   ],
   "watch": [
-    "Throw Gate and Pump on a held pad: any click left?",
-    "Auto chop a drum loop: does it cut every hit now, and does Gap help on fast hats?"
+    "Pin a throw and let go: does it stay on, and does tapping the pin again let it drop?",
+    "Clean a mic take with fan or hiss behind it: is the noise gone without the voice going watery?",
+    "Hand Kids mode to a kid and watch the lesson: do they get through all five steps?"
   ],
   "limits": [
-    "The other approved proposals (throws, Steps, XY, Shape, dumpsters, grouping, Smash, Kids, Clean, Unplay) are being built next.",
-    "Icons, fonts and the synth bodies wait for your review."
+    "Clean learns the noise from the quietest half second of the sound, so a take with no quiet moment cleans less.",
+    "Smash (flick chords into a tray) and Unplay (taking the phone's own sound out of a take) are being built next.",
+    "Icons, fonts and the synth bodies still wait for your review."
   ]
 }

@@ -524,6 +524,7 @@ class AppState(
         // every lesson starts from the same place: Repeat, Rec and chords off (note #19: the Repeat lesson skipped its
         // first step, "Tap RPT", because Repeat was already on)
         if (tut == null) { tutLive = live.copy(); tutChord = chordMode }
+        tutCtx.seen.clear()
         setLive { nr = false; rec = false; arp = "rep"; nrStyle = "cut"; nrPat = "" }
         if (chordMode != "off") { chordMode = "off"; version++ }
         keyboards.clear()
@@ -581,6 +582,10 @@ class AppState(
         val shut = when (tab) { Tab.Steps -> Feat.STEPS; Tab.Roll -> Feat.ROLL; Tab.Synth -> Feat.SYNTH; Tab.Perform -> Feat.PERFORM; else -> null }
         if (shut != null && !opens(shut)) tabState.value = Tab.Pads
         if (!opens(Feat.BANKS)) bank = 0
+        if (t.id == Tutorials.kids.id) {
+            if (finished) say("You made a song! Tap the stoplight any time to hear it again.") else say("Lesson stopped.")
+            return
+        }
         if (finished) {
             tutsDone = tutsDone + t.id
             prefs.edit().putStringSet("tutsDone", tutsDone).apply()
@@ -604,6 +609,7 @@ class AppState(
         tutCtx.kit0 = project.kit.count { it.isNotEmpty() }
         tutCtx.con0 = console.size
         tutCtx.fav0 = favs.size
+        tutCtx.taps0 = kidsChordTaps
     }
 
     /** The practice mess goes in without touching your file choice. */
@@ -6361,7 +6367,9 @@ class AppState(
 
     /** Turn Kids mode on (Settings) or off (only after the grown-up sum). Its mess lives under kids/, apart from yours. */
     fun switchKids(on: Boolean) {
-        if (on == kidsMode || tut != null) return
+        if (on == kidsMode) return
+        // MM-P103: leaving while the kids' lesson runs ends the lesson first (its practice mess goes, the kids' comes back)
+        if (tut != null) { if (kidsMode && tut?.id == Tutorials.kids.id) endTutorial(false) else return }
         if (on && huntMode) { say("Kids mode starts from Full mode. Switch Mode to Full first."); return }
         if (playing) stop()
         if (micOn) bench.stopMic()
@@ -6374,6 +6382,9 @@ class AppState(
         keyboards.clear(); showFx = false; holdOn = false; mixerOn = false; keysMode = false; stepMode = false
         overlay = null; tray = null; padMenu = -1; loopStripOpen = false; performOpen = false; keysBarOpen = false
         if (on) { if (chordMode != "off") pickChordMode("off"); kidsRecEnd = 0L }
+        // MM-P103: Repeat starts off in Kids mode, and the grown-up Repeat comes back as it was on the way out
+        if (on) { kidsNr0 = live.nr; kidsRate0 = live.nrRate; if (live.nr) setLive { nr = false } }
+        else setLive { nr = kidsNr0; nrRate = kidsRate0 }
         tabState.value = Tab.Pads
         replaceProject(loadCurrent(), if (on) null else prefs.getString("fileId-full", null))
         bank = 0
@@ -6429,6 +6440,52 @@ class AppState(
     /** The eight Padiano keys: a pentatonic scale on the keys sound, so no note sounds wrong. */
     fun kidsKeyDown(i: Int) { Kids.KEY_NOTES.getOrNull(i)?.let { pianoDown(Kids.KEYS_PAD, it) } }
     fun kidsKeyUp(i: Int) { Kids.KEY_NOTES.getOrNull(i)?.let { pianoUp(Kids.KEYS_PAD, it) } }
+
+    /* MM-P103 (Tyler's go, Dec 15): simple chords, Repeat and a lesson of their own for Kids mode */
+
+    /** The Padiano shows four big chord keys (C, F, G, A minor) instead of eight notes. */
+    var kidsChords by mutableStateOf(prefs.getBoolean("kidsChords", false))
+        private set
+    fun kidsChordsSwitch() { kidsChords = !kidsChords; prefs.edit().putBoolean("kidsChords", kidsChords).apply(); notes.trail("kids chords ${if (kidsChords) "on" else "off"}") }
+    /** Chord keys pressed since the app started (the lesson watches it). */
+    var kidsChordTaps = 0
+        private set
+    /** A chord key: its three notes go down together on the keys sound, recorded like any other notes. */
+    fun kidsChordDown(i: Int) {
+        val c = Kids.CHORDS.getOrNull(i) ?: return
+        if (project.kit[Kids.KEYS_PAD].isEmpty()) return
+        kidsChordTaps++
+        notes.trail("kids chord ${c.first}")
+        melodicDown(pianoId(Kids.KEYS_PAD, 60 + i), Kids.KEYS_PAD, c.second)
+    }
+    fun kidsChordUp(i: Int) = melodicUp(pianoId(Kids.KEYS_PAD, 60 + i))
+
+    /** The grown-up Repeat, put back when Kids mode closes. */
+    private var kidsNr0 = false
+    private var kidsRate0 = 1.0
+    /** The Repeat key: 0 off, 1 eighths, 2 sixteenths. */
+    val kidsRepeat: Int get() = if (!live.nr) 0 else if (live.nrRate <= 1.0) 2 else 1
+    /** Each tap: off, then eighths, then sixteenths, then off. While it is on, a held creature or key plays over and over. */
+    fun kidsRepeatNext() {
+        when (kidsRepeat) {
+            0 -> setLive { nr = true; nrRate = 2.0; arp = "rep"; nrStyle = "cut"; nrPat = "" }
+            1 -> setLive { nrRate = 1.0 }
+            else -> setLive { nr = false; nrRate = 2.0 }
+        }
+        notes.trail("kids repeat $kidsRepeat")
+    }
+
+    /** The lesson ran once already (it opens by itself the first time Kids mode shows). */
+    val kidsLessonSeen: Boolean get() = prefs.getBoolean("kidsLessonSeen", false)
+    fun startKidsLesson() {
+        if (!kidsMode || tut != null) return
+        prefs.edit().putBoolean("kidsLessonSeen", true).apply()
+        startTutorial(Tutorials.kids)
+    }
+    /** The lesson's practice mess: a fresh kids' mess (with the voice), not the grown-up starter. */
+    fun kidsLessonSetup() {
+        replaceProjectQuiet(Project.fromJson(Kids.starterJson(kidsVoiceKey()), lib::has).project)
+    }
 
     /** True while the voice pad records. */
     val kidsVoiceRecording get() = micOn && micPad == Kids.VOICE_PAD

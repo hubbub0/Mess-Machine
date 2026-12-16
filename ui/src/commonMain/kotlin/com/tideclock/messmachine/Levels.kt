@@ -95,6 +95,11 @@ object Kids {
     /** Eight keys of a major pentatonic scale from C: no note sounds wrong. */
     val KEY_NOTES = intArrayOf(0, 2, 4, 7, 9, 12, 14, 16)
 
+    /** MM-P103: the four chord keys, the happy set in C (the notes sit on the Padiano's sound). */
+    val CHORDS: List<Pair<String, IntArray>> = listOf(
+        "C" to intArrayOf(0, 4, 7), "F" to intArrayOf(5, 9, 12), "G" to intArrayOf(7, 11, 14), "Am" to intArrayOf(9, 12, 16),
+    )
+
     /** Snail, bunny, cheetah. */
     val SPEEDS = listOf("snail" to 80, "bunny" to 110, "cheetah" to 140)
 

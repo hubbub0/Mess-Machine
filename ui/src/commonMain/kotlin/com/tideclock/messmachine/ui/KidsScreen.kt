@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,9 +23,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -73,9 +74,12 @@ fun KidsScreen(state: AppState) {
             // jars and speeds, the grown-up X in the corner
             Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 for ((j, jar) in Kids.JARS.withIndex()) KidJar(jar.first, j, state.bank == j, Modifier.weight(1f).fillMaxHeight()) { state.kidsJar(j) }
-                Spacer(Modifier.size(6.dp))
                 val bpm = state.project.bpm
                 for ((i, sp) in Kids.SPEEDS.withIndex()) KidSpeed(sp.first, i, Kids.SPEEDS.minByOrNull { kotlin.math.abs(it.second - bpm) } == sp, Modifier.weight(.8f).fillMaxHeight()) { state.kidsSpeed(i) }
+                // MM-P103: the FAQ guy starts the kids' lesson again
+                Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).background(C.Ink).clickable { state.startKidsLesson() }.tagged("kids-lesson"), contentAlignment = Alignment.Center) {
+                    FaqGuy("kids-lesson", size = 34.dp)
+                }
                 ExitX(Modifier.size(52.dp)) { exiting = true }
             }
             // eight big pads, two rows of four
@@ -84,22 +88,29 @@ fun KidsScreen(state: AppState) {
                     for (c in 0 until 4) { val i = r * 4 + c; KidPad(state, i, Modifier.weight(1f).fillMaxHeight()) }
                 }
             }
-            // play, record, oops, the voice
+            // play, record, repeat, oops, the voice
             Row(Modifier.fillMaxWidth().height(96.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Stoplight(state.playing, Modifier.weight(1f).fillMaxHeight()) { state.kidsPlayStop() }
                 BigKey("Record", Color(0xFFE53935), state.kidsRecEnd > 0L, "kids-rec", Modifier.weight(1f).fillMaxHeight()) { state.kidsRecord() }
+                RepeatKey(state.kidsRepeat, Modifier.weight(1f).fillMaxHeight()) { state.kidsRepeatNext() }
                 BigKey("Oops", Color(0xFFFFD447), false, "kids-oops", Modifier.weight(1f).fillMaxHeight()) { state.undo() }
                 VoicePad(state, Modifier.weight(1f).fillMaxHeight())
             }
-            // the Padiano: eight keys of a scale with no wrong notes
+            // the Padiano: eight keys of a scale with no wrong notes, or (MM-P103) four big chord keys with faces
             Row(Modifier.fillMaxWidth().height(110.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (i in 0 until 8) KidKey(state, i, Modifier.weight(1f).fillMaxHeight())
+                ChordSwitch(state.kidsChords, Modifier.width(52.dp).fillMaxHeight()) { state.kidsChordsSwitch() }
+                if (state.kidsChords) for (i in Kids.CHORDS.indices) KidChord(state, i, Modifier.weight(1f).fillMaxHeight())
+                else for (i in 0 until 8) KidKey(state, i, Modifier.weight(1f).fillMaxHeight())
             }
         }
         if (state.toast != null) T(state.toast ?: "", size = 18.sp, color = C.Cream, modifier = Modifier.align(Alignment.TopCenter).padding(top = 84.dp, start = 12.dp, end = 12.dp)
             .background(C.Ink, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 8.dp).tagged("kids-toast"))
+        // MM-P103: the kids' lesson draws on top here (Kids mode replaces the whole app, so App's overlay is not drawn)
+        TutorOverlay(state)
         if (exiting) GrownUps(state) { exiting = false }
     }
+    // the first time Kids mode shows, the lesson opens by itself
+    LaunchedEffect(Unit) { if (!UiFlags.testing && !state.kidsLessonSeen) state.startKidsLesson() }
 }
 
 /** A pad: a creature face that squishes while held. Plays on touch, lets go on lift. */
@@ -252,6 +263,57 @@ private fun KidKey(state: AppState, i: Int, modifier: Modifier) {
                 down = false; state.kidsKeyUp(i)
             }
         }.tagged("kids-key-$i"))
+}
+
+/** MM-P103: three stacked dots (a chord). Lit, the Padiano is four chord keys; off, eight notes. */
+@Composable
+private fun ChordSwitch(on: Boolean, modifier: Modifier, onTap: () -> Unit) {
+    Box(modifier.clip(RoundedCornerShape(12.dp)).background(if (on) C.Card else C.Ink).border(if (on) 4.dp else 2.dp, if (on) C.Lime else C.Dim, RoundedCornerShape(12.dp))
+        .clickable { onTap() }.tagged("kids-chords"), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().padding(8.dp)) {
+            val r = minOf(size.width * .26f, size.height * .1f)
+            for (k in 0 until 3) drawCircle(if (on) KID_COLORS[k * 2] else C.Dim, r, Offset(size.width / 2, size.height * (.72f - .22f * k)))
+        }
+    }
+}
+
+/** MM-P103: a chord key with a creature face. Its three notes play while it is held. */
+@Composable
+private fun KidChord(state: AppState, i: Int, modifier: Modifier) {
+    var down by remember { mutableStateOf(false) }
+    val col = KID_COLORS[(i * 2 + 1) % KID_COLORS.size]
+    Column(modifier.clip(RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp)).background(if (down) col else col.copy(alpha = .75f))
+        .border(if (down) 4.dp else 2.dp, if (down) C.Cream else C.Ink, RoundedCornerShape(bottomStart = 14.dp, bottomEnd = 14.dp))
+        .pointerInput(i) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false).consume()
+                down = true; state.kidsChordDown(i)
+                waitForUpOrCancellation()
+                down = false; state.kidsChordUp(i)
+            }
+        }.tagged("kids-chord-$i").padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.weight(1f).fillMaxWidth()) { creatureFace(listOf(0, 3, 4, 6)[i % 4], down) }
+        T(Kids.CHORDS[i].first, size = 14.sp, color = C.Ink, family = Stencil, lines = 1)
+    }
+}
+
+/** MM-P103: Repeat. A dot and its echoes: none off, one for eighths, two for sixteenths. */
+@Composable
+private fun RepeatKey(level: Int, modifier: Modifier, onTap: () -> Unit) {
+    val col = Color(0xFF4FD8C4)
+    val lit = level > 0
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(if (lit) col else col.copy(alpha = .55f))
+        .border(if (lit) 5.dp else 3.dp, if (lit) C.Cream else C.Ink, RoundedCornerShape(16.dp)).clickable { onTap() }.tagged("kids-repeat").padding(6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        Canvas(Modifier.weight(1f).fillMaxWidth()) {
+            val s = minOf(size.width, size.height); val cy = size.height / 2
+            val x0 = size.width / 2 - s * .22f * level
+            drawCircle(Color(0xFF1A1414), s * .2f, Offset(x0, cy))
+            for (k in 1..level) drawCircle(Color(0xFF1A1414).copy(alpha = 1f - .3f * k), s * (.2f - .04f * k), Offset(x0 + s * .4f * k, cy))
+            if (level == 0) drawCircle(Color(0xFF1A1414), s * .3f, Offset(x0, cy), style = Stroke(s * .05f))
+        }
+        T("REPEAT", size = 12.sp, color = C.Ink, family = Stencil, lines = 1)
+    }
 }
 
 /** The X in the corner: held for three seconds it opens the grown-ups' sum. A ring fills while it is held. */
