@@ -1470,6 +1470,26 @@ public class EngineTest {
           f2 += 256;
         }
         check(late > 0 && early < late * .7, String.format("Pump: the start of the beat is ducked (%.3f) under the end of it (%.3f)", early, late));
+        // Dec 15 (MM-P82, Tyler: "we need to remove that click... especially on gate and pump"): no edge jumps harder
+        // than the held tone itself does. Three engines on the same long sine: plain, Pump, pad Gate, master Gate.
+        {
+          double[] jumps = new double[4];
+          for (int c = 0; c < 4; c++) {
+            Engine je = new Engine(rate); je.setSnapshot(Engine.Snapshot.build(fp2, src2, new Engine.Live())); je.play();
+            if (c == 1) je.mod(0, Engine.T_PUMP, 1f);
+            if (c == 2) je.mod(0, Engine.T_GATE, 1f);
+            if (c == 3) je.fx("gate", true);
+            je.down(7100 + c, 0, new int[]{0}, false, true);
+            float[] jb = new float[512]; float prev = 0; double mx = 0;
+            for (int i = 0; i < (int) (8 * spbE / 256); i++) {
+              je.render(jb, 256);
+              for (int q = 0; q < 256; q++) { float v = jb[q * 2]; if (i > 20) mx = Math.max(mx, Math.abs(v - prev)); prev = v; }
+            }
+            jumps[c] = mx;
+          }
+          check(jumps[0] > 0 && jumps[1] < jumps[0] * 3 && jumps[2] < jumps[0] * 3 && jumps[3] < jumps[0] * 3,
+            String.format("no clicks: biggest sample-to-sample jump plain %.4f, Pump %.4f, pad Gate %.4f, master Gate %.4f", jumps[0], jumps[1], jumps[2], jumps[3]));
+        }
         Project fz = new Project(); fz.bpm = 120; fz.kit[0] = "short";
         Engine fe2 = new Engine(rate); fe2.setSnapshot(Engine.Snapshot.build(fz, src2, new Engine.Live()));
         fe2.mod(0, Engine.T_FREEZE, 1f);

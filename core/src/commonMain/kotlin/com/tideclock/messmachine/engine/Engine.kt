@@ -301,6 +301,8 @@ class Engine(private val rate: Int) {
     private var stutA = 0; private var stutB = 0; private var lastStep = 0
     /** Nov 24 (Tyler's video): how long the stutter's loop is, in sixteenths: 8 (half note) down to .5 (32nd notes). */
     private var stutLen = 2f
+    /** How long a gate's edge takes, in seconds (Dec 15, MM-P82). */
+    private val RAMP_SEC = .003
     private fun stutSteps(): Int = maxOf(1, stutLen.toInt())
     private var tapeAt = 0.0
     private var wCrush = 0f; private var wDirt = 0f; private var wRing = 0f; private var wGate = 0f; private var wSend = 0f
@@ -1351,6 +1353,21 @@ class Engine(private val rate: Int) {
         return best ?: pool[0]
     }
 
+    /**
+     * A square wave, on for the first half of each period, with each edge ramped over [r] of a period (Dec 15, MM-P82:
+     * a hard 1 to 0 jump is an audible click). [ph] runs 0 until 1.
+     */
+    private fun softSquare(ph: Double, r: Double): Float {
+        val rr = maxOf(1e-6, minOf(.25, r))
+        return when {
+            ph < rr / 2 -> (.5 + ph / rr).toFloat()
+            ph < .5 - rr / 2 -> 1f
+            ph < .5 + rr / 2 -> (.5 - (ph - .5) / rr).toFloat()
+            ph < 1 - rr / 2 -> 0f
+            else -> (.5 + (ph - 1) / rr).toFloat()
+        }
+    }
+
     private fun release(v: Voice) {
         if (!v.active) return
         startRelease(v, 0f)
@@ -1498,7 +1515,7 @@ class Engine(private val rate: Int) {
                     smp = v.crushVal
                 }
                 if (ring > 0) smp = smp * (1 - ring) + smp * sin(2 * PI * ringHz * (frame + k) / rate).toFloat() * ring
-                if (gate > 0 && ((frame + k) % gateDiv.toLong()) >= gateDiv / 2) smp *= 1 - gate
+                if (gate > 0) smp *= 1 - gate * (1 - softSquare(((frame + k) % gateDiv.toLong()) / gateDiv, rate * RAMP_SEC / gateDiv))
                 if (warm > 0) {
                     // a cheap tanh (x(27 + x^2) / (27 + 9x^2)) for the warmth
                     val xw = smp * (1 + 2 * warm); val x2 = xw * xw
@@ -1518,7 +1535,9 @@ class Engine(private val rate: Int) {
                     // a duck on every beat that comes back up before the next: the sidechain sound
                     val bp = ((((beat0 + (k - k0) / spbV) % 4) + 4) % 4) / 4.0
                     val xr = (1 - bp).toFloat()
-                    smp *= 1 - pump * xr * xr * xr
+                    // Dec 15 (MM-P82): the duck eases in over 4 ms instead of landing in one sample (that was the click)
+                    val ease = minOf(1.0, bp * 4 * spbV / (rate * .004)).toFloat()
+                    smp *= 1 - pump * xr * xr * xr * ease
                 }
                 smp *= env * vol
                 var sl = smp; var sr = smp
@@ -1908,7 +1927,8 @@ class Engine(private val rate: Int) {
                 if (wRing > 1e-4f) { val m = sin(ringPh).toFloat(); l = l * (1 - wRing) + l * m * wRing; r = r * (1 - wRing) + r * m * wRing }
                 ringPh += ringInc; if (ringPh > 2 * PI) ringPh -= 2 * PI
                 gatePh += gateInc; if (gatePh >= 1) gatePh -= 1
-                if (wGate > 1e-4f) { val g = (1 - wGate) + wGate * (if (gatePh < .5) 1f else 0f); l *= g; r *= g }
+                // Dec 15 (MM-P82): the gate's edges ramp over 3 ms, so it no longer clicks on and off
+                if (wGate > 1e-4f) { val g = (1 - wGate) + wGate * softSquare(gatePh, gateInc * rate * RAMP_SEC); l *= g; r *= g }
                 if (wCrush > 1e-4f) { l = l * (1 - wCrush) + crush(l) * .9f * wCrush; r = r * (1 - wCrush) + crush(r) * .9f * wCrush }
             }
             // echo: always running so tails finish after you let go
