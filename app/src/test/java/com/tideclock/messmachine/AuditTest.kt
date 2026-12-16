@@ -250,7 +250,7 @@ class AuditTest {
         val listFile = listOf(File("design/no-icon.txt"), File("../design/no-icon.txt")).firstOrNull { it.exists() }
         if (listFile != null) {
             val allowed = listFile.readLines().map { it.substringBefore("|").trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
-            val missing = seen - allowed
+            val missing = seen.filter { t -> t !in allowed && allowed.none { it.endsWith("*") && t.startsWith(it.dropLast(1)) } }
             assertTrue("keys with no icon (draw one, or list it in design/no-icon.txt with a reason): $missing", missing.isEmpty())
         }
     }

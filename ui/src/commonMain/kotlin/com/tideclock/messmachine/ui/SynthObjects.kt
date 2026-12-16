@@ -1026,8 +1026,9 @@ private fun DrawScope.worm(pos: Float, kPos: Float, penv: Float, kPenv: Float, k
     val fl = 18f + 52f * kCut
     for (dx in listOf(-10f, 10f)) {
         val f = Sk().m(206f + dx, 92f).q(206f + dx * 2.6f, 90f - fl * .6f, 206f + dx * 2f, 90f - fl)
-        ink(f, 2.4f)
-        drawCircle(INK, 6f, Offset(206f + dx * 2f, 90f - fl)); drawCircle(teal, 4.4f * (.3f + .7f * kCut), Offset(206f + dx * 2f, 90f - fl))
+        // a paper edge under the pen, or black on the dark screen vanishes
+        ink(f, 7f, PAPER); ink(f, 2.4f)
+        drawCircle(PAPER, 8.5f, Offset(206f + dx * 2f, 90f - fl)); drawCircle(INK, 6f, Offset(206f + dx * 2f, 90f - fl)); drawCircle(teal, 4.4f * (.3f + .7f * kCut), Offset(206f + dx * 2f, 90f - fl))
     }
     // the head: one spot for each table
     val head = oval(206f, 118f, 32f, 30f)
@@ -1097,7 +1098,7 @@ private fun DrawScope.pluckBody(kBody: Float, kDecay: Float, kBright: Float, kDa
         val from = Offset(170f, 84f + i * 14f)
         val str = Sk().m(from.x, from.y)
         for (j in 1..24) { val t = j / 24f; str.l(from.x + (300f - from.x) * t, from.y + (y - from.y) * t + sin(t * 18f) * (1.5f + 3f * kBright)) }
-        ink(str, 3.2f)
+        ink(str, 8f, PAPER); ink(str, 3.2f)
         val lit = Sk().m(from.x, from.y)
         val n = (24 * kk).roundToInt()
         for (j in 1..maxOf(1, n)) { val t = j / 24f; lit.l(from.x + (300f - from.x) * t, from.y + (y - from.y) * t + sin(t * 18f) * (1.5f + 3f * kBright)) }
