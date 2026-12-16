@@ -1,5 +1,5 @@
 {
-  "title": "Your approved cards, round 1: Pick chords, a tidier Steps page, clearer names",
+  "title": "Your approved cards: Pick chords, the sidebar, one Key box, one font per job, more icons",
   "thisBuild": [
     "Smash: tap Pick chords, tap the chord boxes you want (a lime corner), then Smash. Picking plays nothing, so it can't fire while you play.",
     "Seq: Random drums, Clear bar and Clear loop sit in one row, so the steps start near the top.",
@@ -7,13 +7,18 @@
     "The start card says how to make your own loop: Press Play, then tap Rec and tap pads.",
     "Kids: the chord key is drawn as notes, not dots, and the speeds are pictures only.",
     "Unplay is hidden on the web version, and Ignore the speaker is marked experimental.",
+    "Sidebar: pictures instead of letters (padlock, Hold's clothespin with its count on it, Rec, Mouth), the pitch wheel and filter are glass vials, and Pad/All and Spring/Stay are picture keys.",
+    "The key panel is one Key box: drag the root letter left or right (tap it for the list), then the scale, then the chord set. The chord list shows only the sets that fit your scale; More chord sets shows the rest. Hold's count moved to the Hold key.",
+    "Fonts: key words and headings are one blocky font, labels another, readouts the LCD one. The worn-looking font is gone.",
+    "More icons: the drum models, the sound types on Sounds, Notes and In key, Save and Bypass on the FX row, Straight, Triplet and Dotted, Fit to, the chop controls, Mixer, Let go, By type and By jar.",
     "Also in from the last two builds: your icon picks, the gray trash cans, De-hiss keeping your steps, and no clicks when Gate or Pump switch on."
   ],
   "watch": [
-    "Pick a few chords and Smash: is the Pick chords key easy to find?",
-    "Does the Seq page feel less crowded?"
+    "Drag the root letter in the Key box: does one semitone per finger width feel right?",
+    "Do the new key words read well, or do any get cut off?",
+    "Pick a few chords and Smash: is Pick chords easy to find?"
   ],
   "limits": [
-    "Next up: the sidebar (P88), the Key box (P90), fonts (P96), the rest of the icons (P84) and the sound fingerprint (P97). Effects, synth bodies, Pedal Station and Vox come after."
+    "Still to come: the sound fingerprint (P97), real effect controls and new effects (P99), synth bodies (P98), Pedal Station (P100) and Vox (P101)."
   ]
 }
