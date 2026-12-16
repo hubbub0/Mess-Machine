@@ -6459,8 +6459,14 @@ class AppState(
         overlay = null; tray = null; padMenu = -1; loopStripOpen = false; performOpen = false; keysBarOpen = false
         if (on) { if (chordMode != "off") pickChordMode("off"); kidsRecEnd = 0L }
         // MM-P103: Repeat starts off in Kids mode, and the grown-up Repeat comes back as it was on the way out
-        if (on) { kidsNr0 = live.nr; kidsRate0 = live.nrRate; if (live.nr) setLive { nr = false } }
-        else setLive { nr = kidsNr0; nrRate = kidsRate0 }
+        // Dec 16 (critical review CR-17): the whole grown-up Repeat (style, pattern, arp) is kept on the phone on the way
+        // in, so a restart in Kids mode still brings it back on the way out
+        if (on) { prefs.edit().putString("kidsLive0", live.wire()).apply(); if (live.nr) setLive { nr = false } }
+        else {
+            val w = prefs.getString("kidsLive0", "") ?: ""
+            val b = Engine.Live.fromWire(w)
+            if (w.isNotEmpty()) setLive { nr = b.nr; nrRate = b.nrRate; arp = b.arp; nrStyle = b.nrStyle; nrPat = b.nrPat }
+        }
         tabState.value = Tab.Pads
         replaceProject(loadCurrent(), if (on) null else prefs.getString("fileId-full", null))
         bank = 0
@@ -6537,8 +6543,6 @@ class AppState(
     fun kidsChordUp(i: Int) = melodicUp(pianoId(Kids.KEYS_PAD, 60 + i))
 
     /** The grown-up Repeat, put back when Kids mode closes. */
-    private var kidsNr0 = false
-    private var kidsRate0 = 1.0
     /** The Repeat key: 0 off, 1 eighths, 2 sixteenths. */
     val kidsRepeat: Int get() = if (!live.nr) 0 else if (live.nrRate <= 1.0) 2 else 1
     /** Each tap: off, then eighths, then sixteenths, then off. While it is on, a held creature or key plays over and over. */

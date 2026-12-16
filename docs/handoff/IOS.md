@@ -135,3 +135,13 @@ What the iOS app does with it:
 5. The cloud client is still Android's (OkHttp). Pass `null` for `cloudApi` until step 8.
 
 Plan and history: `docs/CMP-PLAN.md`.
+
+## Dec 16: two new members on `Bench` (read before the next pin move)
+
+`Bench` gained `var echoCancel: Boolean` (MM-P105: record through the phone's echo cancelling on the next take) and, on
+Dec 14, `fun listen(cb)` (MM-P81: live mic samples for the Hunt screen). Both have Kotlin default bodies, but Swift does
+not get interface defaults from Kotlin/Native, so `IosBench` must implement them or it will not compile: `echoCancel` as
+a stored property (on iOS, true could set the session mode to `.voiceChat`, which turns on Apple's echo cancelling) and
+`listen` as a no-op or a tap on the mic. Also new in the engine: `Engine.tapStart(seconds)` / `tapStop()` (a mono copy
+of what the engine plays, made on the main thread, written by the render call with no allocation) and core `Unplay`,
+which `AppState.takeArrived` runs after each mic take. Nothing on the iOS side has to call them.

@@ -128,13 +128,16 @@ class Sample(@JvmField val key: String, @JvmField val data: FloatArray, @JvmFiel
             bar[i] = win[m / 2] + 3 + (1 - sens.coerceIn(0.0, 1.0)) * 12
         }
         val gap = maxOf(1, jround(gapSec * rate / hop).toInt())
-        val out = ArrayList<Double>()
+        val hits = ArrayList<Int>()
         var last = -1_000_000
         for (i in 1 until n - 1) {
             if (fl[i] <= bar[i] || fl[i] < fl[i - 1] || fl[i] < fl[i + 1] || i - last < gap) continue
-            out.add((a + i * hop.toDouble()) / data.size); last = i
-            if (out.size >= 63) break
+            hits.add(i); last = i
         }
+        // Dec 16 (critical review CR-22): more than 63 hits keeps the 63 that jump hardest, back in time order (it used
+        // to keep the first 63, so a long break was only cut near its start)
+        val kept = if (hits.size <= 63) hits else hits.sortedByDescending { fl[it] - bar[it] }.take(63).sorted()
+        val out = kept.map { (a + it * hop.toDouble()) / data.size }
         var peak = 1e-9
         for (v in fl) if (v > peak) peak = v
         for (v in bar) if (v > peak) peak = v
