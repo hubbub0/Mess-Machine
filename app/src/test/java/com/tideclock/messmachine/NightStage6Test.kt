@@ -179,4 +179,29 @@ class NightStage6Test {
             shot("n6-10-body-$kind")
         }
     }
+
+    /** MM-P100 (Dec 16): the Pedal Station opens from the menu, a tap stomps a pedal, a hold opens its knobs. */
+    @Test fun pedalStation() {
+        rule.onNodeWithTag("menu").performClick(); settle()
+        at("pedals-open").performClick(); settle()
+        assertEquals(Overlay.Pedals, state.overlay)
+        rule.onNodeWithTag("pedalboard").assertExists()
+        for (p in com.tideclock.messmachine.engine.Pedals.ALL) rule.onNodeWithTag("pedal-${p.id}").assertExists()
+        at("pedal-drive").performTouchInput { down(center); up() }
+        rule.mainClock.advanceTimeBy(400); settle()
+        assertTrue("a tap stomps Drive on", "drive" in state.pedalOn)
+        at("pedal-delay").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(900); settle()
+        rule.onNodeWithTag("pedal-delay").performTouchInput { up() }
+        settle()
+        assertEquals("a hold opens Delay's knobs", "delay", state.pedalOpen)
+        assertTrue("and does not stomp it", "delay" !in state.pedalOn)
+        rule.onNodeWithTag("pedal-knobs").assertExists()
+        rule.runOnUiThread { state.setPedalKnob("delay", 2, .8f) }; settle()
+        assertEquals(.8f, state.pedalKnob("delay", 2), 1e-6f)
+        shot("n6-11-pedal-station")
+        at("pedal-drive").performTouchInput { down(center); up() }
+        rule.mainClock.advanceTimeBy(400); settle()
+        assertTrue("a second tap stomps it off", "drive" !in state.pedalOn)
+    }
 }

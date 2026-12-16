@@ -443,6 +443,15 @@ object Faq {
         Line("obj-letter", "Letter", "The amp envelope. The page's top edge is the shape of each note: the left side is Attack, the right side Release. Drag a side up or down; double tap puts it back."),
         Line("obj-aa", "Left of the page: Attack", "Drag up for a slower start: the page's left slope gets shallower. Double tap puts it back."),
         Line("obj-ar", "Right of the page: Release", "Drag up and the note hangs on longer: the right slope gets longer. Double tap puts it back."),
+        // MM-P100 (Dec 16): the Pedal Station
+        Line("pedals-open", "Pedal Station", "Guitar and bass through the phone mic: a board of stomp boxes, and Rec records onto a pad through the ones that are on."),
+        Line("pedal-rec", "Rec into pad", "Records from the mic onto the pad you picked, through the pedals that are on. Tap again to stop."),
+        Line("pedalboard", "The pedalboard", "Tuner, Squash, Drive, Fuzz, Wah and Delay, in the order a take goes through them."),
+        Line("pedal-*", "A pedal", "Tap to stomp it on or off; hold it for its knobs. Its knob eyes show where its first two knobs sit."),
+        Line("pedal-knobs", "Pedal knobs", "This pedal's knobs. They stay set on this phone, like a real pedalboard."),
+        Line("pedal-knobs-close", "Close", "Puts the knobs away."),
+        Line("tuner-readout", "Tuner", "The note you are playing and how many cents off it is. Green means in tune."),
+        Line("pedal-monitor-note", "Live monitoring", "Not built yet: you hear the pedals on the take. A latency test on your phone decides whether live play can work."),
         // MM-P98 (Dec 16): one body per engine
         Line("body-*", "The synth's body", "Each engine's Simple controls as one creature: drag a part up or down, double tap puts it back, a tap aims the MIDI map at it."),
         Line("obj-fb", "Top mouth: Feedback", "FM's top mouth. Drag up and it bites harder: more feedback, grittier."),

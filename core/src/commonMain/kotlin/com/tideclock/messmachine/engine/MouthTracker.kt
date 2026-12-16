@@ -43,6 +43,13 @@ class MouthTracker(@JvmField val rate: Int) {
     /** The gate in dB: under it you're quiet. */
     @JvmField var gateDb = -46f
     private var quietHops = 0
+    /** MM-P100 (Dec 16): the Pedal Station's tuner asks for the pitch too (one more FFT a window, so only when asked). */
+    @JvmField var wantPitch = false
+    /** The pitch of the last window in Hz, 0 when quiet or when no clear pitch was found. */
+    @Volatile @JvmField var hz = 0f
+    private val ar: DoubleArray; private val ai: DoubleArray
+    /** The window's own autocorrelation, so a long lag (a low string) is not marked down for the window's taper. */
+    private val wac: DoubleArray
 
     init {
         var nn = 256
@@ -54,6 +61,12 @@ class MouthTracker(@JvmField val rate: Int) {
         for (i in 0 until n) win[i] = .5 - .5 * cos(2 * PI * i / (n - 1))
         re = DoubleArray(n)
         im = DoubleArray(n)
+        ar = DoubleArray(n)
+        ai = DoubleArray(n)
+        wac = DoubleArray(n / 2)
+        var w0 = 0.0
+        for (i in 0 until n) w0 += win[i] * win[i]
+        for (l in 0 until n / 2) { var a = 0.0; for (i in 0 until n - l) a += win[i] * win[i + l]; wac[l] = a / w0 }
     }
 
     /** Add samples; true when at least one new window was measured. */
@@ -92,6 +105,7 @@ class MouthTracker(@JvmField val rate: Int) {
         }
         val c = if (den > 0) num / den else 0.0
         centroidHz = c.toFloat()
+        if (wantPitch) hz = pitch()
         // the gate: on above it, off after 80 ms under it (3 dB lower), so a word's gaps don't flicker it
         if (d > gateDb) { on = true; quietHops = 0 }
         else if (d < gateDb - 3 && ++quietHops * hop > rate * .08) on = false
@@ -103,10 +117,35 @@ class MouthTracker(@JvmField val rate: Int) {
         }
     }
 
+    /**
+     * The pitch, from the autocorrelation (the inverse FFT of the power spectrum just measured): the first lag between
+     * 1 kHz and 60 Hz whose match is nearly as strong as the best one, so a note is not read an octave low.
+     */
+    private fun pitch(): Float {
+        if (db < gateDb) return 0f
+        for (k in 0 until n) { ar[k] = re[k] * re[k] + im[k] * im[k]; ai[k] = 0.0 }
+        Bake.fft(ar, ai, true)
+        val r0 = ar[0]
+        if (r0 <= 0) return 0f
+        val lo = maxOf(2, rate / 1000); val hi = minOf(n / 2 - 2, rate / 60)
+        // each lag's match as a share of a perfect one, the window's taper taken out
+        for (l in lo - 1..hi + 1) ar[l] = ar[l] / (r0 * maxOf(.05, wac[l]))
+        var best = 0.0
+        for (l in lo..hi) best = maxOf(best, ar[l])
+        if (best < .5) return 0f
+        var lag = -1
+        for (l in lo..hi) if (ar[l] >= best * .9 && ar[l] >= ar[l - 1] && ar[l] >= ar[l + 1]) { lag = l; break }
+        if (lag < 0) return 0f
+        // a parabola through the peak and its neighbours, for a finer lag
+        val a = ar[lag - 1]; val b = ar[lag]; val cc = ar[lag + 1]; val den2 = a - 2 * b + cc
+        val shift = if (den2 != 0.0) .5 * (a - cc) / den2 else 0.0
+        return (rate / (lag + shift.coerceIn(-.5, .5))).toFloat()
+    }
+
     /** Start over (when the mic opens again). */
     fun reset() {
         ring.fill(0f)
         at = 0; sinceHop = 0; filled = 0; quietHops = 0
-        vowel = 0f; level = 0f; on = false; db = -120f; centroidHz = 0f
+        vowel = 0f; level = 0f; on = false; db = -120f; centroidHz = 0f; hz = 0f
     }
 }

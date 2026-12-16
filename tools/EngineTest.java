@@ -1149,6 +1149,31 @@ public class EngineTest {
         check(hum[1] < hum[0] * .6 && hiss > .002 && hiss < .05, String.format("Radio: a 220 Hz hum drops from %.3f to %.3f, and silence hisses at %.4f", hum[0], hum[1], hiss));
       }
     }
+    // ---- MM-P100: the Pedal Station. The tuner reads a string's pitch; the pedals change a take and Delay leaves its tail on
+    {
+      MouthTracker tr = new MouthTracker(48000); tr.wantPitch = true;
+      float[] str = new float[48000]; for (int i = 0; i < str.length; i++) { double t = i / 48000.0; str[i] = (float) (.3 * Math.sin(2 * Math.PI * 82.41 * t) + .15 * Math.sin(2 * Math.PI * 164.82 * t) + .08 * Math.sin(2 * Math.PI * 247.2 * t)); }
+      tr.feed(str, 0, str.length);
+      float lowE = tr.hz;
+      float[] a4 = new float[48000]; for (int i = 0; i < a4.length; i++) a4[i] = (float) (.3 * Math.sin(2 * Math.PI * 440 * i / 48000.0));
+      tr.feed(a4, 0, a4.length);
+      float a440 = tr.hz;
+      kotlin.Pair<String, Integer> ne = Pedals.INSTANCE.noteOf(a440);
+      check(Math.abs(lowE - 82.41) < 1.5 && Math.abs(a440 - 440) < 4 && ne.getFirst().equals("A4"),
+        String.format("Tuner: a low E string reads %.2f Hz, an A %.1f Hz (%s, %d cents)", lowE, a440, ne.getFirst(), ne.getSecond()));
+      float[] gtr = new float[44100]; for (int i = 0; i < gtr.length; i++) gtr[i] = (float) (.2 * Math.exp(-i / 9000.0) * Math.sin(2 * Math.PI * 110 * i / 44100.0));
+      Sample tk = new Sample("t", gtr, 44100);
+      java.util.Map<String, float[]> none = new java.util.HashMap<>();
+      Sample same = Pedals.INSTANCE.run(tk, new java.util.HashSet<>(java.util.Arrays.asList("tuner")), none, 120);
+      Sample dl = Pedals.INSTANCE.run(tk, new java.util.HashSet<>(java.util.Arrays.asList("delay")), none, 120);
+      Sample fz = Pedals.INSTANCE.run(tk, new java.util.HashSet<>(java.util.Arrays.asList("fuzz", "squash")), none, 120);
+      double late = 0; for (int i = gtr.length; i < dl.data.length; i++) late = Math.max(late, Math.abs(dl.data[i]));
+      double endIn = 0, endOut = 0; for (int i = 30000; i < 40000; i++) { endIn = Math.max(endIn, Math.abs(gtr[i])); endOut = Math.max(endOut, Math.abs(fz.data[i])); }
+      boolean untouched = same.data.length == gtr.length; for (int i = 0; i < gtr.length && untouched; i++) untouched = same.data[i] == gtr[i];
+      check(untouched && dl.data.length > gtr.length && late > .005 && endOut > endIn * 3,
+        String.format("Pedals: the tuner leaves a take alone (%b), Delay adds a %.2f s tail that rings (%.3f), Fuzz and Squash hold up the end of a note (%.3f against %.3f)",
+          untouched, (dl.data.length - gtr.length) / 44100.0, late, endOut, endIn));
+    }
     // ---- Dec 16 (critical review CR-1): a new version of a sound takes the old one's place and keeps everything played
     {
       Project rp2 = Project.demo(); String ok = rp2.kit[0];

@@ -128,6 +128,11 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-12-16 MM-P100 first build (Claude): the Pedal Station, phone mic first, records through the pedals; no live
+  monitoring. The latency test the card put first is not in: a round trip measured from a take is off by however long
+  the mic takes to open, so it would have shown a wrong number. It needs the platform's own timestamps (Android's
+  AudioRecord and AudioTrack timestamps) and comes with live monitoring. USB guitar boxes are untested; Android usually
+  takes a plugged-in USB audio box as the mic, so it should work as input.
 - 2026-12-16 MM-P98 (Claude, building Tyler's 2:10 AM go): one body per engine on Simple. Analog's three objects became
   one beast; FM, Wave, Drum and Pluck got bodies of their own instead of knobs; Grain keeps knobs (not on the card). The
   bodies are drawn in code with the Analog objects' pen; the card said the GPT design pass would be worth having first,

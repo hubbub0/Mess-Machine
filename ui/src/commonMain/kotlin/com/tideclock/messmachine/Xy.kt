@@ -98,3 +98,5 @@ const val MIC_FOR_MOUTH = -2
 const val MIC_FOR_NOTE = -3
 /** MM-P81: the mic was asked for by the Hunt screen. */
 const val MIC_FOR_HUNT = -4
+/** MM-P100: the Pedal Station's tuner wants the mic. */
+const val MIC_FOR_TUNER = -5

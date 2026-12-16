@@ -147,6 +147,8 @@ sealed class Overlay {
     data class Vault(val key: String) : Overlay()
     /** MM-P78: the Hunt sheet (level, cards, keepers) and a mimic battle against a keeper. */
     data object Hunt : Overlay()
+    /** MM-P100: the Pedal Station, guitar and bass through the phone mic. */
+    data object Pedals : Overlay()
 }
 
 /** A saved mess in the list. colors and grid draw its little picture: bank 1's pads, and its first loop with something in it. */
@@ -1270,6 +1272,7 @@ class AppState(
         lastFrame = now
         engine.countUi.let { if (it != countNow) countNow = it }
         mouthTick()
+        pedalTick()
         if (kidsMode) kidsTick()
         if (winStart == 0L) winStart = now
         if (now - winStart > 10_000_000_000L) {
@@ -2714,6 +2717,7 @@ class AppState(
         Overlay.Packs -> "packs"
         Overlay.Learn -> "learn"
         Overlay.Hunt -> "hunt"
+        Overlay.Pedals -> "pedal station"
         Overlay.Mouth -> "mouth control"
         Overlay.AudioCheck -> "latency"
         Overlay.Start -> "start card"
@@ -4358,6 +4362,87 @@ class AppState(
         if (kidsMode && pad == Kids.VOICE_PAD) main.postDelayed({ if (kidsVoiceRecording) bench.stopMic() }, Kids.VOICE_MS)
     }
 
+    /* ---------------- MM-P100: the Pedal Station ---------------- */
+
+    /** Pedals stomped on, in board order, and every pedal's knobs (0..1). Kept on the phone, like a real pedalboard. */
+    val pedalOn = mutableStateListOf<String>().also { l ->
+        for (id in (prefs.getString("pedalsOn", "") ?: "").split(",")) if (com.tideclock.messmachine.engine.Pedals.pedal(id) != null) l.add(id)
+    }
+    val pedalKnobs = mutableStateMapOf<String, FloatArray>().also { m ->
+        for (part in (prefs.getString("pedalKnobs", "") ?: "").split(";")) {
+            val id = part.substringBefore(":"); val pd = com.tideclock.messmachine.engine.Pedals.pedal(id) ?: continue
+            val vs = part.substringAfter(":").split(",").mapNotNull { it.toFloatOrNull() }
+            m[id] = FloatArray(pd.defs.size) { vs.getOrNull(it)?.coerceIn(0f, 1f) ?: pd.defs[it] }
+        }
+    }
+    /** The pedal whose knobs are open (a hold on it), or null. */
+    var pedalOpen by mutableStateOf<String?>(null)
+    /** The next mic take goes through the pedals. */
+    private var pedalTake = false
+    /** What the tuner hears, in Hz (0 when quiet). */
+    var tunerHz by mutableFloatStateOf(0f)
+        private set
+    private var tunerMic = false
+    private var tunerAsked = false
+
+    fun pedalKnob(id: String, i: Int): Float = pedalKnobs[id]?.getOrNull(i) ?: com.tideclock.messmachine.engine.Pedals.pedal(id)?.defs?.getOrNull(i) ?: 0f
+
+    fun stomp(id: String) {
+        if (id == "tuner") tunerAsked = false
+        if (id in pedalOn) pedalOn.remove(id) else {
+            // keep board order, so the chain always runs Squash, Drive, Fuzz, Wah, Delay
+            val order = com.tideclock.messmachine.engine.Pedals.ALL.map { it.id }
+            pedalOn.add(id); pedalOn.sortBy { order.indexOf(it) }
+        }
+        prefs.edit().putString("pedalsOn", pedalOn.joinToString(",")).apply()
+        notes.trail("pedal $id ${if (id in pedalOn) "on" else "off"}")
+    }
+
+    fun setPedalKnob(id: String, i: Int, v: Float) {
+        val pd = com.tideclock.messmachine.engine.Pedals.pedal(id) ?: return
+        val a = (pedalKnobs[id] ?: pd.defs.copyOf()).copyOf()
+        if (i !in a.indices) return
+        a[i] = v.coerceIn(0f, 1f)
+        pedalKnobs[id] = a
+        prefs.edit().putString("pedalKnobs", pedalKnobs.entries.joinToString(";") { (k, x) -> "$k:" + x.joinToString(",") }).apply()
+    }
+
+    /** Record onto a pad through the pedals that are on (the mic is asked for first if it needs to be). */
+    fun pedalRec(pad: Int) {
+        if (micOn) { bench.stopMic(); return }
+        stopTuner()
+        if (!device.hasMicPermission()) { pedalAfterAsk = true; askMicFor = pad; return }
+        pedalTake = true
+        recordToPad(pad)
+    }
+    /** The mic was asked for by the Pedal Station's Rec: record through the pedals once it is allowed. */
+    var pedalAfterAsk = false
+
+    /** Every frame: the tuner listens while the station is open and the Tuner is stomped on. */
+    private fun pedalTick() {
+        val want = overlay == Overlay.Pedals && "tuner" in pedalOn && !micOn && !mouthOn
+        if (want && !tunerMic) startTuner()
+        else if (!want && tunerMic) stopTuner()
+        if (tunerMic) { val h = mouthMic.tracker.hz; if (kotlin.math.abs(h - tunerHz) > .05f) tunerHz = h }
+    }
+
+    fun startTuner() {
+        if (tunerMic || micOn || mouthOn) return
+        // asked once per stomp: a no is not asked again every frame
+        if (!device.hasMicPermission()) { if (!tunerAsked && askMicFor == -1) { tunerAsked = true; askMicFor = MIC_FOR_TUNER }; return }
+        mouthMic.tracker.wantPitch = true
+        if (!mouthMic.start()) { mouthMic.tracker.wantPitch = false; say("The mic would not open. Another app may be using it."); return }
+        tunerMic = true
+    }
+
+    private fun stopTuner() {
+        if (!tunerMic) return
+        tunerMic = false
+        mouthMic.tracker.wantPitch = false
+        if (!mouthOn) mouthMic.stop()
+        tunerHz = 0f
+    }
+
     /** Auto sample (Nov 24, Tyler's video): the mic waits on this pad and the next sound it hears lands on it. */
     var micAuto by mutableStateOf(false)
         private set
@@ -4400,6 +4485,8 @@ class AppState(
     fun takeArrived(take0: Sample?, pad: Int) {
         micOn = false
         micPad = -1
+        val viaPedals = pedalTake
+        pedalTake = false
         // MM-P105: what the app played while the mic listened (empty when Unplay is off or nothing was kept)
         val played = engine.tapStop()
         if (take0 == null) { say("Nothing came through the mic."); return }
@@ -4417,10 +4504,15 @@ class AppState(
                     if (u.match > .08) { take = u.out; unplayed = " The app's own sound is out of it (Settings, Unplay)." }
                 } catch (_: Throwable) {}   // CR-5: out of memory keeps the take as it came
             }
+            // MM-P100: a Pedal Station take goes through the pedals that are on
+            if (viaPedals && pedalOn.any { it != "tuner" }) try {
+                take = com.tideclock.messmachine.engine.Pedals.run(take, pedalOn.toSet(), pedalKnobs.toMap(), project.bpm)
+            } catch (_: Throwable) {}
             // a take remembers the tempo the mess was at (shown with the sound; it does not make the take follow tempo)
             // MM-P69: a take in Kids mode is the voice pad's, kept apart (kind "kid") and deleted when Kids mode is cleared
             val kid = kidsMode
             val key = if (kid) bench.addSample("kid", "Kids voice", take, project.bpm.toDouble(), 0)
+                else if (viaPedals) bench.addSample("mic", "Pedal take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), 0)
                 else bench.addSample("mic", "Mic take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), 0)
             main.post {
                 busy = null

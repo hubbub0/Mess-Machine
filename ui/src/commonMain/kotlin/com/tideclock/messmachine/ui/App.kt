@@ -134,8 +134,11 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             if (ok && pad == com.tideclock.messmachine.MIC_FOR_NOTE) state.bugTap()
             else if (ok && pad == com.tideclock.messmachine.MIC_FOR_MOUTH) state.switchMouth(true)
             else if (ok && pad == com.tideclock.messmachine.MIC_FOR_HUNT) state.huntListen()
+            else if (ok && pad == com.tideclock.messmachine.MIC_FOR_TUNER) state.startTuner()
+            else if (ok && pad >= 0 && state.pedalAfterAsk) { state.pedalAfterAsk = false; state.pedalRec(pad) }
             else if (ok && pad >= 0) { if (state.autoAfterAsk) { state.autoAfterAsk = false; state.autoSampleTo(pad) } else state.recordToPad(pad) }
-            else if (!ok) state.say("The mic needs permission. You can allow it in the phone's settings for Mess Machine.")
+            else if (!ok) state.pedalAfterAsk = false
+            if (!ok) state.say("The mic needs permission. You can allow it in the phone's settings for Mess Machine.")
         }
         LaunchedEffect(state.askMicFor) { if (state.askMicFor != -1) micPerm.ask() }
         @Suppress("UNUSED_VARIABLE") val v = state.version
@@ -212,6 +215,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                     // MM-P78 (Dec 13): Hunt mode's sheet
                     Overlay.Hunt -> Sheet(state, "aRPGio", Family.Places) { HuntScreen(state) }
                     Overlay.Mouth -> Sheet(state, "Mouth control", Family.Play) { MouthScreen(state) }
+                    Overlay.Pedals -> Sheet(state, "Pedal Station", Family.Play) { PedalsScreen(state) }
                     Overlay.Account -> Sheet(state, "Account") { AccountScreen(state) }
                     is Overlay.Share -> Sheet(state, "Share") { ShareScreen(state, o.cloudId) }
                     is Overlay.Vault -> Sheet(state, "The Vault", Family.Source) { VaultScreen(state, o.key) }
@@ -441,6 +445,8 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
                 // MM-P64: Mouth control and the MIDI map open at Moth
                 if (!state.opens(com.tideclock.messmachine.Feat.MOUTH)) null else Triple("Mouth control: wub with your voice", "mouth") { state.overlay = Overlay.Mouth },
                 if (!state.opens(com.tideclock.messmachine.Feat.MIDI)) null else Triple("MIDI map: teach your keyboard", "midimap-open") { state.switchMidiMap(true) },
+                // MM-P100 (Dec 16): guitar and bass through the phone mic
+                Triple("Pedal Station: guitar and bass", "pedals-open") { state.overlay = Overlay.Pedals },
                 Triple("Redo", "redo") { state.redo() },
             )) {
                 androidx.compose.material3.DropdownMenuItem(
@@ -457,7 +463,7 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
 }
 
 /** MM-P75: the Menu sheet's icons, by item tag. */
-private val MENU_ICONS = mapOf("messes" to "Messes", "acct-open" to "Account", "settings" to "Screwdriver", "notes-open" to "Notes (bug)",
+private val MENU_ICONS = mapOf("pedals-open" to "Pedal station", "messes" to "Messes", "acct-open" to "Account", "settings" to "Screwdriver", "notes-open" to "Notes (bug)",
     "learn" to "Learn", "hunt-open" to "Star", "mouth" to "Mouth", "midimap-open" to "MIDI map", "redo" to "Redo")
 
 /** SE-6: how each repeat treats a held note. Cut stops it at the next repeat, Ring lets it play out, Flow holds it and pulses its volume. */
