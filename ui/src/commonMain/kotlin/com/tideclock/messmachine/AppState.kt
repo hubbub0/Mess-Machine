@@ -3949,13 +3949,16 @@ class AppState(
 
     fun fxSet(name: String): FxSet = fxSets[name] ?: FxSet()
 
+    /** MM-P99 (Dec 16): one of an effect's own controls (FxParams), kept in the mess. commit = the finger let go. */
+    fun fxKnob(k: Int): Float = project.fxp.getOrElse(k) { 0f }
+    fun setFxKnob(k: Int, v: Float, commit: Boolean) = edit(commit) { fxp = fxp.copyOf().also { it[k] = v.coerceIn(0f, 1f) } }
+
     fun changeFx(name: String, s: FxSet) {
         val was = fxSet(name)
         // Dec 16 (critical review CR-7): a change of target, or of how it plays (unpinning), lets a throw that is on go
         if (name in fxOn && (was.target != s.target || was.behave != s.behave)) { sendFx(name, was, false, 0f); fxOn.remove(name); fxLive.remove(name) }
         fxSets[name] = s
         prefs.edit().putString("fxsets", fxSets.entries.joinToString(";") { (k, v) -> "$k:${v.amount}:${v.behave}:${v.target}:${v.steps}" }).apply()
-        if (name == "gate") engine.gateLength(s.steps)
     }
 
     /**
@@ -3964,7 +3967,7 @@ class AppState(
      * A plain held Stutter button keeps eighth notes.
      */
     fun stutterSteps(pos: Float?): Float = when {
-        pos == null -> 2f
+        pos == null -> com.tideclock.messmachine.engine.FxParams.stutSteps(project.fxp[com.tideclock.messmachine.engine.FxParams.STUT_LEN])
         pos < .25f -> 4f
         pos < .5f -> 2f
         pos < .75f -> 1f

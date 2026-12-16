@@ -32,7 +32,7 @@ class Project {
         const val V = 3
         @JvmField val TOP_KEYS: Set<String> = LinkedHashSet(listOf(
             "name", "bpm", "v", "kit", "sel", "steps", "pats", "song", "swing", "squash", "level", "banks", "mutes", "solos", "scale",
-            "root", "fold", "edits", "synths", "padOpts", "at", "app", "mode", "cur", "csets", "shorts"))
+            "root", "fold", "edits", "synths", "padOpts", "at", "app", "mode", "cur", "csets", "shorts", "fxp"))
         @JvmField val PAT_KEYS: Set<String> = LinkedHashSet(listOf(
             "len", "steps", "notes", "inst", "motion", "offs", "acc", "chance", "locks"))
 
@@ -113,6 +113,8 @@ class Project {
             val p = Project()
             p.name = Json.str(q["name"], "")
             for (e in q.entries) if (!TOP_KEYS.contains(e.key)) p.extra[e.key] = e.value
+            // MM-P99 (Dec 16): each effect's own controls
+            if (q["fxp"] is Map<*, *>) p.fxp = FxParams.fromMap(Json.map(q["fxp"]))
             // MM-P14: your own chord sets this mess carries (name, home scale, the 12 chords as "root quality, ...")
             for (x in Json.list(q["csets"])) {
                 val m = Json.map(x)
@@ -590,6 +592,8 @@ class Project {
      */
     class OwnSet(@JvmField val name: String, @JvmField val home: String, @JvmField val chords: String)
     @JvmField val chordSets: MutableMap<String, OwnSet> = LinkedHashMap()
+    /** MM-P99 (Dec 16): each effect's own controls (FxParams), 0..1 each. Written as "fxp" only when one is moved. */
+    @JvmField var fxp: FloatArray = FxParams.defaults()
     /** Nov 23 (shared format): top-level keys this version does not know, kept as they were and written back. */
     @JvmField val extra: MutableMap<String, Any?> = LinkedHashMap()
     @JvmField val kit: Array<String> = Array(SLOTS) { "" }
@@ -820,6 +824,7 @@ class Project {
         val sh = LinkedHashMap<String, Any?>()
         for (e in shorts.entries) if (e.value.isNotEmpty() && slotOf(e.key) >= 0) sh[e.key] = e.value
         if (sh.isNotEmpty()) o["shorts"] = sh
+        FxParams.toMap(fxp).let { if (it.isNotEmpty()) o["fxp"] = it }
         if (chordSets.isNotEmpty()) o["csets"] = chordSets.values.map { linkedMapOf<String, Any?>("name" to it.name, "home" to it.home, "chords" to it.chords) }
         for (e in extra.entries) if (!o.containsKey(e.key)) o[e.key] = e.value
         return Json.write(o)

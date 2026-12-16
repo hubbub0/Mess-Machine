@@ -1008,6 +1008,58 @@ public class EngineTest {
       check(measured == lib.sounds.size() && bk.len > .2 && bk.len < 3 && bk.cen > 30 && Math.abs(bc.getSeconds() - bks.seconds()) < .01 && bc.getCentroid() > 0,
         String.format("fingerprints: %d of %d sounds measured, Basement Kick %.2f s at %.0f Hz, its card %.2f s at %.0f Hz", measured, lib.sounds.size(), bk.len, bk.cen, bc.getSeconds(), bc.getCentroid()));
     }
+    // ---- MM-P99: each effect's own controls. Defaults are where the effects already sat, they save with the mess,
+    // and they change the sound
+    {
+      FxParams F = FxParams.INSTANCE; float[] d = F.defaults();
+      boolean same = F.echoSteps(d[FxParams.ECHO_TIME]) == 3 && Math.abs(F.echoFbMul(d[FxParams.ECHO_FB]) - 1) < 1e-4 && d[FxParams.ECHO_TONE] > .97f
+        && F.gateSteps(d[FxParams.GATE_RATE]) == 1 && Math.abs(F.smoothSec(d[FxParams.GATE_SMOOTH]) - .003) < .0002
+        && F.stutSteps(d[FxParams.STUT_LEN]) == 2 && F.stutRepeats(d[FxParams.STUT_REP]) == 0
+        && F.pumpSteps(d[FxParams.PUMP_RATE]) == 4 && Math.abs(F.pumpPow(d[FxParams.PUMP_REL]) - 3) < 1e-4 && d[FxParams.PUMP_DEPTH] == 1
+        && Math.abs(F.crushBits(d[FxParams.CRUSH_BITS]) - 3) < 1e-4 && Math.abs(F.crushHold(d[FxParams.CRUSH_RATE]) - 1) < 1e-4
+        && Math.abs(F.driveMul(d[FxParams.DIRT_DRIVE]) - 1) < 1e-4 && d[FxParams.DIRT_TONE] > .97f && Math.abs(d[FxParams.VERB_DAMP] - .25f) < 1e-4;
+      check(same, "effect controls: every default is where that effect already sat (echo 3/16 at the old feedback, gate 1/16 with a 3 ms edge, stutter 1/8, pump on the beat, crush 3 bits, drive as before, damp .25)");
+      Project xp = Project.starter();
+      boolean plain = !xp.toJson().contains("\"fxp\"");
+      xp.fxp[FxParams.DIRT_DRIVE] = 1f; xp.fxp[FxParams.ECHO_TIME] = F.atStop(FxParams.ECHO_TIME, 5);
+      Project xb = Project.Companion.fromJson(xp.toJson(), null).project;
+      check(plain && Math.abs(xb.fxp[FxParams.DIRT_DRIVE] - 1) < 1e-3 && F.stop(FxParams.ECHO_TIME, xb.fxp[FxParams.ECHO_TIME]) == 5 && Math.abs(xb.fxp[FxParams.PUMP_DEPTH] - 1) < 1e-6,
+        "effect controls save with the mess as fxp (only when moved): drive " + xb.fxp[FxParams.DIRT_DRIVE] + ", echo time " + F.label(FxParams.ECHO_TIME, xb.fxp[FxParams.ECHO_TIME]));
+      // Echo Time moves the repeats: at 1/2 a repeat lands a second after the hit, at 1/16 the repeats are long gone by then
+      float[] st = new float[4410]; for (int i = 0; i < st.length; i++) st[i] = (float) (.3 * Math.sin(2 * Math.PI * 330 * i / 44100.0));
+      Engine.SampleSource src9 = k -> new Sample(k, st, 44100);
+      double[] at1s = new double[2];
+      for (int c = 0; c < 2; c++) {
+        Project ep = new Project(); ep.bpm = 120; ep.kit[0] = "s9"; ep.fxp[FxParams.ECHO_TIME] = F.atStop(FxParams.ECHO_TIME, c == 0 ? 0 : 5);
+        Engine ee = new Engine(rate); ee.setSnapshot(Engine.Snapshot.build(ep, src9, new Engine.Live()));
+        ee.fx("echo", true); ee.down(9900 + c, 0, new int[]{0}, false);
+        float[] eb = new float[512]; int f = 0;
+        while (f < rate * 1.3) { ee.render(eb, 256); if (f > rate * .97 && f < rate * 1.12) for (int qq = 0; qq < 256; qq++) at1s[c] = Math.max(at1s[c], Math.abs(eb[qq * 2])); f += 256; }
+      }
+      check(at1s[1] > .02 && at1s[1] > at1s[0] * 3, String.format("Echo Time: a 1/2 echo lands a second later (%.3f there) where 1/16 repeats have died (%.3f)", at1s[1], at1s[0]));
+      // Pump Depth 0: no duck at all
+      float[] lt = new float[44100 * 4]; for (int i = 0; i < lt.length; i++) lt[i] = (float) (.3 * Math.sin(2 * Math.PI * 220 * i / 44100.0));
+      Engine.SampleSource srcL = k -> new Sample(k, lt, 44100);
+      Project pp = new Project(); pp.bpm = 120; pp.kit[0] = "l9"; pp.fxp[FxParams.PUMP_DEPTH] = 0f;
+      Engine pe9 = new Engine(rate); pe9.setSnapshot(Engine.Snapshot.build(pp, srcL, new Engine.Live())); pe9.play();
+      pe9.mod(0, Engine.T_PUMP, 1f); pe9.down(9910, 0, new int[]{0}, false, true);
+      double spb9 = rate * 60.0 / 120 / 4; float[] pb = new float[512]; double early = 0, late = 0; int f9 = 0;
+      for (int i = 0; i < (int) (8 * spb9 / 256); i++) {
+        pe9.render(pb, 256); double pk9 = 0; for (int qq = 0; qq < 256; qq++) pk9 = Math.max(pk9, Math.abs(pb[qq * 2]));
+        double posBeat = ((f9 / spb9) % 4) / 4.0;
+        if (f9 > 4 * spb9) { if (posBeat > .03 && posBeat < .1) early = Math.max(early, pk9); else if (posBeat > .7) late = Math.max(late, pk9); }
+        f9 += 256;
+      }
+      check(late > 0 && early > late * .9, String.format("Pump Depth 0: the beat is not ducked (%.3f against %.3f)", early, late));
+      // Stutter Repeats 2: it lets go by itself after two turns
+      Project sp9 = Project.demo(); sp9.fxp[FxParams.STUT_REP] = F.atStop(FxParams.STUT_REP, 1);
+      Engine se9 = new Engine(rate); se9.setSnapshot(Engine.Snapshot.build(sp9, srcL, new Engine.Live())); se9.play();
+      float[] sb = new float[512]; double spbS = rate * 60.0 / sp9.bpm / 4;
+      for (int i = 0; i < (int) (2 * spbS / 256); i++) se9.render(sb, 256);
+      se9.fx("stutter", true); se9.render(sb, 256); boolean heldOn = se9.fxActive();
+      for (int i = 0; i < (int) (7 * spbS / 256); i++) se9.render(sb, 256);
+      check(heldOn && !se9.fxActive(), "Stutter Repeats 2: on when thrown (" + heldOn + "), gone by itself four steps later (" + se9.fxActive() + ")");
+    }
     // ---- Dec 16 (critical review CR-1): a new version of a sound takes the old one's place and keeps everything played
     {
       Project rp2 = Project.demo(); String ok = rp2.kit[0];

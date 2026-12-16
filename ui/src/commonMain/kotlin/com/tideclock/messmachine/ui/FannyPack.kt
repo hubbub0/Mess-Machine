@@ -266,6 +266,15 @@ fun FxSettingsCard(state: AppState, pad: Int, t: Int, name: String) {
             T("TIME", size = 11.sp, color = C.Dim, spacing = .1.em)
             for ((ti, n) in listOf(0 to "1/16", 1 to "1/8", 2 to "3/16", 3 to "1/4")) Btn(n, { state.setEdit(k, e.copy().also { it.echoT = ti }, true) }, on = e.echoT == ti, small = true, tag = "fx-echo-$ti")
         }
+        // MM-P99 (Dec 16): the effect's own controls, shared with its throw (the echo's time above stays this sound's own)
+        val E = com.tideclock.messmachine.engine.Engine
+        when (t) {
+            E.T_ECHO -> FxKnobs(state, "echo", vialColor(t), skip = setOf("Time"))
+            E.T_RVB -> FxKnobs(state, "verb", vialColor(t))
+            E.T_DIRT -> FxKnobs(state, "dirty", vialColor(t))
+            E.T_CRUSH -> FxKnobs(state, "crush", vialColor(t))
+            E.T_PUMP -> FxKnobs(state, "pump", vialColor(t))
+        }
         Wrap(Modifier.padding(top = 6.dp), gap = 6.dp) {
             Btn("Auto lane", { state.openLaneHere(pad, t) }, on = state.laneHere == pad && state.moveLane == "$pad:$t", onColor = C.Teal, small = true, tag = "fx-settings-lane")
         }

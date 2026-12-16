@@ -128,6 +128,11 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-12-16 MM-P99 round 1 (Claude, building Tyler's 2:10 AM go): each effect's controls are one set per mess (`fxp`),
+  shown on the throw's Set up sheet and on the pad vial card, so a throw and a pad vial of the same effect act alike.
+  Defaults are where each effect already sat. The pad echo keeps its own per-sound Time; the reverb keeps its per-sound
+  Space. Gate Rate replaces the old gate length keys (that setting was on the phone, not in the mess; it starts at 1/16).
+  The six new effects come next, two a round.
 - 2026-12-16 Tyler (2:10 AM): "All approved" for the 16 numbered cards, then "Skip the open from earlier ones". Approved:
   MM-P84 (wire the rest of the icon set), P88 (sidebar rework), P90 (one Key box, far fewer chord sets), P96 (one font per
   job), P97 (sound fingerprint), P98 (one body per synth engine), P99 (real effect controls and six new effects), P100

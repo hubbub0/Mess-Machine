@@ -179,10 +179,31 @@ fun FxEditor(state: AppState) {
             Btn("Pad ${sel + 1}", { state.changeFx(id, s.copy(target = sel)) }, on = s.target == sel, onColor = C.Pink, small = true, tag = "fxt-$id-pad")
             if (s.target in 0..63 && s.target != sel) Btn("Pad ${s.target + 1}", {}, on = true, onColor = C.Pink, small = true)
         }
-        if (id == "gate") {
-            Note("Gate length", modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
-            Wrap(gap = 6.dp) { for ((st, n) in listOf(1 to "1/16", 2 to "1/8", 4 to "1/4")) Btn(n, { state.changeFx(id, s.copy(steps = st)) }, on = s.steps == st, small = true) }
-        }
+        // MM-P99 (Dec 16): the effect's own controls, the same ones its pad vial shows
+        FxKnobs(state, id, C.Yellow)
+    }
+}
+
+/**
+ * MM-P99 (Dec 16): one effect's own controls (FxParams), kept in the mess. A control with a few settings is a row of
+ * keys; the rest are sliders. Shown on the throw's Set up sheet and on the pad vial's settings, so both act the same.
+ */
+@Composable
+fun FxKnobs(state: AppState, effect: String, accent: androidx.compose.ui.graphics.Color, skip: Set<String> = emptySet()) {
+    @Suppress("UNUSED_VARIABLE") val vv = state.version
+    val P = com.tideclock.messmachine.engine.FxParams
+    for (k in P.of(effect)) {
+        val kn = P.ALL[k]
+        if (kn.name in skip) continue
+        val v = state.fxKnob(k)
+        val stops = kn.stops
+        if (stops != null) {
+            Wrap(Modifier.padding(top = 6.dp).tagged("fxk-$k"), gap = 6.dp) {
+                T(kn.name.uppercase(), size = 11.sp, color = C.Dim, spacing = .1.em)
+                val at = P.stop(k, v)
+                for (i in stops.indices) Btn(stops[i], { state.setFxKnob(k, P.atStop(k, i), true) }, on = at == i, onColor = accent, small = true, tag = "fxk-$k-$i")
+            }
+        } else SliderRow(kn.name, v, 0f..1f, { P.label(k, it) }, { x -> state.setFxKnob(k, x, false) }, { state.setFxKnob(k, state.fxKnob(k), true) }, accent = accent)
     }
 }
 

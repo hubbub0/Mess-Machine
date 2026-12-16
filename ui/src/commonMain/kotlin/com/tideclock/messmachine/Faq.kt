@@ -503,6 +503,7 @@ object Faq {
         Line("cfx1-*", "Effect", "One perform effect on the desk."),
         Line("cfx-*", "Effect", "A perform effect on the desk."),
         Line("fxt-*", "Effect target", "Where this effect works: the mix, a pad or a bus."),
+        Line("fxk-*", "Effect settings", "This effect's own settings (Echo's time, Gate's rate, Stutter's length and repeats, Pump's rate). The same settings act on the throw and on the pad's vial, and they save with the mess."),
         Line("fxb-*", "Effect button", "Hold it for the effect."),
         Line("fxedit-*", "Effect settings", "How much this effect does."),
         Line("fxpin-*", "Pin", "Pinned, the throw stays on after you let go; unpinned, it plays only while you hold it. Tap to switch."),
