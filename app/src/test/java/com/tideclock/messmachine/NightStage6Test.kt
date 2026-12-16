@@ -159,7 +159,24 @@ class NightStage6Test {
         at("synthview-simple").performClick(); settle()
         // and other kinds keep theirs on Simple
         at("synthkind-fm").performClick(); settle()
-        assertTrue("FM keeps knobs", rule.onAllNodesWithTag("obj-mouth").fetchSemanticsNodes().isEmpty())
-        shot("n6-09-fm-knobs")
+        assertTrue("FM has its own body, not the Analog beast", rule.onAllNodesWithTag("obj-mouth").fetchSemanticsNodes().isEmpty())
+        shot("n6-09-fm-body")
+        // MM-P98 (Dec 16): every engine but Grain is one body, and each of its parts turns its own value
+        for (kind in listOf("fm", "wave", "drum", "pluck")) {
+            at("synthkind-$kind").performClick(); settle()
+            rule.onNodeWithTag("body-${mapOf("fm" to "fm", "wave" to "worm", "drum" to "kit", "pluck" to "pluck").getValue(kind)}").assertExists()
+            val k = state.synthOn(state.project.sel)!!.kind
+            val ids = k.params.filter { it.simple && it.id != "mode" && it.id != "model" }.map { it.id }
+            for (id in ids) {
+                val pm = k.params.first { it.id == id }
+                val before = ids.associateWith { state.synthOn(state.project.sel)!!.get(it) }
+                val dy = if (pm.toKnob(before.getValue(id)) > .6) 14f else -14f
+                at("obj-$id").performTouchInput { down(center); repeat(12) { moveBy(Offset(0f, dy)) }; up() }
+                settle()
+                assertNotEquals("$kind: dragging the $id part turns $id", before.getValue(id), state.synthOn(state.project.sel)!!.get(id), 1e-9)
+                for (o in ids) if (o != id) assertEquals("$kind: dragging $id leaves $o alone", before.getValue(o), state.synthOn(state.project.sel)!!.get(o), 1e-9)
+            }
+            shot("n6-10-body-$kind")
+        }
     }
 }

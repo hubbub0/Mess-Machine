@@ -780,3 +780,319 @@ private fun DrawScope.cauldron(kSub: Float, kNoise: Float, uni: Int, kSpread: Fl
     ink(Sk().m(42f, 132f).l(36f, 146f).m(118f, 132f).l(124f, 146f), 2.4f)
     stip(30f, 90f, 1f, 130f, 96f, 1.1f, 60f, 128f, .9f)
 }
+
+/* ---------------- MM-P98: one body per engine ---------------- */
+
+/*
+ * MM-P98 (Dec 16, Tyler: "right now they're disparate pieces... I want to figure out a way to bring them together"):
+ * each engine's Simple view is one creature that holds its parts, drawn with the same pen, paper and marker.
+ *  - Analog: the beast. The Eye sits on its head, the Mouth is its jaw, the Letter is clutched in its claws.
+ *  - FM: two mouths on one long neck. The top mouth is Feedback, the bottom one Brightness, the neck's rings Algorithm.
+ *  - Wave: a worm whose body is the wave (Position morphs it), its head the Table, its feelers Cutoff, its tail Env to
+ *    pos, and it is eating the Letter (Attack and Release).
+ *  - Drum: the kit is the creature: the hi-hat is its hat (Snap), the snare its head (Tone), the kick its belly (Tune),
+ *    and its arms hold the sticks (Decay: longer sticks ring longer).
+ *  - Pluck: a guitar body with a face; the sound hole is Body, the three string whiskers are Decay, Bright and Damp.
+ * Every part is the knob it replaces: drag up or down, double tap for the default, a tap aims the MIDI map.
+ */
+
+private const val BW = 320f
+private const val BH = 220f
+
+/** Where one of the Analog objects sits inside a body: its corner and scale (its own drawing is 160 by 150). */
+private class Inset(val kind: String, val x: Float, val y: Float, val s: Float) {
+    val box: Rect get() = Rect(x, y, x + 160 * s, y + 150 * s)
+    fun has(px: Float, py: Float) = box.contains(Offset(px, py))
+    fun hit(px: Float, py: Float) = objHit(kind, (px - x) / s, (py - y) / s)
+    fun parts(): List<ObjPart> = partsOf(kind).map { ObjPart(it.id, Rect(x + it.box.left * s, y + it.box.top * s, x + it.box.right * s, y + it.box.bottom * s)) }
+}
+
+private fun DrawScope.inset(i: Inset, art: DrawScope.() -> Unit) = withTransform({ translate(i.x, i.y); scale(i.s, i.s, Offset.Zero) }) { art() }
+
+private fun oval(cx: Float, cy: Float, rx: Float, ry: Float): Sk = Sk().m(cx - rx, cy)
+    .c(cx - rx, cy - ry * .55f, cx - rx * .55f, cy - ry, cx, cy - ry).c(cx + rx * .55f, cy - ry, cx + rx, cy - ry * .55f, cx + rx, cy)
+    .c(cx + rx, cy + ry * .55f, cx + rx * .55f, cy + ry, cx, cy + ry).c(cx - rx * .55f, cy + ry, cx - rx, cy + ry * .55f, cx - rx, cy).z()
+
+/** Which engines have a body (Grain keeps its knobs). */
+fun hasBody(k: Synth.Kind): Boolean = k == Synth.ANALOG || k == Synth.FM || k == Synth.WAVE || k == Synth.DRUM || k == Synth.PLUCK
+
+/** The engine's one body, with the readout under it. */
+@Composable
+fun SynthBody(state: AppState, pad: Int, sp: Synth.Patch) {
+    @Suppress("UNUSED_VARIABLE") val v = state.version
+    var held by remember { mutableStateOf("") }
+    var last by remember(sp.kind) { mutableStateOf(sp.kind.params.firstOrNull { it.simple && it.id != "mode" && it.id != "model" }?.id ?: "") }
+    fun param(id: String): Synth.Param? = sp.kind.params.firstOrNull { it.id == id }
+    fun k(id: String): Float = (param(id)?.toKnob(sp.get(id)) ?: 0.0).toFloat()
+    val ctl = ObjCtl(
+        param = { id -> param(id) },
+        value = { id -> sp.get(id) },
+        put = { id, x, c -> state.midiAim(MidiTarget("knob", pad, 0, id)); state.setSynth(pad, id, x, c) },
+        aim = { id -> state.midiAim(MidiTarget("knob", pad, 0, id)) },
+        hold = { id -> held = id; if (id.isNotEmpty()) last = id },
+    )
+    val lime = C.Lime
+    val teal = C.Teal
+    Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp, end = 4.dp)) {
+        when (sp.kind) {
+            Synth.ANALOG -> {
+                val iEye = Inset("eye", 112f, 0f, .62f); val iMouth = Inset("mouth", 56f, 80f, .92f); val iLet = Inset("letter", 210f, 110f, .62f)
+                BodyCell("beast", "The beast", "mouth, eye and letter", lime, ctl,
+                    hit = { x, y -> when { iLet.has(x, y) -> iLet.hit(x, y); iEye.has(x, y) -> iEye.hit(x, y); iMouth.has(x, y) -> iMouth.hit(x, y); else -> "" } },
+                    regions = listOf("mouth" to iMouth.box, "eye" to iEye.box, "letter" to iLet.box), parts = iMouth.parts() + iEye.parts() + iLet.parts()) {
+                    beastBack(lime)
+                    inset(iMouth) { mouth(sp.get("w1").toFloat(), k("w1"), lime) }
+                    inset(iEye) { eye(k("cut"), k("res"), k("fenv"), sp.get("fenv").toFloat(), sp.get("drive").toFloat(), k("drive"), teal) }
+                    inset(iLet) { letter(k("aa"), k("ar"), teal) }
+                    claws()
+                }
+            }
+            Synth.FM -> {
+                val iTop = Inset("mouth", 176f, 0f, .68f); val iLow = Inset("mouth", 16f, 100f, .8f)
+                BodyCell("fm", "Two mouths", "one neck", lime, ctl,
+                    hit = { x, y -> when { iTop.has(x, y) -> "fb"; iLow.has(x, y) -> "bright"; else -> "algo" } },
+                    regions = emptyList(), parts = listOf(ObjPart("fb", iTop.box), ObjPart("bright", iLow.box), ObjPart("algo", Rect(136f, 56f, 172f, 98f)))) {
+                    neck(sp.get("algo").toInt(), k("algo"), teal)
+                    inset(iLow) { mouth(sp.get("bright").toFloat().coerceIn(0f, 2f), k("bright"), lime) }
+                    inset(iTop) { mouth(sp.get("fb").toFloat() * 2f, k("fb"), lime) }
+                }
+            }
+            Synth.WAVE -> {
+                val iWl = Inset("letter", 238f, 120f, .5f)
+                BodyCell("worm", "Wave worm", "its body is the wave", lime, ctl,
+                    hit = { x, y -> when {
+                        iWl.has(x, y) -> iWl.hit(x, y)
+                        hypot(x - 206f, y - 118f) <= 32f -> "table"
+                        y < 88f && x in 168f..250f -> "cut"
+                        x < 58f -> "penv"
+                        else -> "pos"
+                    } },
+                    regions = emptyList(), parts = iWl.parts() + listOf(ObjPart("table", Rect(186f, 98f, 226f, 138f)), ObjPart("cut", Rect(180f, 20f, 236f, 80f)),
+                        ObjPart("penv", Rect(8f, 112f, 52f, 176f)), ObjPart("pos", Rect(80f, 112f, 150f, 172f)))) {
+                    worm(sp.get("pos").toFloat(), k("pos"), sp.get("penv").toFloat(), k("penv"), k("cut"), sp.get("table").toInt(), lime, teal)
+                    inset(iLet) { letter(k("aa"), k("ar"), teal) }
+                }
+            }
+            Synth.DRUM -> BodyCell("kit", "Kit creature", "hat, head, belly and sticks", lime, ctl,
+                hit = { x, y -> when {
+                    y < 46f && x in 80f..240f -> "snap"
+                    y < 104f && x in 96f..224f -> "tone"
+                    x < 100f || x > 220f -> "decay"
+                    else -> "tune"
+                } },
+                regions = emptyList(), parts = listOf(ObjPart("snap", Rect(110f, 18f, 210f, 44f)), ObjPart("tone", Rect(112f, 60f, 208f, 98f)),
+                    ObjPart("tune", Rect(124f, 124f, 196f, 196f)), ObjPart("decay", Rect(12f, 60f, 92f, 140f)))) {
+                kit(k("snap"), k("tone"), k("tune"), k("decay"), lime, teal)
+            }
+            else -> BodyCell("pluck", "String creature", "body and whiskers", lime, ctl,
+                hit = { x, y -> if (x > 186f) (if (y < 84f) "decay" else if (y < 128f) "bright" else "damp") else "body" },
+                regions = emptyList(), parts = listOf(ObjPart("decay", Rect(200f, 44f, 300f, 76f)), ObjPart("bright", Rect(200f, 90f, 300f, 122f)),
+                    ObjPart("damp", Rect(200f, 136f, 300f, 168f)), ObjPart("body", Rect(86f, 116f, 176f, 196f)))) {
+                pluckBody(k("body"), k("decay"), k("bright"), k("damp"), lime, teal)
+            }
+        }
+        ObjReadout(state, pad, sp, held, last) { if (it in setOf("w1", "fb", "bright", "pos", "body", "tune")) lime else teal }
+    }
+}
+
+/** One body: the drawing, its regions' and parts' tagged spots, its name. Drag a part up or down; double tap resets it. */
+@Composable
+private fun BodyCell(kind: String, name: String, sub: String, color: Color, ctl: ObjCtl, hit: (Float, Float) -> String,
+                     regions: List<Pair<String, Rect>>, parts: List<ObjPart>, art: DrawScope.() -> Unit) {
+    val now by rememberUpdatedState(ctl)
+    val hitNow by rememberUpdatedState(hit)
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().aspectRatio(BW / BH).tagged("body-$kind").pointerInput(kind) {
+                var tapId = ""
+                var tapUp = 0L
+                awaitEachGesture {
+                    val d = awaitFirstDown(requireUnconsumed = false)
+                    val u = size.width / BW
+                    val id = hitNow(d.position.x / u, d.position.y / u)
+                    val pm = now.param(id) ?: return@awaitEachGesture
+                    now.hold(id)
+                    var k = pm.toKnob(now.value(id))
+                    var lastY = d.position.y
+                    var moved = false
+                    var lifted = false
+                    var upAt = d.uptimeMillis
+                    val span = 200.dp.toPx()
+                    val slop = 6.dp.toPx()
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val c = ev.changes.firstOrNull { it.id == d.id } ?: break
+                        if (!c.pressed) { lifted = true; upAt = c.uptimeMillis; break }
+                        if (!moved && abs(c.position.y - d.position.y) + abs(c.position.x - d.position.x) < slop) continue
+                        moved = true
+                        k = (k + ((lastY - c.position.y) / span).toDouble()).coerceIn(0.0, 1.0)
+                        lastY = c.position.y
+                        now.put(id, pm.fromKnob(k), false)
+                        c.consume()
+                    }
+                    now.hold("")
+                    if (moved) now.put(id, pm.fromKnob(k), true)
+                    else if (lifted) {
+                        val gap = d.uptimeMillis - tapUp
+                        if (id == tapId && gap in 0..viewConfiguration.doubleTapTimeoutMillis) { now.put(id, pm.def, true); tapId = "" }
+                        else { now.aim(id); tapId = id; tapUp = upAt }
+                    }
+                }
+            },
+        ) {
+            val s = maxWidth / BW
+            Canvas(Modifier.fillMaxSize()) {
+                val k = size.width / BW
+                withTransform({ scale(k, k, Offset.Zero) }) { art() }
+            }
+            for ((n, r) in regions) Box(Modifier.offset(x = s * r.left, y = s * r.top).size(s * r.width, s * r.height).tagged("obj-$n"))
+            for (p in parts) Box(Modifier.offset(x = s * p.box.left, y = s * p.box.top).size(s * p.box.width, s * p.box.height).tagged("obj-${p.id}"))
+        }
+        T(name, size = 14.sp, color = color, lines = 1, family = Block, weight = FontWeight.Black)
+        T(sub, size = 10.sp, color = C.Dim, lines = 1, weight = FontWeight.Medium)
+    }
+}
+
+/* the Analog beast's back, horns and claws: the head the Eye sits on, the Mouth below as its jaw */
+private fun DrawScope.beastBack(lime: Color) {
+    val body = Sk().m(66f, 78f).c(58f, 24f, 128f, 30f, 150f, 36f).c(190f, 24f, 262f, 22f, 262f, 84f)
+        .c(300f, 126f, 286f, 206f, 226f, 214f).c(168f, 222f, 74f, 222f, 50f, 190f).c(28f, 154f, 36f, 106f, 66f, 78f).z()
+    sticker(body, 12f)
+    fill(body, PAPER)
+    marker(body, Rect(30f, 22f, 300f, 222f), .18f, lime)
+    ink(body, 2.8f)
+    // two stubby horns either side of the eye
+    for (h in listOf(Sk().m(104f, 40f).q(84f, 18f, 92f, 4f).q(108f, 20f, 120f, 36f).z(), Sk().m(214f, 36f).q(232f, 16f, 226f, 2f).q(208f, 18f, 198f, 34f).z())) {
+        sticker(h, 6f); fill(h, PAPER); ink(h)
+    }
+    // shaggy fur along the back
+    val fur = Sk(); val r = Rnd(77)
+    for (i in 0 until 18) { val t = i / 17f; val x = 40f + t * 30f; val y = 110f + t * 70f; fur.m(x, y).lr(-6 - r.next() * 6, 2 + r.next() * 4) }
+    ink(fur, 1.5f)
+    stip(80f, 190f, 1.2f, 96f, 204f, 1f, 250f, 92f, 1.1f, 268f, 110f, .9f, 60f, 140f, 1f)
+}
+
+private fun DrawScope.claws() {
+    // an arm reaching round to the Letter, three claws over its left edge and one over its top
+    val arm = Sk().m(248f, 120f).c(236f, 112f, 224f, 116f, 214f, 124f).l(208f, 140f).c(222f, 136f, 236f, 136f, 250f, 140f).z()
+    sticker(arm, 6f); fill(arm, PAPER); ink(arm)
+    for (i in 0 until 3) { val y = 126f + i * 9; val c = Sk().m(214f, y).q(206f, y + 2, 210f, y + 9).q(214f, y + 5, 218f, y + 6); fill(c, PAPER); ink(c, 1.8f) }
+    val c2 = Sk().m(272f, 118f).q(276f, 106f, 286f, 110f).q(282f, 114f, 282f, 122f); fill(c2, PAPER); ink(c2, 1.8f)
+}
+
+/* FM: the neck between the two mouths; one ring for each step of the algorithm */
+private fun DrawScope.neck(algo: Int, kAlgo: Float, teal: Color) {
+    val line = Sk().m(80f, 126f).c(110f, 34f, 196f, 160f, 232f, 92f)
+    val p = line.path(0f)
+    drawPath(p, INK, style = Stroke(36f, cap = StrokeCap.Round))
+    drawPath(p, PAPER, style = Stroke(29f, cap = StrokeCap.Round))
+    drawPath(p, stripes(teal), alpha = .35f + .65f * kAlgo, style = Stroke(29f * (.25f + .75f * kAlgo), cap = StrokeCap.Round))
+    // the rings: one per algorithm step, spread along the neck
+    val n = (algo + 1).coerceIn(1, 8)
+    for (i in 0 until n) {
+        val t = (i + 1f) / (n + 1f); val u = 1 - t
+        val x = u * u * u * 80f + 3 * u * u * t * 110f + 3 * u * t * t * 196f + t * t * t * 232f
+        val y = u * u * u * 126f + 3 * u * u * t * 34f + 3 * u * t * t * 160f + t * t * t * 92f
+        ink(oval(x, y, 6f, 15f), 2f)
+    }
+}
+
+/* Wave: the worm; its body follows the wave, Position morphs it */
+private fun DrawScope.worm(pos: Float, kPos: Float, penv: Float, kPenv: Float, kCut: Float, table: Int, lime: Color, teal: Color) {
+    val w = pos.coerceIn(0f, 1f) * 3f
+    val spine = Sk()
+    for (i in 0..60) { val t = i / 60f; val x = 46f + 140f * t; val y = 146f - 44f * (waveAt((t * 2f) % 1f, w) - .5f); if (i == 0) spine.m(x, y) else spine.l(x, y) }
+    val p = spine.path(.8f)
+    drawPath(p, INK, style = Stroke(34f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(p, PAPER, style = Stroke(27f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    if (kPos > 0f) drawPath(p, stripes(lime), style = Stroke(27f * kPos, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    // the rings round its body
+    for (i in 1 until 14) { val t = i / 14f; val x = 46f + 140f * t; val y = 146f - 44f * (waveAt((t * 2f) % 1f, w) - .5f); ink(Sk().m(x, y - 12f).l(x + 2f, y + 12f), 1.4f) }
+    // the tail: curls up for plus, down for minus
+    val tc = penv * 30f
+    val tail = Sk().m(48f, 138f).c(30f, 140f - tc, 16f, 150f - tc, 12f, 132f - tc * 1.4f).c(22f, 146f - tc * .4f, 34f, 156f, 48f, 156f).z()
+    part(tail, Rect(8f, 100f, 52f, 180f), kPenv, teal)
+    // feelers: as long as the filter is open
+    val fl = 18f + 52f * kCut
+    for (dx in listOf(-10f, 10f)) {
+        val f = Sk().m(206f + dx, 92f).q(206f + dx * 2.6f, 90f - fl * .6f, 206f + dx * 2f, 90f - fl)
+        ink(f, 2.4f)
+        drawCircle(INK, 6f, Offset(206f + dx * 2f, 90f - fl)); drawCircle(teal, 4.4f * (.3f + .7f * kCut), Offset(206f + dx * 2f, 90f - fl))
+    }
+    // the head: one spot for each table
+    val head = oval(206f, 118f, 32f, 30f)
+    sticker(head, 8f); fill(head, PAPER); ink(head, 2.6f)
+    for (i in 0..table.coerceIn(0, 5)) drawCircle(lime, 3.4f, Offset(186f + i * 8f, 138f))
+    for (ex in listOf(196f, 218f)) { fill(oval(ex, 108f, 7f, 8f), PAPER); ink(oval(ex, 108f, 7f, 8f), 1.8f); ink(spiral(ex, 108f, 5f, 2f), 1.3f) }
+    ink(Sk().m(222f, 128f).q(232f, 130f, 238f, 122f), 2f)
+}
+
+/* Drum: the kit as a creature */
+private fun DrawScope.kit(kSnap: Float, kTone: Float, kTune: Float, kDecay: Float, lime: Color, teal: Color) {
+    // the arms and sticks: longer sticks for a longer ring
+    val sl = 40f + 56f * kDecay
+    for (side in listOf(-1f, 1f)) {
+        val sx = 160f + side * 52f; val hx = 160f + side * 92f
+        val arm = Sk().m(sx, 150f).q(160f + side * 82f, 150f, hx, 118f)
+        ink(arm, 7f); ink(arm, 4f, PAPER)
+        val tip = Offset(hx + side * sl * .55f, 118f - sl * .83f)
+        drawLine(INK, Offset(hx, 118f), tip, 9f, cap = StrokeCap.Round)
+        drawLine(lerp(PAPER, Color(0xFFC89A5A), .6f), Offset(hx, 118f), tip, 5f, cap = StrokeCap.Round)
+        if (kDecay > 0f) drawLine(lime, Offset(hx, 118f), Offset(hx + (tip.x - hx) * kDecay, 118f + (tip.y - 118f) * kDecay), 3f, cap = StrokeCap.Round)
+        drawCircle(INK, 6f, tip); drawCircle(PAPER, 3.6f, tip)
+    }
+    // the kick: its belly, with a face
+    val kick = oval(160f, 160f, 60f, 56f)
+    sticker(kick, 10f)
+    part(kick, Rect(100f, 104f, 220f, 216f), kTune, lime)
+    ink(oval(160f, 160f, 46f, 42f), 1.6f, dash = floatArrayOf(3f, 4f))
+    for (ex in listOf(142f, 178f)) { fill(oval(ex, 150f, 9f, 10f), PAPER); ink(oval(ex, 150f, 9f, 10f), 2f); ink(spiral(ex, 150f, 6.5f, 2.2f), 1.4f) }
+    val grin = Sk().m(136f, 176f).q(160f, 192f, 184f, 176f)
+    ink(grin, 2.4f)
+    for (i in 0 until 5) { val x = 142f + i * 9f; ink(Sk().m(x, 178f + (if (i in 1..3) 4f else 0f)).l(x + 3f, 186f).l(x + 6f, 179f + (if (i in 1..3) 4f else 0f)), 1.4f) }
+    // the snare: its head, the drum skin is Tone
+    val shell = Sk().m(104f, 78f).l(104f, 98f).q(160f, 116f, 216f, 98f).l(216f, 78f).z()
+    sticker(shell, 7f); fill(shell, PAPER); ink(shell)
+    for (i in 0 until 6) { val x = 112f + i * 19f; ink(Sk().m(x, 84f).l(x + 6f, 104f), 1.4f) }
+    val skin = oval(160f, 78f, 56f, 16f)
+    part(skin, Rect(104f, 62f, 216f, 94f), kTone, teal)
+    // the hi-hat: its hat, Snap
+    ink(Sk().m(160f, 62f).l(160f, 30f), 3f)
+    val hat = oval(160f, 30f, 66f, 10f)
+    sticker(hat, 6f)
+    part(hat, Rect(94f, 20f, 226f, 40f), kSnap, Color(0xFFE8C14A))
+    ink(oval(160f, 26f, 8f, 3f), 1.6f)
+    stip(110f, 204f, 1f, 212f, 196f, 1.1f, 96f, 70f, .9f, 226f, 60f, 1f)
+}
+
+/* Pluck: a guitar body with a face; its whiskers are strings */
+private fun DrawScope.pluckBody(kBody: Float, kDecay: Float, kBright: Float, kDamp: Float, lime: Color, teal: Color) {
+    val g = Sk().m(132f, 34f).c(176f, 34f, 182f, 86f, 162f, 102f).c(206f, 114f, 204f, 208f, 132f, 210f)
+        .c(60f, 208f, 58f, 114f, 102f, 102f).c(82f, 86f, 88f, 34f, 132f, 34f).z()
+    sticker(g, 12f)
+    fill(g, PAPER)
+    marker(g, Rect(60f, 30f, 206f, 212f), .15f, teal)
+    ink(g, 2.8f)
+    // the sound hole: Body
+    val hole = oval(132f, 156f, 30f, 30f)
+    part(hole, Rect(102f, 126f, 162f, 186f), kBody, lime, paper = GUM)
+    ink(oval(132f, 156f, 36f, 36f), 1.4f, dash = floatArrayOf(2f, 3f))
+    // the face on the top bout
+    for (ex in listOf(116f, 148f)) { fill(oval(ex, 66f, 9f, 10f), PAPER); ink(oval(ex, 66f, 9f, 10f), 2f); ink(spiral(ex, 66f, 6f, 2f), 1.3f) }
+    ink(Sk().m(118f, 88f).q(132f, 98f, 146f, 88f), 2.2f)
+    // the whiskers: three strings from its cheek; each is drawn as far as its value and wobbles more the brighter it is
+    val ys = listOf(60f to kDecay, 106f to kBright, 152f to kDamp)
+    for ((i, yk) in ys.withIndex()) {
+        val (y, kk) = yk
+        val from = Offset(170f, 84f + i * 14f)
+        val str = Sk().m(from.x, from.y)
+        for (j in 1..24) { val t = j / 24f; str.l(from.x + (300f - from.x) * t, from.y + (y - from.y) * t + sin(t * 18f) * (1.5f + 3f * kBright)) }
+        ink(str, 3.2f)
+        val lit = Sk().m(from.x, from.y)
+        val n = (24 * kk).roundToInt()
+        for (j in 1..maxOf(1, n)) { val t = j / 24f; lit.l(from.x + (300f - from.x) * t, from.y + (y - from.y) * t + sin(t * 18f) * (1.5f + 3f * kBright)) }
+        if (kk > 0f) ink(lit, 2.2f, if (i == 0) lime else teal)
+        drawCircle(INK, 5f, Offset(300f, y)); drawCircle(PAPER, 3f, Offset(300f, y))
+    }
+    stip(80f, 190f, 1f, 186f, 196f, 1.1f, 100f, 44f, .9f)
+}

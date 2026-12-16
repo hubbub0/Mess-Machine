@@ -128,6 +128,10 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-12-16 MM-P98 (Claude, building Tyler's 2:10 AM go): one body per engine on Simple. Analog's three objects became
+  one beast; FM, Wave, Drum and Pluck got bodies of their own instead of knobs; Grain keeps knobs (not on the card). The
+  bodies are drawn in code with the Analog objects' pen; the card said the GPT design pass would be worth having first,
+  so treat these as the first draft of each creature.
 - 2026-12-16 MM-P99 round 1 (Claude, building Tyler's 2:10 AM go): each effect's controls are one set per mess (`fxp`),
   shown on the throw's Set up sheet and on the pad vial card, so a throw and a pad vial of the same effect act alike.
   Defaults are where each effect already sat. The pad echo keeps its own per-sound Time; the reverb keeps its per-sound
