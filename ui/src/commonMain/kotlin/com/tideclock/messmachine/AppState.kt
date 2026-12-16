@@ -3298,6 +3298,8 @@ class AppState(
     }
     /** The Padiano shows only the picked boxes. */
     fun smashed(pad: Int): Boolean = smashPicks(pad).isNotEmpty() && project.opt(pad).smashOn()
+    /** MM-P90: the chord set list shows every set (More chord sets), not only those that fit the scale. */
+    var allChordSets by mutableStateOf(false)
     /** MM-P106: taps on the chord boxes pick them instead of playing (the Pick key under them). */
     var smashPicking by mutableStateOf(false)
     /** A tap on a box with Pick on: picks it, or lets it go if it was picked. Letting go of the last pick shows every box again. */

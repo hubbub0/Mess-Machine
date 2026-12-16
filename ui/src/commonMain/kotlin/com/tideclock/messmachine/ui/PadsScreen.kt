@@ -337,9 +337,9 @@ fun KeysPanel(state: AppState) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             T("THE KEY", size = 11.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
             if (sheet == 0) {
-                Btn("‹", { state.setRoot((P.root + 11) % 12) }, small = true, tight = true, tag = "strip-root-down")
-                T(Theory.NN[P.root] + " " + P.scale.lowercase(), size = 14.sp, color = if (UiLook.panel) Hw.Amber else C.Yellow, lines = 1)
-                Btn("›", { state.setRoot((P.root + 1) % 12) }, small = true, tight = true, tag = "strip-root-up")
+                // MM-P90: no arrow keys; drag the letter
+                RootDrag(state, "strip-root", small = true)
+                T(P.scale.lowercase(), size = 14.sp, color = if (UiLook.panel) Hw.Amber else C.Yellow, lines = 1)
             }
             CloseScrew({ state.switchKeysBar(false) }, tag = "keys-close", label = "Close the key")
         }
@@ -347,23 +347,24 @@ fun KeysPanel(state: AppState) {
         if (sheet > 0) Column(Modifier.heightIn(max = sheetMax(state, if (state.setDraft != null) 2 else sheet, 420.dp)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
         // Nov 29 (Tyler's review: the chords panel looked like plain text buttons): the key as a big readout you step
         // with ‹ ›, the scale and chord set beside it, and Play / Show and Smooth as drawn switches
-        // Dec 16 (MM-P95): the key panel in wells: Key, Chords, Chord colour, Hold
+        // Dec 16 (MM-P95): the key panel in wells. MM-P90 (Tyler's go, Dec 16): one Key box, three rows: the root (drag
+        // the letter), the scale (which notes are in the song), the chord set (which chords the Padiano offers from them)
         Group("Key") {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn("‹", { state.setRoot((P.root + 11) % 12) }, small = true, tight = true, tag = "root-down")
-            Box(Modifier.width(58.dp).height(42.dp).then(if (UiLook.panel) Modifier.lcd() else Modifier.background(C.Well).border(2.dp, C.Yellow)).tagged("pick-root-readout"),
-                contentAlignment = Alignment.Center) {
-                T(Theory.NN[P.root], size = 22.sp, color = if (UiLook.panel) Hw.Amber else C.Yellow, family = if (UiLook.panel) Lcd else Mono, weight = FontWeight.Bold)
-            }
-            Btn("›", { state.setRoot((P.root + 1) % 12) }, small = true, tight = true, tag = "root-up")
-            Select(Theory.NN[P.root], Theory.NN.mapIndexed { i, n -> i to n }, { state.setRoot(it) }, tag = "pick-root")
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icons.named("Root")?.let { InlayIcon(it, 28.dp, true, "Root") }
+            RootDrag(state, "pick-root", small = false)
+            T("drag", size = 11.sp, color = C.Dim, lines = 1)
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icons.named("Scale")?.let { InlayIcon(it, 28.dp, true, "Scale") }
             Select(P.scale, Theory.SCALES.keys.map { it to it }, { state.setScale(it) }, tag = "pick-scale", modifier = Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icons.named("Chords")?.let { InlayIcon(it, 28.dp, true, "Chord set") }
+            Select(chordName(state.chordMode), chordOptions(P.scale, P.root, state.allChordSets), { if (it == "more") state.allChordSets = true else state.pickChordMode(it) }, tag = "pick-chord", modifier = Modifier.weight(1f))
         }
         }
         Group("Chords") {
-        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Select(chordName(state.chordMode), chordOptions(P.scale, P.root), { state.pickChordMode(it) }, tag = "pick-chord", modifier = Modifier.weight(1f))
-        }
         if (state.setDraft != null) SetMaker(state)
         if (state.chordMode != "off") Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PickSlider(listOf("Play" to "Chords", "Show" to "Keys"), if (state.chordPlay) 0 else 1, { state.switchChordPlay(it == 0) },
@@ -380,10 +381,9 @@ fun KeysPanel(state: AppState) {
                 T(Slime.NAMES[i], size = 11.sp, color = Slime.colorOf(f), lines = 1)
             }
         } }
-        Group("Hold") { HoldBar(state) }
-        val readout = if (state.lastChord.isNotEmpty()) state.lastChord else "${Theory.NN[P.root]} ${P.scale.lowercase()}" +
-            if (state.keysMode) " · the grid plays ${state.lib.titleOf(state.selKey()).ifEmpty { "the pad you picked" }}" else ""
-        if (UiLook.panel) Box(Modifier.padding(top = 8.dp).lcd().padding(horizontal = 10.dp, vertical = 6.dp)) {
+        // MM-P90: Hold's count lives on the sidebar's Hold key now, and the key is not repeated under the box
+        val readout = if (state.lastChord.isNotEmpty()) state.lastChord else if (state.keysMode) "The grid plays ${state.lib.titleOf(state.selKey()).ifEmpty { "the pad you picked" }}" else ""
+        if (readout.isEmpty()) {} else if (UiLook.panel) Box(Modifier.padding(top = 8.dp).lcd().padding(horizontal = 10.dp, vertical = 6.dp)) {
             T(readout.uppercase(), size = 14.sp, color = Hw.Amber, family = Lcd, weight = androidx.compose.ui.text.font.FontWeight.Normal)
         } else Note(readout, color = C.Yellow, size = 13.sp, modifier = Modifier.padding(top = 6.dp))
         }
@@ -440,12 +440,61 @@ fun chordName(m: String) = when {
     else -> m
 }
 
-fun chordOptions(scale: String, root: Int): List<Pair<String, String>> {
-    val out = mutableListOf("off" to "Off", "triad" to "Triads from the scale", "seventh" to "7ths from the scale", "sus" to "1-4-5 from the scale (sus)", "power" to "Power chords", "octave" to "Octaves")
-    // Nov 22: twelve chords a set, all in key; a set written in another scale moves the scale to it
-    for ((name, set) in Theory.CHORDSETS) {
-        out += ("set:$name") to (name + (if (name in Theory.BUILT_IN) "" else " · yours") + if (Theory.setFits(set, scale)) "" else " (moves the scale)")
+/**
+ * MM-P90 (Tyler: "drag the letter left or right"): the root as a readout. Drag sideways, a semitone each 26 dp; a tap
+ * opens the twelve notes.
+ */
+@Composable
+fun RootDrag(state: AppState, tag: String, small: Boolean) {
+    val P = state.project
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Box(Modifier.width(if (small) 40.dp else 64.dp).height(if (small) 32.dp else 44.dp)
+            .then(if (UiLook.panel) Modifier.lcd() else Modifier.background(C.Well).border(2.dp, C.Yellow))
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val d = awaitFirstDown(requireUnconsumed = false)
+                    d.consume()
+                    val step = 26.dp.toPx()
+                    var anchor = d.position.x
+                    var dragged = false
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        val c = e.changes.firstOrNull { it.id == d.id } ?: break
+                        if (!c.pressed) break
+                        val dx = c.position.x - anchor
+                        if (kotlin.math.abs(c.position.x - d.position.x) > viewConfiguration.touchSlop) dragged = true
+                        if (kotlin.math.abs(dx) >= step) {
+                            state.setRoot(((state.project.root + if (dx > 0) 1 else -1) % 12 + 12) % 12)
+                            anchor = c.position.x
+                        }
+                        c.consume()
+                    }
+                    if (!dragged) open = true
+                }
+            }.tagged(tag), contentAlignment = Alignment.Center) {
+            T(Theory.NN[P.root], size = if (small) 15.sp else 22.sp, color = if (UiLook.panel) Hw.Amber else C.Yellow, family = if (UiLook.panel) Lcd else Mono, weight = FontWeight.Bold)
+            T("‹ ›", size = 8.sp, color = C.Dim, modifier = Modifier.align(Alignment.BottomCenter))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink)) {
+            for ((i, n) in Theory.NN.withIndex()) DropdownMenuItem(text = { T(n, size = 15.sp, color = if (i == P.root) C.Yellow else C.Cream) }, onClick = { open = false; state.setRoot(i) })
+        }
     }
+}
+
+fun chordOptions(scale: String, root: Int, all: Boolean = true): List<Pair<String, String>> {
+    // MM-P90 (Tyler: "keep chord sets but far fewer"): the list shows the sets that fit the scale, and your own; More
+    // chord sets shows the rest (and the simple kinds beyond triads and 7ths)
+    val out = mutableListOf("off" to "Off", "triad" to "Triads from the scale", "seventh" to "7ths from the scale")
+    if (all) out += listOf("sus" to "1-4-5 from the scale (sus)", "power" to "Power chords", "octave" to "Octaves")
+    // Nov 22: twelve chords a set, all in key; a set written in another scale moves the scale to it
+    var hidden = 0
+    for ((name, set) in Theory.CHORDSETS) {
+        val fits = Theory.setFits(set, scale)
+        if (!all && fits.not() && name in Theory.BUILT_IN) { hidden++; continue }
+        out += ("set:$name") to (name + (if (name in Theory.BUILT_IN) "" else " · yours") + if (fits) "" else " (moves the scale)")
+    }
+    if (!all && hidden > 0) out += "more" to "More chord sets ($hidden)…"
     // MM-P13: make (or change) your own set, at the bottom of the list
     out += "make" to "Make your own…"
     return out

@@ -39,6 +39,8 @@ object Icons {
         "Pack" to (Res.drawable.ic_pack to "tool"),
         "Hold" to (Res.drawable.ic_hold to "play"),
         "Chords" to (Res.drawable.ic_chords to "play"),
+        // Dec 16 (MM-P90, the Key box)
+        "Scale" to (Res.drawable.ic_scale to "place"), "Root" to (Res.drawable.ic_root to "place"), "Chord colour" to (Res.drawable.ic_chord_colour to "place"),
         "Repeat" to (Res.drawable.ic_repeat to "play"),
         "Glide" to (Res.drawable.ic_glide to "play"),
         "Lock" to (Res.drawable.ic_lock to "tool"),
