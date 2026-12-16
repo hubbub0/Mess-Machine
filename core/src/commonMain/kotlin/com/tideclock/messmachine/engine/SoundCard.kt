@@ -49,6 +49,8 @@ object SoundCards {
         val midi: Int, val note: String, val top: String, val rarity: String, val shape: FloatArray,
         /** The sound picture for the card's back: [PIC_W] columns by [PIC_H] rows (low notes at row 0), 0 to 1 on a 70 dB scale. */
         val pic: FloatArray,
+        /** MM-P97: where its energy sits (Hz) and its whole length (s), for the fingerprint bar. */
+        val centroid: Double = 0.0, val seconds: Double = 0.0,
     ) {
         /** The site's signature ability for the top stat: its name and what it does. */
         val ability: Pair<String, String> get() = ABILITY.getValue(top)
@@ -155,7 +157,7 @@ object SoundCards {
     }
 
     /** The site's cardOf(): features to element, stats, note, top stat and rarity. */
-    fun card(f: Features): Card {
+    fun card(f: Features, seconds: Double = f.dur): Card {
         val el = when { f.centroid < 200 -> Element.MUD; f.centroid < 700 -> Element.BONE; f.centroid < 2000 -> Element.FLESH; f.centroid < 4500 -> Element.GLASS; else -> Element.STATIC }
         val pow = clamp99(50 * c01((f.crest - 2) / 12) + 49 * c01(f.sharp))
         val gut = clamp99(10 + 89 * c01(ln(max(f.sustain, .04) / .04) / ln(50.0)))
@@ -166,7 +168,7 @@ object SoundCards {
         val top = listOf("POW" to pow, "GUT" to gut, "SPD" to spd, "WRD" to wrd).sortedByDescending { it.second }.first().first
         val hi = listOf(pow, gut, spd, wrd).count { it >= 72 }
         val rarity = if (hi >= 3 || (wrd >= 80 && hi >= 2)) "Cursed" else if (hi == 2) "Rare" else if (hi == 1) "Odd" else "Common"
-        return Card(el, pow, gut, spd, wrd, midi, NOTES[((midi % 12) + 12) % 12], top, rarity, shape(f.spec), picture(f.spec))
+        return Card(el, pow, gut, spd, wrd, midi, NOTES[((midi % 12) + 12) % 12], top, rarity, shape(f.spec), picture(f.spec), f.centroid, seconds)
     }
 
     const val PIC_W = 48
@@ -191,7 +193,7 @@ object SoundCards {
         return out
     }
 
-    fun of(s: Sample): Card = card(features(s.data, s.rate))
+    fun of(s: Sample): Card = card(features(s.data, s.rate), s.data.size.toDouble() / maxOf(1, s.rate))
 
     /**
      * MM-P81 (Dec 14): one live column for the Hunt screen's spectrogram: the newest 2048 samples (zero-padded),

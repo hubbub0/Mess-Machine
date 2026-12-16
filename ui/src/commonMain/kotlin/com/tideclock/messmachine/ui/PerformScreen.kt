@@ -166,6 +166,7 @@ private fun MixerFaders(state: AppState, pads: List<Int>) {
                     T("${pd + 1}", size = 11.sp, color = C.Cream, lines = 1, modifier = Modifier.padding(top = 2.dp))
                     // MM-P19: the short name, on two lines
                     FitT(state.shortOf(k).uppercase(), size = 8.sp, color = C.Dim, lines = 2, center = true)
+                    Fingerprint(state, k, Modifier.padding(top = 2.dp, start = 3.dp, end = 3.dp))
                 }
             }
             // a short row keeps the same fader width as a full one

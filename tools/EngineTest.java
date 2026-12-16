@@ -999,6 +999,15 @@ public class EngineTest {
       for (int i = 0; i < (int) (4 * spbF / 256); i++) me2.render(b, 256);
       check(Math.abs(during - 2) < 1e-6 && Math.abs(me2.padRate(7) - 1) < 1e-6, "a recorded bend plays back on its step and lets go on the next mark: " + during + ", " + me2.padRate(7));
     }
+    // ---- MM-P97: every bundled sound carries its fingerprint, and a card measures one for your own sounds
+    {
+      int measured = 0; for (Library.Sound so : lib.sounds) if (so.len > 0 && so.cen > 0) measured++;
+      Library.Sound bk = lib.sound("samples/basement-kick.wav");
+      Sample bks = lib.load("samples/basement-kick.wav");
+      SoundCards.Card bc = SoundCards.INSTANCE.of(bks);
+      check(measured == lib.sounds.size() && bk.len > .2 && bk.len < 3 && bk.cen > 30 && Math.abs(bc.getSeconds() - bks.seconds()) < .01 && bc.getCentroid() > 0,
+        String.format("fingerprints: %d of %d sounds measured, Basement Kick %.2f s at %.0f Hz, its card %.2f s at %.0f Hz", measured, lib.sounds.size(), bk.len, bk.cen, bc.getSeconds(), bc.getCentroid()));
+    }
     // ---- Dec 16 (critical review CR-1): a new version of a sound takes the old one's place and keeps everything played
     {
       Project rp2 = Project.demo(); String ok = rp2.kit[0];

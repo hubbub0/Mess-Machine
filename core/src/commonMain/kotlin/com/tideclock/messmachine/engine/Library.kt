@@ -26,6 +26,9 @@ class Library @Throws(Exception::class) constructor(private val files: SoundFile
         /** The sound's musical key when it could be measured for sure, like "A# minor" (KeyFinder); else empty. */
         @JvmField var mkey: String = ""
         @JvmField var tags: MutableList<String> = ArrayList()
+        /** MM-P97 (Dec 16): the fingerprint from library.json: length in seconds and where its energy sits (Hz); 0 = not measured. */
+        @JvmField var len: Double = 0.0
+        @JvmField var cen: Double = 0.0
         /** MM-P19 (Dec 7): a short name for pads and faders, from library.json's "short"; empty = use the title. */
         @JvmField var shortName: String = ""
         fun sliced(): Boolean { return d > 0 }
@@ -59,6 +62,7 @@ class Library @Throws(Exception::class) constructor(private val files: SoundFile
             val snd = Sound(Json.str(s["k"], ""), Json.str(s["t"], ""), Json.str(s["c"], ""), Json.str(s["f"], ""),
                     Json.num(s["a"], 0.0), Json.num(s["d"], 0.0), Json.str(s["g"], ""), Json.str(s["al"], ""))
             snd.type = Json.str(s["ty"], "")
+            snd.len = Json.num(s["len"], 0.0); snd.cen = Json.num(s["cen"], 0.0)
             for (q in Json.list(s["q"])) if (q is String) snd.tags.add(q)
             snd.bpm = Json.num(s["bpm"], 0.0)
             snd.beats = Json.num(s["beats"], 0.0).toInt()

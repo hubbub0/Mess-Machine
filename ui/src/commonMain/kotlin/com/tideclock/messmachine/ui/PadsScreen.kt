@@ -13,6 +13,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
@@ -679,6 +680,8 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
         if (!keys && !empty && P.opt(i).route > 0) T("B${P.opt(i).route}", size = 10.sp, color = onTop, family = Mono, modifier = Modifier.align(Alignment.TopCenter))
         // held by Hold: an H in the corner, so you can see what is still playing on its own
         if (!keys && (1000 + i) in state.latched) T("H", size = 12.sp, color = onPad, family = Mono, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomEnd))
+        // MM-P97: the sound's fingerprint in the pad's bottom margin
+        if (!empty && !keys) Fingerprint(state, key, Modifier.align(Alignment.BottomCenter).offset(y = 6.dp).height(3.dp))
         if (empty && !keys) T("+", size = 22.sp, color = C.Empty, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomEnd).tagged("pad-pick-$d"))
         // Nov 21 video: with a sheet over the bottom of the grid (the key, a tray) the names go to the top, where they still show
         // MM-P19: two short lines; a name that would be cut off drops one size step first

@@ -188,6 +188,8 @@ fun SoundRow(state: AppState, s: Library.Sound, target: Int, picking: Boolean) {
             Box(Modifier.size(width = 10.dp, height = 34.dp).background(col))
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 T(s.title, size = 15.sp, lines = 1)
+                // MM-P97: the fingerprint, so the list is not only words
+                Fingerprint(state, s.key, Modifier.padding(top = 2.dp, bottom = 2.dp).width(120.dp))
                 val info = listOfNotNull(
                     if (onPad >= 0) "on pad ${onPad + 1}" else null,
                     // a loop says its tempo and length; a mic take the tempo it was recorded at; and the key when it is sure

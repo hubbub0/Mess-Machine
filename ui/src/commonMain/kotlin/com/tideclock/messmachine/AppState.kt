@@ -6385,6 +6385,16 @@ class AppState(
         return null
     }
 
+    /**
+     * MM-P97 (Dec 16): a sound's fingerprint, its length (s) and where its energy sits (Hz). Bundled sounds carry it in
+     * library.json; your own are measured with their card. Null for synths, empty pads and until measured.
+     */
+    fun printOf(key: String?): Pair<Double, Double>? {
+        if (key.isNullOrEmpty() || Project.isSynth(key)) return null
+        lib.sound(key)?.let { if (it.len > 0) return it.len to it.cen }
+        return cardFor(key)?.let { if (it.seconds > 0) it.seconds to it.centroid else null }
+    }
+
     /** MM-P76: the Card Shelf under the pads on Play. Settings can turn it off; on to start. */
     var cardShelf by mutableStateOf(prefs.getBoolean("card-shelf", true))
         private set
