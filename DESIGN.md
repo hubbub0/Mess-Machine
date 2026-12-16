@@ -130,8 +130,8 @@ One line each, dated, with the reason and who decided (BT-2). Older decisions li
 
 - 2026-12-16 MM-P84 leftovers (Claude): pick list rows carry icons (XY directions, Mouth control, the LFO's Target), Load
   preset and the LFO's On key have theirs. The card's "done when" is half in: the audit lists every key drawn without
-  an icon (no-icon.md on the test screens). Once today's list is saved as design/no-icon.txt, any new key without an icon
-  fails the build. The list is long; it is not the "short allowed list" the card asked for yet.
+  an icon. Build 388's list (125 keys) is saved as design/no-icon.txt, so any new key without an icon fails the build.
+  It is not yet the "short allowed list" the card asked for: each key that gets an icon comes off the list.
 - 2026-12-16 MM-P101 first build (Claude): Vox as an anatomy chart, five organs, recorded through like the Pedal
   Station. Tap switches an organ, hold opens its knobs (the card said organs animate like the synth objects; this first
   build fills them with colour instead of a drag per organ). The Throat is pitch correction to the mess's key.

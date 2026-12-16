@@ -2,6 +2,7 @@
   "title": "Synth bodies, the Pedal Station and Vox",
   "thisBuild": [
     "Synth, Simple view: each engine is one creature now. Analog is a beast (the Eye on its head, the Mouth its jaw, the Letter in its claws). FM is two mouths on one neck. Wave is a worm whose body is the wave. Drums is the kit as a creature: hat Snap, head Tone, belly Tune, sticks Decay. Pluck is a guitar body whose whiskers are the strings. Drag any part up or down, double tap to reset.",
+    "FM keeps Ratio, Attack, Decay and Release as knobs under its two mouths, and the worm's feelers and Pluck's whiskers are easier to see.",
     "Pedal Station (top menu): Tuner, Squash, Drive, Fuzz, Wah and Delay as stomp boxes. Tap to stomp one on, hold it for its knobs.",
     "Rec into pad records from the phone mic onto the pad you picked, through the pedals that are on.",
     "The Tuner listens while the station is open and it is stomped on: the note and a needle, green when in tune.",
