@@ -36,9 +36,9 @@ fun MouthScreen(state: AppState) {
         }
         MouthMeter(state)
         PanelHeading("THE VOWEL MOVES", modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
-        Select(xyTarget(state.mouthVowelTo).name, XY_TARGETS.map { it.id to it.name }, { state.pickMouthVowel(it) }, tag = "mouth-vowel-to")
+        Select(xyTarget(state.mouthVowelTo).name, XY_TARGETS.map { it.id to it.name }, { state.pickMouthVowel(it) }, tag = "mouth-vowel-to", rowIcon = { id -> xyTargetIcon(id) })
         PanelHeading("LOUDNESS MOVES", modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-        Select(xyTarget(state.mouthLevelTo).name, XY_TARGETS.map { it.id to it.name }, { state.pickMouthLevel(it) }, tag = "mouth-level-to")
+        Select(xyTarget(state.mouthLevelTo).name, XY_TARGETS.map { it.id to it.name }, { state.pickMouthLevel(it) }, tag = "mouth-level-to", rowIcon = { id -> xyTargetIcon(id) })
         PanelHeading("WHEN YOU GO QUIET", modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
         Wrap(Modifier.tagged("mouth-quiet-chips"), gap = 6.dp) {
             Btn("Stay put", { state.switchMouthStay(true) }, on = state.mouthStay, onColor = C.Teal, small = true, tag = "mouth-stay")

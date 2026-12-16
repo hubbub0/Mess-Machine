@@ -361,7 +361,7 @@ fun XyEditor(state: AppState, pad: Int) {
                 Select(t.name, XY_TARGETS.map { it.id to it.name }, { id ->
                     val nd = x.dirs.toMutableList(); nd[i] = XyDir(id, xyTarget(id).def)
                     state.setXy(pad, x.copy(dirs = nd, name = "Custom"))
-                }, modifier = Modifier.tagged("xy-dir-$i"))
+                }, modifier = Modifier.tagged("xy-dir-$i"), rowIcon = { id -> xyTargetIcon(id) })
             }
             // min and max (Nov 18): squeeze the whole square into the part of the range you perform with
             if (d.target >= 0) SliderRow("At the start", d.from, t.lo..t.hi, { v -> "${fmt(v.toDouble(), 2)} ${t.unit}".trim() }, { v -> // format-ok: units are letters only (Xy.kt)

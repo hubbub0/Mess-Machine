@@ -164,7 +164,7 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
         if (all.size < every.size) Note(if (room == 0) "aRPGio: FX vials open at level 3, and a card grows its first socket at card level 2." else "aRPGio: this card has $room of ${every.size - 1} vials. Battle with it to grow more.",
             color = C.Purple, modifier = Modifier.padding(bottom = 6.dp).tagged("hunt-vials"))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-            Select("Load", state.fxPresets().map { it.first to it.first }, { state.loadFxPreset(pad, it) }, tag = "fxpreset-load", modifier = Modifier.weight(1f))
+            Select("Load", state.fxPresets().map { it.first to it.first }, { state.loadFxPreset(pad, it) }, tag = "fxpreset-load", modifier = Modifier.weight(1f), icon = "Load preset")
             Btn("Save", { state.saveFxPreset(pad) }, small = true, tight = true, icon = "Save preset", tag = "fxpreset-save", modifier = Modifier.weight(1f))
             Btn("Auto", { state.laneHere = if (state.laneHere == pad) -1 else pad; if (state.laneHere == pad && state.moveLanes().none { it.startsWith("$pad:") }) state.newLane(pad, com.tideclock.messmachine.engine.Engine.T_RVB) },
                 on = state.laneHere == pad, onColor = C.Teal, small = true, tight = true, tag = "fx-auto-$pad", modifier = Modifier.weight(1f))
@@ -410,7 +410,7 @@ fun LfoStrip(state: AppState, pad: Int, col: Color) {
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).sticker(C.Well, shadow = 0.dp, border = 2.dp, borderColor = col).padding(8.dp).tagged("lfostrip-$pad")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             T("LFO", size = 12.sp, color = C.Yellow, spacing = .1.em)
-            Btn(if (o.lfoOn) "On" else "Off", { set { lfoOn = !lfoOn } }, on = o.lfoOn, onColor = C.Teal, small = true, tight = true, tag = "lfo-on-$pad")
+            Btn(if (o.lfoOn) "On" else "Off", { set { lfoOn = !lfoOn } }, on = o.lfoOn, onColor = C.Teal, small = true, tight = true, tag = "lfo-on-$pad", icon = "On / off")
             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             val wave = LFO_WAVES.firstOrNull { it.first == o.lfoWave }?.second ?: "Sine"
             Btn("$wave · " + (LFO_TARGETS.firstOrNull { it.first == o.lfoTarget }?.second ?: "Filter") + " ▾", { state.openTray("lfo:$pad") }, small = true, tight = true, tier = Tier.Quiet, tag = "lfo-more-$pad")
@@ -456,7 +456,8 @@ fun LfoTray(state: AppState, pad: Int) {
     PickSlider(listOf("Lo" to "Lo", "Hi" to "Hi", "Band" to "Band"), o.ftype - 1, { i -> set { ftype = i + 1 } },
         tags = (1..3).map { "lfo-type-$it-$pad" }, tag = "lfotype-chips", onColor = C.Teal)
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Select("Target: " + (LFO_TARGETS.firstOrNull { it.first == o.lfoTarget }?.second ?: "Filter"), LFO_TARGETS, { t -> set { lfoTarget = t; lfoOn = true } }, tag = "lfo-target-$pad")
+        Select("Target: " + (LFO_TARGETS.firstOrNull { it.first == o.lfoTarget }?.second ?: "Filter"), LFO_TARGETS, { t -> set { lfoTarget = t; lfoOn = true } }, tag = "lfo-target-$pad",
+            rowIcon = { t -> xyTargetIcon(t) ?: LFO_TARGETS.firstOrNull { it.first == t }?.second?.let { Icons.named(it) } })
         Btn(if (o.lfoRetrig) "Each hit" else "With loop", { set { lfoRetrig = !lfoRetrig } }, small = true, tight = true, tier = Tier.Quiet, tag = "lfo-retrig-$pad")
     }
 }

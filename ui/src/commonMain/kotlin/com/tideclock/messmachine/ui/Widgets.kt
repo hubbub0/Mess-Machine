@@ -622,14 +622,18 @@ fun keyShapeSide(widthDp: Float, heightDp: Float, tight: Boolean): Boolean =
 fun <V> Select(
     label: String, options: List<Pair<V, String>>, onPick: (V) -> Unit, modifier: Modifier = Modifier,
     small: Boolean = true, color: Color = C.Ink, tag: String? = null,
+    /** MM-P84 (Dec 16): the key's own icon, and each row's (Tyler: "have these in the drop down actually have their icons"). */
+    icon: String? = null, rowIcon: ((V) -> org.jetbrains.compose.resources.DrawableResource?)? = null,
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier, propagateMinConstraints = true) {
-        Btn("$label ▾", { open = true }, small = small, color = color, enabled = !LocalLocked.current, tag = tag)
+        Btn("$label ▾", { open = true }, small = small, color = color, enabled = !LocalLocked.current, tag = tag, icon = icon)
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink).border(2.dp, C.Cream)) {
             for ((v, name) in options) {
+                val res = rowIcon?.invoke(v)
                 DropdownMenuItem(
                     text = { T(name, size = 14.sp, weight = FontWeight.Medium) },
+                    leadingIcon = if (res == null) null else ({ InlayIcon(res, 24.dp, true, name) }),
                     onClick = { open = false; onPick(v) },
                 )
             }
