@@ -204,6 +204,7 @@ fun PadXy(state: AppState, pad: Int, modifier: Modifier = Modifier, tag: String 
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
             T("XY ${pad + 1} · ${x.name.uppercase()}", size = 12.sp, color = C.Yellow, spacing = .1.em, lines = 1, modifier = Modifier.weight(1f))
         }
+        Box(Modifier.fillMaxWidth().widthIn(max = side * 1.6f)) {
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -256,6 +257,13 @@ fun PadXy(state: AppState, pad: Int, modifier: Modifier = Modifier, tag: String 
                 drawCircle(C.Cream, radius = 20f, center = Offset(px, py), style = Stroke(4f))
             }
         }
+        // Dec 16 (Tyler's icon review: "the filter icon or the resonance icon on the right bottom to indicate X and Y axis
+        // and what's actually in them"): what X moves sits at the far end of X (bottom right), what Y moves at the top of Y
+        if (!x.four) {
+            xyTargetIcon(x.dirs[0].target)?.let { InlayIcon(it, 26.dp, true, xyTarget(x.dirs[0].target).name, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 12.dp)) }
+            xyTargetIcon(x.dirs[1].target)?.let { InlayIcon(it, 26.dp, true, xyTarget(x.dirs[1].target).name, Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 6.dp)) }
+        }
+        }
         // Dec 16 (MM-P92, Tyler: "a box that represents what's on the x-axis... if you click that box, it allows you to
         // select what you're modifying"): two-way XYs get a box per axis; four-way keep the arrows line
         if (x.four) Note(xyLegend(x), size = 10.sp)
@@ -273,7 +281,8 @@ private fun XyAxisBox(state: AppState, pad: Int, x: XySetup, axis: Int, modifier
     Box(modifier) {
         Row(Modifier.fillMaxWidth().sticker(C.Card2, shadow = 2.dp).clickable { open = true }.tagged("xy-axis-$axis-$pad").padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Icons.named(if (axis == 0) "X axis" else "Y axis")?.let { InlayIcon(it, 24.dp, true, if (axis == 0) "X axis" else "Y axis", Modifier.padding(end = 6.dp)) }
+            xyTargetIcon(d.target)?.let { InlayIcon(it, 24.dp, true, xyTarget(d.target).name, Modifier.padding(end = 6.dp)) }
+            T(if (axis == 0) "X" else "Y", size = 11.sp, color = C.Yellow, family = Mono, modifier = Modifier.padding(end = 6.dp))
             T(xyTarget(d.target).name.uppercase(), size = 11.sp, color = C.Cream, lines = 1, modifier = Modifier.weight(1f))
             T("▾", size = 11.sp, color = C.Dim)
         }
@@ -286,6 +295,12 @@ private fun XyAxisBox(state: AppState, pad: Int, x: XySetup, axis: Int, modifier
         }
     }
 }
+
+/** Dec 16: the icon of what an XY direction moves (the Shape set where it has one), or null. */
+private val XY_ICON = mapOf("Pitch" to "Shape pitch", "Volume" to "Shape volume", "Pan" to "Shape pan", "Attack" to "Shape attack",
+    "Release" to "Shape release", "Tape warmth" to "Tape", "Glide time" to "Glide", "Repeat roll" to "Repeat")
+fun xyTargetIcon(target: Int): org.jetbrains.compose.resources.DrawableResource? =
+    if (target < 0) null else xyTarget(target).name.let { Icons.named(XY_ICON[it] ?: it) }
 
 fun xyLegend(x: XySetup): String {
     fun n(d: XyDir) = if (d.target < 0) "nothing" else xyTarget(d.target).name.lowercase()

@@ -5,7 +5,9 @@ P=(255,79,163); PD=(178,36,104); Y=(255,204,51); YD=(205,140,20); PU=(160,112,22
 R=(232,58,58); RD=(150,26,30); G=(140,134,146); GD=(80,76,86); BG=(20,18,21)
 # Nov 22: a green (Tyler: acid should be a little green)
 GR=(124,206,74); GRD=(58,128,44)
-PAL=[K,CR,W,T,TD,TL,P,PD,Y,YD,PU,PUD,R,RD,G,GD,GR,GRD]
+# Dec 16 (Tyler's icon review: chord colour "green blue orange"): the slime's sky and orange, from the Classic skin
+SK=(127,209,255); SKD=(40,130,190); OR=(255,122,26); ORD=(190,80,10)
+PAL=[K,CR,W,T,TD,TL,P,PD,Y,YD,PU,PUD,R,RD,G,GD,GR,GRD,SK,SKD,OR,ORD]
 S=512; LW=24
 def new(): 
     im=Image.new('RGBA',(S,S),(0,0,0,0)); return im, ImageDraw.Draw(im)
@@ -31,7 +33,7 @@ def to_px(big,n=32):
     p=Image.new('P',(1,1)); p.putpalette([c for col in PAL for c in col]+[0]*(768-3*len(PAL)))
     q=rgb.quantize(palette=p,dither=Image.Dither.NONE).convert('RGBA'); q.putalpha(a); return q
 # Nov 22 round 2 (Tyler): the art fills its tile, and flat colours get a dark lower rim like the synth icons
-SHADE={T:TD,TL:T,P:PD,Y:YD,PU:PUD,R:RD,G:GD,GR:GRD}
+SHADE={T:TD,TL:T,P:PD,Y:YD,PU:PUD,R:RD,G:GD,GR:GRD,SK:SKD,OR:ORD}
 def fit(big,margin=22):
     bb=big.split()[3].point(lambda v:255 if v>40 else 0).getbbox()
     if not bb: return big

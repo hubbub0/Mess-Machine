@@ -74,15 +74,13 @@ object Icons {
         // MM-P75 (Dec 13): the Menu sheet's Settings (the Menu key keeps the only gear) and Account
         "Screwdriver" to (Res.drawable.ic_screwdriver to "tool"),
         "Account" to (Res.drawable.ic_account to "tool"),
-        // Dec 16: the icons Tyler's approved Dec 15 proposals use (MM-P89 pin, P91 dice, P92 axes, P93 Shape, P94 dumpsters)
+        // Dec 16: the icons Tyler's approved Dec 15 proposals use (MM-P89 pin, P91 dice, P93 Shape, P94 the clears, now trash cans after his icon review)
         "Pin" to (Res.drawable.ic_pin to "shape"),
         "Clear loop" to (Res.drawable.ic_clear_loop to "record"),
         "Clear auto" to (Res.drawable.ic_clear_auto to "record"),
         "Clear bar" to (Res.drawable.ic_clear_bar to "record"),
         "Clear song" to (Res.drawable.ic_clear_song to "record"),
         "Dice" to (Res.drawable.ic_dice to "tool"),
-        "X axis" to (Res.drawable.ic_x_axis to "place"),
-        "Y axis" to (Res.drawable.ic_y_axis to "place"),
         "Shape volume" to (Res.drawable.ic_volume to "shape"),
         "Shape pitch" to (Res.drawable.ic_pitch to "shape"),
         "Shape fine" to (Res.drawable.ic_fine to "shape"),

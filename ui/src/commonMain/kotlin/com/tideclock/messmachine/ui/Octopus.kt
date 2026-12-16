@@ -16,7 +16,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,8 +39,11 @@ import kotlin.math.sin
 
 private val INK = Color(0xFF141215)
 private val PAPER = Color(0xFFF3EAD6)
-private val MARKER = Color(0xFFFF4FA3)
-private val MARKER_DARK = Color(0xFFC46A9A)
+// Dec 16 (Tyler's icon review: "let's go with Octopus A... a little bit too complex for its own good"): Octave Puss A,
+// simplified: a purple head, four arms, two glaring yellow eyes under brows, two fangs. No marker hatching.
+private val MARKER = Color(0xFFA070E0)
+private val MARKER_DARK = Color(0xFF623EA0)
+private val GLARE = Color(0xFFFFCC33)
 
 @Composable
 fun Octopus(range: String, canUp: Boolean, canDown: Boolean, onMove: (Int) -> Unit, modifier: Modifier = Modifier, tag: String) {
@@ -83,8 +85,8 @@ fun Octopus(range: String, canUp: Boolean, canDown: Boolean, onMove: (Int) -> Un
         val rx = min(w * .36f, h * .52f)
         val ry = h * .32f
         // tentacles first, so the head sits over their roots: an ink edge with the marker inside
-        for (t in 0 until 6) {
-            val x0 = cx - rx * .78f + t * (rx * 1.56f / 5f)
+        for (t in 0 until 4) {
+            val x0 = cx - rx * .66f + t * (rx * 1.32f / 3f)
             val y0 = cy + ry * .55f
             val p = Path()
             p.moveTo(x0, y0)
@@ -96,8 +98,8 @@ fun Octopus(range: String, canUp: Boolean, canDown: Boolean, onMove: (Int) -> Un
                 val ym = y0 + len * (s - .5f) / segs
                 p.quadraticBezierTo(x0 + dir * (if (s % 2 == 1) 4f else -4f).dp.toPx() + penWob(t * 7 + s, 1.5f), ym, x0 + dir * (s * .8f).dp.toPx(), y1)
             }
-            drawPath(p, INK, style = Stroke(width = 5.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            drawPath(p, MARKER_DARK, style = Stroke(width = 3.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(p, INK, style = Stroke(width = 7.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(p, MARKER_DARK, style = Stroke(width = 4.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
         // the head: a dome with a flatter underside, wobbled like a pen line
         val head = Path()
@@ -111,18 +113,24 @@ fun Octopus(range: String, canUp: Boolean, canDown: Boolean, onMove: (Int) -> Un
         }
         head.close()
         drawPath(head, MARKER)
-        // marker strokes across the head, the way a Sharpie fills
-        clipPath(head) {
-            var x = cx - rx * 1.6f
-            while (x < cx + rx * 1.6f) {
-                drawLine(MARKER_DARK.copy(alpha = .45f), Offset(x, cy + ry), Offset(x + ry * 1.2f, cy - ry * 1.1f), strokeWidth = 1.2.dp.toPx())
-                x += 4.dp.toPx()
-            }
-        }
         drawPath(head, INK, style = Stroke(width = pen, join = StrokeJoin.Round))
-        // two spiral eyes, the right one a little bigger
-        penEye(cx - rx * .36f, cy + ry * .2f, min(w, h) * .1f, pen)
-        penEye(cx + rx * .34f, cy + ry * .18f, min(w, h) * .12f, pen)
+        // Octave Puss A: two glaring yellow eyes under slanted brows, and a grin with two fangs
+        val er = min(w, h) * .1f
+        for (sx in listOf(-1f, 1f)) {
+            val ex = cx + sx * rx * .36f
+            val ey = cy + ry * .22f
+            drawOval(GLARE, Offset(ex - er, ey - er * .8f), Size(er * 2, er * 1.6f))
+            drawOval(INK, Offset(ex - er, ey - er * .8f), Size(er * 2, er * 1.6f), style = Stroke(width = pen))
+            drawOval(INK, Offset(ex - er * .32f, ey - er * .5f), Size(er * .64f, er))
+            drawLine(INK, Offset(ex - sx * er * 1.2f, ey - er * 1.25f), Offset(ex + sx * er * .9f, ey - er * .6f), strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
+        }
+        val my = cy + ry * .55f
+        val mw = rx * .5f
+        drawArc(INK, 0f, 180f, true, Offset(cx - mw / 2, my - mw * .3f), Size(mw, mw * .6f))
+        for (fx in listOf(-.22f, .1f)) {
+            val fp = Path().apply { moveTo(cx + mw * fx, my); lineTo(cx + mw * (fx + .14f), my); lineTo(cx + mw * (fx + .07f), my + mw * .22f); close() }
+            drawPath(fp, PAPER)
+        }
         // the forehead: a paper label with the range
         val lay = tm.measure(range.uppercase(), TextStyle(color = INK, fontSize = 7.5.sp, fontFamily = monoFace, fontWeight = FontWeight.Bold))
         val lw = lay.size.width + 6.dp.toPx()

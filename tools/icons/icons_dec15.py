@@ -565,6 +565,350 @@ def _():
         poly(d, [(256 + s * 30, 230), (256 + s * 200, 260), (256 + s * 210, 450), (256 + s * 40, 470)], P if s > 0 else PD)
     return im
 
+# =====================================================================================================================
+# Dec 16: Tyler's icon review (14 minute video, 12:17 AM): his picks, and every icon he flagged, redrawn. Redefining a
+# name keeps its place in the set; the options he did not pick and the ones the app already has leave the set.
+# =====================================================================================================================
+import lib as _lib
+_sr = _lib.shade_rim
+_lib.shade_rim = lambda big, depth=84: _sr(big, depth)   # "a little bit darker": a deeper rim on every flat colour
+
+for _gone in ('Play B (tongue)', 'Stop B (block)',              # he picked Play A and Stop A ("perfect")
+              'Octave Puss B (one big eye)', 'Octave Puss C (maw)',   # "let's go with Octopus A"
+              'Record (sidebar)',                                # "the same record that we already have" (ic_rec)
+              'X axis', 'Y axis',                                # the axis boxes show what they move instead
+              'Dumpster (the clear frame)'):                     # the trash can replaces the dumpster
+    D.pop(_gone, None)
+
+def outlined(d, pts, col, w, ow=20):
+    """a stroke with a black edge: black first, wider, then the colour"""
+    line(d, pts, K, w + 2 * ow); line(d, pts, col, w)
+
+@add('perform', 'Lock (open)', 'Sidebar lock key, unlocked: the shackle popped up tall, one leg still in the body')
+def _():
+    im, d = new()
+    sh = [(176, 262), (176, 150)]; d.arc([176, 30, 336, 230], 180, 360, fill=K, width=70); d.arc([176, 30, 336, 230], 180, 360, fill=G, width=34)
+    outlined(d, sh, G, 34, 18); outlined(d, [(336, 128), (336, 172)], G, 34, 18)
+    rect(d, [90, 250, 422, 470], Y, r=40); ell(d, [226, 315, 286, 375], K); d.rectangle([244, 355, 268, 425], fill=K); return im
+
+@add('perform', 'Lock (shut)', 'Sidebar lock key, locked: the shackle down into the body on both sides, red body')
+def _():
+    im, d = new()
+    d.arc([156, 70, 356, 270], 180, 360, fill=K, width=70); d.arc([156, 70, 356, 270], 180, 360, fill=G, width=34)
+    outlined(d, [(156, 170), (156, 262)], G, 34, 18); outlined(d, [(356, 170), (356, 262)], G, 34, 18)
+    rect(d, [90, 250, 422, 470], R, r=40); ell(d, [226, 315, 286, 375], K); d.rectangle([244, 355, 268, 425], fill=K); return im
+
+@add('perform', 'Stay', 'Sidebar STAY (the slider stays put): an anchor')
+def _():
+    im, d = new()
+    d.ellipse([196, 20, 316, 140], outline=K, width=56); d.ellipse([210, 34, 302, 126], outline=G, width=26)
+    outlined(d, [(256, 130), (256, 450)], G, 36)
+    outlined(d, [(150, 200), (362, 200)], G, 30)
+    d.arc([70, 230, 442, 470], 20, 160, fill=K, width=72); d.arc([70, 230, 442, 470], 20, 160, fill=G, width=34)
+    for sx in (1, -1):
+        tip = (256 + sx * 178, 380)
+        poly(d, [tip, (tip[0] + sx * 34, 300), (tip[0] - sx * 50, 360)], G)
+    return im
+
+@add('perform', 'Hold (clothespin)', 'Sidebar H and the Hold key: a big wooden clothespin with its spring, pinching a note')
+def _():
+    im, d = new()
+    note(d, 196, 452, r=56, stem=180, col=K)
+    poly(d, [(118, 10), (214, 10), (236, 170), (256, 330), (214, 330), (172, 170)], Y)
+    poly(d, [(236, 10), (332, 10), (300, 170), (290, 330), (256, 330), (262, 170)], YD)
+    for y in (150, 190): d.ellipse([150, y - 26, 350, y + 26], outline=K, width=32); d.ellipse([156, y - 20, 344, y + 20], outline=G, width=14)
+    return im
+
+@add('perform', 'Mouth control', 'Sidebar MTH: big lips across the key, sound waves coming down out of them')
+def _():
+    im, d = new()
+    ell(d, [20, 70, 492, 330], P)
+    d.polygon([(226, 66), (286, 66), (256, 118)], fill=K)                    # the dip in the top lip
+    d.ellipse([90, 160, 422, 270], fill=K); d.chord([150, 200, 362, 300], 180, 360, fill=R)
+    for r in (90, 150):
+        d.arc([256 - r * 1.5, 300 - r, 256 + r * 1.5, 300 + r], 50, 130, fill=K, width=34)
+    return im
+
+@add('perform', 'Pin (latch a throw)', 'Perform throws: a thumbtack, its body sunk into the ring, a short thick point')
+def _():
+    im, d = new()
+    ell(d, [150, 260, 362, 350], RD)                                         # the ring the body sinks into
+    poly(d, [(196, 110), (316, 110), (296, 305), (216, 305)], R)
+    ell(d, [140, 30, 372, 130], R)                                           # the top you press
+    poly(d, [(230, 340), (282, 340), (274, 430), (256, 486), (238, 430)], G)
+    return im
+
+def puss_simple(d, eyes, mouth, body=PU):
+    d.ellipse([100, 40, 412, 310], fill=body, outline=K, width=LW)
+    for i in range(4):
+        x = 140 + i * 78
+        pts = [(x, 280), (x - 14 + 28 * (i % 2), 390), (x + 6, 478)]
+        line(d, pts, K, 72); line(d, pts, body, 40)
+    eyes(d); mouth(d)
+
+@add('perform', 'Octave Puss A (glare)', 'Octave picker (picked Dec 16, simplified): glaring yellow eyes, two fangs, four arms')
+def _():
+    im, d = new()
+    def eyes(d):
+        for cx in (196, 316):
+            d.ellipse([cx - 50, 120, cx + 50, 210], fill=Y, outline=K, width=18); d.ellipse([cx - 16, 146, cx + 16, 190], fill=K)
+        line(d, [(140, 108), (240, 140)], K, 34); line(d, [(372, 108), (272, 140)], K, 34)
+    def mouth(d):
+        d.chord([196, 205, 316, 290], 0, 180, fill=K)
+        for x in (214, 266): d.polygon([(x, 238), (x + 34, 238), (x + 17, 280)], fill=CR)
+    puss_simple(d, eyes, mouth); return im
+
+def stick(d, a, b, tip):
+    """a drumstick: a white edge, then black, then wood, and a tip"""
+    line(d, [a, b], CR, 74); line(d, [a, b], K, 52); line(d, [a, b], YD, 26)
+    d.ellipse([tip[0] - 30, tip[1] - 30, tip[0] + 30, tip[1] + 30], fill=Y, outline=K, width=14)
+
+@add('sound', 'Drum engine', 'Synth type DRUM: a snare with crossed sticks, the sticks outlined')
+def _():
+    im, d = new()
+    rect(d, [70, 230, 442, 440], R, r=30); ell(d, [70, 180, 442, 280], CR)
+    for x in range(110, 440, 70): line(d, [(x, 280), (x + 35, 430)], CR, 14)
+    for a, b in (((112, 46), (300, 214)), ((400, 46), (212, 214))):
+        line(d, [a, b], K, 54); line(d, [a, b], YD, 28)
+        d.ellipse([a[0] - 30, a[1] - 30, a[0] + 30, a[1] + 30], fill=Y, outline=K, width=14)
+    return im
+
+@add('sound', 'Clap', 'Drum piece CLAP and the Snares + claps category: two hands clapping, fingers and thumbs')
+def _():
+    im, d = new()
+    def hand(cx, ang, flip):
+        body = [(cx - 70, 470), (cx - 70, 190)]
+        for t in range(0, 181, 15):
+            a = math.radians(180 + t); body.append((cx + 70 * math.cos(a), 190 + 80 * math.sin(a)))
+        body += [(cx + 70, 470)]
+        poly(d, rot(body, ang, cx, 330), CR)
+        for k in (-24, 24):
+            line(d, rot([(cx + k, 140), (cx + k, 250)], ang, cx, 330), K, 12)
+        th = [(cx - flip * 70, 300), (cx - flip * 130, 230), (cx - flip * 150, 260), (cx - flip * 90, 360)]
+        poly(d, rot(th, ang, cx, 330), CR)
+    hand(176, math.radians(16), -1); hand(336, math.radians(-16), 1)
+    for a, b in (((256, 60), (256, 10)), ((160, 70), (120, 30)), ((352, 70), (392, 30))): line(d, [a, b], K, 26)
+    return im
+
+@add('sound', 'Tom', 'Drum piece TOM: a deep shell with a shine, chrome rims and lugs, one stick')
+def _():
+    im, d = new()
+    rect(d, [100, 150, 412, 462], PUD, r=30)
+    d.rectangle([150, 175, 190, 440], fill=PU)                                   # the shine
+    for y in (175, 440): line(d, [(100, y), (412, y)], G, 26)
+    for x in (130, 256, 382): rect(d, [x - 16, 250, x + 16, 330], G, w=12, r=6)
+    ell(d, [100, 100, 412, 200], CR); d.chord([100, 100, 412, 200], 20, 160, fill=G)
+    stick(d, (440, 30), (300, 140), (440, 30)); return im
+
+@add('sound', 'Cowbell', 'Drum piece COWBELL: a bell with a lit face and a shaded side, its dark mouth and mount')
+def _():
+    im, d = new()
+    poly(d, [(170, 70), (300, 70), (330, 440), (72, 440)], Y)
+    poly(d, [(300, 70), (342, 70), (440, 440), (330, 440)], YD)
+    line(d, [(140, 140), (110, 380)], W, 18)
+    d.ellipse([92, 410, 420, 480], fill=K)
+    rect(d, [214, 20, 298, 80], G, r=10); return im
+
+@add('sound', 'Percussion', 'Sounds category: two crossed drumsticks, a black edge and a white edge')
+def _():
+    im, d = new()
+    stick(d, (90, 70), (420, 450), (90, 70)); stick(d, (422, 70), (92, 450), (422, 70)); return im
+
+@add('sound', 'Pads + drones', 'Sounds category: a slow cloud, round underneath')
+def _():
+    im, d = new()
+    shapes = ([50, 190, 230, 370], [160, 100, 370, 310], [290, 170, 470, 350], [80, 250, 440, 410])
+    for b in shapes: d.ellipse([b[0] - LW, b[1] - LW, b[2] + LW, b[3] + LW], fill=K)
+    for b in shapes: d.ellipse(b, fill=CR)
+    d.chord([80, 250, 440, 410], 30, 150, fill=G); return im
+
+@add('sound', 'Tones + chords', 'Sounds category: a chord, three coloured notes stacked on one stem')
+def _():
+    im, d = new()
+    for y in (150, 250, 350, 450): line(d, [(40, y), (472, y)], G, 12)
+    line(d, [(330, 60), (330, 410)], K, 30)
+    for i, (y, c) in enumerate(((400, P), (300, T), (200, Y))):
+        x = 250 + (40 if i == 1 else 0)
+        d.ellipse([x - 90, y - 60, x + 70, y + 60], fill=c, outline=K, width=LW)
+    return im
+
+def can(d, inner=None):
+    """the clear frame (Dec 16, Tyler: "the garbage can can be short and fat"): a squat red trash can, its lid tipped open
+    behind it, what you throw away poking out of the top"""
+    lid = rot([(40, 150), (472, 150), (472, 200), (40, 200)], math.radians(28), 472, 200)
+    poly(d, lid, RD)
+    h = rot([(196, 150), (196, 100), (316, 100), (316, 150)], math.radians(28), 472, 200); line(d, h, K, 34)
+    d.ellipse([60, 180, 452, 240], fill=K)                                   # the open mouth of the can
+    if inner: inner(d)
+    poly(d, [(60, 210), (452, 210), (424, 480), (88, 480)], R)
+    for x in (150, 256, 362): line(d, [(x, 250), (x + (x - 256) * .06, 450)], RD, 26)
+
+@add('tool', 'Trash can (the clear frame)', 'Every clear: a short, fat red trash can, lid tipped up, the thing thrown away sticking out')
+def _():
+    im, d = new(); can(d); return im
+
+@add('tool', 'Clear loop', 'Loop panel CLEAR LOOP: the loop snake sticking out of the can')
+def _():
+    im, d = new()
+    def inner(d): d.arc([150, 60, 362, 272], 30, 330, fill=K, width=70); d.arc([150, 60, 362, 272], 30, 330, fill=GR, width=36)
+    can(d, inner); return im
+
+@add('tool', 'Clear auto', 'Loop panel CLEAR AUTO: the automation squiggle sticking out of the can')
+def _():
+    im, d = new()
+    def inner(d): outlined(d, [(150, 260), (200, 120), (260, 210), (320, 70), (370, 180)], P, 32)
+    can(d, inner); return im
+
+@add('tool', 'Clear bar', 'Steps CLEAR BAR: one bar block sticking out of the can')
+def _():
+    im, d = new()
+    def inner(d): poly(d, rot([(190, 70), (322, 70), (322, 260), (190, 260)], math.radians(10)), Y)
+    can(d, inner); return im
+
+@add('tool', 'Clear song', 'Song CLEAR THE SONG: the caterpillar of loops sticking out of the can')
+def _():
+    im, d = new()
+    def inner(d):
+        for i, c in enumerate((Y, T, P)): ell(d, [130 + i * 80, 150 - i * 40, 230 + i * 80, 250 - i * 40], c)
+    can(d, inner); return im
+
+@add('tool', 'Load', 'FX row LOAD: a bullet going into a revolver\'s cylinder')
+def _():
+    im, d = new()
+    ell(d, [40, 140, 372, 472], G)
+    for i in range(6):
+        a = math.radians(-90 + i * 60); x = 206 + 100 * math.cos(a); y = 306 + 100 * math.sin(a)
+        d.ellipse([x - 40, y - 40, x + 40, y + 40], fill=K if i else GD)
+    ell(d, [176, 276, 236, 336], GD)
+    ang = math.radians(35)
+    poly(d, rot([(170, -20), (242, -20), (242, 140), (170, 140)], ang, 206, 206), Y)
+    poly(d, rot([(170, -20), (206, -110), (242, -20)], ang, 206, 206), YD)
+    for k in (0, 1, 2): line(d, rot([(150 + k * 50, -150), (150 + k * 50, -210)], ang, 206, 206), K, 18)
+    return im
+
+@add('tool', 'Bypass', 'FX row BYPASS: a green arrow hopping clean over the effect box')
+def _():
+    im, d = new(); rect(d, [176, 300, 336, 450], G, r=20)
+    line(d, [(20, 375), (176, 375)], K, 30); line(d, [(336, 375), (492, 375)], K, 30)
+    d.arc([70, 120, 430, 560], 195, 330, fill=K, width=76); d.arc([70, 120, 430, 560], 195, 330, fill=GR, width=40)
+    poly(d, [(360, 200), (472, 196), (432, 306)], GR); return im
+
+@add('sound', 'Volume', 'Mixer, Shape VOLUME and the target list: a yellow speaker shouting pink waves')
+def _():
+    im, d = new()
+    for k in (0, 1): line(d, [(30, 210 + k * 90), (10, 200 + k * 110)], K, 16)
+    poly(d, [(50, 180), (150, 180), (270, 70), (270, 442), (150, 332), (50, 332)], Y)
+    d.rectangle([150, 180, 160, 332], fill=K)
+    for i, r in enumerate((80, 150, 220)):
+        d.arc([270 - r, 256 - r, 270 + r, 256 + r], -42, 42, fill=K, width=46 - i * 4)
+        d.arc([270 - r, 256 - r, 270 + r, 256 + r], -38, 38, fill=P, width=22 - i * 2)
+    return im
+
+@add('sound', 'Depth', 'LFO DEPTH: a thick pink wave and a ruler measuring how far it swings')
+def _():
+    im, d = new()
+    rect(d, [30, 70, 110, 442], Y, r=10)
+    for i, y in enumerate(range(100, 430, 41)): line(d, [(30, y), (30 + (50 if i % 2 == 0 else 30), y)], K, 12)
+    pts = [(140 + 332 * i / 200, 256 - 150 * math.sin(i / 200 * 2 * math.pi)) for i in range(201)]
+    line(d, pts, K, 74); line(d, pts, P, 38)
+    for y in (106, 406): line(d, [(110, y), (472, y)], K, 8)
+    return im
+
+@add('sound', 'Pan', 'Shape PAN and the target list: pink arrows out left and right from the middle')
+def _():
+    im, d = new()
+    for end in ((40, 256), (472, 256)):
+        arrow(d, (256, 256), end, K, 62, 104); arrow(d, (256, 256), (end[0] + (24 if end[0] < 256 else -24), 256), P, 30, 70)
+    ell(d, [186, 186, 326, 326], P); d.ellipse([236, 236, 276, 276], fill=K); return im
+
+@add('sound', 'Triplet', 'Rate TRIPLET: three notes, the 3 and its bracket clear above them')
+def _():
+    im, d = new()
+    for i in range(3): note(d, 110 + i * 140, 440, r=40, stem=170)
+    line(d, [(70, 200), (70, 170), (190, 170)], K, 18); line(d, [(330, 170), (470, 170), (470, 200)], K, 18)
+    line(d, [(228, 40), (292, 40), (252, 92), (296, 116), (290, 160), (226, 164)], K, 26); return im
+
+@add('perform', 'On / off', 'LFO OFF/ON and every on-off key: the power symbol, thicker')
+def _():
+    im, d = new(); d.arc([50, 70, 462, 482], -58, 238, fill=K, width=100); d.arc([50, 70, 462, 482], -58, 238, fill=GR, width=60)
+    line(d, [(256, 30), (256, 270)], K, 100); line(d, [(256, 52), (256, 248)], GR, 58); return im
+
+@add('sound', 'Pitch', 'Target list PITCH and Shape TUNE: a pitch wheel in its slot, the pink mark at the middle')
+def _():
+    im, d = new()
+    rect(d, [130, 30, 382, 482], GD, r=40)
+    rect(d, [170, 70, 342, 442], G, r=70)
+    for y in range(110, 420, 44): line(d, [(196, y), (316, y)], GD, 12)
+    line(d, [(150, 256), (362, 256)], K, 52); line(d, [(160, 256), (352, 256)], P, 26)
+    for sy in (-1, 1): d.polygon([(420, 256 + sy * 60), (470, 256 + sy * 120), (370, 256 + sy * 120)], fill=K)
+    return im
+
+@add('sound', 'Beat', 'Fit to 1 BEAT, 2 BEATS: a metronome mid-swing')
+def _():
+    im, d = new()
+    poly(d, [(190, 40), (322, 40), (422, 470), (90, 470)], YD)
+    poly(d, [(206, 120), (306, 120), (360, 400), (152, 400)], CR)
+    outlined(d, [(256, 400), (340, 110)], K, 18, 0)
+    poly(d, rot([(220, 200), (292, 200), (292, 250), (220, 250)], math.radians(16), 256, 400), R)
+    return im
+
+@add('sound', 'Bar', 'Fit to 1 BAR, 2 BARS, 4 BARS: one bar of music, four beats between two bar lines')
+def _():
+    im, d = new()
+    for y in (140, 200, 260, 320, 380): line(d, [(40, y), (472, y)], G, 12)
+    for x in (50, 462): line(d, [(x, 130), (x, 390)], K, 34)
+    for i in range(4):
+        x = 130 + i * 90; d.ellipse([x - 38, 230, x + 38, 290], fill=Y if i == 0 else K)
+    return im
+
+@add('sound', 'By pitch', 'Chop BY PITCH: little note creatures with eyes climbing a stair')
+def _():
+    im, d = new()
+    poly(d, [(30, 480), (30, 400), (190, 400), (190, 300), (340, 300), (340, 200), (482, 200), (482, 480)], YD)
+    for i, (x, y) in enumerate(((110, 390), (260, 290), (410, 190))):
+        line(d, [(x - 20, y), (x - 34, y + 10)], K, 14); line(d, [(x + 20, y), (x + 34, y + 10)], K, 14)
+        d.ellipse([x - 56, y - 90, x + 56, y - 4], fill=(P, T, PU)[i], outline=K, width=LW)
+        d.rectangle([x + 40, y - 200, x + 56, y - 60], fill=K)
+        eye(d, x - 6, y - 50, 24)
+    return im
+
+@add('place', 'Scale', 'Key panel SCALE: a wide ladder, big notes climbing it')
+def _():
+    im, d = new(); line(d, [(40, 30), (40, 482)], YD, 34); line(d, [(472, 30), (472, 482)], YD, 34)
+    for y in (100, 210, 320, 430): line(d, [(40, y), (472, y)], YD, 26)
+    for i, y in enumerate((430, 320, 210, 100)):
+        x = 100 + i * 96; d.ellipse([x - 50, y - 78, x + 50, y - 6], fill=K, outline=CR, width=10)
+    return im
+
+@add('place', 'Root (drag)', 'Key panel ROOT: a note with roots growing into the ground, drag it left or right')
+def _():
+    im, d = new()
+    line(d, [(30, 300), (482, 300)], GD, 22)
+    for pts in (((240, 300), (180, 400), (120, 470)), ((250, 300), (260, 482)), ((262, 300), (330, 400), (392, 470))):
+        line(d, list(pts), K, 52); line(d, list(pts), YD, 24)
+    d.ellipse([150, 170, 330, 300], fill=K); d.rectangle([300, 20, 330, 240], fill=K)
+    for sx in (-1, 1): arrow(d, (256 + sx * 110, 120), (256 + sx * 236, 120), P, 40, 84)
+    return im
+
+@add('place', 'Chord colour', 'Key panel SLIME (Home, Moody, Pull): green, sky blue and orange drips, the families\' own colours')
+def _():
+    im, d = new()
+    cols = (GR, SK, OR)
+    for i, c in enumerate(cols): d.rectangle([40 + i * 144, 60, 184 + i * 144, 190], fill=c)
+    for (x, l, c) in ((70, 280, GR), (220, 390, SK), (370, 320, OR)):
+        d.rounded_rectangle([x - 6, 114, x + 82, 114 + l], 44, fill=K); d.rounded_rectangle([x + 6, 120, x + 70, 108 + l], 32, fill=c)
+    line(d, [(40, 60), (472, 60)], K, LW); return im
+
+@add('place', 'Vox', 'New VOX module: a singing mouth (lips, teeth, tongue) into a little microphone')
+def _():
+    im, d = new()
+    ell(d, [20, 60, 400, 360], P)
+    d.ellipse([80, 140, 340, 300], fill=K)
+    d.chord([80, 140, 340, 230], 180, 360, fill=CR)
+    d.chord([130, 220, 290, 310], 180, 360, fill=R)
+    rect(d, [360, 300, 470, 420], G, r=50); outlined(d, [(415, 420), (415, 490)], G, 20, 14)
+    return im
+
 def export(out):
     import os
     os.makedirs(out, exist_ok=True)
