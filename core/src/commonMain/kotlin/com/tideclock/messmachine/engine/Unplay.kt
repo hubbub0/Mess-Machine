@@ -65,7 +65,7 @@ object Unplay {
                 val sr = mr[b] - er; val si = mi[b] - ei
                 val p = er * er + ei * ei
                 val q = sr * sr + si * si
-                val g = max(.1, q / (q + .5 * p + 1e-18))
+                val g = max(.1, q / (q + .2 * p + 1e-18))
                 mr[b] = sr * g; mi[b] = si * g
                 if (b in 1 until N / 2) { mr[N - b] = mr[b]; mi[N - b] = -mi[b] }
             }

@@ -75,7 +75,7 @@ object Icons {
         "Screwdriver" to (Res.drawable.ic_screwdriver to "tool"),
         "Account" to (Res.drawable.ic_account to "tool"),
         // Dec 16: the icons Tyler's approved Dec 15 proposals use (MM-P89 pin, P91 dice, P92 axes, P93 Shape, P94 dumpsters)
-        "Pin" to (Res.drawable.ic_pin to "perform"),
+        "Pin" to (Res.drawable.ic_pin to "shape"),
         "Clear loop" to (Res.drawable.ic_clear_loop to "record"),
         "Clear auto" to (Res.drawable.ic_clear_auto to "record"),
         "Clear bar" to (Res.drawable.ic_clear_bar to "record"),

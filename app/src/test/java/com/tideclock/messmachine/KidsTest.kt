@@ -176,7 +176,7 @@ class KidsTest {
         tap("kids-repeat")
         assertEquals(1, state.kidsRepeat); assertTrue(state.live.nr); assertEquals(2.0, state.live.nrRate, 1e-9)
         val t1 = state.engine.triggers
-        state.kidsPadDown(1); render(200); state.kidsPadUp(1); render(2)
+        state.kidsPadDown(1); render(320); state.kidsPadUp(1); render(2)
         assertTrue("a held creature repeats (${state.engine.triggers - t1} hits)", state.engine.triggers - t1 >= 3)
         tap("kids-repeat")
         assertEquals(2, state.kidsRepeat); assertEquals(1.0, state.live.nrRate, 1e-9)
@@ -196,7 +196,7 @@ class KidsTest {
         state.kidsPadDown(0); render(4); state.kidsPadUp(0); state.tutTick(); settle()
         assertEquals("step 1: tap a creature", 1, state.tutStep)
         tap("kids-repeat")
-        state.kidsPadDown(1); render(200); state.kidsPadUp(1); state.tutTick(); settle()
+        state.kidsPadDown(1); render(320); state.kidsPadUp(1); state.tutTick(); settle()
         assertEquals("step 2: Repeat and hold", 2, state.tutStep)
         if (!state.kidsChords) tap("kids-chords")
         state.kidsChordDown(2); render(4); state.kidsChordUp(2); state.tutTick(); settle()
