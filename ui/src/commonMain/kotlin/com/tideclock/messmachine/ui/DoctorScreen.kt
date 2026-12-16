@@ -202,7 +202,7 @@ fun DoctorScreen(state: AppState, key: String) {
         if (dtab == "chop") {
             // Nov 29: Lazy (cut while it plays) is gone; Tap the wave does the same and shows where
             LaunchedEffect(key) { if (chopMode == "equal" && cuts.isEmpty()) cuts = equalCuts(chopN) }
-            val modes = listOf("equal" to ("Equal" to "Pizza 4"), "note" to ("By pitch" to "Sausage"), "auto" to ("Auto" to "Cleaver"), "tap" to ("Tap" to "Finger"))
+            val modes = listOf("equal" to ("Equal" to "Pizza 4"), "note" to ("By pitch" to "By pitch"), "auto" to ("Auto" to "Cleaver"), "tap" to ("Tap" to "Finger"))
             if (modes.none { it.first == chopMode }) chopMode = "equal"
             PickSlider(modes.map { it.second }, modes.indexOfFirst { it.first == chopMode }, { chopMode = modes[it].first; cuts = emptyList(); refreshCuts() },
                 tags = modes.map { "chop-${it.first}" }, tag = "chop-chips")
@@ -211,8 +211,8 @@ fun DoctorScreen(state: AppState, key: String) {
                 PickSlider(ns.map { "$it" to "Pizza $it" }, ns.indexOf(chopN).coerceAtLeast(0), { chopN = ns[it]; cuts = equalCuts(ns[it]) },
                     Modifier.padding(top = 8.dp), tags = ns.map { "slices-$it" }, tag = "slice-chips", onColor = C.Teal)
             }
-            if (chopMode == "auto") SliderRow("Sensitivity", sens, 0f..1f, { "${(it * 100).roundToInt()}" }, { sens = it }, { refreshCuts() }, accent = C.Teal)
-            if (chopMode == "auto") SliderRow("Gap", gapMs, 20f..500f, { "${it.roundToInt()} ms" }, { gapMs = it }, { refreshCuts() }, accent = C.Teal)
+            if (chopMode == "auto") SliderRow("Sensitivity", sens, 0f..1f, { "${(it * 100).roundToInt()}" }, { sens = it }, { refreshCuts() }, accent = C.Teal, icon = "Threshold")
+            if (chopMode == "auto") SliderRow("Gap", gapMs, 20f..500f, { "${it.roundToInt()} ms" }, { gapMs = it }, { refreshCuts() }, accent = C.Teal, icon = "Chop gap")
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("${cuts.count { it > e.st && it < e.en } + 1} slices", size = 13.sp, color = C.Yellow, modifier = Modifier.weight(1f))
                 Btn("Clear", { cuts = emptyList() }, small = true, tight = true, tier = Tier.Danger, tag = "chop-clear")
@@ -252,7 +252,7 @@ fun DoctorScreen(state: AppState, key: String) {
             T("FIT TO", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val bars = listOf(.25 to "1 beat", .5 to "2 beats", 1.0 to "1 bar", 2.0 to "2 bars", 4.0 to "4 bars")
-                PickSlider(bars.map { it.second to null }, bars.indexOfFirst { it.first == fitBars }.coerceAtLeast(0), { fitBars = bars[it].first },
+                PickSlider(bars.map { it.second to (if (it.first < 1.0) "Fit beat" else "Fit bar") }, bars.indexOfFirst { it.first == fitBars }.coerceAtLeast(0), { fitBars = bars[it].first },
                     Modifier.weight(1f), tag = "fit-chips", onColor = C.Teal)
                 Btn("Fit", { state.fitToTempo(key, fitBars); e = state.project.edit(key).copy() }, small = true, tight = true, color = C.Pink, icon = "Coffin", tag = "fit-go")
             }

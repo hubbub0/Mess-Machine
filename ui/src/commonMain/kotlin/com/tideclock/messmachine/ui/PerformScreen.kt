@@ -81,7 +81,7 @@ fun SeqSwitch(state: AppState) {
         T("SEQUENCE", size = 11.sp, color = C.Dim, spacing = .12.em)
         // Nov 22: two views, one pick, so a slider
         // Nov 24 (Tyler's video): a third view, the Mixer, for each pad's level and each bank's
-        PickSlider(listOf("Steps" to "Steps", "Roll" to "Roll", "Mixer" to "Desk"), if (state.mixerOn) 2 else if (state.tab == Tab.Roll) 1 else 0,
+        PickSlider(listOf("Steps" to "Steps", "Roll" to "Roll", "Mixer" to "Mixer"), if (state.mixerOn) 2 else if (state.tab == Tab.Roll) 1 else 0,
             { state.mixerOn = it == 2; state.tab = if (it == 1) Tab.Roll else Tab.Steps },
             Modifier.weight(1f), tags = listOf("seq-steps", "seq-roll", "seq-mixer"), tag = "seqview-chips")
     }

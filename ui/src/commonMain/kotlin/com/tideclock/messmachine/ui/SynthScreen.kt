@@ -111,7 +111,7 @@ fun SynthScreen(state: AppState) {
         // the model choice some kinds have (drums' kit, the plucked string's body)
         sp.kind.params.firstOrNull { it.id == "model" }?.let { mp ->
             Wrap(Modifier.padding(bottom = 10.dp).tagged("synthmodel-chips")) {
-                for ((i, n) in mp.choices.withIndex()) Btn(n, { state.setSynth(pad, "model", i.toDouble(), true) }, on = sp.get("model").toInt() == i, onColor = C.Yellow, small = true, tag = "synthmodel-$i")
+                for ((i, n) in mp.choices.withIndex()) Btn(n, { state.setSynth(pad, "model", i.toDouble(), true) }, on = sp.get("model").toInt() == i, onColor = C.Yellow, small = true, icon = if (n == "Hat") "Closed hat" else n, tag = "synthmodel-$i")
             }
         }
         // SE-15: a granular synth reads one of the mess's sounds

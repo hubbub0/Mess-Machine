@@ -94,7 +94,7 @@ fun SoundsScreen(state: AppState, pickFor: Int?) {
                     Btn("All", { state.soundsType = "" }, on = state.soundsType.isEmpty(), small = true, tag = "type-all")
                     for (t in Library.TYPES) {
                         val n = state.lib.sounds.count { it.type == t[0] }
-                        Btn("${t[1]} $n", { state.soundsType = t[0] }, on = state.soundsType == t[0], small = true, onColor = C.Teal, tag = "type-${t[0]}")
+                        Btn("${t[1]} $n", { state.soundsType = t[0] }, on = state.soundsType == t[0], small = true, onColor = C.Teal, icon = "Type ${t[0]}", tag = "type-${t[0]}")
                     }
                 }
                 Row(Modifier.fadeScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 10.dp).tagged("mood-chips"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {

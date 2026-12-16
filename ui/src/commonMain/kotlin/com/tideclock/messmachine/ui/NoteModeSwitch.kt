@@ -15,13 +15,13 @@ fun NoteModeSwitch(state: AppState, tags: List<String>, modifier: Modifier = Mod
     @Suppress("UNUSED_VARIABLE") val v = state.version
     val modes = listOf("notes", "inkey", "chords")
     PickSlider(
-        listOf("Notes" to null, "In key" to null, "Chords" to null),
+        listOf("Notes" to "Notes mode", "In key" to "In key mode", "Chords" to "Chords"),
         modes.indexOf(state.noteMode).coerceAtLeast(0),
         { state.pickNoteMode(modes[it]) },
         modifier,
         tags = tags,
         tag = tag,
         onColor = C.Pink,
-        icons = false,
+        // MM-P84 (Dec 16): the piano pictures, with and without black keys
     )
 }

@@ -165,10 +165,10 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
             color = C.Purple, modifier = Modifier.padding(bottom = 6.dp).tagged("hunt-vials"))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
             Select("Load", state.fxPresets().map { it.first to it.first }, { state.loadFxPreset(pad, it) }, tag = "fxpreset-load", modifier = Modifier.weight(1f))
-            Btn("Save", { state.saveFxPreset(pad) }, small = true, tight = true, tag = "fxpreset-save", modifier = Modifier.weight(1f))
+            Btn("Save", { state.saveFxPreset(pad) }, small = true, tight = true, icon = "Save preset", tag = "fxpreset-save", modifier = Modifier.weight(1f))
             Btn("Auto", { state.laneHere = if (state.laneHere == pad) -1 else pad; if (state.laneHere == pad && state.moveLanes().none { it.startsWith("$pad:") }) state.newLane(pad, com.tideclock.messmachine.engine.Engine.T_RVB) },
                 on = state.laneHere == pad, onColor = C.Teal, small = true, tight = true, tag = "fx-auto-$pad", modifier = Modifier.weight(1f))
-            Btn("Bypass", { state.toggleBypass(pad) }, on = pad in state.padBypass, onColor = Hw.Oxblood, small = true, tight = true, tag = "fxstrip-off-$pad", modifier = Modifier.weight(1f))
+            Btn("Bypass", { state.toggleBypass(pad) }, on = pad in state.padBypass, onColor = Hw.Oxblood, small = true, tight = true, icon = "Bypass", tag = "fxstrip-off-$pad", modifier = Modifier.weight(1f))
             // Dec 9: with swipe up now muting a pad, the pad's Edit tray (Sample, XY, Star) is one tap on from here
             Btn("Edit", { state.openEditTray(pad) }, small = true, tight = true, tag = "fx-edit", modifier = Modifier.weight(1f))
         }
@@ -412,10 +412,10 @@ fun LfoStrip(state: AppState, pad: Int, col: Color) {
             set(done) { lfoRate = b * feel; lfoOn = true }
         }
         // straight, triplet or dotted: one pick, so a slider (Nov 22, second video)
-        PickSlider(listOf("Straight" to null, "Triplet" to null, "Dotted" to null), if (feel < 1.0) 1 else if (feel > 1.0) 2 else 0,
+        PickSlider(listOf("Straight" to "Straight", "Triplet" to "Triplet", "Dotted" to "Dotted"), if (feel < 1.0) 1 else if (feel > 1.0) 2 else 0,
             { i -> set { lfoRate = base * when (i) { 1 -> 2.0 / 3; 2 -> 1.5; else -> 1.0 } } }, Modifier.padding(top = 4.dp),
-            tags = listOf("lfo-straight-$pad", "lfo-trip-$pad", "lfo-dot-$pad"), tag = "lfofeel-chips", icons = false)
-        SliderRow("Depth", o.lfoDepth.toFloat(), 0f..1f, { "${(it * 100).toInt()}%" }, { v -> state.midiAim(com.tideclock.messmachine.MidiTarget("lfo", pad, 0, "depth")); set(false) { lfoDepth = v.toDouble() } }, { set { } }, accent = col)
+            tags = listOf("lfo-straight-$pad", "lfo-trip-$pad", "lfo-dot-$pad"), tag = "lfofeel-chips")
+        SliderRow("Depth", o.lfoDepth.toFloat(), 0f..1f, { "${(it * 100).toInt()}%" }, { v -> state.midiAim(com.tideclock.messmachine.MidiTarget("lfo", pad, 0, "depth")); set(false) { lfoDepth = v.toDouble() } }, { set { } }, accent = col, icon = "LFO depth")
         // build 106: the LFO has no filter of its own; aimed at the filter it moves the pad filter, and these set where
         // that filter rests (the same as the FX strip's Cut and Res)
         val ft = com.tideclock.messmachine.engine.Engine.T_FILTER
