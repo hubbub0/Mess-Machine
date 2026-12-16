@@ -221,26 +221,29 @@ class NightStage2Test {
         }
         assertTrue("no picks yet", state.smashPicks(0).isEmpty())
         assertTrue("no Smash key before a pick", rule.onAllNodesWithTag("smash-0", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
-        flickUp(.125f, .25f)   // box 1 (C), top row
-        flickUp(.375f, .75f)   // box 6 (Am), bottom row: flicked up across the top row
-        assertEquals("a flick up picks the box it started on", listOf(0, 5), state.smashPicks(0))
+        // on a phone the set is two rows (perRow boxes in the top one)
+        val perRow = (Theory.setSize(mode) + 1) / 2
+        val second = perRow + 1
+        flickUp(.5f / perRow, .25f)        // the first box, top row
+        flickUp(1.5f / perRow, .75f)       // second in the bottom row: flicked up across the top row
+        assertEquals("a flick up picks the box it started on", listOf(0, second), state.smashPicks(0))
         assertFalse("picking does not smash yet", state.smashed(0))
         shot("n2-06-smash-picked")
         at("smash-0").performClick(); settle()
         assertTrue(state.smashed(0))
-        assertEquals("saved on the pad", "Plain Major|0,5|1", state.project.opt(0).smash)
+        assertEquals("saved on the pad", "Plain Major|0,$second|1", state.project.opt(0).smash)
         shot("n2-07-smashed")
         // smashed: two big boxes; the right one plays Am (slot 6)
         at("chord-slots-0").performTouchInput { down(androidx.compose.ui.geometry.Offset(width * .75f, height * .5f)) }; settle()
-        assertTrue("the second box is slot 6 (${state.lastChord})", state.lastChord.startsWith(Theory.slotName(mode, 5, 0)))
+        assertTrue("the second box is slot ${second + 1} (${state.lastChord})", state.lastChord.startsWith(Theory.slotName(mode, second, 0)))
         at("chord-slots-0").performTouchInput { up() }; settle()
         // a key change keeps the picks: they are degrees of the set
         rule.runOnUiThread { state.setRoot(2) }; settle()
-        assertEquals(listOf(0, 5), state.smashPicks(0))
+        assertEquals(listOf(0, second), state.smashPicks(0))
         rule.runOnUiThread { state.setRoot(0) }; settle()
         at("smash-0").performClick(); settle()
         assertFalse("Unsmash shows every box", state.smashed(0))
-        flickUp(.125f, .25f); flickUp(.375f, .75f)
+        flickUp(.5f / perRow, .25f); flickUp(1.5f / perRow, .75f)
         assertTrue("flicking the picks again lets them go", state.smashPicks(0).isEmpty())
         assertEquals("", state.project.opt(0).smash)
         // the squares, a chord on every key
