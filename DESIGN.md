@@ -128,6 +128,13 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-12-16 Tyler's icon review (14 minute video, 12:17 AM, "review and remake as needed"): picked Play A, Stop A and
+  Octave Puss A (simplified), kept the screwdriver and hammer for Settings, and flagged 30 icons; all redrawn
+  (tools/icons/icons_dec15.py, the Dec 16 block; table in the icon doc). Clears are a short, fat trash can, not a
+  dumpster. The X and Y axis icons are gone: the axis boxes and the XY's far ends show the icon of what they move. The
+  sidebar Record stays the app's Rec. In the app now: Play, Stop, Settings, the octave octopus, the pin, the trash cans,
+  Volume, Pitch, Pan, the XY target icons. The rest of the set waits on where each goes (sidebar, drum pieces, sound
+  categories, FX row, key panel, jars).
 - 2026-12-15 Tyler's 30 minute walkthrough became MM-P82 to MM-P105 (doc: claude.ai/artifact/8gV5XBJanhrX78RJdQ1zNs;
   icons: claude.ai/artifact/VPkzMJ8GWg7nsSc335fw77; design doc: claude.ai/artifact/MbpWnVzS3AsE3mejrQ6D9r). His answers
   (11:18 PM): approved 82 (no clicks), 83 (auto chop), 89 (throws: pin and Edit key), 91 (Steps strip), 92 (XY header and

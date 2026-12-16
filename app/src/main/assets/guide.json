@@ -1,8 +1,9 @@
 {
-  "title": "Pins on the throws, Smash, Unplay, and Kids gets chords",
+  "title": "Your icon picks, pins on the throws, Smash, Unplay, and Kids gets chords",
   "thisBuild": [
+    "Icons from your review: Play A and Stop A on the top bar, the octave octopus is Octave Puss A (simpler), the new Settings key, every clear is a short fat trash can, and Volume, Pitch (a pitch wheel) and Pan are redrawn.",
     "Throws: each one has a pin under it. Lit means it stays on after you let go. Tap the pin to change it. Edit in the header opens a throw's settings.",
-    "XY: one header, and a two-way XY shows an X box and a Y box. Tap one to pick what that direction moves.",
+    "XY: one header, and a two-way XY shows an X box and a Y box with the icon of what each moves (the same icons sit at the far end of each axis). Tap a box to pick what that direction moves.",
     "Seq: the banks and bars sit in one well, and Random drums, Clear bar and Clear loop are pictures now (dice, dumpsters).",
     "Every clear that throws something away is a red dumpster key with what it throws inside: loop, auto, bar, song.",
     "The key panel is grouped into wells: Key, Chords, Chord colour, Hold.",
@@ -12,6 +13,7 @@
     "Unplay: record from the mic while the loop plays, and the loop is taken out of the take afterwards, so your voice stays. It is on in Settings, with Ignore the speaker (the phone's call echo cancelling) as a second switch, off to start."
   ],
   "watch": [
+    "The octopus and the trash cans: do they read at a glance now?",
     "Pin a throw and let go: does it stay on, and does tapping the pin again let it drop?",
     "Sing over the loop through the phone speaker: how much of the loop is left in the take?",
     "Pick three chords in a set and Smash: is that the shape you meant?",
