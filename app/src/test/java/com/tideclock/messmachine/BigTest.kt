@@ -333,6 +333,7 @@ class BigTest {
         settle()
         assertTrue(state.holdOn)
         assertEquals(3, state.holdCount)
+        rule.runOnUiThread { state.tray = "hold" }; settle()  // MM-P90: Hold's count left the key panel for Hold's own tray
         rule.onNodeWithTag("hold-up").performClick(); rule.onNodeWithTag("hold-down").performClick()
         settle()
         assertEquals(3, state.holdCount)
@@ -347,6 +348,7 @@ class BigTest {
         assertEquals(setOf(4), state.heldPitches(7))
         for (p in listOf(9, 11)) { state.pianoDown(7, p); state.pianoUp(7, p) }
         assertEquals(setOf(4, 9, 11), state.heldPitches(7))
+        rule.runOnUiThread { state.tray = "hold" }; settle()  // MM-P90: Hold's count left the key panel for Hold's own tray
         at("hold-release").performClick()
         settle()
         assertTrue(state.latched.isEmpty())
@@ -1124,6 +1126,7 @@ class BigTest {
         // Hold Last: only the newest note holds
         state.switchHold(true)
         state.switchKeysBar(true); settle()
+        rule.runOnUiThread { state.tray = "hold" }; settle()  // MM-P90: Hold's count left the key panel for Hold's own tray
         repeat(3) { at("hold-down").performClick() }
         settle()
         assertEquals(0, state.holdCount)
@@ -1486,6 +1489,7 @@ class BigTest {
         at("hold-toggle").performClick(); settle()
         // Hold and the key button sit on the bottom dock under the Synth tab too; the key button opens Hold's count
         if (!state.keysBarOpen) { at("keysbar-open").performClick(); settle() }
+        rule.runOnUiThread { state.tray = "hold" }; settle()  // MM-P90: Hold's count left the key panel for Hold's own tray
         while (state.holdCount > 1) { at("hold-down").performClick(); settle() }
         assertTrue("Hold is on with one slot (${state.holdCount})", state.holdOn && state.holdCount == 1)
         shot("53-synth-hold")
@@ -1499,6 +1503,7 @@ class BigTest {
         rule.onNodeWithTag("piano-keys-$pad").performTouchInput { up() }
         settle()
         assertTrue("a second note plays on top of the held one (and doesn't take its place)", playing && state.latched.size == 1)
+        rule.runOnUiThread { state.tray = "hold" }; settle()  // MM-P90: Hold's count left the key panel for Hold's own tray
         at("hold-release").performClick(); settle()
         state.switchHold(false); settle()
         // the same synth as a Padiano on the pad grid
@@ -2560,11 +2565,11 @@ class BigTest {
      * keys bar opens and shuts from its slim row, and the Synth tab picks which pad's synth it shows (note #12).
      */
     @Test fun midiMapMenuButtonAndKeysBar() {
-        // the bottom dock is always under the Play tab; its key button opens key, chords and Hold's settings
+        // the bottom dock is always under the Play tab; its key button opens the key and chords (MM-P90: Hold is on its own key)
         assertTrue("no Padiano yet: the panel is shut", !state.keysBarOpen)
         at("keysbar-open").performClick(); settle()
         rule.onNodeWithTag("pick-chord").assertExists()
-        rule.onNodeWithTag("hold-up").assertExists()
+        rule.onNodeWithTag("hold-up").assertDoesNotExist()  // MM-P90: Hold's count is on the Hold key and its tray
         at("keysbar-open").performClick(); settle()
         assertTrue(!state.keysBarOpen)
         // Chords on the dock: one tap between chords and single notes, and it remembers which chords
