@@ -82,14 +82,13 @@ fun StepsScreen(state: AppState) {
             // MM-P22: every bar of the loop; tap one to view it
             BarStrip(state)
         }
-        Group(null) {
-            Wrap {
-                Btn("Random drums", { state.randomDrums() }, small = true, icon = "Dice", tag = "random")
-                // MM-P22 (Dec 7): the clears say their scope, and both take hits and notes together
-                val vb = state.viewBar()
-                if (state.barCount() > 1) Btn("Clear bar ${vb + 1}", { state.clearLoopBar(vb) }, small = true, tier = Tier.Danger, enabled = state.barUsed(vb), icon = "Clear bar", tag = "clear-bar")
-                Btn("Clear loop ${Project.LETTERS[P.cur]}", { state.clearLoopHits() }, small = true, tier = Tier.Danger, enabled = pat.used(), icon = "Clear loop", tag = "clear-loop")
-            }
+        // MM-P107 (Tyler's go, Dec 16): the three tools share one row of icon keys, so the grid starts near the top
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Btn("Random drums", { state.randomDrums() }, small = true, tight = true, icon = "Dice", tag = "random", modifier = Modifier.weight(1f))
+            // MM-P22 (Dec 7): the clears say their scope, and both take hits and notes together
+            val vb = state.viewBar()
+            if (state.barCount() > 1) Btn("Clear bar ${vb + 1}", { state.clearLoopBar(vb) }, small = true, tight = true, tier = Tier.Danger, enabled = state.barUsed(vb), icon = "Clear bar", tag = "clear-bar", modifier = Modifier.weight(1f))
+            Btn("Clear loop ${Project.LETTERS[P.cur]}", { state.clearLoopHits() }, small = true, tight = true, tier = Tier.Danger, enabled = pat.used(), icon = "Clear loop", tag = "clear-loop", modifier = Modifier.weight(1f))
         }
         val bankRows = (0 until Project.BANK).map { state.bank * Project.BANK + it }.filter { P.kit[it].isNotEmpty() }
         if (bankRows.isEmpty()) Note("Bank ${state.bank + 1} is empty.", color = C.Yellow)
