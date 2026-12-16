@@ -891,9 +891,9 @@ private fun LoopSide(state: AppState, bars: Int) {
             // Clone to is a full key with the two sheep
             LoopKey(state, Modifier.widthIn(min = 190.dp), wide = true)
             CloneKey(state)
-            Btn("Clear loop", { state.clearSlot() }, small = true, tight = true, enabled = P.pat().used(), tier = Tier.Danger, tag = "loop-clear", icon = "Clear")
+            Btn("Clear loop", { state.clearSlot() }, small = true, tight = true, enabled = P.pat().used(), tier = Tier.Danger, tag = "loop-clear", icon = "Clear loop")
             Btn("Auto", { state.movesOpen = !state.movesOpen }, on = state.movesOpen, onColor = C.Teal, small = true, tight = true, tag = "moves-open", icon = "Auto")
-            if (P.pat().hasMotion()) Btn("Clear auto", { state.clearMoves() }, small = true, tight = true, tag = "clear-moves")
+            if (P.pat().hasMotion()) Btn("Clear auto", { state.clearMoves() }, small = true, tight = true, tier = Tier.Danger, icon = "Clear auto", tag = "clear-moves")
             Btn("Bottle it", { state.bottleIt() }, small = true, tight = true, color = C.Pink, enabled = P.pat().used(), tag = "bottle", icon = "Bottle it")
         }
         // the bars of this loop: pick the one Steps and Roll show. MM-P23: drawn as the inchworm, keeping the old keys' tags
