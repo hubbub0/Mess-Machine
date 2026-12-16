@@ -240,7 +240,20 @@ class AuditTest {
         "loop-click", "loop-countin", "loop-clone")
     private val barProblems = ArrayList<String>()
 
-    @Test fun auditPhone() = walk("w411")
+    @Test fun auditPhone() {
+        UiFlags.noIcon.clear()
+        walk("w411")
+        // MM-P84 (Dec 16, the card's "done when"): a key drawn with no icon fails unless design/no-icon.txt lists it.
+        // The list is today's keys without one, so a new key must come with its icon (or be added with a reason).
+        val seen = UiFlags.noIcon.toSortedSet()
+        File("build/screens/no-icon.md").writeText(seen.joinToString("\n") + "\n")
+        val listFile = listOf(File("design/no-icon.txt"), File("../design/no-icon.txt")).firstOrNull { it.exists() }
+        if (listFile != null) {
+            val allowed = listFile.readLines().map { it.substringBefore("|").trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
+            val missing = seen - allowed
+            assertTrue("keys with no icon (draw one, or list it in design/no-icon.txt with a reason): $missing", missing.isEmpty())
+        }
+    }
 
     /** About a Galaxy Z Fold's cover screen at its usual display size (Tyler's phone, folded). */
     @Config(qualifiers = "w369dp-h905dp-xhdpi")

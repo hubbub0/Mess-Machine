@@ -101,6 +101,8 @@ import androidx.compose.ui.unit.sp
 /** Set by the test suite so screens skip their endless timers. */
 object UiFlags {
     @JvmField var testing = false
+    /** MM-P84 (Dec 16): in tests, every key drawn without an icon, by tag (numbers as #), for the icon check. */
+    @JvmField val noIcon: MutableSet<String> = LinkedHashSet()
     /**
      * Nov 29, the web build: the app's tick runs on a timer this many ms apart instead of every frame (0, the phones).
      * Waiting for every frame keeps a browser redrawing nonstop even when nothing moves, and on the web the screen
@@ -530,6 +532,7 @@ fun Btn(
         // MM-P27: the key's own width, measured after it is placed (0 until then: a tight key starts stacked, others side by side)
         var keyW by remember { mutableFloatStateOf(0f) }
         val iconRes = if (icon != null) Icons.named(icon) else if (tight) null else Icons.forLabel(text)
+        if (UiFlags.testing && iconRes == null && tag != null) UiFlags.noIcon.add(tag.replace(Regex("[0-9]+"), "#"))
         val side = keyShapeSide(keyW, minH, tight)
         // a long key with an icon has no padding above and below: the icon fills the cap to its edges without making the key taller
         val padV = if (iconRes != null) (if (side) 0.dp else 3.dp) else if (small) 5.dp else 7.dp
