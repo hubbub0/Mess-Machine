@@ -6765,21 +6765,21 @@ class AppState(
         if (busy != null) { say("One moment: still busy with the last job."); return }
         // Dec 16 (critical review CR-6): a short sound has no quiet stretch, so Clean would learn its own tail as noise
         val len = lib.get(key)?.seconds() ?: 0.0
-        if (len in 0.0..1.5) { say("Clean is for takes with a quiet moment in them: this sound is too short (under 1.5 seconds)."); return }
-        busy = "Cleaning…"
-        val title = lib.titleOf(key).ifEmpty { "Sound" } + " clean"
+        if (len in 0.0..1.5) { say("De-hiss is for takes with a quiet moment in them: this sound is too short (under 1.5 seconds)."); return }
+        busy = "De-hissing…"
+        val title = lib.titleOf(key).ifEmpty { "Sound" } + " de-hissed"
         worker.execute {
             // CR-5: running out of memory on a long sound is an answer, not a crash
             val out = try { lib.load(key)?.let { com.tideclock.messmachine.engine.Clean.run(it) } } catch (_: Throwable) { null }
             val nk = if (out == null) "" else try { bench.addSample("clean", title, out, project.bpm.toDouble(), 0) } catch (_: Throwable) { "" }
             main.post {
                 busy = null
-                if (nk.isEmpty()) { say("Clean could not finish that sound."); return@post }
+                if (nk.isEmpty()) { say("De-hiss could not finish that sound."); return@post }
                 notes.trail("clean $title")
                 val pads = project.kit.indices.filter { project.kit[it] == key }
                 // CR-1: the clean copy takes the old sound's place in every loop, with its trim and tune
                 if (pads.isNotEmpty()) { edit { replaceSound(key, nk) }; loadKit() }
-                say(if (pads.isEmpty()) "Cleaned: \"$title\" is in Your Workbench." else "Cleaned: the room noise is out. Undo brings the old take back.")
+                say(if (pads.isEmpty()) "De-hissed: \"$title\" is in Your Workbench." else "De-hissed: the room noise is out. Undo brings the old take back.")
                 after(nk)
             }
         }

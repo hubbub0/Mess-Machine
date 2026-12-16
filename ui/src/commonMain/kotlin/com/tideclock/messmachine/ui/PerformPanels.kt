@@ -87,7 +87,7 @@ fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("MASTER · THROWS", size = 13.sp, color = Hw.Brass, spacing = .12.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
             // Dec 16 (MM-P89): Edit turns the throws into settings keys until you tap it again
-            Btn("Edit", { state.throwEdit = !state.throwEdit; if (!state.throwEdit) state.fxEditing = null }, on = state.throwEdit, small = true, tight = true, icon = "Edit", onColor = C.Yellow, tag = "throws-edit")
+            Btn("Set up", { state.throwEdit = !state.throwEdit; if (!state.throwEdit) state.fxEditing = null }, on = state.throwEdit, small = true, tight = true, icon = "Screwdriver", onColor = C.Yellow, tag = "throws-edit")
             AutomationKey(state)
         }
         FxEditor(state)

@@ -2,12 +2,12 @@
   "title": "Your icon picks, pins on the throws, Smash, Unplay, and Kids gets chords",
   "thisBuild": [
     "Icons from your review: Play A and Stop A on the top bar, the octave octopus is Octave Puss A (simpler), the new Settings key, every clear is an old metal trash can with what it throws away on its front, and Volume, Pitch (a pitch wheel) and Pan are redrawn.",
-    "Throws: each one has a pin under it. Lit means it stays on after you let go. Tap the pin to change it. Edit in the header opens a throw's settings.",
+    "Throws: each one has a pin under it. Lit means it stays on after you let go. Tap the pin to change it. Set up in the header, then a throw, opens its settings.",
     "XY: one header, and a two-way XY shows an X box and a Y box with the icon of what each moves (the same icons sit at the far end of each axis). Tap a box to pick what that direction moves.",
     "Seq: the banks and bars sit in one well, and Random drums, Clear bar and Clear loop are pictures now (dice, dumpsters).",
     "Every clear that throws something away is a red dumpster key with what it throws inside: loop, auto, bar, song.",
     "The key panel is grouped into wells: Key, Chords, Chord colour, Hold.",
-    "Sample sheet: the Shape sliders have pictures on the left, and Clean takes steady room noise out of a sound. It saves a new copy and swaps it onto the pads.",
+    "Sample sheet: the Shape sliders have pictures on the left, and De-hiss takes steady room noise out of a sound. It saves a new copy and swaps it onto the pads.",
     "Chord sets: flick a chord box up off the top to pick it (a lime corner). Smash shows only your picks, big; Unsmash shows them all. Each pad keeps its own picks, and they follow key changes.",
     "Kids mode: a chord key gives four big chord keys with faces, a Repeat key (tap for slow, again for fast, again for off), and a five step lesson the FAQ guy talks through. It opens by itself the first time, and the FAQ guy at the top starts it again.",
     "Unplay: record from the mic while the loop plays, and the loop is taken out of the take afterwards, so your voice stays. It is on in Settings, with Ignore the speaker (the phone's call echo cancelling) as a second switch, off to start.",
@@ -22,7 +22,7 @@
   ],
   "limits": [
     "Unplay needs the app to have played while you recorded, and a loud speaker that distorts leaves more behind. On the web version it does nothing yet.",
-    "Clean learns the noise from the quietest half second of the sound, so a take with no quiet moment cleans less.",
+    "De-hiss learns the noise from the quietest half second of the sound, so a take with no quiet moment cleans less.",
     "Smash is on chord sets only for now; the FX strip and jars come after you try it.",
     "Icons, fonts and the synth bodies still wait for your review."
   ]

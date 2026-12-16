@@ -284,7 +284,8 @@ fun DoctorScreen(state: AppState, key: String) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Btn("Normalize", { upd(true) { norm = !norm } }, on = e.norm, small = true, icon = "Steamroller", tag = "doc-norm")
                 // Dec 16 (MM-P104): steady room noise out (hiss, hum, fan), learned from the take's quietest half second
-                Btn("Clean", { state.cleanSound(key) { state.overlay = null } }, small = true, tag = "doc-clean")
+                // MM-P108 (Dec 16): "Clean" also named the clean screen, so the noise tool is De-hiss
+                Btn("De-hiss", { state.cleanSound(key) { state.overlay = null } }, small = true, tag = "doc-clean")
             }
             // choke group: a sound in a group cuts off the others in it
             // MM-P93 (Tyler: "Choke's gotta have an icon")
