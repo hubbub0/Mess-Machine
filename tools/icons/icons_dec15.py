@@ -584,18 +584,25 @@ def outlined(d, pts, col, w, ow=20):
     """a stroke with a black edge: black first, wider, then the colour"""
     line(d, pts, K, w + 2 * ow); line(d, pts, col, w)
 
+def shackle(d, x0, x1, top, left_bottom, right_bottom):
+    """Dec 16 round 2 (Tyler: the metal "almost seems like it disappears"): one unbroken U of metal, left leg up, round
+    over the top, right leg down, with a shine along it"""
+    r = (x1 - x0) / 2; cx = x0 + r; cy = top + r
+    pts = [(x0, left_bottom), (x0, cy)]
+    pts += [(cx - r * math.cos(math.radians(a)), cy - r * math.sin(math.radians(a))) for a in range(0, 181, 6)]
+    pts += [(x1, right_bottom)]
+    line(d, pts, K, 82); line(d, pts, G, 44); line(d, pts[3:-2], CR, 10)
+
 @add('perform', 'Lock (open)', 'Sidebar lock key, unlocked: the shackle popped up tall, one leg still in the body')
 def _():
     im, d = new()
-    sh = [(176, 262), (176, 150)]; d.arc([176, 30, 336, 230], 180, 360, fill=K, width=70); d.arc([176, 30, 336, 230], 180, 360, fill=G, width=34)
-    outlined(d, sh, G, 34, 18); outlined(d, [(336, 128), (336, 172)], G, 34, 18)
+    shackle(d, 176, 336, 24, 270, 160)
     rect(d, [90, 250, 422, 470], Y, r=40); ell(d, [226, 315, 286, 375], K); d.rectangle([244, 355, 268, 425], fill=K); return im
 
 @add('perform', 'Lock (shut)', 'Sidebar lock key, locked: the shackle down into the body on both sides, red body')
 def _():
     im, d = new()
-    d.arc([156, 70, 356, 270], 180, 360, fill=K, width=70); d.arc([156, 70, 356, 270], 180, 360, fill=G, width=34)
-    outlined(d, [(156, 170), (156, 262)], G, 34, 18); outlined(d, [(356, 170), (356, 262)], G, 34, 18)
+    shackle(d, 156, 356, 70, 270, 270)
     rect(d, [90, 250, 422, 470], R, r=40); ell(d, [226, 315, 286, 375], K); d.rectangle([244, 355, 268, 425], fill=K); return im
 
 @add('perform', 'Stay', 'Sidebar STAY (the slider stays put): an anchor')
@@ -733,57 +740,59 @@ def _():
     return im
 
 def can(d, inner=None):
-    """the clear frame (Dec 16, Tyler: "the garbage can can be short and fat"): a squat red trash can, its lid tipped open
-    behind it, what you throw away poking out of the top"""
-    lid = rot([(40, 150), (472, 150), (472, 200), (40, 200)], math.radians(28), 472, 200)
-    poly(d, lid, RD)
-    h = rot([(196, 150), (196, 100), (316, 100), (316, 150)], math.radians(28), 472, 200); line(d, h, K, 34)
-    d.ellipse([60, 180, 452, 240], fill=K)                                   # the open mouth of the can
-    if inner: inner(d)
-    poly(d, [(60, 210), (452, 210), (424, 480), (88, 480)], R)
-    for x in (150, 256, 362): line(d, [(x, 250), (x + (x - 256) * .06, 450)], RD, 26)
+    """the clear frame (Dec 16 round 2, Tyler: "a gray trash can... old school, like metal... the icon floating on top
+    of it"): a galvanized can, lid on, ridged, and what you throw away drawn on a plate on its front"""
+    poly(d, [(70, 150), (442, 150), (412, 486), (100, 486)], G)
+    for y in (232, 404): line(d, [(84, y), (428, y)], GD, 22)
+    for x in (112, 400): line(d, [(x, 172), (x + (x - 256) * .06, 470)], GD, 14)
+    rect(d, [44, 100, 468, 160], G, r=20)
+    line(d, [(200, 100), (200, 50), (312, 50), (312, 100)], K, 34); line(d, [(200, 96), (200, 54), (312, 54), (312, 96)], GD, 12)
+    if inner:
+        d.rounded_rectangle([140, 200, 372, 446], 40, fill=K)
+        inner(d)
 
-@add('tool', 'Trash can (the clear frame)', 'Every clear: a short, fat red trash can, lid tipped up, the thing thrown away sticking out')
+@add('tool', 'Trash can (the clear frame)', 'Every clear: an old metal trash can, lid on, the thing thrown away drawn on its front')
 def _():
     im, d = new(); can(d); return im
 
 @add('tool', 'Clear loop', 'Loop panel CLEAR LOOP: the loop snake sticking out of the can')
 def _():
     im, d = new()
-    def inner(d): d.arc([150, 60, 362, 272], 30, 330, fill=K, width=70); d.arc([150, 60, 362, 272], 30, 330, fill=GR, width=36)
+    def inner(d): d.arc([176, 244, 336, 404], 30, 330, fill=GR, width=42); d.ellipse([296, 246, 352, 302], fill=GR, outline=K, width=12)
     can(d, inner); return im
 
 @add('tool', 'Clear auto', 'Loop panel CLEAR AUTO: the automation squiggle sticking out of the can')
 def _():
     im, d = new()
-    def inner(d): outlined(d, [(150, 260), (200, 120), (260, 210), (320, 70), (370, 180)], P, 32)
+    def inner(d): line(d, [(168, 400), (210, 262), (256, 360), (300, 240), (344, 330)], P, 36)
     can(d, inner); return im
 
 @add('tool', 'Clear bar', 'Steps CLEAR BAR: one bar block sticking out of the can')
 def _():
     im, d = new()
-    def inner(d): poly(d, rot([(190, 70), (322, 70), (322, 260), (190, 260)], math.radians(10)), Y)
+    def inner(d): d.rounded_rectangle([196, 246, 316, 400], 14, fill=Y)
     can(d, inner); return im
 
 @add('tool', 'Clear song', 'Song CLEAR THE SONG: the caterpillar of loops sticking out of the can')
 def _():
     im, d = new()
     def inner(d):
-        for i, c in enumerate((Y, T, P)): ell(d, [130 + i * 80, 150 - i * 40, 230 + i * 80, 250 - i * 40], c)
+        for i, c in enumerate((Y, T, P)): d.ellipse([158 + i * 66, 290, 226 + i * 66, 358], fill=c)
     can(d, inner); return im
 
-@add('tool', 'Load', 'FX row LOAD: a bullet going into a revolver\'s cylinder')
+@add('tool', 'Load', 'FX row LOAD: a big brass bullet sliding into a revolver\'s cylinder')
 def _():
     im, d = new()
-    ell(d, [40, 140, 372, 472], G)
-    for i in range(6):
-        a = math.radians(-90 + i * 60); x = 206 + 100 * math.cos(a); y = 306 + 100 * math.sin(a)
-        d.ellipse([x - 40, y - 40, x + 40, y + 40], fill=K if i else GD)
-    ell(d, [176, 276, 236, 336], GD)
-    ang = math.radians(35)
-    poly(d, rot([(170, -20), (242, -20), (242, 140), (170, 140)], ang, 206, 206), Y)
-    poly(d, rot([(170, -20), (206, -110), (242, -20)], ang, 206, 206), YD)
-    for k in (0, 1, 2): line(d, rot([(150 + k * 50, -150), (150 + k * 50, -210)], ang, 206, 206), K, 18)
+    ell(d, [20, 200, 330, 510], G)
+    for k in range(6):
+        a = math.radians(-90 + k * 60); x = 175 + 95 * math.cos(a); y = 355 + 95 * math.sin(a)
+        d.ellipse([x - 38, y - 38, x + 38, y + 38], fill=K)
+    ang = math.radians(40); cx, cy = 360, 150          # a fat cartridge, tip first, into the top right chamber
+    body = [(285, 40), (435, 40), (435, 190), (285, 190)]
+    tip = [(285, 190)] + [(360 - 75 * math.cos(math.radians(t)), 190 + 120 * math.sin(math.radians(t))) for t in range(0, 181, 10)] + [(435, 190)]
+    rim = [(270, 14), (450, 14), (450, 46), (270, 46)]
+    poly(d, rot(body, ang, cx, cy), Y); poly(d, rot(tip, ang, cx, cy), OR); poly(d, rot(rim, ang, cx, cy), YD)
+    line(d, rot([(312, 60), (312, 180)], ang, cx, cy), W, 16)
     return im
 
 @add('tool', 'Bypass', 'FX row BYPASS: a green arrow hopping clean over the effect box')
