@@ -1443,6 +1443,10 @@ class Engine(private val rate: Int) {
         val gateDiv = maxOf(1.0, spbNow * gateSteps)
         // MM-P99: Pump's rate and release, Crush's bits and rate, Dirty's drive and tone
         val pumpLen = FxParams.pumpSteps(fxp[FxParams.PUMP_RATE]); val pumpPow = FxParams.pumpPow(fxp[FxParams.PUMP_REL]); val pumpDepth = fxp[FxParams.PUMP_DEPTH]
+        // Release's curve as a table once a block (a pow for every sample of every pumped voice was the speed test's
+        // regression); 3 is the old cube, worked out directly as before
+        val pumpCube = abs(pumpPow - 3.0) < 1e-6
+        if (!pumpCube && pumpPowNow != pumpPow) { pumpPowNow = pumpPow; for (i in 0..256) pumpCurve[i] = (1 - i / 256.0).pow(pumpPow).toFloat() }
         val bitShift = (fxp[FxParams.CRUSH_BITS] - .5f) * 8f; val holdMul = FxParams.crushHold(fxp[FxParams.CRUSH_RATE])
         val driveMul = FxParams.driveMul(fxp[FxParams.DIRT_DRIVE])
         val dTone = fxp[FxParams.DIRT_TONE]; val dToneA = if (dTone > .97f) 1f else (1 - exp(-2 * PI * FxParams.toneHz(dTone) / rate)).toFloat()
@@ -1594,10 +1598,11 @@ class Engine(private val rate: Int) {
                     val pu = pump0 + (pump - pump0) * ((frame + k - blockStart).toFloat() / blockLen).coerceIn(0f, 1f)
                     // a duck on every beat that comes back up before the next: the sidechain sound
                     val bp = ((((beat0 + (k - k0) / spbV) % pumpLen) + pumpLen) % pumpLen) / pumpLen
-                    val xr = (1 - bp).pow(pumpPow / 3).toFloat()
+                    val xr = (1 - bp).toFloat()
                     // Dec 15 (MM-P82): the duck eases in over 4 ms instead of landing in one sample (that was the click)
                     val ease = minOf(1.0, bp * 4 * spbV / (rate * .004)).toFloat()
-                    smp *= 1 - pu * pumpDepth * xr * xr * xr * ease
+                    val duck = if (pumpCube) xr * xr * xr else { val t = (bp * 256).toFloat().coerceIn(0f, 255.999f); val ti = t.toInt(); pumpCurve[ti] + (pumpCurve[ti + 1] - pumpCurve[ti]) * (t - ti) }
+                    smp *= 1 - pu * pumpDepth * duck * ease
                 }
                 smp *= env * vol
                 var sl = smp; var sr = smp
@@ -1787,6 +1792,7 @@ class Engine(private val rate: Int) {
     /** MM-P99: the controls this block plays with, and the gate's edge in seconds (Smooth). */
     private var fxp = FxParams.defaults()
     private var rampSec = .003
+    private val pumpCurve = FloatArray(257); private var pumpPowNow = -1.0
     private val mixAmt = FloatArray(FXN.size) { 1f }
     @JvmField var triggers = 0
     /** SE-3: plays that used a baked version, and pads that needed live grain this session (for the Latency screen). */
@@ -2006,18 +2012,22 @@ class Engine(private val rate: Int) {
         // Octave harmony: two read heads sweep through the last 60 ms, crossfaded, at the new pitch
         val hRatio = 2.0.pow(FxParams.harmSemis(fxp[FxParams.HARM_INT]) / 12.0); val hWin = .06 * rate; val hInc = (1 - hRatio) / hWin
         val hBlend = fxp[FxParams.HARM_BLEND]
+        // the six MM-P99 throws are looked at only while one is on or fading out
+        val newFx = fxFlange || fxPan || fxForm || fxHarm || fxPunch || fxRadio || wFlange > 1e-4f || wPan > 1e-4f || wForm > 1e-4f || wHarm > 1e-4f || wPunch > 1e-4f || wRadio > 1e-4f
         val flInc = 2 * PI * FxParams.flangeHz(fxp[FxParams.FLANGE_RATE]) / rate; val flDepth = fxp[FxParams.FLANGE_DEPTH]; val flFb = fxp[FxParams.FLANGE_FB] * .85f
         val panInc = 1.0 / (spb * FxParams.panSteps(fxp[FxParams.PAN_RATE]) * rate); val panW = fxp[FxParams.PAN_WIDTH]
         for (i in 0 until frames) {
             wCrush += ((if (fxCrush) mixAmt[2] else 0f) - wCrush) * k
             wDirt += ((if (fxDirt) mixAmt[5] else 0f) - wDirt) * k
             wRing += ((if (fxRing) mixAmt[6] else 0f) - wRing) * k
-            wFlange += ((if (fxFlange) mixAmt[9] else 0f) - wFlange) * k
-            wPan += ((if (fxPan) mixAmt[10] else 0f) - wPan) * k
-            wForm += ((if (fxForm) mixAmt[11] else 0f) - wForm) * k
-            wHarm += ((if (fxHarm) mixAmt[12] else 0f) - wHarm) * k
-            wPunch += ((if (fxPunch) mixAmt[13] else 0f) - wPunch) * k
-            wRadio += ((if (fxRadio) mixAmt[14] else 0f) - wRadio) * k
+            if (newFx) {
+                wFlange += ((if (fxFlange) mixAmt[9] else 0f) - wFlange) * k
+                wPan += ((if (fxPan) mixAmt[10] else 0f) - wPan) * k
+                wForm += ((if (fxForm) mixAmt[11] else 0f) - wForm) * k
+                wHarm += ((if (fxHarm) mixAmt[12] else 0f) - wHarm) * k
+                wPunch += ((if (fxPunch) mixAmt[13] else 0f) - wPunch) * k
+                wRadio += ((if (fxRadio) mixAmt[14] else 0f) - wRadio) * k
+            }
             wGate += ((if (fxGate) mixAmt[4] else 0f) - wGate) * k * 2
             wSend += ((if (fxEcho) mixAmt[1] else 0f) - wSend) * k * .5f
             var l = out[i * 2]; var r = out[i * 2 + 1]
@@ -2035,46 +2045,48 @@ class Engine(private val rate: Int) {
                 }
                 if (wRing > 1e-4f) { val m = sin(ringPh).toFloat(); l = l * (1 - wRing) + l * m * wRing; r = r * (1 - wRing) + r * m * wRing }
                 ringPh += ringInc; if (ringPh > 2 * PI) ringPh -= 2 * PI
-                if (wFlange > 1e-4f) {
-                    // the delay sweeps between 0.5 and 5 ms; the right side a quarter turn behind the left
-                    val dl = (.0005 + flDepth * .0045 * (1 + sin(flPh)) / 2) * rate; val dr = (.0005 + flDepth * .0045 * (1 + cos(flPh)) / 2) * rate
-                    val yl = chRead(flL, flW - dl); val yr = chRead(flR, flW - dr)
-                    flL[flW] = l + yl * flFb; flR[flW] = r + yr * flFb
-                    l = l * (1 - wFlange * .3f) + yl * .7f * wFlange; r = r * (1 - wFlange * .3f) + yr * .7f * wFlange
-                } else { flL[flW] = l; flR[flW] = r }
-                flW = (flW + 1) and 2047; flPh += flInc; if (flPh > 2 * PI) flPh -= 2 * PI
-                if (wForm > 1e-4f) {
-                    val fl = (bq(fz, 0, bp1, l.toDouble()) + .7 * bq(fz, 4, bp2, l.toDouble())).toFloat() * 2.5f
-                    val fr = (bq(fz, 8, bp1, r.toDouble()) + .7 * bq(fz, 12, bp2, r.toDouble())).toFloat() * 2.5f
-                    l = l * (1 - wForm) + fl * wForm; r = r * (1 - wForm) + fr * wForm
-                }
-                hbL[hbW] = l; hbR[hbW] = r
-                if (wHarm > 1e-4f) {
-                    val p2 = (hPh + .5) % 1.0
-                    val g1 = (1 - abs(2 * hPh - 1)).toFloat(); val g2 = (1 - abs(2 * p2 - 1)).toFloat()
-                    val hl = hRead(hbL, hbW - hPh * hWin) * g1 + hRead(hbL, hbW - p2 * hWin) * g2
-                    val hr = hRead(hbR, hbW - hPh * hWin) * g1 + hRead(hbR, hbW - p2 * hWin) * g2
-                    l += hl * hBlend * wHarm; r += hr * hBlend * wHarm
-                }
-                hbW = (hbW + 1) and 8191; hPh += hInc; if (hPh >= 1) hPh -= 1; if (hPh < 0) hPh += 1
-                if (wPunch > 1e-4f) {
-                    // two followers, a quick one and a slow one: where the quick one is ahead, that is the start of a hit
-                    val m = maxOf(abs(l), abs(r))
-                    envF += (m - envF) * (if (m > envF) eFa else eFr); envS += (m - envS) * (if (m > envS) eSa else eSr)
-                    val ratio = (envF + 1e-5f) / (envS + 1e-5f)
-                    val g = (ratio.toDouble().pow(pAtk.toDouble()) * (1.0 / ratio).pow(pSus.toDouble())).toFloat().coerceIn(.1f, 4f)
-                    val gg = 1 + (g - 1) * wPunch; l *= gg; r *= gg
-                }
-                if (wRadio > 1e-4f) {
-                    noiseS = noiseS * 1664525 + 1013904223
-                    val nz = (noiseS shr 8) / 8388608f
-                    val mono = bq(rz, 0, rBp, ((l + r) * .5).toDouble()).toFloat() * 1.6f
-                    val y = (tanh((mono * 2.2).toDouble()) * .7).toFloat() + nz * rHiss
-                    l = l * (1 - wRadio) + y * wRadio; r = r * (1 - wRadio) + y * wRadio
-                }
-                if (wPan > 1e-4f) {
-                    val g = (sin(2 * PI * panPh) * panW * wPan).toFloat()
-                    l *= 1 - maxOf(0f, g); r *= 1 + minOf(0f, g)
+                if (newFx) {
+                    if (wFlange > 1e-4f) {
+                        // the delay sweeps between 0.5 and 5 ms; the right side a quarter turn behind the left
+                        val dl = (.0005 + flDepth * .0045 * (1 + sin(flPh)) / 2) * rate; val dr = (.0005 + flDepth * .0045 * (1 + cos(flPh)) / 2) * rate
+                        val yl = chRead(flL, flW - dl); val yr = chRead(flR, flW - dr)
+                        flL[flW] = l + yl * flFb; flR[flW] = r + yr * flFb
+                        l = l * (1 - wFlange * .3f) + yl * .7f * wFlange; r = r * (1 - wFlange * .3f) + yr * .7f * wFlange
+                    } else { flL[flW] = l; flR[flW] = r }
+                    flW = (flW + 1) and 2047; flPh += flInc; if (flPh > 2 * PI) flPh -= 2 * PI
+                    if (wForm > 1e-4f) {
+                        val fl = (bq(fz, 0, bp1, l.toDouble()) + .7 * bq(fz, 4, bp2, l.toDouble())).toFloat() * 2.5f
+                        val fr = (bq(fz, 8, bp1, r.toDouble()) + .7 * bq(fz, 12, bp2, r.toDouble())).toFloat() * 2.5f
+                        l = l * (1 - wForm) + fl * wForm; r = r * (1 - wForm) + fr * wForm
+                    }
+                    hbL[hbW] = l; hbR[hbW] = r
+                    if (wHarm > 1e-4f) {
+                        val p2 = (hPh + .5) % 1.0
+                        val g1 = (1 - abs(2 * hPh - 1)).toFloat(); val g2 = (1 - abs(2 * p2 - 1)).toFloat()
+                        val hl = hRead(hbL, hbW - hPh * hWin) * g1 + hRead(hbL, hbW - p2 * hWin) * g2
+                        val hr = hRead(hbR, hbW - hPh * hWin) * g1 + hRead(hbR, hbW - p2 * hWin) * g2
+                        l += hl * hBlend * wHarm; r += hr * hBlend * wHarm
+                    }
+                    hbW = (hbW + 1) and 8191; hPh += hInc; if (hPh >= 1) hPh -= 1; if (hPh < 0) hPh += 1
+                    if (wPunch > 1e-4f) {
+                        // two followers, a quick one and a slow one: where the quick one is ahead, that is the start of a hit
+                        val m = maxOf(abs(l), abs(r))
+                        envF += (m - envF) * (if (m > envF) eFa else eFr); envS += (m - envS) * (if (m > envS) eSa else eSr)
+                        val ratio = (envF + 1e-5f) / (envS + 1e-5f)
+                        val g = (ratio.toDouble().pow(pAtk.toDouble()) * (1.0 / ratio).pow(pSus.toDouble())).toFloat().coerceIn(.1f, 4f)
+                        val gg = 1 + (g - 1) * wPunch; l *= gg; r *= gg
+                    }
+                    if (wRadio > 1e-4f) {
+                        noiseS = noiseS * 1664525 + 1013904223
+                        val nz = (noiseS shr 8) / 8388608f
+                        val mono = bq(rz, 0, rBp, ((l + r) * .5).toDouble()).toFloat() * 1.6f
+                        val y = (tanh((mono * 2.2).toDouble()) * .7).toFloat() + nz * rHiss
+                        l = l * (1 - wRadio) + y * wRadio; r = r * (1 - wRadio) + y * wRadio
+                    }
+                    if (wPan > 1e-4f) {
+                        val g = (sin(2 * PI * panPh) * panW * wPan).toFloat()
+                        l *= 1 - maxOf(0f, g); r *= 1 + minOf(0f, g)
+                    }
                 }
                 gatePh += gateInc; if (gatePh >= 1) gatePh -= 1
                 // Dec 15 (MM-P82): the gate's edges ramp over 3 ms, so it no longer clicks on and off
@@ -2093,10 +2105,12 @@ class Engine(private val rate: Int) {
             dlyL[dlyW] = l * wSend * .85f + mtL * mFb
             dlyR[dlyW] = r * wSend * .85f + mtR * mFb
             if (++dlyW >= dlyL.size) dlyW = 0
-            panPh += panInc; if (panPh >= 1) panPh -= 1
+            if (newFx) { panPh += panInc; if (panPh >= 1) panPh -= 1 }
             out[i * 2] = l + hl
             out[i * 2 + 1] = r + hr
         }
+        // with no new throw playing, Auto-pan's beat still moves on (a pad aimed at it swings in time), a block at a time
+        if (!newFx) { panPh += panInc * frames; panPh -= floor(panPh) }
     }
 
     /** A gentle compressor (about where the site's sits) and a soft clip, so stacked pads do not crack. */
