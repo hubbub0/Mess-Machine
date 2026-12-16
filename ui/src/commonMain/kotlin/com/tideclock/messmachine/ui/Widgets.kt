@@ -284,9 +284,11 @@ val Archivo @Composable get() = FontFamily(
     org.jetbrains.compose.resources.Font(Res.font.archivo_extrabold, FontWeight.ExtraBold),
     org.jetbrains.compose.resources.Font(Res.font.archivo_black, FontWeight.Black),
 )
+/** MM-P96 (Dec 16): no longer used on any screen (FontJobsTest keeps it that way); kept for old skins only. */
 val Bungee @Composable get() = FontFamily(org.jetbrains.compose.resources.Font(Res.font.bungee))
 val Mono @Composable get() = FontFamily(org.jetbrains.compose.resources.Font(Res.font.plexmono_400, FontWeight.Normal), org.jetbrains.compose.resources.Font(Res.font.plexmono_700, FontWeight.Bold))
 /** The panel Look's type (Nov 21): worn rubber-stamp letters on the keys, a stencil for the tiny stamped words, an LCD face for readouts */
+/** MM-P96: retired from labels; key words are Block now. */
 val Worn @Composable get() = FontFamily(org.jetbrains.compose.resources.Font(Res.font.rubik_distressed))
 val Stencil @Composable get() = FontFamily(org.jetbrains.compose.resources.Font(Res.font.black_ops_one))
 /** Thick block letters for the word plates (Nov 22, from the icon review). */
@@ -455,13 +457,13 @@ fun Note(text: String, modifier: Modifier = Modifier, color: Color = C.Dim, size
     T(text, modifier, color = color, size = size, weight = FontWeight.Normal, family = Mono)
 }
 
-/** Bungee heading in yellow with a hard pink shadow. */
+/** A heading in Block (MM-P96: one font per job) in yellow with a hard shadow. */
 @Composable
 fun Heading(text: String, modifier: Modifier = Modifier, size: TextUnit = 20.sp, color: Color = C.Yellow) {
     Text(
         text.uppercase(), modifier = modifier, maxLines = 1, overflow = TextOverflow.Ellipsis,
         // MM-P15: a hard dark shadow (pink is the Play family's now, not decoration)
-        style = TextStyle(fontFamily = Bungee, fontSize = size, color = color, shadow = Shadow(C.Black.copy(alpha = .7f), Offset(4f, 4f), 0f))
+        style = TextStyle(fontFamily = Block, fontSize = size, color = color, shadow = Shadow(C.Black.copy(alpha = .7f), Offset(4f, 4f), 0f))
     )
 }
 
@@ -469,9 +471,9 @@ fun Heading(text: String, modifier: Modifier = Modifier, size: TextUnit = 20.sp,
 @Composable
 fun GlitchTitle(text: String, size: TextUnit = 22.sp, modifier: Modifier = Modifier) {
     Box(modifier) {
-        T(text.uppercase(), color = C.Teal, size = size, family = Bungee, weight = FontWeight.Normal, lines = 1, modifier = Modifier.offset((-2).dp, 0.dp))
-        T(text.uppercase(), color = C.Pink, size = size, family = Bungee, weight = FontWeight.Normal, lines = 1, modifier = Modifier.offset(2.dp, 2.dp))
-        T(text.uppercase(), color = C.Yellow, size = size, family = Bungee, weight = FontWeight.Normal, lines = 1)
+        T(text.uppercase(), color = C.Teal, size = size, family = Block, weight = FontWeight.Black, lines = 1, modifier = Modifier.offset((-2).dp, 0.dp))
+        T(text.uppercase(), color = C.Pink, size = size, family = Block, weight = FontWeight.Black, lines = 1, modifier = Modifier.offset(2.dp, 2.dp))
+        T(text.uppercase(), color = C.Yellow, size = size, family = Block, weight = FontWeight.Black, lines = 1)
     }
 }
 
@@ -557,12 +559,12 @@ fun Btn(
                 val fitH = (minH - UiLook.lip.value - padV.value * 2 - 14f) * 1.2f
                 InlayIcon(iconRes, minOf(w, fitH).coerceAtLeast(30f.rdp.value).dp * UiLook.big, true, text)
                 if (words.isNotBlank()) T(words.uppercase(), color = wordColor, size = (w / 6f).coerceIn(10f, 13f * UiLook.big).sp, lines = 1, spacing = 0.em,
-                    family = Worn, weight = FontWeight.Normal, modifier = Modifier.padding(top = 1.dp))
+                    family = Block, weight = FontWeight.Black, modifier = Modifier.padding(top = 1.dp))
             } else Row(verticalAlignment = Alignment.CenterVertically) {
                 // long: the icon on the left as tall as the key, the word beside it
                 if (iconRes != null) InlayIcon(iconRes, inner.dp, true, text, Modifier.padding(end = 6.dp))
                 T(words.uppercase(), color = wordColor, size = ((if (small) 13f else 15f) * UiLook.big).sp, lines = 1,
-                    spacing = if (tight) 0.em else .03.em, family = Worn, weight = FontWeight.Normal)
+                    spacing = if (tight) 0.em else .03.em, family = Block, weight = FontWeight.Black)
             }
         }
         return
@@ -964,7 +966,7 @@ fun PickSlider(
                     val g = if (on) ((if (icons) st.second?.let { n -> Icons.groupOf(n) }?.let { tileFill(it) } else null) ?: pickHue(onColor)) else null
                     val wc = if (UiLook.panel) (if (g != null) capInk(g) else if (on) lerp(Hw.Engrave, onColor, .35f) else Hw.Engrave.copy(alpha = .75f)) else if (on) ink(onColor) else C.Cream
                     T(st.first.uppercase(), size = (if (res != null) 9.5f else 12f).let { (it * UiLook.big).sp }, color = wc, lines = 1, spacing = 0.em,
-                        family = if (UiLook.panel) Worn else Archivo, weight = if (UiLook.panel) FontWeight.Normal else FontWeight.ExtraBold,
+                        family = if (UiLook.panel) Block else Archivo, weight = if (UiLook.panel) FontWeight.Black else FontWeight.ExtraBold,
                         modifier = Modifier.padding(horizontal = 2.dp, vertical = if (res != null) 1.dp else 0.dp))
                 }
             }

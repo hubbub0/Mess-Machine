@@ -281,7 +281,7 @@ fun StartScreen(state: AppState) {
         T("Three things to try:", size = 16.sp)
         for ((n, line) in START_LINES.withIndex()) {
             Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                T("${n + 1}", size = 26.sp, color = C.Yellow, family = Bungee, modifier = Modifier.padding(end = 12.dp))
+                T("${n + 1}", size = 26.sp, color = C.Yellow, family = Block, modifier = Modifier.padding(end = 12.dp))
                 T(line, size = 15.sp)
             }
         }

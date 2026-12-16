@@ -231,7 +231,7 @@ private fun ObjCell(kind: String, name: String, sub: String, color: Color, ctl: 
             }
             for (p in partsOf(kind)) Box(Modifier.offset(x = s * p.box.left, y = s * p.box.top).size(s * p.box.width, s * p.box.height).tagged("obj-${p.id}"))
         }
-        T(name, size = 14.sp, color = color, lines = 1, family = Bungee, weight = FontWeight.Normal)
+        T(name, size = 14.sp, color = color, lines = 1, family = Block, weight = FontWeight.Black)
         T(sub, size = 10.sp, color = C.Dim, lines = 1, weight = FontWeight.Medium)
     }
 }

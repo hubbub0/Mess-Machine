@@ -388,7 +388,7 @@ fun TempoScreen(state: AppState) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Btn("−", { state.setBpm(P.bpm - 1); bpm = state.project.bpm.toFloat() })
             // MM-P46 (Dec 9): smaller, so the sheet covers less of the pads
-            T("${state.project.bpm}", size = 32.sp, family = Bungee)
+            T("${state.project.bpm}", size = 32.sp, family = Lcd)
             T("BPM", size = 14.sp, color = C.Dim)
             Btn("+", { state.setBpm(P.bpm + 1); bpm = state.project.bpm.toFloat() })
             Btn("Tap", { state.tapTempo(); bpm = state.project.bpm.toFloat() }, color = C.Teal)

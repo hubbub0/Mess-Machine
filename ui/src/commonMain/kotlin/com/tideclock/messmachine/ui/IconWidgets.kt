@@ -151,7 +151,7 @@ fun PanelKey(
         ) {
             // the icon in its own colours (aged, crisp whole pixels), centred on the cap
             if (res != null) InlayIcon(res, (capH - 4f).dp, true, text)
-            else T((if (text.length <= 5) text else text.take(3)).uppercase(), size = 12.sp, color = if (fam != null) capInk(fam.color) else if (on) lerp(Hw.Engrave, lamp, .5f) else Hw.Engrave, lines = 1, spacing = 0.em, family = Worn, weight = androidx.compose.ui.text.font.FontWeight.Normal)
+            else T((if (text.length <= 5) text else text.take(3)).uppercase(), size = 12.sp, color = if (fam != null) capInk(fam.color) else if (on) lerp(Hw.Engrave, lamp, .5f) else Hw.Engrave, lines = 1, spacing = 0.em, family = Block, weight = androidx.compose.ui.text.font.FontWeight.Normal)
         }
         if (state.proWords && word != null) {
             if (state.wordPlate) PlateWord(word, on, lamp)
