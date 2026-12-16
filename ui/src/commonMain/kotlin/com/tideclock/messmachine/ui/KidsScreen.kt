@@ -180,7 +180,7 @@ private fun KidSpeed(name: String, i: Int, on: Boolean, modifier: Modifier, onTa
             drawCircle(C.Yellow, h * .22f, Offset(w * .72f, h / 2))
             for (k in 0..i) drawLine(C.Yellow, Offset(w * .15f, h * (.3f + .2f * k)), Offset(w * .48f, h * (.3f + .2f * k)), strokeWidth = h * .08f, cap = StrokeCap.Round)
         }
-        T(name.replaceFirstChar { it.uppercase() }, size = 11.sp, color = if (on) C.Yellow else C.Cream, lines = 1)
+        // MM-P110 (Dec 16): pictures only; the words were cut off on a phone (the FAQ still names them)
     }
 }
 
@@ -265,14 +265,21 @@ private fun KidKey(state: AppState, i: Int, modifier: Modifier) {
         }.tagged("kids-key-$i"))
 }
 
-/** MM-P103: three stacked dots (a chord). Lit, the Padiano is four chord keys; off, eight notes. */
+/** MM-P103, MM-P110: a chord drawn as music, three note heads stacked on one stem (dots read as the stoplight). */
 @Composable
 private fun ChordSwitch(on: Boolean, modifier: Modifier, onTap: () -> Unit) {
     Box(modifier.clip(RoundedCornerShape(12.dp)).background(if (on) C.Card else C.Ink).border(if (on) 4.dp else 2.dp, if (on) C.Lime else C.Dim, RoundedCornerShape(12.dp))
         .clickable { onTap() }.tagged("kids-chords"), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(8.dp)) {
-            val r = minOf(size.width * .26f, size.height * .1f)
-            for (k in 0 until 3) drawCircle(if (on) KID_COLORS[k * 2] else C.Dim, r, Offset(size.width / 2, size.height * (.72f - .22f * k)))
+            val w = size.width; val h = size.height
+            val rx = w * .26f; val ry = h * .07f
+            val stemX = w * .5f + rx * .85f
+            drawLine(if (on) C.Cream else C.Dim, Offset(stemX, h * .1f), Offset(stemX, h * .78f), strokeWidth = w * .07f, cap = StrokeCap.Round)
+            for (k in 0 until 3) {
+                val c = Offset(w * .5f + (if (k == 1) -rx * .5f else 0f), h * (.78f - .2f * k))
+                drawOval(if (on) KID_COLORS[k * 2] else C.Dim, Offset(c.x - rx, c.y - ry), Size(rx * 2, ry * 2))
+                drawOval(C.Ink, Offset(c.x - rx, c.y - ry), Size(rx * 2, ry * 2), style = Stroke(w * .04f))
+            }
         }
     }
 }
