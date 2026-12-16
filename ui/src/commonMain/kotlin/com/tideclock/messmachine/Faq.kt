@@ -498,6 +498,7 @@ object Faq {
         Line("fxb-*", "Effect button", "Hold it for the effect."),
         Line("fxedit-*", "Effect settings", "How much this effect does."),
         Line("fxpin-*", "Pin", "Pinned, the throw stays on after you let go; unpinned, it plays only while you hold it. Tap to switch."),
+        Line("doc-clean", "Clean", "Takes steady room noise out of the sound: hiss, hum, a fan. It learns the noise from the quietest half second, puts the cleaned copy on the pad and keeps the original in Your Workbench. Undo brings the old one back. It can't remove voices or room echo."),
         Line("xy-axis-*", "XY axis", "What this side of the XY moves: X along the bottom, Y up the side. Tap to pick something else; four-way XYs are set up in the XY sheet."),
         Line("throws-edit", "Edit throws", "While it is on, touching a throw opens its settings (how much, how it plays, where it acts) instead of playing it. Tap again to play."),
         Line("fx-editor*", "Effect settings", "How much this effect does."),

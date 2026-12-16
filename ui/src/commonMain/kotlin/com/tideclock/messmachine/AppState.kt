@@ -6619,6 +6619,29 @@ class AppState(
      * Keep it: the isolated take is saved to your Workbench, becomes one of your cards (in aRPGio mode, with the XP a
      * capture gives) and the Hunt screen clears for the next one.
      */
+    /**
+     * Dec 16 (MM-P104): Clean a sound's steady room noise (hiss, hum, fan). The cleaned copy goes to Your Workbench and
+     * onto every pad that held the sound, so Undo brings the old one back; the original stays in the Workbench too.
+     */
+    fun cleanSound(key: String, after: (String) -> Unit = {}) {
+        if (busy != null) return
+        busy = "Cleaning…"
+        val title = lib.titleOf(key).ifEmpty { "Sound" } + " clean"
+        worker.execute {
+            val out = try { lib.load(key)?.let { com.tideclock.messmachine.engine.Clean.run(it) } } catch (_: Exception) { null }
+            val nk = if (out == null) "" else try { bench.addSample("clean", title, out, project.bpm.toDouble(), 0) } catch (_: Exception) { "" }
+            main.post {
+                busy = null
+                if (nk.isEmpty()) { say("Clean could not finish that sound."); return@post }
+                notes.trail("clean $title")
+                val pads = project.kit.indices.filter { project.kit[it] == key }
+                if (pads.isNotEmpty()) edit { for (p in pads) assign(p, nk) }
+                say(if (pads.isEmpty()) "Cleaned: \"$title\" is in Your Workbench." else "Cleaned: the room noise is out. Undo brings the old take back.")
+                after(nk)
+            }
+        }
+    }
+
     fun huntKeep() {
         val take = huntTake ?: return
         val c = huntCard

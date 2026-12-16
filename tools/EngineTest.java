@@ -1219,6 +1219,18 @@ public class EngineTest {
     Sample demo = Sample.fromStereo("d", w, rate);
     double[] cuts = demo.onsets(0, 1, .5);
     check(cuts.length >= 6, "auto chop finds the hits in the demo loop: " + cuts.length);
+    // Dec 16 (MM-P104, Tyler: "eliminating background noise"): Clean learns the quiet second and takes the hiss out
+    {
+      float[] cn = new float[3 * rate]; java.util.Random cr = new java.util.Random(9);
+      for (int i = 0; i < cn.length; i++) cn[i] = (float) (.02 * (cr.nextDouble() * 2 - 1) + (i >= rate ? .3 * Math.sin(2 * Math.PI * 440 * i / rate) : 0));
+      Sample cs = Clean.INSTANCE.run(new Sample("cn", cn, rate), 1.0, -1.0, -1.0);
+      double nIn = 0, nOut = 0, tIn = 0, tOut = 0;
+      for (int i = rate / 10; i < rate * 9 / 10; i++) { nIn += cn[i] * cn[i]; nOut += cs.data[i] * cs.data[i]; }
+      for (int i = rate * 3 / 2; i < rate * 5 / 2; i++) { tIn += cn[i] * cn[i]; tOut += cs.data[i] * cs.data[i]; }
+      double dropDb = 10 * Math.log10(nIn / Math.max(1e-12, nOut)), toneDb = 10 * Math.log10(tOut / tIn);
+      check(cs.data.length == cn.length && dropDb > 10 && Math.abs(toneDb) < 1.5 && Clean.INSTANCE.quietest(cn, rate, .5) < .34,
+        String.format("Clean: the hiss drops %.1f dB, the tone moves %.2f dB, the quiet part found at %.2f", dropDb, toneDb, Clean.INSTANCE.quietest(cn, rate, .5)));
+    }
     // Dec 15 (MM-P83, Tyler: "it will focus only in the beginning of a sound"): one loud hit, then eight quiet ones
     {
       float[] qa = new float[(int) (2.6 * rate)];
