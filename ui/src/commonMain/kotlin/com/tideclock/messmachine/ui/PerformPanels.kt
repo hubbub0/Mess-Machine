@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.testTag
@@ -390,6 +391,7 @@ fun PadianoSettings(state: AppState) {
 /**
  * A chord set's slots: one box per chord, named, always in the same order (slot 3 of Sunday Pop is always Am). The
  * octave buttons move the whole set. Several fingers play several slots; a finger sliding across changes chord.
+ * MM-P102: a quick flick up off the top picks the box it left (a lime corner); Smash shows only the picks.
  */
 @Composable
 fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
@@ -401,10 +403,15 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
     val tm = rememberTextMeasurer()
     // MM-P34: the slot names come from the state, read here so a change of key, scale or set redraws them
     val names = state.padianoChordNames()
+    val picks = state.smashPicks(pad)
+    val smashed = state.smashed(pad)
+    // MM-P102: smashed, only the picked boxes show, in the set's order
+    val shown = if (smashed) picks else (0 until n).toList()
+    val m = shown.size
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // two rows of four on a phone, one row of eight when there is room for 56 dp boxes
-        val perRow = if (maxWidth >= 56.dp * n) n else (n + 1) / 2
-        val rows = (n + perRow - 1) / perRow
+        val perRow = if (maxWidth >= 56.dp * m) m else (m + 1) / 2
+        val rows = (m + perRow - 1) / perRow
         val rowH = listOf(52.dp, 68.dp, 88.dp, 120.dp, 150.dp)[state.padianoSize]
         val monoFace = Mono  // read here: a resource font can only be loaded while composing
         // MM-P17: the slime's drips sway while a slot sounds
@@ -416,19 +423,30 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
                 .height(rowH * rows)
                 .sticker(C.Ink, shadow = 5.dp, shadowColor = col)
                 .tagged("chord-slots-$pad")
-                .pointerInput(pad, n, oct, perRow) {
+                .pointerInput(pad, n, oct, perRow, shown) {
                     fun at(o: Offset): Int? {
                         if (o.x < 0 || o.y < 0 || o.x > size.width || o.y > size.height) return null
                         val r = (o.y / (size.height / rows.toFloat())).toInt().coerceIn(0, rows - 1)
                         val c = (o.x / (size.width / perRow.toFloat())).toInt().coerceIn(0, perRow - 1)
-                        val j = r * perRow + c
-                        return if (j < n) j else null
+                        val d = r * perRow + c
+                        return shown.getOrNull(d)
                     }
+                    val flick = 18.dp.toPx()
                     awaitEachGesture {
                         val active = HashMap<PointerId, Int>()
+                        // MM-P102: when and on which box each finger came down, for the quick flick up that picks it (the
+                        // box it started on, so a bottom-row box can be flicked up across the row above)
+                        val downAt = HashMap<PointerId, Long>()
+                        val startOn = HashMap<PointerId, Int>()
                         do {
                             val ev = awaitPointerEvent()
                             for (c in ev.changes) {
+                                if (c.changedToDown()) { downAt[c.id] = c.uptimeMillis; at(c.position)?.let { startOn[c.id] = it } }
+                                val t0 = downAt[c.id]
+                                if (t0 != null && c.pressed && c.position.y < -flick && c.uptimeMillis - t0 < 450) {
+                                    downAt.remove(c.id)
+                                    startOn.remove(c.id)?.let { state.smashPick(pad, it) }
+                                }
                                 val cur = active[c.id]
                                 val j = if (c.pressed) at(c.position) else null
                                 if (j != cur) {
@@ -448,9 +466,9 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
             val h = size.height / rows
             val u = Slime.unitFor(h, w)
             val band = Slime.bandDepth(u)
-            for (j in 0 until n) {
-                val x = (j % perRow) * w
-                val y = (j / perRow) * h
+            for ((d, j) in shown.withIndex()) {
+                val x = (d % perRow) * w
+                val y = (d / perRow) * h
                 val down = j in fingers || j in held
                 drawRect(if (down) col else lerp(C.Card2, col, .22f), topLeft = Offset(x + 3f, y + 3f), size = Size(w - 6f, h - 6f))
                 if (j in held) drawRect(C.Yellow, topLeft = Offset(x + 5f, y + h - 13f), size = Size(w - 10f, 8f))
@@ -459,12 +477,15 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
                 drawText(tm, names.getOrElse(j) { "" }, topLeft = Offset(x + 8f, y + maxOf(h * .5f, band + 14f)),
                     style = TextStyle(color = if (down) ink(col) else C.Cream, fontSize = 15.sp, fontWeight = FontWeight.Black))
                 drawText(tm, "${j + 1}", topLeft = Offset(x + w - 18f, y + band + 2f), style = TextStyle(color = C.Dim, fontSize = 9.sp, fontFamily = monoFace))
+                // MM-P102: a picked box wears a lime corner while every box shows
+                if (!smashed && j in picks) drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(x + 3f, y + h - 3f); lineTo(x + 3f + h * .28f, y + h - 3f); lineTo(x + 3f, y + h - 3f - h * .28f); close() }, C.Lime)
             }
             // MM-P17: one run of slime along the top of each row of slots (the count of drips is for every row)
             var drips = 0
             for (r in 0 until rows) {
-                val cells = (r * perRow until minOf(n, (r + 1) * perRow)).map { j ->
-                    val x = (j % perRow) * w
+                val cells = (r * perRow until minOf(m, (r + 1) * perRow)).map { d ->
+                    val j = shown[d]
+                    val x = (d % perRow) * w
                     Slime.Cell(x + 3f, x + w - 3f, Theory.families(0, j, state.chordMode, P.scale, P.root), j in fingers || j in held)
                 }
                 drips += with(Slime) { slimeRun(cells, r * h + 3f, u, seed = 7 + r, sway = sway.value) }
@@ -472,8 +493,13 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
             Slime.drawn["chord-slots-$pad"] = drips
         }
     }
-    Note("${state.chordMode.substring(4)} in ${Theory.NN[P.root]}" + (if (oct != 0) ", ${if (oct > 0) "+" else ""}$oct octave" else "") +
-        if (!state.chordPlay) " · showing" else "", modifier = Modifier.padding(top = 4.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp, end = 6.dp)) {
+        Note("${state.chordMode.substring(4)} in ${Theory.NN[P.root]}" + (if (oct != 0) ", ${if (oct > 0) "+" else ""}$oct octave" else "") +
+            (if (!state.chordPlay) " · showing" else "") +
+            (if (picks.isEmpty()) " · flick a box up to pick it" else if (smashed) " · ${picks.size} of $n" else " · ${picks.size} picked"), modifier = Modifier.weight(1f))
+        // MM-P102: Smash down to the picks, Unsmash back to every box
+        if (picks.isNotEmpty()) Btn(if (smashed) "Unsmash" else "Smash", { state.switchSmash(pad) }, on = smashed, onColor = C.Lime, small = true, tag = "smash-$pad")
+    }
 }
 
 /** Squares: one row of small squares; light for white-key notes, dark for black-key ones. */

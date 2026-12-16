@@ -3272,6 +3272,43 @@ class AppState(
 
     fun slotUp(pad: Int, j: Int) = melodicUp(pianoId(pad, SLOT_P + j))
 
+    /*
+     * MM-P102 Smash (Tyler's go, Dec 15: "you always see all of the options in the beginning... then you smash it
+     * down"): flick a chord box up off the top to pick it; Smash shows only the picks, Unsmash all of them again. Kept
+     * per pad with the mess, for one chord set at a time. Slots are degrees of the set, so picks follow the key.
+     */
+
+    /** The chord boxes picked on this pad under the chord set that is on (none under another set or no set). */
+    fun smashPicks(pad: Int): List<Int> {
+        if (!chordMode.startsWith("set:")) return emptyList()
+        val o = project.opt(pad)
+        if (o.smashSet() != chordMode.removePrefix("set:")) return emptyList()
+        val n = Theory.setSize(chordMode)
+        return o.smashPicks().filter { it < n }
+    }
+    /** The Padiano shows only the picked boxes. */
+    fun smashed(pad: Int): Boolean = smashPicks(pad).isNotEmpty() && project.opt(pad).smashOn()
+    /** A flick up off a box: picks it, or lets it go if it was picked. Letting go of the last pick shows every box again. */
+    fun smashPick(pad: Int, j: Int) {
+        if (!chordMode.startsWith("set:") || j !in 0 until Theory.setSize(chordMode)) return
+        val picks = smashPicks(pad).toMutableSet()
+        val on = smashed(pad)
+        val added = picks.add(j)
+        if (!added) picks.remove(j)
+        setPadOpt(pad) { smashWith(chordMode.removePrefix("set:"), picks, on && picks.isNotEmpty()) }
+        notes.trail("smash ${pad + 1} ${if (added) "pick" else "drop"} ${j + 1}")
+        say(if (added) "Picked ${Theory.slotName(chordMode, j, project.root)}. ${picks.size} picked: Smash shows only them."
+            else if (picks.isEmpty()) "No picks left: every chord is back." else "Let go of ${Theory.slotName(chordMode, j, project.root)}.")
+    }
+    /** Smash down to the picks, or Unsmash back to every box. */
+    fun switchSmash(pad: Int) {
+        val picks = smashPicks(pad)
+        if (picks.isEmpty()) { say("Flick a chord box up off the top to pick it, then Smash."); return }
+        val on = !smashed(pad)
+        setPadOpt(pad) { smashWith(chordMode.removePrefix("set:"), picks, on) }
+        notes.trail("smash ${pad + 1} ${if (on) "down" else "up"}")
+    }
+
     /* ---------------- mouth control: the mic as a hands-free XY ---------------- */
 
     val mouthMic: com.tideclock.messmachine.platform.MouthIn = plat.mouthIn()

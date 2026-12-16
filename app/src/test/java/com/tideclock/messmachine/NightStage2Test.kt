@@ -12,6 +12,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.view.drawToBitmap
@@ -206,6 +208,41 @@ class NightStage2Test {
         val plan = Slime.plan((0 until Theory.setSize(mode)).map { Slime.Cell(it * 10f, it * 10f + 10f, Theory.families(0, it, mode, "Major", 0)) })
         for (i in 1 until plan.size) if (plan[i].fam == plan[i - 1].fam) assertNotEquals("neighbours of a colour differ in shape", plan[i].shape, plan[i - 1].shape)
         assertEquals("the plan is the same every time (seeded)", plan.map { it.shape }, Slime.plan((0 until Theory.setSize(mode)).map { Slime.Cell(it * 10f, it * 10f + 10f, Theory.families(0, it, mode, "Major", 0)) }).map { it.shape })
+        // ---- MM-P102 Smash: flick boxes up off the top to pick them, Smash shows only those, Unsmash all
+        fun flickUp(cx: Float, cy: Float) {
+            at("chord-slots-0").performTouchInput {
+                down(androidx.compose.ui.geometry.Offset(width * cx, height * cy))
+                advanceEventTime(60); moveTo(androidx.compose.ui.geometry.Offset(width * cx, height * cy - height * .4f))
+                advanceEventTime(60); moveTo(androidx.compose.ui.geometry.Offset(width * cx, -60.dp.toPx()))
+                advanceEventTime(30); up()
+            }
+            settle()
+            rule.runOnUiThread { state.toast = null }; settle()  // the message would sit over the Smash key
+        }
+        assertTrue("no picks yet", state.smashPicks(0).isEmpty())
+        assertTrue("no Smash key before a pick", rule.onAllNodesWithTag("smash-0", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        flickUp(.125f, .25f)   // box 1 (C), top row
+        flickUp(.375f, .75f)   // box 6 (Am), bottom row: flicked up across the top row
+        assertEquals("a flick up picks the box it started on", listOf(0, 5), state.smashPicks(0))
+        assertFalse("picking does not smash yet", state.smashed(0))
+        shot("n2-06-smash-picked")
+        at("smash-0").performClick(); settle()
+        assertTrue(state.smashed(0))
+        assertEquals("saved on the pad", "Plain Major|0,5|1", state.project.opt(0).smash)
+        shot("n2-07-smashed")
+        // smashed: two big boxes; the right one plays Am (slot 6)
+        at("chord-slots-0").performTouchInput { down(androidx.compose.ui.geometry.Offset(width * .75f, height * .5f)) }; settle()
+        assertTrue("the second box is slot 6 (${state.lastChord})", state.lastChord.startsWith(Theory.slotName(mode, 5, 0)))
+        at("chord-slots-0").performTouchInput { up() }; settle()
+        // a key change keeps the picks: they are degrees of the set
+        rule.runOnUiThread { state.setRoot(2) }; settle()
+        assertEquals(listOf(0, 5), state.smashPicks(0))
+        rule.runOnUiThread { state.setRoot(0) }; settle()
+        at("smash-0").performClick(); settle()
+        assertFalse("Unsmash shows every box", state.smashed(0))
+        flickUp(.125f, .25f); flickUp(.375f, .75f)
+        assertTrue("flicking the picks again lets them go", state.smashPicks(0).isEmpty())
+        assertEquals("", state.project.opt(0).smash)
         // the squares, a chord on every key
         rule.runOnUiThread { state.pickChordMode("triad") }; settle()
         at("piano-keys-0")

@@ -999,6 +999,19 @@ public class EngineTest {
       for (int i = 0; i < (int) (4 * spbF / 256); i++) me2.render(b, 256);
       check(Math.abs(during - 2) < 1e-6 && Math.abs(me2.padRate(7) - 1) < 1e-6, "a recorded bend plays back on its step and lets go on the next mark: " + during + ", " + me2.padRate(7));
     }
+    // ---- MM-P102 Smash: picked chord boxes save with the mess, in order, and an empty pick clears it
+    {
+      PadOpts sm = new PadOpts();
+      sm.smashWith("Sunday Pop", java.util.Arrays.asList(4, 0, 4, 2, 99), true);
+      Project smp = Project.starter(); smp.setOpt(3, sm);
+      Project smb = Project.fromJson(smp.toJson(), null).project;
+      PadOpts sb = smb.opt(3);
+      check("Sunday Pop".equals(sb.smashSet()) && sb.smashPicks().equals(java.util.Arrays.asList(0, 2, 4)) && sb.smashOn(),
+        "Smash picks save with the mess, sorted, once each, out-of-range dropped: " + sb.smash);
+      PadOpts sc = sb.copy(); sc.smashWith("Sunday Pop", new java.util.ArrayList<Integer>(), true);
+      check(sc.smash.isEmpty() && sc.isDefault(), "no picks is no smash, and the pad is back to default: '" + sc.smash + "'");
+      check(Project.fromJson(Project.starter().toJson(), null).project.toJson().indexOf("smash") < 0, "a mess with no picks writes no smash key");
+    }
     // ---- build 105: FX faders rest where you leave them; a cleared lane lets go
     {
       PadOpts po = new PadOpts();

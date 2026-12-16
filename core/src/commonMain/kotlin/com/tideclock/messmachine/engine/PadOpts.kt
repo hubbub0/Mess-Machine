@@ -36,6 +36,22 @@ class PadOpts {
      */
     @JvmField var fx = ""
 
+    /**
+     * MM-P102 Smash (Tyler's go, Dec 15): chord boxes picked on this pad, "set|0,3,4|1": the chord set's name, the
+     * picked slots (a slot is a degree of the set, so picks follow the key), and 1 while the Padiano is smashed down
+     * to just those. Empty = nothing picked.
+     */
+    @JvmField var smash = ""
+
+    fun smashSet(): String = smash.substringBefore('|')
+    fun smashPicks(): List<Int> = (smash.split('|').getOrNull(1) ?: "").split(',').mapNotNull { it.trim().toIntOrNull() }.filter { it in 0..63 }.distinct().sorted()
+    fun smashOn(): Boolean = smash.split('|').getOrNull(2) == "1"
+    /** Picks for a set; none clears it (and a smash with no picks is no smash). */
+    fun smashWith(set: String, picks: Collection<Int>, on: Boolean) {
+        val p = picks.filter { it in 0..63 }.distinct().sorted()
+        smash = if (p.isEmpty() || set.isEmpty()) "" else set.replace("|", "/") + "|" + p.joinToString(",") + "|" + (if (on) 1 else 0)
+    }
+
     /** Build 106: the pad filter's kind, 1 low pass, 2 high pass, 3 band pass. Everything that moves the filter moves this one. */
     @JvmField var ftype = 1
 
@@ -90,12 +106,12 @@ class PadOpts {
 
     fun copy(): PadOpts {
         val o = PadOpts()
-        o.glide = glide; o.glideT = glideT; o.legato = legato; o.route = route; o.xy = xy; o.pack = pack; o.fx = fx; o.ftype = ftype
+        o.glide = glide; o.glideT = glideT; o.legato = legato; o.route = route; o.xy = xy; o.pack = pack; o.fx = fx; o.ftype = ftype; o.smash = smash
         o.lfoParse(lfoCode())
         return o
     }
 
-    fun isDefault(): Boolean { return !glide && glideT == .12 && !legato && route == 0 && xy.isEmpty() && pack.isEmpty() && fx.isEmpty() && ftype == 1 && lfoCode() == LFO_DEFAULT }
+    fun isDefault(): Boolean { return !glide && glideT == .12 && !legato && route == 0 && xy.isEmpty() && pack.isEmpty() && fx.isEmpty() && smash.isEmpty() && ftype == 1 && lfoCode() == LFO_DEFAULT }
 
     fun toMap(): MutableMap<String, Any?> {
         val m: MutableMap<String, Any?> = LinkedHashMap()
@@ -103,6 +119,7 @@ class PadOpts {
         if (!xy.isEmpty()) m["xy"] = xy
         if (!pack.isEmpty()) m["pack"] = pack
         if (!fx.isEmpty()) m["fx"] = fx
+        if (!smash.isEmpty()) m["smash"] = smash
         m["ftype"] = ftype.toDouble()  // its presence also marks a mess saved by build 106 or later
         if (lfoCode() != LFO_DEFAULT) m["lfo"] = lfoCode()
         return m
@@ -123,6 +140,7 @@ class PadOpts {
             o.xy = Json.str(m["xy"], "")
             o.pack = Json.str(m["pack"], "")
             o.fx = Json.str(m["fx"], "")
+            o.smash = Json.str(m["smash"], "")
             o.lfoParse(Json.str(m["lfo"], ""))
             o.ftype = SoundEdit.clamp(Json.num(m["ftype"], 1.0), 1.0, 3.0).toInt()
             // build 106: the LFO no longer has a filter of its own. A mess saved before that heard the LFO's filter

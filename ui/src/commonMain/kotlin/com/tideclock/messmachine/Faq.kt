@@ -251,7 +251,8 @@ object Faq {
         Line("lfostrip-*", "LFO strip", "A wave that moves the sound, with its own filter."),
         // the Padiano
         Line("piano-keys-*", "Padiano", "Play the pad's sound as notes. Slide, use several fingers, draw a circle on a key for its sphere.", "padiano"),
-        Line("chord-slots-*", "Chord boxes", "With a chord set, each box is always the same chord. Several fingers, several chords.", "scales"),
+        Line("chord-slots-*", "Chord boxes", "With a chord set, each box is always the same chord. Several fingers, several chords. Flick a box up off the top to pick it (a lime corner); flick it again to let it go.", "scales"),
+        Line("smash-*", "Smash", "Shows only the chord boxes you picked, so the ones you want are big and nothing else is in the way. Unsmash shows them all again. Kept with this pad.", "scales"),
         Line("piano-octopus-*", "The octopus", "Moves the Padiano an octave: drag up or down on it, or tap its top half for up and its bottom half for down. Its forehead shows the notes it reaches."),
         Line("pmode-notes-*", "Notes", "Every key plays one note, all twelve shown. The same switch is on the Roll and every Padiano."),
         Line("pmode-inkey-*", "In key", "One note a key, and the keys out of the key go away. The same switch is on the Roll and every Padiano."),
