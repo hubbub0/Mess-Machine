@@ -4307,7 +4307,7 @@ class AppState(
         private set
     fun switchIgnoreSpeaker(v: Boolean) { ignoreSpeaker = v; prefs.edit().putBoolean("ignoreSpeaker", v).apply(); bench.echoCancel = v; notes.trail("ignore speaker ${if (v) "on" else "off"}") }
     /** Start keeping a copy of what the app plays, for Unplay; every mic take calls it just before the mic opens. */
-    private fun tapForTake() { bench.echoCancel = ignoreSpeaker; if (unplay) engine.tapStart(31) }
+    private fun tapForTake() { bench.echoCancel = ignoreSpeaker; if (unplay && !engine.relayed) engine.tapStart(31) }
     private var holdRecPad = -1
     /** The beat glow behind the whole screen: 0 off, 1 soft, 2 full. */
     var pulseLevel by mutableIntStateOf(prefs.getInt("pulse", 1))

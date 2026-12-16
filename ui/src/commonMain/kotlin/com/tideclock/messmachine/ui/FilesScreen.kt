@@ -306,8 +306,9 @@ fun PlaySettings(state: AppState) {
         // Nov 24 (Tyler's video): trim the quiet off both ends of a new recording
         SwitchLine("Auto trim new recordings", state.autoTrim, { state.switchAutoTrim(!state.autoTrim) }, "set-autotrim")
         // MM-P105 (Dec 16): the app's own sound out of mic takes, after the take and (some phones) while it records
-        SwitchLine("Unplay: take the app's own sound out of mic takes", state.unplay, { state.switchUnplay(!state.unplay) }, "set-unplay")
-        SwitchLine("Ignore the speaker while recording (phone echo cancel)", state.ignoreSpeaker, { state.switchIgnoreSpeaker(!state.ignoreSpeaker) }, "set-ignore-speaker")
+        // MM-P111 (Dec 16): Unplay only where the engine plays here (not the web's worker, which keeps no copy yet)
+        if (!state.engine.relayed) SwitchLine("Unplay: take the app's own sound out of mic takes", state.unplay, { state.switchUnplay(!state.unplay) }, "set-unplay")
+        SwitchLine("Ignore the speaker while recording (experimental: phone echo cancel, can sound thinner)", state.ignoreSpeaker, { state.switchIgnoreSpeaker(!state.ignoreSpeaker) }, "set-ignore-speaker")
         // Nov 26 (Tyler): every new sound on a pad re-pitched (one note to C, a key into the mess's key), key ones following the key
         SwitchLine("Auto-pitch new sounds", state.autoPitch, { state.switchAutoPitch(!state.autoPitch) }, "set-autopitch")
         // Nov 18 / 21: a quick flick up off a button opens its settings

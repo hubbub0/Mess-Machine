@@ -413,8 +413,13 @@ class Engine(private val rate: Int) {
         return o
     }
 
+    /** True once this engine has taken readings from a playing copy elsewhere (the web's worker): it renders nothing here. */
+    var relayed = false
+        private set
+
     /** The relaying copy takes the playing copy's readings ([mirrorOut]). */
     fun mirrorIn(o: DoubleArray) {
+        relayed = true
         val n = hFrame.size
         if (o.size < 13 + n * 4 + Project.SLOTS) return
         for (k in 0 until n) { hFrame[k] = o[13 + k].toLong(); hPat[k] = o[13 + n + k].toInt(); hStep[k] = o[13 + 2 * n + k].toInt(); hSong[k] = o[13 + 3 * n + k].toInt() }
