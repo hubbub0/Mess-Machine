@@ -101,6 +101,8 @@ val FX_NAMES = listOf(
     "stutter" to "Stutter", "echo" to "Echo throw", "crush" to "Crush",
     "tape" to "Tape stop", "gate" to "Gate", "dirty" to "Dirty",
     "ring" to "Ring mod", "oct" to "Oct down", "rev" to "Reverse",
+    // MM-P99 round 2 (Dec 16): new throws
+    "flange" to "Flanger", "pan" to "Auto-pan",
 )
 
 /**

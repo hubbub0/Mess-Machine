@@ -309,6 +309,11 @@ class Engine(private val rate: Int) {
     private fun stutSteps(): Int = maxOf(1, stutLen.toInt())
     private var tapeAt = 0.0
     private var wCrush = 0f; private var wDirt = 0f; private var wRing = 0f; private var wGate = 0f; private var wSend = 0f
+    // MM-P99 round 2 (Dec 16): Flanger (a short swept delay fed back into itself) and Auto-pan (the mix swings left and
+    // right in time with the beat)
+    private var fxFlange = false; private var fxPan = false; private var wFlange = 0f; private var wPan = 0f
+    private val flL = FloatArray(2048); private val flR = FloatArray(2048); private var flW = 0; private var flPh = 0.0
+    private var panPh = 0.0
     private var ringPh = 0.0; private var ringHz = 220.0; private var gatePh = 0.0
     private val dlyL: FloatArray
     private val dlyR: FloatArray
@@ -343,11 +348,13 @@ class Engine(private val rate: Int) {
             "ring" -> { if (on && !fxRing) ringHz = 110 + rnd.nextDouble() * 440; fxRing = on }
             "gate" -> fxGate = on
             "echo" -> fxEcho = on
+            "flange" -> fxFlange = on
+            "pan" -> fxPan = on
         }
     }
 
     /** Which effects are held right now, for the UI and tests. */
-    fun fxActive(): Boolean = fxStut || fxTape || fxOct || fxRev || fxCrush || fxDirt || fxRing || fxGate || fxEcho || xyOn
+    fun fxActive(): Boolean = fxStut || fxTape || fxOct || fxRev || fxCrush || fxDirt || fxRing || fxGate || fxEcho || fxFlange || fxPan || xyOn
 
     // master bus
     private var compEnv = 0f
@@ -1745,7 +1752,7 @@ class Engine(private val rate: Int) {
     /* ---------- per-pad live control: XY moves, routing, per-pad and per-bus effects ---------- */
 
     private val pMod: Array<FloatArray> = Array(Project.SLOTS) { FloatArray(NT) }
-    private val tFx: Array<FloatArray> = Array(69) { FloatArray(9) }
+    private val tFx: Array<FloatArray> = Array(69) { FloatArray(FXN.size) }
     private val padDirt = FloatArray(Project.SLOTS); private val padCrush = FloatArray(Project.SLOTS); private val padChorus = FloatArray(Project.SLOTS); private val padWob = FloatArray(Project.SLOTS)
     private val padGate = FloatArray(Project.SLOTS); private val padRing = FloatArray(Project.SLOTS); private val padRvb = FloatArray(Project.SLOTS); private val padEcho = FloatArray(Project.SLOTS)
     private val padVol = FloatArray(Project.SLOTS); private val padPan = FloatArray(Project.SLOTS); private val tapeF = FloatArray(Project.SLOTS)
@@ -1762,7 +1769,7 @@ class Engine(private val rate: Int) {
     /** MM-P99: the controls this block plays with, and the gate's edge in seconds (Smooth). */
     private var fxp = FxParams.defaults()
     private var rampSec = .003
-    private val mixAmt = floatArrayOf(1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f, 1f)
+    private val mixAmt = FloatArray(FXN.size) { 1f }
     @JvmField var triggers = 0
     /** SE-3: plays that used a baked version, and pads that needed live grain this session (for the Latency screen). */
     @JvmField var bakedPlays = 0
@@ -1887,7 +1894,7 @@ class Engine(private val rate: Int) {
             padEcho[p] = maxOf(a[1], b[1]) + m[T_ECHO]
             // Nov 21 (second video): a curve that eases out, so a half-full Verb vial is plainly reverb, the top the same as before
             run { val rv = maxOf(0f, minOf(1f, m[T_RVB])); padRvb[p] = rv * (2 - rv) }
-            padChorus[p] = m[T_CHORUS]
+            padChorus[p] = maxOf(m[T_CHORUS], maxOf(a[9], b[9]))
             padWob[p] = m[T_WOB]
             padPump[p] = minOf(1f, m[T_PUMP]); padWarm[p] = minOf(1f, m[T_WARM]); padPhaser[p] = minOf(1f, m[T_PHASER]); padFreeze[p] = minOf(1f, m[T_FREEZE])
             val stut = (maxOf(a[0], b[0]) > 0 || m[T_STUT] > .5f) && playing
@@ -1901,7 +1908,8 @@ class Engine(private val rate: Int) {
             padRateFrom[p] = padRateTo[p]
             padRateTo[p] = 2.0.pow(m[T_PITCH] / 12.0) * (if (oct) .5 else 1.0) * (1 - .82 * tape)
             padVol[p] = maxOf(0f, 1 + m[T_VOL]) * (if (tape >= .97f) 0 else 1)
-            padPan[p] = maxOf(-1f, minOf(1f, m[T_PAN]))
+            val swing = maxOf(a[10], b[10])
+            padPan[p] = maxOf(-1f, minOf(1f, m[T_PAN] + if (swing > 0) (sin(2 * PI * panPh) * fxp[FxParams.PAN_WIDTH] * swing).toFloat() else 0f))
             // the LFO strip moves one of these by its wave (filter and resonance are set in lfoBlock)
             if (ps != null && ps.opts.lfoOn) {
                 val lv = lfoV[p]; val dp = ps.opts.lfoDepth
@@ -1967,11 +1975,15 @@ class Engine(private val rate: Int) {
         val cr = fxp[FxParams.CRUSH_RATE]; val cHold = if (cr <= .5f) 1 else 1 + ((cr - .5f) * 2 * 15).toInt()
         val hpK = exp(-2 * PI * 350 / rate).toFloat()
         val ringInc = 2 * PI * ringHz / rate; val gateInc = 1.0 / (spb * gateSteps) / rate
-        val idle = !filt && !fxCrush && !fxDirt && !fxRing && !fxGate && !fxEcho && wCrush < 1e-4f && wDirt < 1e-4f && wRing < 1e-4f && wGate < 1e-4f && wSend < 1e-4f
+        val idle = !filt && !fxCrush && !fxDirt && !fxRing && !fxGate && !fxEcho && !fxFlange && !fxPan && wCrush < 1e-4f && wDirt < 1e-4f && wRing < 1e-4f && wGate < 1e-4f && wSend < 1e-4f && wFlange < 1e-4f && wPan < 1e-4f
+        val flInc = 2 * PI * FxParams.flangeHz(fxp[FxParams.FLANGE_RATE]) / rate; val flDepth = fxp[FxParams.FLANGE_DEPTH]; val flFb = fxp[FxParams.FLANGE_FB] * .85f
+        val panInc = 1.0 / (spb * FxParams.panSteps(fxp[FxParams.PAN_RATE]) * rate); val panW = fxp[FxParams.PAN_WIDTH]
         for (i in 0 until frames) {
             wCrush += ((if (fxCrush) mixAmt[2] else 0f) - wCrush) * k
             wDirt += ((if (fxDirt) mixAmt[5] else 0f) - wDirt) * k
             wRing += ((if (fxRing) mixAmt[6] else 0f) - wRing) * k
+            wFlange += ((if (fxFlange) mixAmt[9] else 0f) - wFlange) * k
+            wPan += ((if (fxPan) mixAmt[10] else 0f) - wPan) * k
             wGate += ((if (fxGate) mixAmt[4] else 0f) - wGate) * k * 2
             wSend += ((if (fxEcho) mixAmt[1] else 0f) - wSend) * k * .5f
             var l = out[i * 2]; var r = out[i * 2 + 1]
@@ -1989,6 +2001,18 @@ class Engine(private val rate: Int) {
                 }
                 if (wRing > 1e-4f) { val m = sin(ringPh).toFloat(); l = l * (1 - wRing) + l * m * wRing; r = r * (1 - wRing) + r * m * wRing }
                 ringPh += ringInc; if (ringPh > 2 * PI) ringPh -= 2 * PI
+                if (wFlange > 1e-4f) {
+                    // the delay sweeps between 0.5 and 5 ms; the right side a quarter turn behind the left
+                    val dl = (.0005 + flDepth * .0045 * (1 + sin(flPh)) / 2) * rate; val dr = (.0005 + flDepth * .0045 * (1 + cos(flPh)) / 2) * rate
+                    val yl = chRead(flL, flW - dl); val yr = chRead(flR, flW - dr)
+                    flL[flW] = l + yl * flFb; flR[flW] = r + yr * flFb
+                    l = l * (1 - wFlange * .3f) + yl * .7f * wFlange; r = r * (1 - wFlange * .3f) + yr * .7f * wFlange
+                } else { flL[flW] = l; flR[flW] = r }
+                flW = (flW + 1) and 2047; flPh += flInc; if (flPh > 2 * PI) flPh -= 2 * PI
+                if (wPan > 1e-4f) {
+                    val g = (sin(2 * PI * panPh) * panW * wPan).toFloat()
+                    l *= 1 - maxOf(0f, g); r *= 1 + minOf(0f, g)
+                }
                 gatePh += gateInc; if (gatePh >= 1) gatePh -= 1
                 // Dec 15 (MM-P82): the gate's edges ramp over 3 ms, so it no longer clicks on and off
                 if (wGate > 1e-4f) { val g = (1 - wGate) + wGate * softSquare(gatePh, gateInc * rate * rampSec); l *= g; r *= g }
@@ -2006,6 +2030,7 @@ class Engine(private val rate: Int) {
             dlyL[dlyW] = l * wSend * .85f + mtL * mFb
             dlyR[dlyW] = r * wSend * .85f + mtR * mFb
             if (++dlyW >= dlyL.size) dlyW = 0
+            panPh += panInc; if (panPh >= 1) panPh -= 1
             out[i * 2] = l + hl
             out[i * 2 + 1] = r + hr
         }
@@ -2117,8 +2142,8 @@ class Engine(private val rate: Int) {
         // Phaser sweeps, Freeze holds the sound where it is)
         const val T_PUMP = 20; const val T_WARM = 21; const val T_PHASER = 22; const val T_FREEZE = 23; const val NT = 24
         /** The perform effects, in the order the buttons show them. */
-        @JvmField val FXN = arrayOf("stutter", "echo", "crush", "tape", "gate", "dirty", "ring", "oct", "rev")
-        private val ZERO9 = FloatArray(9)
+        @JvmField val FXN = arrayOf("stutter", "echo", "crush", "tape", "gate", "dirty", "ring", "oct", "rev", "flange", "pan")
+        private val ZERO9 = FloatArray(FXN.size)
 
         /** Velocity 0..1 to a level: soft hits stay audible, a full hit is a little over a plain tap. */
         @JvmStatic

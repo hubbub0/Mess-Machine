@@ -931,6 +931,26 @@ def _():
         rect(d, [x, y, x + 200, y + 200], c, r=36)
     return im
 
+# Dec 16 (MM-P99 round 2): the two new throws
+@add('perform', 'Flanger', 'Throw: Flanger. Two waves sliding past each other (the sweep of a flanger)')
+def _():
+    im, d = new()
+    for cy, ph, col in ((170, 0, T), (342, 1.8, P)):
+        wave(d, lambda t, ph=ph: math.sin(t * 4 * math.pi + ph), x0=40, x1=472, cy=cy, amp=70, c=K, w=70)
+        wave(d, lambda t, ph=ph: math.sin(t * 4 * math.pi + ph), x0=40, x1=472, cy=cy, amp=70, c=col, w=40)
+    return im
+
+@add('perform', 'Auto-pan', 'Throw: Auto-pan. A ball swinging between two speakers')
+def _():
+    im, d = new()
+    for x0, flip in ((40, 1), (472, -1)):
+        x1 = x0 + 60 * flip
+        poly(d, [(x0, 300), (x1, 300), (x1 + 80 * flip, 230), (x1 + 80 * flip, 470), (x1, 400), (x0, 400)], G)
+    pts = [(256 + 170 * math.cos(a), 260 - 150 * math.sin(a)) for a in [math.pi * (.08 + .84 * i / 40) for i in range(41)]]
+    line(d, pts, K, 40)
+    ell(d, [181, 40, 331, 190], Y)
+    return im
+
 def export(out):
     import os
     os.makedirs(out, exist_ok=True)

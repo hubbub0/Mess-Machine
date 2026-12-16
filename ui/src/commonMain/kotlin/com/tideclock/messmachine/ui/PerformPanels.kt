@@ -5,6 +5,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -57,11 +58,13 @@ fun FxPanel(state: AppState, xyHeight: Dp = 180.dp) {
                 AutomationKey(state)
             }
             FxEditor(state)
-            for (r in 0 until 3) {
+            for (r in 0 until (names.size + 2) / 3) {
                 Row(Modifier.padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     for (c in 0 until 3) {
-                        val (id, label) = names[r * 3 + c]
-                        FxButton(state, id, label, Modifier.weight(1f).tagged("fx-$id"), C.Letters[(r * 3 + c) % C.Letters.size])
+                        val k = r * 3 + c
+                        if (k >= names.size) { Spacer(Modifier.weight(1f)); continue }
+                        val (id, label) = names[k]
+                        FxButton(state, id, label, Modifier.weight(1f).tagged("fx-$id"), C.Letters[k % C.Letters.size])
                     }
                 }
             }
@@ -92,8 +95,12 @@ fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
             AutomationKey(state)
         }
         FxEditor(state)
-        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            for ((i, p) in names.withIndex()) ThrowVial(state, p.first, p.second, C.Letters[i % C.Letters.size], Modifier.weight(1f))
+        // MM-P99 round 2 (Dec 16): eleven throws; on a phone they sit in two rows of six and five, a wide screen keeps one
+        val perRow = if (UiLook.widthDp > 560) names.size else 6
+        for ((r, rowItems) in names.withIndex().chunked(perRow).withIndex()) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for ((i, p) in rowItems) ThrowVial(state, p.first, p.second, C.Letters[i % C.Letters.size], Modifier.weight(1f))
+            // the short row keeps the same vial width as the full one
+            if (r > 0) repeat(perRow - rowItems.size) { Spacer(Modifier.weight(1f)) }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)) {
             T(if (state.xyHP) "THIN\nFILTER" else "MUD\nFILTER", size = 13.sp, color = Hw.Brass, spacing = .1.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))

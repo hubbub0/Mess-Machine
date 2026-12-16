@@ -133,6 +133,9 @@ One line each, dated, with the reason and who decided (BT-2). Older decisions li
   Defaults are where each effect already sat. The pad echo keeps its own per-sound Time; the reverb keeps its per-sound
   Space. Gate Rate replaces the old gate length keys (that setting was on the phone, not in the mess; it starts at 1/16).
   The six new effects come next, two a round.
+- 2026-12-16 MM-P99 round 2 (Claude): Flanger and Auto-pan join the throws (eleven now; two rows on a phone). Each has
+  its controls in `fxp`. Aimed at one pad, Flanger uses the pad's chorus (a pad has no flanger of its own) and Auto-pan
+  swings the pad's pan. Formant, Octave harmony, Transient and Radio are next.
 - 2026-12-16 Tyler (2:10 AM): "All approved" for the 16 numbered cards, then "Skip the open from earlier ones". Approved:
   MM-P84 (wire the rest of the icon set), P88 (sidebar rework), P90 (one Key box, far fewer chord sets), P96 (one font per
   job), P97 (sound fingerprint), P98 (one body per synth engine), P99 (real effect controls and six new effects), P100

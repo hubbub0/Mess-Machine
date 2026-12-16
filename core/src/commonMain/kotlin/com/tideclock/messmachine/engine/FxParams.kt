@@ -29,7 +29,12 @@ object FxParams {
     const val DIRT_DRIVE = 12
     const val DIRT_TONE = 13
     const val VERB_DAMP = 14
-    const val N = 15
+    const val FLANGE_RATE = 15
+    const val FLANGE_DEPTH = 16
+    const val FLANGE_FB = 17
+    const val PAN_RATE = 18
+    const val PAN_WIDTH = 19
+    const val N = 20
 
     @JvmField val ALL: Array<Knob> = arrayOf(
         Knob("echo", "Time", .4f, arrayOf("1/16", "1/8", "3/16", "1/4", "3/8", "1/2")),
@@ -47,6 +52,12 @@ object FxParams {
         Knob("dirty", "Drive", .5f),
         Knob("dirty", "Tone", 1f),
         Knob("verb", "Damp", .25f),
+        // round 2: the new throws
+        Knob("flange", "Rate", .35f),
+        Knob("flange", "Depth", .7f),
+        Knob("flange", "Feedback", .5f),
+        Knob("pan", "Rate", 1f / 3, arrayOf("1/8", "1/4", "1/2", "1 bar")),
+        Knob("pan", "Width", .8f),
     )
 
     /** The effects that have controls, in the order "fxp" writes them. */
@@ -71,6 +82,7 @@ object FxParams {
             DIRT_DRIVE -> "x${fmt(driveMul(v))}"
             ECHO_TONE, DIRT_TONE -> if (v > .97f) "open" else "${(toneHz(v) / 1000f).let { if (it >= 1) "${fmt(it)} kHz" else "${(it * 1000).roundToInt()} Hz" }}"
             GATE_SMOOTH -> "${(smoothSec(v) * 1000).roundToInt()} ms"
+            FLANGE_RATE -> "${fmt(flangeHz(v).toFloat())} Hz"
             else -> "${(v * 100).roundToInt()}%"
         }
     }
@@ -103,6 +115,11 @@ object FxParams {
     fun crushHold(v: Float): Float = 2f.pow((v.coerceIn(0f, 1f) - .5f) * 4f)
     /** Dirty: drive times this (1 as it was). */
     fun driveMul(v: Float): Float = 2f.pow((v.coerceIn(0f, 1f) - .5f) * 3f)
+
+    /** Flanger: how fast the sweep goes, 0.05 to about 6 Hz. */
+    fun flangeHz(v: Float): Double = .05 * 2.0.pow(v.toDouble().coerceIn(0.0, 1.0) * 7)
+    /** Auto-pan: one swing left and back, in sixteenth steps. */
+    fun panSteps(v: Float): Double = doubleArrayOf(2.0, 4.0, 8.0, 16.0)[stop(PAN_RATE, v)]
 
     /* ---- the mess ---- */
 

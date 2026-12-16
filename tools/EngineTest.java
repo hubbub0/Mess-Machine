@@ -1059,6 +1059,34 @@ public class EngineTest {
       se9.fx("stutter", true); se9.render(sb, 256); boolean heldOn = se9.fxActive();
       for (int i = 0; i < (int) (7 * spbS / 256); i++) se9.render(sb, 256);
       check(heldOn && !se9.fxActive(), "Stutter Repeats 2: on when thrown (" + heldOn + "), gone by itself four steps later (" + se9.fxActive() + ")");
+      // round 2: Auto-pan swings the mix to each side in turn; Flanger changes the sound and settles back when let go
+      {
+        Project ap = new Project(); ap.bpm = 120; ap.kit[0] = "l9";
+        Engine ae = new Engine(rate); ae.setSnapshot(Engine.Snapshot.build(ap, srcL, new Engine.Live()));
+        ae.fx("pan", true); ae.down(9920, 0, new int[]{0}, false, true);
+        float[] ab = new float[512]; boolean leftLow = false, rightLow = false;
+        for (int i = 0; i < (int) (rate * 1.2 / 256); i++) {
+          ae.render(ab, 256); double pl = 0, pr = 0;
+          for (int qq = 0; qq < 256; qq++) { pl = Math.max(pl, Math.abs(ab[qq * 2])); pr = Math.max(pr, Math.abs(ab[qq * 2 + 1])); }
+          if (i > 10 && pl < pr * .5) leftLow = true;
+          if (i > 10 && pr < pl * .5) rightLow = true;
+        }
+        check(leftLow && rightLow, "Auto-pan: the mix swings right (" + leftLow + ") and left (" + rightLow + ") within a second at 120 bpm");
+        double[] diff = new double[2];
+        for (int c = 0; c < 2; c++) {
+          Engine fa = new Engine(rate), fb = new Engine(rate);
+          fa.setSnapshot(Engine.Snapshot.build(ap, srcL, new Engine.Live())); fb.setSnapshot(Engine.Snapshot.build(ap, srcL, new Engine.Live()));
+          fb.fx("flange", true); fa.down(9930, 0, new int[]{0}, false, true); fb.down(9930, 0, new int[]{0}, false, true);
+          float[] x1 = new float[512], x2 = new float[512]; double dd = 0;
+          for (int i = 0; i < 120; i++) {
+            if (c == 1 && i == 40) fb.fx("flange", false);
+            fa.render(x1, 256); fb.render(x2, 256);
+            if (i >= 100 || (c == 0 && i >= 20)) for (int qq = 0; qq < 512; qq++) dd = Math.max(dd, Math.abs(x1[qq] - x2[qq]));
+          }
+          diff[c] = dd;
+        }
+        check(diff[0] > .02 && diff[1] < diff[0] * .1, String.format("Flanger: changes the sound while on (%.3f) and is gone after it is let go (%.4f)", diff[0], diff[1]));
+      }
     }
     // ---- Dec 16 (critical review CR-1): a new version of a sound takes the old one's place and keeps everything played
     {
