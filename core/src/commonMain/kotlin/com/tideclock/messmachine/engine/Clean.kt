@@ -83,7 +83,7 @@ object Clean {
     }
 
     /** In place radix-2 FFT; [inverse] scales by 1/N. */
-    private fun fft(re: DoubleArray, im: DoubleArray, inverse: Boolean) {
+    internal fun fft(re: DoubleArray, im: DoubleArray, inverse: Boolean) {
         val n = re.size
         var j = 0
         for (i in 1 until n) {

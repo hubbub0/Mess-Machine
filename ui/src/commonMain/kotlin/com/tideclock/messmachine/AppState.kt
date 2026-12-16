@@ -4285,6 +4285,19 @@ class AppState(
     /** Nov 24 (Tyler's video): trim the quiet off both ends of every new mic take. On unless switched off. */
     var autoTrim by mutableStateOf(prefs.getBoolean("autoTrim", true))
     fun switchAutoTrim(v: Boolean) { autoTrim = v; prefs.edit().putBoolean("autoTrim", v).apply() }
+    /**
+     * MM-P105 Unplay (Tyler's go, Dec 15): after a mic take, what the app itself played while it recorded is taken out
+     * (core Unplay, from the engine's copy of its own output). On unless switched off.
+     */
+    var unplay by mutableStateOf(prefs.getBoolean("unplay", true))
+        private set
+    fun switchUnplay(v: Boolean) { unplay = v; prefs.edit().putBoolean("unplay", v).apply(); notes.trail("unplay ${if (v) "on" else "off"}") }
+    /** MM-P105: the phone's own echo cancelling while recording (voice-call mic). Works on some phones; off by default. */
+    var ignoreSpeaker by mutableStateOf(prefs.getBoolean("ignoreSpeaker", false))
+        private set
+    fun switchIgnoreSpeaker(v: Boolean) { ignoreSpeaker = v; prefs.edit().putBoolean("ignoreSpeaker", v).apply(); bench.echoCancel = v; notes.trail("ignore speaker ${if (v) "on" else "off"}") }
+    /** Start keeping a copy of what the app plays, for Unplay; every mic take calls it just before the mic opens. */
+    private fun tapForTake() { bench.echoCancel = ignoreSpeaker; if (unplay) engine.tapStart(31) }
     private var holdRecPad = -1
     /** The beat glow behind the whole screen: 0 off, 1 soft, 2 full. */
     var pulseLevel by mutableIntStateOf(prefs.getInt("pulse", 1))
@@ -4339,6 +4352,7 @@ class AppState(
         micPad = pad; micOn = true; micAuto = true
         notes.trail("auto sample pad ${pad + 1}")
         say("Listening on pad ${pad + 1}: make a sound.")
+        tapForTake()
         bench.startMic(autoTrim, auto = true) { take -> main.post { micAuto = false; takeArrived(take, pad) } }
     }
 
@@ -4354,16 +4368,31 @@ class AppState(
         micOn = true
         val pad = micPad
         notes.trail(if (pad >= 0) "record onto pad ${pad + 1}" else "mic on")
+        tapForTake()
         bench.startMic(autoTrim) { take -> main.post { takeArrived(take, pad) } }
     }
 
     /** A mic take is in: keep it in Your Workbench and put it on its pad (or the first empty one). */
-    fun takeArrived(take: Sample?, pad: Int) {
+    fun takeArrived(take0: Sample?, pad: Int) {
         micOn = false
         micPad = -1
-        if (take == null) { say("Nothing came through the mic."); return }
+        // MM-P105: what the app played while the mic listened (empty when Unplay is off or nothing was kept)
+        val played = engine.tapStop()
+        if (take0 == null) { say("Nothing came through the mic."); return }
         busy = "Saving the take…"
         worker.execute {
+            var take: Sample = take0
+            var unplayed = ""
+            if (unplay && played.size > 4096) {
+                var e = 0.0
+                for (v in played) e += v * v
+                // only when the app was audibly playing: a quiet take keeps every sample as it came
+                if (e / played.size > 1e-5) try {
+                    val u = com.tideclock.messmachine.engine.Unplay.run(take0, played, engine.rate())
+                    notes.trail("unplay delay ${u.delay} match ${fmt(u.match, 2)} removed ${fmt(u.removedDb, 1)} dB")
+                    if (u.match > .08) { take = u.out; unplayed = " The app's own sound is out of it (Settings, Unplay)." }
+                } catch (_: Exception) {}
+            }
             // a take remembers the tempo the mess was at (shown with the sound; it does not make the take follow tempo)
             // MM-P69: a take in Kids mode is the voice pad's, kept apart (kind "kid") and deleted when Kids mode is cleared
             val kid = kidsMode
@@ -4382,8 +4411,8 @@ class AppState(
                 huntCapture(key)
                 if (pad >= 0) {
                     putOnPad(pad, key)
-                    say("Got it, ${fmt(take.seconds(), 1)} seconds. It is on pad ${pad + 1} and in Your Workbench.") // format-ok: only a pad number goes in
-                } else placeNew(key, "Got it, ${fmt(take.seconds(), 1)} seconds.")
+                    say("Got it, ${fmt(take.seconds(), 1)} seconds. It is on pad ${pad + 1} and in Your Workbench.$unplayed") // format-ok: only a pad number goes in
+                } else placeNew(key, "Got it, ${fmt(take.seconds(), 1)} seconds.$unplayed")
             }
         }
     }

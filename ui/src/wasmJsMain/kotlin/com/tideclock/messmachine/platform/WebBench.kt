@@ -118,6 +118,10 @@ class WebBench(private val lib: Library) : Bench {
      * auto: listen, keep only the last half second until a sound comes, then record it and stop after a third of a
      * second of quiet (Android's Workbench, the same numbers).
      */
+    /** MM-P105: Ignore the speaker asks the browser for echo cancelling on the next take. */
+    override var echoCancel: Boolean = false
+        set(v) { field = v; jsMicEcho(v) }
+
     override fun startMic(trim: Boolean, auto: Boolean, done: (Sample?) -> Unit) {
         if (recording) return
         if (jsMicBlocked()) { withPhone(trim, done); return }

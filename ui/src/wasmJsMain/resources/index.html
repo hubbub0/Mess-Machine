@@ -268,7 +268,7 @@ window.mm = (() => {
   mm.micStart = cb => {
     if (mic || !navigator.mediaDevices || !ctx) return cb(false);
     micQ = [];
-    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then(async s => {
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: !!mm.micEcho, noiseSuppression: false, autoGainControl: false } }).then(async s => {
       await ready; mm.micOk = true;
       const src = ctx.createMediaStreamSource(s), w = new AudioWorkletNode(ctx, 'mm-in', { numberOfInputs: 1, numberOfOutputs: 0 });
       w.port.onmessage = e => micQ.push(e.data); src.connect(w);

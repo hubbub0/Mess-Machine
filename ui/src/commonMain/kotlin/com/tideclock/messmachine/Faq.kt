@@ -119,6 +119,8 @@ object Faq {
         Line("two-this", "Keep this phone's", "This phone's version becomes the main mess everywhere; the other phone's changes go."),
         Line("two-both", "Keep both", "Keeps two messes: the other phone's under the name, this phone's marked (this phone)."),
         Line("menu-autosample", "Auto sample", "The mic waits on this pad. The next sound it hears is recorded, trimmed and put here, then it stops by itself."),
+        Line("set-unplay", "Unplay", "After a mic take, what the app was playing while you recorded is taken out of it, so your voice or guitar stays and the loop's echo goes. Only when the app was playing."),
+        Line("set-ignore-speaker", "Ignore the speaker", "Records through the phone's own echo cancelling, the one calls use, so less of the speaker gets in. Works better on some phones than others, and the take can sound thinner."),
         Line("set-autotrim", "Auto trim", "Cuts the quiet off both ends of every new mic take, so it starts right on the sound."),
         Line("set-autopitch", "Auto-pitch", "Re-pitches every new sound that lands on a pad, the same as its Re-pitch key. Sounds moved by their key follow the mess when its key changes."),
         // Nov 29: the Sample sheet's keys and its three tabs

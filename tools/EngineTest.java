@@ -1244,6 +1244,39 @@ public class EngineTest {
       check(cs.data.length == cn.length && dropDb > 10 && Math.abs(toneDb) < 1.5 && Clean.INSTANCE.quietest(cn, rate, .5) < .34,
         String.format("Clean: the hiss drops %.1f dB, the tone moves %.2f dB, the quiet part found at %.2f", dropDb, toneDb, Clean.INSTANCE.quietest(cn, rate, .5)));
     }
+    // Dec 16 (MM-P105, Tyler: "get the phone to reject its own sound for recording"): Unplay takes what the app played
+    // out of a mic take; the take is at 44.1 kHz, the app plays at 48 kHz, the room delays, dulls and echoes it
+    {
+      float[] pm = new float[w.length / 2];
+      for (int i = 0; i < pm.length; i++) pm[i] = (w[i * 2] + w[i * 2 + 1]) * .5f;
+      int mr = 44100, lag = 3000, mlen = (int) ((pm.length - 2) * (double) mr / rate) - lag - 2000;
+      float[] echo = new float[mlen], voice = new float[mlen], mic = new float[mlen];
+      java.util.Random ur = new java.util.Random(3);
+      double lp = 0;
+      for (int i = 0; i < mlen; i++) {
+        double t = (i + lag) * (double) rate / mr; int k = (int) t; double f = t - k;
+        double ua = pm[k] + (pm[k + 1] - pm[k]) * f;
+        double t2 = (i + lag - 700) * (double) rate / mr; int k2 = Math.max(0, (int) t2);
+        lp += (ua - lp) * .35;                        // the phone speaker and the room dull it
+        echo[i] = (float) (.5 * lp + .15 * pm[k2]);  // plus one wall a few metres away
+        double env = (i > mr / 2 && i < mlen - mr / 2) ? 1 : 0;
+        voice[i] = (float) (env * (.12 * Math.sin(2 * Math.PI * 330 * i / mr) + .06 * Math.sin(2 * Math.PI * 523 * i / mr)));
+        mic[i] = echo[i] + voice[i] + (float) (.002 * (ur.nextDouble() * 2 - 1));
+      }
+      Unplay.Result ur2 = Unplay.INSTANCE.run(new Sample("take", mic, mr), pm, rate);
+      double eE = 0, eR = 0, vv = 0, vo = 0;
+      for (int i = mr / 4; i < mlen - mr / 4; i++) { eE += echo[i] * echo[i]; double rres = ur2.out.data[i] - voice[i]; eR += rres * rres; vv += voice[i] * voice[i]; vo += ur2.out.data[i] * voice[i]; }
+      double gone = 10 * Math.log10(eE / Math.max(1e-12, eR)), keep = vo / vv;
+      check(Math.abs(ur2.delay - lag) <= 3 && gone > 12 && keep > .8 && keep < 1.1 && ur2.match > .3,
+        String.format("Unplay: found the backing %d samples in (true %d, match %.2f), took it down %.1f dB, kept %.0f%% of the voice", ur2.delay, lag, ur2.match, gone, keep * 100));
+      // the engine keeps a copy of what it plays while a take records
+      Engine te = new Engine(rate); te.setSnapshot(Engine.Snapshot.build(p, lib, new Engine.Live()));
+      te.tapStart(1); float[] tbuf = new float[512];
+      te.down(7400, 0, new int[]{0}, false); for (int i = 0; i < 20; i++) te.render(tbuf, 256);
+      float[] kept = te.tapStop();
+      check(kept.length == 20 * 256 && (tbuf[510] + tbuf[511]) * .5f == kept[kept.length - 1] && te.tapStop().length == 0,
+        "the engine keeps a mono copy of what it played, block by block, and lets go after: " + kept.length);
+    }
     // Dec 15 (MM-P83, Tyler: "it will focus only in the beginning of a sound"): one loud hit, then eight quiet ones
     {
       float[] qa = new float[(int) (2.6 * rate)];

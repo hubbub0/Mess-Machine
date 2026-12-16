@@ -226,9 +226,13 @@ class Workbench(app: Context, private val lib: Library) : Bench {
             AudioRecord(src, rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, 8192))
                 .let { r -> if (r.state == AudioRecord.STATE_INITIALIZED) r else { r.release(); null } }
         } catch (e: Exception) { null }
-        // the raw mic if the phone has it (no noise suppression), the normal mic otherwise
-        val rec = open(MediaRecorder.AudioSource.UNPROCESSED) ?: open(MediaRecorder.AudioSource.MIC)
+        // the raw mic if the phone has it (no noise suppression), the normal mic otherwise. MM-P105: Ignore the speaker
+        // records through the voice-call mic with the phone's echo canceller on instead
+        val rec = (if (echoCancel) open(MediaRecorder.AudioSource.VOICE_COMMUNICATION) else null)
+            ?: open(MediaRecorder.AudioSource.UNPROCESSED) ?: open(MediaRecorder.AudioSource.MIC)
         if (rec == null) { done(null); return }
+        val aec = if (echoCancel && android.media.audiofx.AcousticEchoCanceler.isAvailable())
+            try { android.media.audiofx.AcousticEchoCanceler.create(rec.audioSessionId)?.also { it.enabled = true } } catch (_: Exception) { null } else null
         recording = true
         recThread = Thread({
             val out = FloatList()
@@ -258,6 +262,7 @@ class Workbench(app: Context, private val lib: Library) : Bench {
                 }
                 rec.stop()
             } catch (_: Exception) {}
+            try { aec?.release() } catch (_: Exception) {}
             rec.release()
             recording = false
             val raw = Sample("mic", out.toArray(), rate)
@@ -266,6 +271,8 @@ class Workbench(app: Context, private val lib: Library) : Bench {
     }
 
     override fun stopMic() { recording = false }
+    /** MM-P105: the next take records through the phone's echo cancelling. */
+    @Volatile override var echoCancel = false
 
     @Volatile private var tap: ((FloatArray) -> Unit)? = null
     override fun listen(cb: ((FloatArray) -> Unit)?) { tap = cb }

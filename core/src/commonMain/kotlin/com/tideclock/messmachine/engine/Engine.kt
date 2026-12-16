@@ -497,6 +497,17 @@ class Engine(private val rate: Int) {
         return Position(pl, hPat[(h % hFrame.size + hFrame.size) % hFrame.size], -1, 0)
     }
 
+    /*
+     * MM-P105 Unplay: while a mic take records, the audio thread keeps a mono copy of everything it plays (what goes to
+     * the speaker), so the take can have the app's own sound taken out afterwards. Start and stop on the main thread;
+     * the buffer is made there, so the audio thread never allocates.
+     */
+    @Volatile private var tapBuf: FloatArray? = null
+    @Volatile private var tapN = 0
+    fun tapStart(seconds: Int) { tapN = 0; tapBuf = FloatArray(rate * seconds) }
+    /** What was played since [tapStart], at this engine's rate; empty when nothing was kept. */
+    fun tapStop(): FloatArray { val b = tapBuf ?: return FloatArray(0); tapBuf = null; return b.copyOf(minOf(tapN, b.size)) }
+
     /* ================= the audio thread ================= */
 
     /** Fill out with frames of interleaved stereo. */
@@ -547,6 +558,9 @@ class Engine(private val rate: Int) {
         effects(N, out, frames)
         for (k in 0 until frames * 2) out[k] += dryBuf[k]
         if (!bypassMaster) master(out, frames)
+        // MM-P105: a mono copy of what was played, for Unplay (the buffer is made off the audio thread)
+        val tb = tapBuf
+        if (tb != null) { var n = tapN; for (k in 0 until frames) { if (n >= tb.size) break; tb[n++] = (out[k * 2] + out[k * 2 + 1]) * .5f }; tapN = n }
         uiFrame = frame - frames
         uiNanos = nanos
         uiPlaying = playing

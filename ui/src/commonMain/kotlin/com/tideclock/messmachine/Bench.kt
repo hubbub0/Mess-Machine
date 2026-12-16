@@ -34,6 +34,13 @@ interface Bench {
     fun decode(uri: String): Sample
     /** sample the mic; done gets the take when stopped or at 30 s */
     fun startMic(trim: Boolean = true, auto: Boolean = false, done: (Sample?) -> Unit)
+    /**
+     * MM-P105: record through the phone's echo cancelling (the voice-call mic), so less of the speaker gets in. Read when
+     * a take starts. A platform without it ignores it (Unplay still takes the app's sound out after the take).
+     */
+    var echoCancel: Boolean
+        get() = false
+        set(@Suppress("UNUSED_PARAMETER") v) {}
     fun stopMic()
     /**
      * MM-P81 (Dec 14): live mic samples while a take records, for the Hunt screen's spectrogram (called off the main

@@ -74,6 +74,8 @@ package com.tideclock.messmachine.platform
 @JsFun("(i) => window.mm.cur.getFloat32(i * 4, true)") external fun jsF32(i: Int): Float
 @JsFun("() => window.mm.micRate()") external fun jsMicRate(): Int
 @JsFun("() => window.mm.micStop()") external fun jsMicStop()
+/** MM-P105: the next mic take asks the browser for its echo cancelling. */
+@JsFun("(v) => { window.mm.micEcho = v; }") external fun jsMicEcho(v: Boolean)
 @JsFun("() => window.mm.micBlocked") external fun jsMicBlocked(): Boolean
 @JsFun("(cb) => window.mm.recordWithPhone(cb)") external fun jsRecordWithPhone(cb: (String) -> Unit): Boolean
 @JsFun("(t) => window.mm.toast(t)") external fun jsToast(t: String)
