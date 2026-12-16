@@ -918,6 +918,19 @@ def _():
     rect(d, [360, 300, 470, 420], G, r=50); outlined(d, [(415, 420), (415, 490)], G, 20, 14)
     return im
 
+# Dec 16 (MM-P88, the sidebar): what the pitch wheel bends, one pad or every pad
+@add('perform', 'One pad', 'Sidebar PAD (the wheel bends the picked pad): one lit pad')
+def _():
+    im, d = new(); rect(d, [90, 90, 422, 422], P, r=50); eye(d, 256, 240, 70); return im
+
+@add('perform', 'All pads', 'Sidebar ALL (the wheel bends every pad): four lit pads')
+def _():
+    im, d = new()
+    for i, c in enumerate((P, T, Y, PU)):
+        x = 40 + (i % 2) * 230; y = 40 + (i // 2) * 230
+        rect(d, [x, y, x + 200, y + 200], c, r=36)
+    return im
+
 def export(out):
     import os
     os.makedirs(out, exist_ok=True)

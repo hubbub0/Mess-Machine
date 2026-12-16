@@ -40,6 +40,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -203,8 +204,8 @@ private fun SidePitch(state: AppState) {
             if (v != null) state.pitchWheel(v, true) else if (!on) state.pitchWheel(state.wheelAt, false)
         }
         SideWord("±${state.wheelRange}", C.Yellow, "dock-pitch-range") { state.cycleWheelRange() }
-        SideWord(if (state.wheelAll) "ALL" else "PAD", C.Dim, "dock-pitch-what") { state.switchWheelAll() }
-        SideWord(if (state.wheelStay) "STAY" else "SPRING", if (state.wheelStay) C.Teal else C.Dim, "dock-pitch-stay") { state.switchWheelStay() }
+        SideIconWord(if (state.wheelAll) "All pads" else "One pad", if (state.wheelAll) "All" else "Pad", "dock-pitch-what") { state.switchWheelAll() }
+        SideIconWord(if (state.wheelStay) "Stay" else "Spring", if (state.wheelStay) "Stay" else "Spring", "dock-pitch-stay") { state.switchWheelStay() }
     }
 }
 
@@ -215,8 +216,47 @@ private fun SideFilter(state: AppState) {
         SideSlider(state.dockCut, C.Teal, "dock-cut", "CUT", Modifier.weight(1f)) { v, on -> if (on) state.midiAim(com.tideclock.messmachine.MidiTarget("dock", 0, 0, "cut")); if (v != null) state.dockCut = v; state.dockFilter(on) }
         SideSlider(state.dockRes, C.Pink, "dock-res", "RES", Modifier.weight(1f)) { v, on -> if (on) state.midiAim(com.tideclock.messmachine.MidiTarget("dock", 0, 0, "res")); if (v != null) state.dockRes = v; state.dockFilter(on) }
         SideWord(if (state.dockTarget < 0) "MIX" else "P${state.dockTarget + 1}", C.Yellow, "dock-target") { state.cycleDockTarget() }
-        SideWord(if (state.dockStay) "STAY" else "SPRING", if (state.dockStay) C.Teal else C.Dim, "dock-stay") { state.dockStay = !state.dockStay; if (!state.dockStay) state.dockFilter(false) }
+        SideIconWord(if (state.dockStay) "Stay" else "Spring", if (state.dockStay) "Stay" else "Spring", "dock-stay") { state.dockStay = !state.dockStay; if (!state.dockStay) state.dockFilter(false) }
     }
+}
+
+/** MM-P88: a picture key beside a sideways slider (Pad/All, Spring/Stay), 34 dp tall. */
+@Composable
+private fun SideIconWord(icon: String, word: String, tag: String, onClick: () -> Unit) {
+    Box(Modifier.heightIn(min = 34.dp).widthIn(min = 40.dp).clickable { onClick() }.tagged(tag).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
+        Icons.named(icon)?.let { InlayIcon(it, 24.dp, true, word) }
+    }
+}
+
+/**
+ * MM-P88 (Tyler: "I would do like the vials like we have for everything"): a glass tube with a metal cap, the liquid
+ * from the bottom, or from the middle out for the pitch wheel (centred, value -1..1).
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.glassTube(value: Float, color: androidx.compose.ui.graphics.Color, centred: Boolean) {
+    val w = size.width; val capH = 8.dp.toPx(); val r = w / 2
+    drawRoundRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Hw.MetalHi, Hw.Metal, Hw.MetalLow)), topLeft = Offset(-1f, 0f), size = Size(w + 2f, capH), cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+    val tube = androidx.compose.ui.graphics.Path().apply {
+        addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, capH, w, size.height, topLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(3f), topRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(3f),
+            bottomLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(r), bottomRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(r)))
+    }
+    drawPath(tube, androidx.compose.ui.graphics.Color(0xFF0D0B0A).copy(alpha = .85f))
+    val top = capH + 2f; val h = size.height - top - 2f
+    clipPath(tube) {
+        val brush = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(color.copy(alpha = .75f), color, color.copy(alpha = .6f)), startX = 0f, endX = w)
+        if (centred) {
+            val mid = top + h / 2; val y = mid - value.coerceIn(-1f, 1f) * h / 2
+            drawRect(brush, topLeft = Offset(0f, minOf(y, mid)), size = Size(w, kotlin.math.abs(y - mid)))
+            drawLine(androidx.compose.ui.graphics.Color.White.copy(alpha = .6f), Offset(2f, y), Offset(w - 2f, y), 3f)
+            drawLine(Hw.Engrave.copy(alpha = .6f), Offset(0f, mid), Offset(w, mid), 1.5f)
+        } else {
+            val y = top + h * (1f - value.coerceIn(0f, 1f))
+            drawRect(brush, topLeft = Offset(0f, y), size = Size(w, size.height - y))
+            drawLine(androidx.compose.ui.graphics.Color.White.copy(alpha = .55f), Offset(2f, y + 1f), Offset(w - 2f, y + 1f), 2f)
+        }
+    }
+    for (i in 1..4) { val y = top + h * (1f - i / 5f); drawLine(Hw.Engrave.copy(alpha = .3f), Offset(2f, y), Offset(w * .3f, y), 1f) }
+    drawPath(tube, Hw.Engrave.copy(alpha = .55f), style = Stroke(1.5.dp.toPx()))
+    drawLine(androidx.compose.ui.graphics.Color.White.copy(alpha = .22f), Offset(w * .72f, top + 4f), Offset(w * .72f, size.height - r), 2.5f)
 }
 
 /**
@@ -307,8 +347,9 @@ private fun DockItem(state: AppState, t: String) {
     when (t) {
         "lock" -> LockButton(state)
         "hold" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            DockBtn("H", { state.switchHold() }, tag = "dock-hold", on = state.holdOn)
-            DockWord(if (state.holdCount == 0) "LAST" else if (state.holdOn) "${state.latched.size}/${state.holdCount}" else "${state.holdCount}", if (state.holdOn) C.Yellow else C.Dim, "dock-hold-n") {
+            // MM-P88 (Tyler's go, Dec 16): the clothespin, the hold count on the key itself
+            Btn(if (state.holdCount == 0) "Last" else if (state.holdOn) "${state.latched.size}/${state.holdCount}" else "${state.holdCount}", { state.switchHold() }, modifier = Modifier.fillMaxWidth(), small = true, tight = true, on = state.holdOn, icon = "Hold", tag = "dock-hold")
+            DockWord("COUNT", C.Dim, "dock-hold-n") {
                 state.changeHoldCount(if (state.holdCount >= 8) 0 else state.holdCount + 1)
             }
         }
@@ -328,7 +369,7 @@ private fun DockItem(state: AppState, t: String) {
                 RepeatMenu(state, pats, "pattern") { pats = false }
             }
         }
-        "rec" -> { val pulse = beatPulse(state); DockBtn("●", { state.setLive { rec = !rec } }, tag = "dock-rec", on = state.live.rec, onColor = C.Riot, modifier = Modifier.recGlow(state, pulse)) }
+        "rec" -> { val pulse = beatPulse(state); Btn("Rec", { state.setLive { rec = !rec } }, modifier = Modifier.fillMaxWidth().recGlow(state, pulse), small = true, tight = true, on = state.live.rec, onColor = C.Riot, icon = "Rec", tag = "dock-rec") }
         "beat" -> BeatLight(state, beatPulse(state))
         "stutter", "echo" -> FxButton(state, t, if (t == "echo") "ECHO" else "STUT", Modifier.fillMaxWidth().tagged("dock-$t"), if (t == "echo") C.Teal else C.Pink, height = 46.dp)
         "desk" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -337,7 +378,7 @@ private fun DockItem(state: AppState, t: String) {
         }
         "mouth" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // mouth control: tap to listen; the word under it opens its settings
-            DockBtn("MTH", { state.switchMouth() }, tag = "dock-mouth", on = state.mouthOn, onColor = C.Pink)
+            Btn("Mouth", { state.switchMouth() }, modifier = Modifier.fillMaxWidth(), small = true, tight = true, on = state.mouthOn, onColor = C.Pink, icon = "Mouth", tag = "dock-mouth")
             DockWord(if (state.mouthOn && state.mouthHeard) "WUB" else "SET", if (state.mouthOn) C.Pink else C.Dim, "dock-mouth-set") { state.overlay = com.tideclock.messmachine.Overlay.Mouth }
         }
         "pitch" -> PitchWheel(state)
@@ -361,7 +402,7 @@ private fun LockButton(state: AppState) {
         Modifier
             .fillMaxWidth()
             .height(46.dp)
-            .sticker(if (locked) C.Pink else C.Ink, shadow = if (locked) 0.dp else 3.dp, border = 2.5.dp, shadowColor = C.Yellow)
+            .sticker(if (locked) C.Card2 else C.Ink, shadow = if (locked) 0.dp else 3.dp, border = 2.5.dp, shadowColor = Family.Tools.color)
             .tagged("dock-lock")
             .pointerInput(locked) {
                 awaitEachGesture {
@@ -385,7 +426,8 @@ private fun LockButton(state: AppState) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        T(if (locked) "🔒" else "🔓", size = 18.sp)
+        // MM-P88: the padlock icons, open or shut, like every other key
+        Icons.named(if (locked) "Lock shut" else "Lock")?.let { InlayIcon(it, 34.dp, locked, if (locked) "Locked" else "Lock") }
     }
     if (locked) T("HOLD", size = 9.sp, color = C.Pink, family = Mono)
 }
@@ -402,7 +444,6 @@ private fun PitchWheel(state: AppState) {
         Canvas(
             Modifier
                 .size(width = 26.dp, height = 130.dp)
-                .background(C.Well)
                 .tagged("dock-pitch")
                 .pointerInput(Unit) {
                     awaitEachGesture {
@@ -422,16 +463,12 @@ private fun PitchWheel(state: AppState) {
                     }
                 },
         ) {
-            val mid = size.height / 2
-            drawLine(C.Dim, Offset(0f, mid), Offset(size.width, mid), strokeWidth = 2.dp.toPx())
-            val y = mid - v * mid
-            drawRect(C.Yellow.copy(alpha = .85f), topLeft = Offset(0f, minOf(y, mid)), size = Size(size.width, kotlin.math.abs(y - mid)))
-            drawRect(C.Cream, topLeft = Offset(2f, y - 5.dp.toPx()), size = Size(size.width - 4f, 10.dp.toPx()))
-            drawRect(C.Cream, style = Stroke(2.dp.toPx()))
+            glassTube(v, C.Yellow, centred = true)
         }
         DockWord("±${state.wheelRange}", C.Yellow, "dock-pitch-range") { state.cycleWheelRange() }
-        DockWord(if (state.wheelAll) "ALL" else "PAD", C.Dim, "dock-pitch-what") { state.switchWheelAll() }
-        DockWord(if (state.wheelStay) "STAY" else "SPRING", if (state.wheelStay) C.Teal else C.Dim, "dock-pitch-stay") { state.switchWheelStay() }
+        // MM-P88: one icon key each, the same under the wheel and under the filter
+        SideIconKey(if (state.wheelAll) "All pads" else "One pad", if (state.wheelAll) "All" else "Pad", "dock-pitch-what") { state.switchWheelAll() }
+        SideIconKey(if (state.wheelStay) "Stay" else "Spring", if (state.wheelStay) "Stay" else "Spring", "dock-pitch-stay") { state.switchWheelStay() }
     }
 }
 
@@ -448,7 +485,16 @@ private fun DockFilter(state: AppState) {
             T("R", size = 9.sp, color = C.Pink, family = Mono)
         }
         DockWord(if (state.dockTarget < 0) "MIX" else "P${state.dockTarget + 1}", C.Yellow, "dock-target") { state.cycleDockTarget() }
-        DockWord(if (state.dockStay) "STAY" else "SPRING", if (state.dockStay) C.Teal else C.Dim, "dock-stay") { state.dockStay = !state.dockStay; if (!state.dockStay) state.dockFilter(false) }
+        SideIconKey(if (state.dockStay) "Stay" else "Spring", if (state.dockStay) "Stay" else "Spring", "dock-stay") { state.dockStay = !state.dockStay; if (!state.dockStay) state.dockFilter(false) }
+    }
+}
+
+/** MM-P88: a dock-wide picture key with its word under it (the wheel's and filter's Pad/All and Spring/Stay). */
+@Composable
+private fun SideIconKey(icon: String, word: String, tag: String, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth().heightIn(min = 40.dp).clickable { onClick() }.tagged(tag).padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icons.named(icon)?.let { InlayIcon(it, 24.dp, true, word) }
+        T(word.uppercase(), size = 9.sp, color = C.Dim, family = Stencil, lines = 1)
     }
 }
 
@@ -457,7 +503,6 @@ private fun UpSlider(value: Float, color: androidx.compose.ui.graphics.Color, ta
     Canvas(
         Modifier
             .size(width = 20.dp, height = 150.dp)
-            .background(C.Well)
             .tagged(tag)
             .pointerInput(tag) {
                 awaitEachGesture {
@@ -476,9 +521,7 @@ private fun UpSlider(value: Float, color: androidx.compose.ui.graphics.Color, ta
                 }
             },
     ) {
-        val h = size.height * value
-        drawRect(color.copy(alpha = .85f), topLeft = Offset(0f, size.height - h), size = Size(size.width, h))
-        drawRect(C.Cream, style = Stroke(2.dp.toPx()))
+        glassTube(value, color, centred = false)
     }
 }
 

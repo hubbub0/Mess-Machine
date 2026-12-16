@@ -42,6 +42,10 @@ object Icons {
         "Repeat" to (Res.drawable.ic_repeat to "play"),
         "Glide" to (Res.drawable.ic_glide to "play"),
         "Lock" to (Res.drawable.ic_lock to "tool"),
+        // Dec 16 (MM-P88, the sidebar)
+        "Lock shut" to (Res.drawable.ic_lock_shut to "tool"),
+        "Spring" to (Res.drawable.ic_spring to "shape"), "Stay" to (Res.drawable.ic_stay to "shape"),
+        "One pad" to (Res.drawable.ic_one_pad to "place"), "All pads" to (Res.drawable.ic_all_pads to "place"),
         "Pitch wheel" to (Res.drawable.ic_pitch_wheel to "play"),
         "Mouth" to (Res.drawable.ic_mouth to "play"),
         "Octave up" to (Res.drawable.ic_octave_up to "play"),
