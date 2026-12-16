@@ -1,21 +1,24 @@
 {
-  "title": "Effect controls, and a fingerprint on every sound",
+  "title": "Six new throws: Flanger, Auto-pan, Formant, Harmony, Punch, Radio",
   "thisBuild": [
-    "Effects have real controls now. Tap Set up on the throws, then a throw: under Amount and where it acts are its own settings. Echo: Time, Feedback, Tone. Gate: Rate, Smooth. Stutter: Length, Repeats (Held, 2, 4 or 8, then it lets go by itself). Crush: Bits, Rate. Dirty: Drive, Tone.",
-    "The pad vials share them: tap a vial's name for Echo (Feedback, Tone), Verb (Damp), Dirt, Crush and Pump (Depth, Rate, Release).",
-    "The settings save with the mess, and every one starts where that effect already sat, so your songs sound the same until you move one.",
-    "Sound fingerprint: a thin bar under each pad name, on the mixer strips and in Sounds. Its length is how long the sound is (red short, green long); the mark is where its energy sits, low on the left, high on the right.",
-    "Fixes: making a chord set, Save set is no longer pushed off the bottom (the Key box steps aside while you make one), and a key whose word was shrinking to fit could freeze the screen on the folded Fold.",
-    "Still in from the last build: Pick chords for Smash, the picture sidebar, one Key box, one font per job and the new icons."
+    "The throws grew from nine to fifteen. On the phone they sit in two rows.",
+    "Flanger: the jet sweep. Set up gives Rate, Depth and Feedback.",
+    "Auto-pan: the mix swings left and right in time. Rate (1/8 to a bar) and Width.",
+    "Formant: the mix says a vowel. Pick A, E, I, O or U, and Focus for how sharp it is.",
+    "Harmony: adds a copy of the mix an octave down, a fifth up or an octave up. Blend sets how loud.",
+    "Punch: makes the start of each hit hit harder (or softer), and the ring after it shorter or longer.",
+    "Radio: the mix through a small old speaker, with hiss. Band (phone to car radio) and Hiss.",
+    "Formant, Harmony, Punch and Radio work on the whole mix only; their Set up says so.",
+    "From the last build: every effect's own controls under Set up and on the pad vial cards, and the sound fingerprint bars."
   ],
   "watch": [
-    "Throw Echo with Time at 1/2 and Feedback high: does it build the way you want, and does Tone darken it enough?",
-    "Stutter with Repeats on 2: does it let go at the right moment?",
-    "Is the fingerprint bar readable at a glance, or too thin?"
+    "Try each new throw on a playing loop: which ones would you keep on the main row?",
+    "Punch on drums: too much at its starting setting, or not enough?",
+    "Do two rows of throws still fit your thumb on the folded Fold?"
   ],
   "limits": [
-    "The six new effects (Flanger, Auto-pan, Formant, Octave harmony, Transient, Radio) come next, two a build.",
-    "The gate length you set before resets to 1/16: it was kept on the phone, and now it is the Rate in the mess.",
-    "Still to come after that: synth bodies (P98), Pedal Station (P100) and Vox (P101)."
+    "Formant, Harmony, Punch and Radio can't be aimed at one pad or a bus yet.",
+    "Harmony is a simple pitch shifter: on long held notes you may hear a little flutter.",
+    "Next up: synth bodies (P98), then Pedal Station (P100) and Vox (P101)."
   ]
 }
