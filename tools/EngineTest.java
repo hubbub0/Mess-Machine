@@ -1219,6 +1219,28 @@ public class EngineTest {
     Sample demo = Sample.fromStereo("d", w, rate);
     double[] cuts = demo.onsets(0, 1, .5);
     check(cuts.length >= 6, "auto chop finds the hits in the demo loop: " + cuts.length);
+    // Dec 15 (MM-P83, Tyler: "it will focus only in the beginning of a sound"): one loud hit, then eight quiet ones
+    {
+      float[] qa = new float[(int) (2.6 * rate)];
+      java.util.Random qr = new java.util.Random(5);
+      for (int h = 0; h < 9; h++) {
+        int at = (int) ((.1 + h * .25) * rate); double amp = h == 0 ? 1.0 : .12;
+        for (int k = 0; k < rate / 10 && at + k < qa.length; k++) qa[at + k] += (float) (amp * Math.exp(-k / (rate * .02)) * (qr.nextDouble() * 2 - 1));
+      }
+      Sample qs = new Sample("qa", qa, rate);
+      double[] qc = qs.onsets(0, 1, .5);
+      int near = 0;
+      for (int h = 0; h < 9; h++) { double want = (.1 + h * .25) * rate / qa.length; for (double c : qc) if (Math.abs(c - want) * qa.length < rate * .02) { near++; break; } }
+      check(near == 9 && qc.length == 9, "auto chop finds a loud hit and the eight quiet hits after it: " + near + " of 9 placed, " + qc.length + " cuts");
+      // the gap: two hits 50 ms apart are one cut with an 80 ms gap and two with a 30 ms gap
+      float[] g2 = new float[rate];
+      for (int h = 0; h < 2; h++) { int at = (int) ((.2 + h * .05) * rate); for (int k = 0; k < rate / 50; k++) g2[at + k] += (float) (.5 * Math.exp(-k / (rate * .004)) * (qr.nextDouble() * 2 - 1)); }
+      Sample gs = new Sample("g", g2, rate);
+      int wide = gs.onsetScan(0, 1, .5, .08).getCuts().length, tight = gs.onsetScan(0, 1, .5, .03).getCuts().length;
+      check(wide == 1 && tight == 2, "auto chop gap: 80 ms keeps one cut of two close hits (" + wide + "), 30 ms keeps both (" + tight + ")");
+      Sample.OnsetScan sc = qs.onsetScan(0, 1, .5, .08);
+      check(sc.getCurve().length == sc.getLine().length && sc.getCurve().length > 100, "auto chop hands back a curve and its line to draw");
+    }
     double z = hat.snapZero(.3);
     int zi = (int) Math.round(z * hat.data.length);
     check(zi > 0 && (hat.data[zi - 1] <= 0) != (hat.data[zi] <= 0), "snap lands on a zero crossing");

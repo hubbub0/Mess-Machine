@@ -59,6 +59,9 @@ fun DoctorScreen(state: AppState, key: String) {
     var chopMode by remember { mutableStateOf("equal") }
     var chopN by remember { mutableStateOf(4) }
     var sens by remember { mutableStateOf(.5f) }
+    // Dec 15 (MM-P83): how long auto chop waits after a cut before it may cut again, and what it heard (drawn on the wave)
+    var gapMs by remember { mutableStateOf(80f) }
+    var scan by remember { mutableStateOf<com.tideclock.messmachine.engine.Sample.OnsetScan?>(null) }
     var fitBars by remember { mutableStateOf(1.0) }
     // the sample's settings in five tabs under a waveform that always stays on screen; Play first (how it plays when held and pitched)
     var dtab by remember { mutableStateOf(state.doctorTab ?: "play").also { state.doctorTab = null } }
@@ -82,7 +85,7 @@ fun DoctorScreen(state: AppState, key: String) {
         if (chopMode == "note") { state.findNoteCuts(key, e.st, e.en) { cuts = it }; return }
         cuts = when (chopMode) {
             "equal" -> equalCuts(chopN)
-            "auto" -> smp?.onsets(e.st, e.en, sens.toDouble())?.toList() ?: emptyList()
+            "auto" -> smp?.onsetScan(e.st, e.en, sens.toDouble(), gapMs / 1000.0)?.also { scan = it }?.cuts?.toList() ?: emptyList()
             else -> cuts
         }
     }
@@ -150,6 +153,18 @@ fun DoctorScreen(state: AppState, key: String) {
             val xe = xOf(e.en).coerceIn(0f, size.width)
             drawRect(C.Black.copy(alpha = .55f), topLeft = Offset(0f, 0f), size = Size(xs, size.height))
             drawRect(C.Black.copy(alpha = .55f), topLeft = Offset(xe, 0f), size = Size(size.width - xe, size.height))
+            // Dec 15 (MM-P83, Tyler: "a visualization showing the sensitivity... how far that reset window is"): in Auto, the
+            // shaded wait after each cut, how hard each moment hits (pink) and the line a hit must clear (yellow)
+            val sc = scan
+            if (chopMode == "auto" && sc != null && sc.curve.size > 1) {
+                for (cut in cuts) { val x0 = xOf(cut); val x1 = xOf(cut + sc.gapFrac); if (x1 > 0f && x0 < size.width) drawRect(C.Teal.copy(alpha = .22f), Offset(maxOf(0f, x0), 0f), Size(minOf(size.width, x1) - maxOf(0f, x0), size.height)) }
+                val m = sc.curve.size
+                fun px(i: Int) = xOf(sc.st + (sc.en - sc.st) * i / (m - 1))
+                for (i in 1 until m) {
+                    drawLine(C.Pink, Offset(px(i - 1), size.height * (1 - sc.curve[i - 1] * .9f)), Offset(px(i), size.height * (1 - sc.curve[i] * .9f)), strokeWidth = 2f)
+                    drawLine(C.Yellow.copy(alpha = .8f), Offset(px(i - 1), size.height * (1 - sc.line[i - 1] * .9f)), Offset(px(i), size.height * (1 - sc.line[i] * .9f)), strokeWidth = 1.5f)
+                }
+            }
             for (cut in cuts) { val x = xOf(cut); if (x in 0f..size.width) drawLine(C.Cream, Offset(x, 0f), Offset(x, size.height), strokeWidth = 3f) }
             drawLine(C.Yellow, Offset(xs, 0f), Offset(xs, size.height), strokeWidth = 6f)
             drawLine(C.Pink, Offset(xe, 0f), Offset(xe, size.height), strokeWidth = 6f)
@@ -187,7 +202,7 @@ fun DoctorScreen(state: AppState, key: String) {
         if (dtab == "chop") {
             // Nov 29: Lazy (cut while it plays) is gone; Tap the wave does the same and shows where
             LaunchedEffect(key) { if (chopMode == "equal" && cuts.isEmpty()) cuts = equalCuts(chopN) }
-            val modes = listOf("equal" to ("Equal" to "Pizza 4"), "note" to ("By note" to "Sausage"), "auto" to ("Auto" to "Cleaver"), "tap" to ("Tap" to "Finger"))
+            val modes = listOf("equal" to ("Equal" to "Pizza 4"), "note" to ("By pitch" to "Sausage"), "auto" to ("Auto" to "Cleaver"), "tap" to ("Tap" to "Finger"))
             if (modes.none { it.first == chopMode }) chopMode = "equal"
             PickSlider(modes.map { it.second }, modes.indexOfFirst { it.first == chopMode }, { chopMode = modes[it].first; cuts = emptyList(); refreshCuts() },
                 tags = modes.map { "chop-${it.first}" }, tag = "chop-chips")
@@ -197,6 +212,7 @@ fun DoctorScreen(state: AppState, key: String) {
                     Modifier.padding(top = 8.dp), tags = ns.map { "slices-$it" }, tag = "slice-chips", onColor = C.Teal)
             }
             if (chopMode == "auto") SliderRow("Sensitivity", sens, 0f..1f, { "${(it * 100).roundToInt()}" }, { sens = it }, { refreshCuts() }, accent = C.Teal)
+            if (chopMode == "auto") SliderRow("Gap", gapMs, 20f..500f, { "${it.roundToInt()} ms" }, { gapMs = it }, { refreshCuts() }, accent = C.Teal)
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("${cuts.count { it > e.st && it < e.en } + 1} slices", size = 13.sp, color = C.Yellow, modifier = Modifier.weight(1f))
                 Btn("Clear", { cuts = emptyList() }, small = true, tight = true, tier = Tier.Danger, tag = "chop-clear")

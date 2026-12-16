@@ -6,6 +6,7 @@ import kotlin.jvm.JvmStatic
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
+import kotlin.math.log10
 import kotlin.math.ln
 import kotlin.math.roundToLong
 import kotlin.math.sqrt
@@ -79,34 +80,67 @@ class Sample(@JvmField val key: String, @JvmField val data: FloatArray, @JvmFiel
         return f
     }
 
-    /** Where the hits are, as fractions, for auto chop. Same method as the site: energy flux over a threshold. */
-    fun onsets(st: Double, en: Double, sens: Double): DoubleArray {
-        val hop = 512
-        val a = floor(st * data.size).toInt()
-        val z = floor(en * data.size).toInt()
-        val e = ArrayList<Double>()
-        var i0 = a
-        while (i0 + hop < z) { var s = 0.0; for (j in 0 until hop) s += data[i0 + j] * data[i0 + j]; e.add(sqrt(s / hop)); i0 += hop }
-        val n = e.size
-        if (n < 3) return DoubleArray(0)
+    /**
+     * What auto chop heard, for drawing: [curve] is how hard each moment hits (0..1), [line] the bar a hit must clear
+     * there (0..1, same scale), [cuts] the cut points as fractions of the whole sound, [gapFrac] how long each cut
+     * blocks the next, as a fraction of the whole sound. [curve] and [line] cover [st] to [en] evenly.
+     */
+    class OnsetScan(val curve: FloatArray, val line: FloatArray, val cuts: DoubleArray, val st: Double, val en: Double, val gapFrac: Double)
+
+    /** Where the hits are, as fractions, for auto chop. */
+    fun onsets(st: Double, en: Double, sens: Double): DoubleArray = onsetScan(st, en, sens).cuts
+
+    /**
+     * Dec 15 (MM-P83, Tyler: "it will focus only in the beginning of a sound"): the old way (the site's) compared raw
+     * loudness jumps with the whole sound's average, so one loud first hit hid every quieter one. Now loudness is in
+     * decibels, each jump is compared with the jumps around it (a quarter second either side), a cut must be a local
+     * peak, and [gapSec] (Tyler's "how long it's forced to wait in between") blocks cuts right after one.
+     */
+    fun onsetScan(st: Double, en: Double, sens: Double, gapSec: Double = .08): OnsetScan {
+        val hop = 256
+        val a = maxOf(0, floor(st * data.size).toInt())
+        val z = minOf(data.size, floor(en * data.size).toInt())
+        val n = (z - a) / hop
+        if (n < 4) return OnsetScan(FloatArray(0), FloatArray(0), DoubleArray(0), st, en, 0.0)
+        val db = DoubleArray(n)
+        var top = -120.0
+        for (i in 0 until n) {
+            var s = 0.0; val o = a + i * hop
+            for (j in 0 until hop) s += data[o + j] * data[o + j]
+            db[i] = 10 * log10(s / hop + 1e-12); if (db[i] > top) top = db[i]
+        }
+        // a hit: how far this moment rises over the quietest of the three before it, ignoring the noise floor
+        val floorDb = top - 50
         val fl = DoubleArray(n)
-        var mean = 0.0
-        for (i in 0 until n) { fl[i] = maxOf(0.0, e[i] - (if (i > 0) e[i - 1] else e[i])); mean += fl[i] }
-        mean /= n
-        var sd = 0.0
-        for (v in fl) sd += (v - mean) * (v - mean)
-        sd = sqrt(sd / n)
-        val th = mean + (2.6 - sens * 2) * sd
-        val gap = jround(.08 * rate / hop).toInt()
-        val out = ArrayList<IntArray>()
-        var last = -1000
-        for (i in 2 until n) if (fl[i] > th && i - last >= gap) { out.add(intArrayOf(i)); last = i }
-        out.sortWith { x, y -> fl[y[0]].compareTo(fl[x[0]]) }
-        val keep = minOf(15, out.size)
-        val r = DoubleArray(keep)
-        for (k in 0 until keep) r[k] = (a + out[k][0] * hop.toDouble()) / data.size
-        r.sort()
-        return r
+        for (i in 1 until n) {
+            var prev = db[i - 1]
+            for (b in 2..3) if (i - b >= 0) prev = minOf(prev, db[i - b])
+            fl[i] = if (db[i] < floorDb) 0.0 else maxOf(0.0, db[i] - maxOf(prev, floorDb))
+        }
+        // the bar: the jumps around this moment, plus 3 dB (keen) to 15 dB (fussy)
+        val w = maxOf(2, jround(.25 * rate / hop).toInt())
+        val bar = DoubleArray(n)
+        val win = DoubleArray(2 * w + 1)
+        for (i in 0 until n) {
+            var m = 0
+            for (k in maxOf(0, i - w)..minOf(n - 1, i + w)) win[m++] = fl[k]
+            win.sort(0, m)
+            bar[i] = win[m / 2] + 3 + (1 - sens.coerceIn(0.0, 1.0)) * 12
+        }
+        val gap = maxOf(1, jround(gapSec * rate / hop).toInt())
+        val out = ArrayList<Double>()
+        var last = -1_000_000
+        for (i in 1 until n - 1) {
+            if (fl[i] <= bar[i] || fl[i] < fl[i - 1] || fl[i] < fl[i + 1] || i - last < gap) continue
+            out.add((a + i * hop.toDouble()) / data.size); last = i
+            if (out.size >= 63) break
+        }
+        var peak = 1e-9
+        for (v in fl) if (v > peak) peak = v
+        for (v in bar) if (v > peak) peak = v
+        val curve = FloatArray(n) { (fl[it] / peak).toFloat() }
+        val line = FloatArray(n) { (bar[it] / peak).toFloat() }
+        return OnsetScan(curve, line, out.toDoubleArray(), a.toDouble() / data.size, (a + n * hop).toDouble() / data.size, gapSec * rate / data.size)
     }
 
     fun reversedData(): FloatArray {
