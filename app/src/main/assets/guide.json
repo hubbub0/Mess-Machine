@@ -1,24 +1,20 @@
 {
-  "title": "Six new throws: Flanger, Auto-pan, Formant, Harmony, Punch, Radio",
+  "title": "Synth bodies, and the Pedal Station",
   "thisBuild": [
-    "The throws grew from nine to fifteen. On the phone they sit in two rows.",
-    "Flanger: the jet sweep. Set up gives Rate, Depth and Feedback.",
-    "Auto-pan: the mix swings left and right in time. Rate (1/8 to a bar) and Width.",
-    "Formant: the mix says a vowel. Pick A, E, I, O or U, and Focus for how sharp it is.",
-    "Harmony: adds a copy of the mix an octave down, a fifth up or an octave up. Blend sets how loud.",
-    "Punch: makes the start of each hit hit harder (or softer), and the ring after it shorter or longer.",
-    "Radio: the mix through a small old speaker, with hiss. Band (phone to car radio) and Hiss.",
-    "Formant, Harmony, Punch and Radio work on the whole mix only; their Set up says so.",
-    "From the last build: every effect's own controls under Set up and on the pad vial cards, and the sound fingerprint bars."
+    "Synth, Simple view: each engine is one creature now. Analog is a beast (the Eye on its head, the Mouth its jaw, the Letter in its claws). FM is two mouths on one neck. Wave is a worm whose body is the wave. Drums is the kit as a creature: hat Snap, head Tone, belly Tune, sticks Decay. Pluck is a guitar body whose whiskers are the strings. Drag any part up or down, double tap to reset.",
+    "Pedal Station (top menu): Tuner, Squash, Drive, Fuzz, Wah and Delay as stomp boxes. Tap to stomp one on, hold it for its knobs.",
+    "Rec into pad records from the phone mic onto the pad you picked, through the pedals that are on.",
+    "The Tuner listens while the station is open and it is stomped on: the note and a needle, green when in tune.",
+    "From the last build: fifteen throws (Flanger, Auto-pan, Formant, Harmony, Punch, Radio) and every effect's own settings under Set up."
   ],
   "watch": [
-    "Try each new throw on a playing loop: which ones would you keep on the main row?",
-    "Punch on drums: too much at its starting setting, or not enough?",
-    "Do two rows of throws still fit your thumb on the folded Fold?"
+    "Which synth creature reads best, and which one needs another go?",
+    "Tune a string with the Tuner: does it settle on the right note?",
+    "Record a riff through Drive and Delay: is it the sound you expected?"
   ],
   "limits": [
-    "Formant, Harmony, Punch and Radio can't be aimed at one pad or a bus yet.",
-    "Harmony is a simple pitch shifter: on long held notes you may hear a little flutter.",
-    "Next up: synth bodies (P98), then Pedal Station (P100) and Vox (P101)."
+    "No live monitoring yet: you hear the pedals on the take, not while you play. That needs a latency test built on the phone's own audio timing, which comes next.",
+    "Grain keeps its knobs; the other engines are first drafts of their creatures.",
+    "Vox (P101) is next."
   ]
 }
