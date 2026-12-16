@@ -1,20 +1,23 @@
 {
-  "title": "Synth bodies, and the Pedal Station",
+  "title": "Synth bodies, the Pedal Station and Vox",
   "thisBuild": [
     "Synth, Simple view: each engine is one creature now. Analog is a beast (the Eye on its head, the Mouth its jaw, the Letter in its claws). FM is two mouths on one neck. Wave is a worm whose body is the wave. Drums is the kit as a creature: hat Snap, head Tone, belly Tune, sticks Decay. Pluck is a guitar body whose whiskers are the strings. Drag any part up or down, double tap to reset.",
     "Pedal Station (top menu): Tuner, Squash, Drive, Fuzz, Wah and Delay as stomp boxes. Tap to stomp one on, hold it for its knobs.",
     "Rec into pad records from the phone mic onto the pad you picked, through the pedals that are on.",
     "The Tuner listens while the station is open and it is stomped on: the note and a needle, green when in tune.",
+    "Vox (top menu): a singer drawn like an anatomy chart. Skull is the room, Mouth the tone, Throat pulls your notes to the mess's key, Lungs squash, Breath adds grit and air. Tap an organ to switch it on, hold it for its knobs, then Rec into pad.",
+    "Pick lists show icons on their rows (XY directions, Mouth control, the LFO's Target), and Load and the LFO's On key have theirs.",
     "From the last build: fifteen throws (Flanger, Auto-pan, Formant, Harmony, Punch, Radio) and every effect's own settings under Set up."
   ],
   "watch": [
     "Which synth creature reads best, and which one needs another go?",
     "Tune a string with the Tuner: does it settle on the right note?",
-    "Record a riff through Drive and Delay: is it the sound you expected?"
+    "Record a riff through Drive and Delay: is it the sound you expected?",
+    "Sing a line through the Throat: does it pull to the right notes, and is it too robotic at full Pull?"
   ],
   "limits": [
     "No live monitoring yet: you hear the pedals on the take, not while you play. That needs a latency test built on the phone's own audio timing, which comes next.",
     "Grain keeps its knobs; the other engines are first drafts of their creatures.",
-    "Vox (P101) is next."
+    "The Throat is simple pitch correction: fast runs and long held notes may wobble."
   ]
 }
