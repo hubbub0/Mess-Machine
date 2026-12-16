@@ -216,6 +216,7 @@ class NightStage2Test {
         fun flickUp(cx: Float, cy: Float) = tapBox(cx, cy)
         assertTrue("no picks yet", state.smashPicks(0).isEmpty())
         assertTrue("no Smash key before a pick", rule.onAllNodesWithTag("smash-0", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        state.engine.render(FloatArray(512), 256)  // anything already queued plays first, so it isn't counted
         val t0p = state.engine.triggers
         at("smash-pick-0").performClick(); settle()
         assertTrue(state.smashPicking)
