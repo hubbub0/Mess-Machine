@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -393,7 +394,7 @@ fun PadianoSettings(state: AppState) {
 /**
  * A chord set's slots: one box per chord, named, always in the same order (slot 3 of Sunday Pop is always Am). The
  * octave buttons move the whole set. Several fingers play several slots; a finger sliding across changes chord.
- * MM-P102: a quick flick up off the top picks the box it left (a lime corner); Smash shows only the picks.
+ * MM-P102, MM-P106: with Pick on, a tap picks or drops a box (a lime corner) and plays nothing; Smash shows only the picks.
  */
 @Composable
 fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
@@ -433,25 +434,22 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
                         val d = r * perRow + c
                         return shown.getOrNull(d)
                     }
-                    val flick = 18.dp.toPx()
                     awaitEachGesture {
                         val active = HashMap<PointerId, Int>()
-                        // MM-P102: when and on which box each finger came down, for the quick flick up that picks it (the
-                        // box it started on, so a bottom-row box can be flicked up across the row above)
-                        val downAt = HashMap<PointerId, Long>()
-                        val startOn = HashMap<PointerId, Int>()
+                        // MM-P106 (Dec 16, the review found the flick fired while playing): picking is its own mode
+                        if (state.smashPicking) {
+                            val d0 = awaitFirstDown(requireUnconsumed = false)
+                            d0.consume()
+                            at(d0.position)?.let { state.smashPick(pad, it) }
+                            waitForUpOrCancellation()
+                            return@awaitEachGesture
+                        }
                         // Dec 16 (critical review CR-3): if the boxes change under a held chord (Smash, the octave),
                         // this gesture is cancelled; the finally still lets every held chord go
                         try {
                         do {
                             val ev = awaitPointerEvent()
                             for (c in ev.changes) {
-                                if (c.changedToDown()) { downAt[c.id] = c.uptimeMillis; at(c.position)?.let { startOn[c.id] = it } }
-                                val t0 = downAt[c.id]
-                                if (t0 != null && c.pressed && c.position.y < -flick && c.uptimeMillis - t0 < 450) {
-                                    downAt.remove(c.id)
-                                    startOn.remove(c.id)?.let { state.smashPick(pad, it) }
-                                }
                                 val cur = active[c.id]
                                 val j = if (c.pressed) at(c.position) else null
                                 if (j != cur) {
@@ -503,8 +501,9 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp, end = 6.dp)) {
         Note("${state.chordMode.substring(4)} in ${Theory.NN[P.root]}" + (if (oct != 0) ", ${if (oct > 0) "+" else ""}$oct octave" else "") +
             (if (!state.chordPlay) " · showing" else "") +
-            (if (picks.isEmpty()) " · flick a box up to pick it" else if (smashed) " · ${picks.size} of $n" else " · ${picks.size} picked"), modifier = Modifier.weight(1f))
-        // MM-P102: Smash down to the picks, Unsmash back to every box
+            (if (state.smashPicking) " · tap boxes to pick them" else if (picks.isEmpty()) "" else if (smashed) " · ${picks.size} of $n" else " · ${picks.size} picked"), modifier = Modifier.weight(1f))
+        // MM-P106: Pick turns taps into picking; MM-P102: Smash down to the picks, Unsmash back to every box
+        Btn("Pick chords", { state.smashPicking = !state.smashPicking }, on = state.smashPicking, onColor = C.Lime, small = true, tag = "smash-pick-$pad")
         if (picks.isNotEmpty()) Btn(if (smashed) "Unsmash" else "Smash", { state.switchSmash(pad) }, on = smashed, onColor = C.Lime, small = true, tag = "smash-$pad")
     }
 }

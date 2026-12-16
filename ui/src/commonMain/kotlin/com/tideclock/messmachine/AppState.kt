@@ -3298,7 +3298,9 @@ class AppState(
     }
     /** The Padiano shows only the picked boxes. */
     fun smashed(pad: Int): Boolean = smashPicks(pad).isNotEmpty() && project.opt(pad).smashOn()
-    /** A flick up off a box: picks it, or lets it go if it was picked. Letting go of the last pick shows every box again. */
+    /** MM-P106: taps on the chord boxes pick them instead of playing (the Pick key under them). */
+    var smashPicking by mutableStateOf(false)
+    /** A tap on a box with Pick on: picks it, or lets it go if it was picked. Letting go of the last pick shows every box again. */
     fun smashPick(pad: Int, j: Int) {
         if (!chordMode.startsWith("set:") || j !in 0 until Theory.setSize(chordMode)) return
         val picks = smashPicks(pad).toMutableSet()
@@ -3307,14 +3309,14 @@ class AppState(
         if (!added) picks.remove(j)
         setPadOpt(pad) { smashWith(chordMode.removePrefix("set:"), picks, on && picks.isNotEmpty()) }
         notes.trail("smash ${pad + 1} ${if (added) "pick" else "drop"} ${j + 1}")
-        say(if (added) "Picked ${Theory.slotName(chordMode, j, project.root)}. ${picks.size} picked: Smash shows only them."
-            else if (picks.isEmpty()) "No picks left: every chord is back." else "Let go of ${Theory.slotName(chordMode, j, project.root)}.")
+        // MM-P106: no message (it sat over the Smash key); the lime corners show the picks
     }
     /** Smash down to the picks, or Unsmash back to every box. */
     fun switchSmash(pad: Int) {
         val picks = smashPicks(pad)
-        if (picks.isEmpty()) { say("Flick a chord box up off the top to pick it, then Smash."); return }
+        if (picks.isEmpty()) { say("Tap Pick chords, then the chord boxes you want, then Smash."); return }
         val on = !smashed(pad)
+        if (on) smashPicking = false
         setPadOpt(pad) { smashWith(chordMode.removePrefix("set:"), picks, on) }
         notes.trail("smash ${pad + 1} ${if (on) "down" else "up"}")
     }

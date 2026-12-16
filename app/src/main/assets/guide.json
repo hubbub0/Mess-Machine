@@ -1,29 +1,19 @@
 {
-  "title": "Your icon picks, pins on the throws, Smash, Unplay, and Kids gets chords",
+  "title": "Your approved cards, round 1: Pick chords, a tidier Steps page, clearer names",
   "thisBuild": [
-    "Icons from your review: Play A and Stop A on the top bar, the octave octopus is Octave Puss A (simpler), the new Settings key, every clear is an old metal trash can with what it throws away on its front, and Volume, Pitch (a pitch wheel) and Pan are redrawn.",
-    "Throws: each one has a pin under it. Lit means it stays on after you let go. Tap the pin to change it. Set up in the header, then a throw, opens its settings.",
-    "XY: one header, and a two-way XY shows an X box and a Y box with the icon of what each moves (the same icons sit at the far end of each axis). Tap a box to pick what that direction moves.",
-    "Seq: the banks and bars sit in one well, and Random drums, Clear bar and Clear loop are pictures now (dice, dumpsters).",
-    "Every clear that throws something away is a red dumpster key with what it throws inside: loop, auto, bar, song.",
-    "The key panel is grouped into wells: Key, Chords, Chord colour, Hold.",
-    "Sample sheet: the Shape sliders have pictures on the left, and De-hiss takes steady room noise out of a sound. It saves a new copy and swaps it onto the pads.",
-    "Chord sets: flick a chord box up off the top to pick it (a lime corner). Smash shows only your picks, big; Unsmash shows them all. Each pad keeps its own picks, and they follow key changes.",
-    "Kids mode: a chord key gives four big chord keys with faces, a Repeat key (tap for slow, again for fast, again for off), and a five step lesson the FAQ guy talks through. It opens by itself the first time, and the FAQ guy at the top starts it again.",
-    "Unplay: record from the mic while the loop plays, and the loop is taken out of the take afterwards, so your voice stays. It is on in Settings, with Ignore the speaker (the phone's call echo cancelling) as a second switch, off to start.",
-    "Fixes from a critical review: Clean keeps your steps and settings, a pad's Gate and Pump no longer click when they switch on, chords can't get stuck when the boxes change, the kids' lesson keeps the song, and unpinning a throw lets it go."
+    "Smash: tap Pick chords, tap the chord boxes you want (a lime corner), then Smash. Picking plays nothing, so it can't fire while you play.",
+    "Seq: Random drums, Clear bar and Clear loop sit in one row, so the steps start near the top.",
+    "Names: the throws' key is Set up (one touch, then it turns itself off) and the noise tool is De-hiss.",
+    "The start card says how to make your own loop: Press Play, then tap Rec and tap pads.",
+    "Kids: the chord key is drawn as notes, not dots, and the speeds are pictures only.",
+    "Unplay is hidden on the web version, and Ignore the speaker is marked experimental.",
+    "Also in from the last two builds: your icon picks, the gray trash cans, De-hiss keeping your steps, and no clicks when Gate or Pump switch on."
   ],
   "watch": [
-    "The octopus and the trash cans: do they read at a glance now?",
-    "Pin a throw and let go: does it stay on, and does tapping the pin again let it drop?",
-    "Sing over the loop through the phone speaker: how much of the loop is left in the take?",
-    "Pick three chords in a set and Smash: is that the shape you meant?",
-    "Hand Kids mode to a kid and watch the lesson: do they get through all five steps?"
+    "Pick a few chords and Smash: is the Pick chords key easy to find?",
+    "Does the Seq page feel less crowded?"
   ],
   "limits": [
-    "Unplay needs the app to have played while you recorded, and a loud speaker that distorts leaves more behind. On the web version it does nothing yet.",
-    "De-hiss learns the noise from the quietest half second of the sound, so a take with no quiet moment cleans less.",
-    "Smash is on chord sets only for now; the FX strip and jars come after you try it.",
-    "Icons, fonts and the synth bodies still wait for your review."
+    "Next up: the sidebar (P88), the Key box (P90), fonts (P96), the rest of the icons (P84) and the sound fingerprint (P97). Effects, synth bodies, Pedal Station and Vox come after."
   ]
 }

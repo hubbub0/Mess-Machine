@@ -208,29 +208,30 @@ class NightStage2Test {
         val plan = Slime.plan((0 until Theory.setSize(mode)).map { Slime.Cell(it * 10f, it * 10f + 10f, Theory.families(0, it, mode, "Major", 0)) })
         for (i in 1 until plan.size) if (plan[i].fam == plan[i - 1].fam) assertNotEquals("neighbours of a colour differ in shape", plan[i].shape, plan[i - 1].shape)
         assertEquals("the plan is the same every time (seeded)", plan.map { it.shape }, Slime.plan((0 until Theory.setSize(mode)).map { Slime.Cell(it * 10f, it * 10f + 10f, Theory.families(0, it, mode, "Major", 0)) }).map { it.shape })
-        // ---- MM-P102 Smash: flick boxes up off the top to pick them, Smash shows only those, Unsmash all
-        fun flickUp(cx: Float, cy: Float) {
-            at("chord-slots-0").performTouchInput {
-                down(androidx.compose.ui.geometry.Offset(width * cx, height * cy))
-                advanceEventTime(60); moveTo(androidx.compose.ui.geometry.Offset(width * cx, height * cy - height * .4f))
-                advanceEventTime(60); moveTo(androidx.compose.ui.geometry.Offset(width * cx, -60.dp.toPx()))
-                advanceEventTime(30); up()
-            }
+        // ---- MM-P102, MM-P106 Smash: Pick chords, tap boxes to pick them, Smash shows only those, Unsmash all
+        fun tapBox(cx: Float, cy: Float) {
+            at("chord-slots-0").performTouchInput { down(androidx.compose.ui.geometry.Offset(width * cx, height * cy)); advanceEventTime(60); up() }
             settle()
-            rule.runOnUiThread { state.toast = null }; settle()  // the message would sit over the Smash key
         }
+        fun flickUp(cx: Float, cy: Float) = tapBox(cx, cy)
         assertTrue("no picks yet", state.smashPicks(0).isEmpty())
         assertTrue("no Smash key before a pick", rule.onAllNodesWithTag("smash-0", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        val t0p = state.engine.triggers
+        at("smash-pick-0").performClick(); settle()
+        assertTrue(state.smashPicking)
         // on a phone the set is two rows (perRow boxes in the top one)
         val perRow = (Theory.setSize(mode) + 1) / 2
         val second = perRow + 1
         flickUp(.5f / perRow, .25f)        // the first box, top row
         flickUp(1.5f / perRow, .75f)       // second in the bottom row: flicked up across the top row
-        assertEquals("a flick up picks the box it started on", listOf(0, second), state.smashPicks(0))
+        assertEquals("a tap with Pick on picks the box", listOf(0, second), state.smashPicks(0))
+        state.engine.render(FloatArray(512), 256)
+        assertEquals("picking plays nothing", t0p, state.engine.triggers)
         assertFalse("picking does not smash yet", state.smashed(0))
         shot("n2-06-smash-picked")
         at("smash-0").performClick(); settle()
         assertTrue(state.smashed(0))
+        assertFalse("Smash turns Pick off", state.smashPicking)
         assertEquals("saved on the pad", "Plain Major|0,$second|1", state.project.opt(0).smash)
         shot("n2-07-smashed")
         // smashed: two big boxes; the right one plays Am (slot 6)
@@ -243,8 +244,10 @@ class NightStage2Test {
         rule.runOnUiThread { state.setRoot(0) }; settle()
         at("smash-0").performClick(); settle()
         assertFalse("Unsmash shows every box", state.smashed(0))
+        at("smash-pick-0").performClick(); settle()
         flickUp(.5f / perRow, .25f); flickUp(1.5f / perRow, .75f)
-        assertTrue("flicking the picks again lets them go", state.smashPicks(0).isEmpty())
+        at("smash-pick-0").performClick(); settle()
+        assertTrue("tapping the picks again lets them go", state.smashPicks(0).isEmpty())
         assertEquals("", state.project.opt(0).smash)
         // the squares, a chord on every key
         rule.runOnUiThread { state.pickChordMode("triad") }; settle()
