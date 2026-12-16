@@ -171,8 +171,10 @@ fun FxEditor(state: AppState) {
                 Btn(n, { state.changeFx(id, s.copy(behave = b)) }, on = s.behave == b, onColor = C.Teal, small = true, tag = "fxb-$id-$b")
             }
         }
-        Note("Where it acts", modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
-        Wrap(gap = 6.dp) {
+        // MM-P99: Formant, Harmony, Punch and Radio work on the whole mix only
+        if (id in com.tideclock.messmachine.MIX_ONLY) Note("Works on the whole mix.", modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
+        else Note("Where it acts", modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+        if (id !in com.tideclock.messmachine.MIX_ONLY) Wrap(gap = 6.dp) {
             Btn("Mix", { state.changeFx(id, s.copy(target = -1)) }, on = s.target < 0, onColor = C.Pink, small = true, tag = "fxt-$id-mix")
             for (b in 1..4) Btn("Bus $b", { state.changeFx(id, s.copy(target = 64 + b)) }, on = s.target == 64 + b, onColor = C.Pink, small = true, tag = "fxt-$id-bus$b")
             val sel = state.project.sel

@@ -34,7 +34,11 @@ object FxParams {
     const val FLANGE_FB = 17
     const val PAN_RATE = 18
     const val PAN_WIDTH = 19
-    const val N = 20
+    const val FORM_VOWEL = 20
+    const val FORM_Q = 21
+    const val HARM_INT = 22
+    const val HARM_BLEND = 23
+    const val N = 24
 
     @JvmField val ALL: Array<Knob> = arrayOf(
         Knob("echo", "Time", .4f, arrayOf("1/16", "1/8", "3/16", "1/4", "3/8", "1/2")),
@@ -58,6 +62,11 @@ object FxParams {
         Knob("flange", "Feedback", .5f),
         Knob("pan", "Rate", 1f / 3, arrayOf("1/8", "1/4", "1/2", "1 bar")),
         Knob("pan", "Width", .8f),
+        // round 3
+        Knob("formant", "Vowel", 0f, arrayOf("A", "E", "I", "O", "U")),
+        Knob("formant", "Focus", .4f),
+        Knob("harm", "Interval", 1f, arrayOf("Oct down", "5th up", "Oct up")),
+        Knob("harm", "Blend", .5f),
     )
 
     /** The effects that have controls, in the order "fxp" writes them. */
@@ -120,6 +129,13 @@ object FxParams {
     fun flangeHz(v: Float): Double = .05 * 2.0.pow(v.toDouble().coerceIn(0.0, 1.0) * 7)
     /** Auto-pan: one swing left and back, in sixteenth steps. */
     fun panSteps(v: Float): Double = doubleArrayOf(2.0, 4.0, 8.0, 16.0)[stop(PAN_RATE, v)]
+
+    /** Formant: the two vowel peaks in Hz (a low voice's). */
+    fun vowel(v: Float): DoubleArray = arrayOf(doubleArrayOf(730.0, 1090.0), doubleArrayOf(530.0, 1840.0), doubleArrayOf(270.0, 2290.0), doubleArrayOf(570.0, 840.0), doubleArrayOf(300.0, 870.0))[stop(FORM_VOWEL, v)]
+    /** Formant: how narrow the peaks are (Q 2 to 12). */
+    fun formQ(v: Float): Double = 2.0 + v.toDouble().coerceIn(0.0, 1.0) * 10
+    /** Octave harmony: the added voice, in semitones. */
+    fun harmSemis(v: Float): Int = intArrayOf(-12, 7, 12)[stop(HARM_INT, v)]
 
     /* ---- the mess ---- */
 

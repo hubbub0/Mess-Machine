@@ -102,8 +102,11 @@ val FX_NAMES = listOf(
     "tape" to "Tape stop", "gate" to "Gate", "dirty" to "Dirty",
     "ring" to "Ring mod", "oct" to "Oct down", "rev" to "Reverse",
     // MM-P99 round 2 (Dec 16): new throws
-    "flange" to "Flanger", "pan" to "Auto-pan",
+    "flange" to "Flanger", "pan" to "Auto-pan", "formant" to "Formant", "harm" to "Harmony",
 )
+
+/** MM-P99 (Dec 16): throws that only work on the whole mix (no pad or bus target). */
+val MIX_ONLY = setOf("formant", "harm", "punch", "radio")
 
 /**
  * What a key or knob on a MIDI controller is mapped to (the MIDI map). kind "pad": a is the pad's place in the bank
@@ -3979,7 +3982,7 @@ class AppState(
 
     private fun sendFx(name: String, s: FxSet, on: Boolean, amt: Float) {
         if (name == "stutter" && on) engine.stutterLength(stutterSteps(fxLive[name]))
-        if (s.target < 0) {
+        if (s.target < 0 || name in MIX_ONLY) {
             engine.fxAmount(name, amt)
             engine.fx(name, on)
         } else engine.fxTo(name, s.target, if (on) amt.coerceAtLeast(.01f) else 0f)

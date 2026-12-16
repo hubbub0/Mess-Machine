@@ -95,8 +95,8 @@ fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
             AutomationKey(state)
         }
         FxEditor(state)
-        // MM-P99 round 2 (Dec 16): eleven throws; on a phone they sit in two rows of six and five, a wide screen keeps one
-        val perRow = if (UiLook.widthDp > 560) names.size else 6
+        // MM-P99 (Dec 16): more throws; on a phone they sit in two rows (the second one shorter), a wide screen keeps one
+        val perRow = if (UiLook.widthDp > 560) names.size else (names.size + 1) / 2
         for ((r, rowItems) in names.withIndex().chunked(perRow).withIndex()) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             for ((i, p) in rowItems) ThrowVial(state, p.first, p.second, C.Letters[i % C.Letters.size], Modifier.weight(1f))
             // the short row keeps the same vial width as the full one

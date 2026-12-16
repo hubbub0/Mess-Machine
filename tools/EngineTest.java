@@ -1087,6 +1087,35 @@ public class EngineTest {
         }
         check(diff[0] > .02 && diff[1] < diff[0] * .1, String.format("Flanger: changes the sound while on (%.3f) and is gone after it is let go (%.4f)", diff[0], diff[1]));
       }
+      // round 3: Formant takes a low hum down to its vowel's peaks; Harmony adds the octave above
+      {
+        Project hp = new Project(); hp.bpm = 120; hp.kit[0] = "l9";
+        double[] pk3 = new double[2]; double[] g440 = new double[2];
+        for (int c = 0; c < 2; c++) {
+          Engine he = new Engine(rate); he.setSnapshot(Engine.Snapshot.build(hp, srcL, new Engine.Live()));
+          if (c == 1) he.fx("formant", true);
+          he.down(9940, 0, new int[]{0}, false, true);
+          float[] hb = new float[512];
+          for (int i = 0; i < 80; i++) { he.render(hb, 256); if (i > 40) for (int qq = 0; qq < 256; qq++) pk3[c] = Math.max(pk3[c], Math.abs(hb[qq * 2])); }
+        }
+        check(pk3[1] < pk3[0] * .5, String.format("Formant: a 220 Hz hum, far under the A vowel's peaks, drops from %.3f to %.3f", pk3[0], pk3[1]));
+        for (int c = 0; c < 2; c++) {
+          Engine he = new Engine(rate); he.setSnapshot(Engine.Snapshot.build(hp, srcL, new Engine.Live()));
+          if (c == 1) he.fx("harm", true);
+          he.down(9950, 0, new int[]{0}, false, true);
+          // measured in 1024-sample pieces: the shifted voice starts each grain at its own phase, so one long sum would cancel
+          float[] hb = new float[512]; double re = 0, im = 0, sum = 0; int n = 0, pieces = 0;
+          for (int i = 0; i < 160; i++) {
+            he.render(hb, 256);
+            if (i > 40) for (int qq = 0; qq < 256; qq++) {
+              double ph = 2 * Math.PI * 440 * n / rate; re += hb[qq * 2] * Math.cos(ph); im += hb[qq * 2] * Math.sin(ph);
+              if (++n % 1024 == 0) { sum += Math.hypot(re, im) / 1024; re = 0; im = 0; pieces++; }
+            }
+          }
+          g440[c] = sum / Math.max(1, pieces);
+        }
+        check(g440[1] > g440[0] * 3 && g440[1] > .02, String.format("Harmony: the octave above (440 Hz) comes up from %.4f to %.4f", g440[0], g440[1]));
+      }
     }
     // ---- Dec 16 (critical review CR-1): a new version of a sound takes the old one's place and keeps everything played
     {

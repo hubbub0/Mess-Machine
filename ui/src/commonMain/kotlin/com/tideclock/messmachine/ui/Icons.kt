@@ -162,6 +162,7 @@ object Icons {
         "Gate" to (Res.drawable.ic_gate to "shape"),
         "Ring mod" to (Res.drawable.ic_ring_mod to "shape"),
         "Flanger" to (Res.drawable.ic_flanger to "shape"), "Auto-pan" to (Res.drawable.ic_auto_pan to "shape"),
+        "Formant" to (Res.drawable.ic_formant to "shape"), "Harmony" to (Res.drawable.ic_harmony to "shape"),
         "Reverse" to (Res.drawable.ic_reverse to "shape"),
         // Nov 24 (Tyler's video): the loops as block letters and Rest as a bed, for the song painter
         "Loop A" to (Res.drawable.ic_loop_a to "content"), "Loop B" to (Res.drawable.ic_loop_b to "content"), "Loop C" to (Res.drawable.ic_loop_c to "content"),

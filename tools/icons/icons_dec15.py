@@ -951,6 +951,25 @@ def _():
     ell(d, [181, 40, 331, 190], Y)
     return im
 
+@add('perform', 'Formant', 'Throw: Formant. A wide open mouth saying a vowel')
+def _():
+    im, d = new()
+    ell(d, [60, 130, 452, 400], P)
+    ell(d, [120, 190, 392, 350], K)
+    d.rectangle([180, 190, 332, 230], fill=CR)
+    ell(d, [190, 280, 322, 350], R, w=0)
+    return im
+
+@add('perform', 'Harmony', 'Throw: Octave harmony. Two notes, one an octave over the other')
+def _():
+    im, d = new()
+    for x, y, col in ((150, 400, T), (340, 250, Y)):
+        d.ellipse([x - 92, y - 68, x + 92, y + 68], fill=K)
+        d.rectangle([x + 46, y - 210, x + 92, y], fill=K)
+        d.ellipse([x - 76, y - 54, x + 76, y + 54], fill=col)
+        d.rectangle([x + 56, y - 198, x + 80, y - 10], fill=col)
+    return im
+
 def export(out):
     import os
     os.makedirs(out, exist_ok=True)

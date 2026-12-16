@@ -136,6 +136,9 @@ One line each, dated, with the reason and who decided (BT-2). Older decisions li
 - 2026-12-16 MM-P99 round 2 (Claude): Flanger and Auto-pan join the throws (eleven now; two rows on a phone). Each has
   its controls in `fxp`. Aimed at one pad, Flanger uses the pad's chorus (a pad has no flanger of its own) and Auto-pan
   swings the pad's pan. Formant, Octave harmony, Transient and Radio are next.
+- 2026-12-16 MM-P99 round 3 (Claude): Formant and Harmony (the card's Octave harmony; short name for the vial) join the
+  throws, mix only: a pad or bus copy would need a filter or pitch shifter per voice, so their settings say "Works on the
+  whole mix" and the targets are hidden. Transient (as Punch) and Radio come next, also mix only.
 - 2026-12-16 Tyler (2:10 AM): "All approved" for the 16 numbered cards, then "Skip the open from earlier ones". Approved:
   MM-P84 (wire the rest of the icon set), P88 (sidebar rework), P90 (one Key box, far fewer chord sets), P96 (one font per
   job), P97 (sound fingerprint), P98 (one body per synth engine), P99 (real effect controls and six new effects), P100
