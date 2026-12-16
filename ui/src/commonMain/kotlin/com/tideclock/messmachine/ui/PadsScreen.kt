@@ -347,7 +347,9 @@ fun KeysPanel(state: AppState) {
         if (sheet > 0) Column(Modifier.heightIn(max = sheetMax(state, if (state.setDraft != null) 2 else sheet, 420.dp)).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
         // Nov 29 (Tyler's review: the chords panel looked like plain text buttons): the key as a big readout you step
         // with ‹ ›, the scale and chord set beside it, and Play / Show and Smooth as drawn switches
-        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Dec 16 (MM-P95): the key panel in wells: Key, Chords, Chord colour, Hold
+        Group("Key") {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Btn("‹", { state.setRoot((P.root + 11) % 12) }, small = true, tight = true, tag = "root-down")
             Box(Modifier.width(58.dp).height(42.dp).then(if (UiLook.panel) Modifier.lcd() else Modifier.background(C.Well).border(2.dp, C.Yellow)).tagged("pick-root-readout"),
                 contentAlignment = Alignment.Center) {
@@ -357,8 +359,9 @@ fun KeysPanel(state: AppState) {
             Select(Theory.NN[P.root], Theory.NN.mapIndexed { i, n -> i to n }, { state.setRoot(it) }, tag = "pick-root")
             Select(P.scale, Theory.SCALES.keys.map { it to it }, { state.setScale(it) }, tag = "pick-scale", modifier = Modifier.weight(1f))
         }
+        }
+        Group("Chords") {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            T("CHORDS", size = 11.sp, color = C.Dim, spacing = .1.em)
             Select(chordName(state.chordMode), chordOptions(P.scale, P.root), { state.pickChordMode(it) }, tag = "pick-chord", modifier = Modifier.weight(1f))
         }
         if (state.setDraft != null) SetMaker(state)
@@ -369,15 +372,15 @@ fun KeysPanel(state: AppState) {
             Btn(if (state.chordSmooth) "Smooth" else "From root", { state.switchChordSmooth(!state.chordSmooth) }, on = state.chordSmooth, small = true, tight = true,
                 onColor = C.Teal, icon = "Glide", tag = "chord-smooth")
         }
+        }
         // MM-P17: what the slime on the chord keys means: the three colours, each with its shapes
-        if (state.chordMode != "off") Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).tagged("chord-families"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            T("SLIME", size = 10.sp, color = C.Dim, spacing = .1.em)
+        if (state.chordMode != "off") Group("Chord colour") { Row(Modifier.fillMaxWidth().tagged("chord-families"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for ((i, f) in Slime.FAMS.withIndex()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 SlimeSwatch(f)
                 T(Slime.NAMES[i], size = 11.sp, color = Slime.colorOf(f), lines = 1)
             }
-        }
-        HoldBar(state)
+        } }
+        Group("Hold") { HoldBar(state) }
         val readout = if (state.lastChord.isNotEmpty()) state.lastChord else "${Theory.NN[P.root]} ${P.scale.lowercase()}" +
             if (state.keysMode) " · the grid plays ${state.lib.titleOf(state.selKey()).ifEmpty { "the pad you picked" }}" else ""
         if (UiLook.panel) Box(Modifier.padding(top = 8.dp).lcd().padding(horizontal = 10.dp, vertical = 6.dp)) {

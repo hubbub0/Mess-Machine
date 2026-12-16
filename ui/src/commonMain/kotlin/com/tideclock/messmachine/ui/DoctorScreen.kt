@@ -274,18 +274,22 @@ fun DoctorScreen(state: AppState, key: String) {
             }
         }
         if (dtab == "shape") {
-            SliderRow("Volume", e.vol.toFloat(), 0f..2f, { "${(it * 100).roundToInt()}%" }, { v -> upd(false) { vol = v.toDouble() } }, { upd(true) {} })
-            SliderRow("Tune", e.tune.toFloat(), -24f..24f, { "${if (it > 0) "+" else ""}${it.roundToInt()} st" }, { v -> upd(false) { tune = v.roundToInt().toDouble() } }, { upd(true) {} }, steps = 47)
-            SliderRow("Fine", e.fine.toFloat(), -100f..100f, { "${it.roundToInt()} ct" }, { v -> upd(false) { fine = v.roundToInt().toDouble() } }, { upd(true) {} })
-            SliderRow("Pan", e.pan.toFloat(), -1f..1f, { if (abs(it) < .02f) "center" else if (it < 0) "${(-it * 100).roundToInt()}% left" else "${(it * 100).roundToInt()}% right" }, { v -> upd(false) { pan = v.toDouble() } }, { upd(true) {} }, accent = C.Teal)
-            SliderRow("Tone", e.tone.toFloat(), -1f..1f, { if (abs(it) < .02f) "open" else if (it < 0) "darker ${(-it * 100).roundToInt()}" else "thinner ${(it * 100).roundToInt()}" }, { v -> upd(false) { tone = v.toDouble() } }, { upd(true) {} }, accent = C.Teal)
-            SliderRow("Attack", e.att.toFloat(), 0f..1f, { "${(it * 1000).roundToInt()} ms" }, { v -> upd(false) { att = v.toDouble() } }, { upd(true) {} }, accent = C.Yellow)
-            SliderRow("Release", e.rel.toFloat(), 0f..1.5f, { "${(it * 1000).roundToInt()} ms" }, { v -> upd(false) { rel = v.toDouble() } }, { upd(true) {} }, accent = C.Yellow)
+            SliderRow("Volume", e.vol.toFloat(), 0f..2f, { "${(it * 100).roundToInt()}%" }, { v -> upd(false) { vol = v.toDouble() } }, { upd(true) {} }, icon = "Shape volume")
+            SliderRow("Tune", e.tune.toFloat(), -24f..24f, { "${if (it > 0) "+" else ""}${it.roundToInt()} st" }, { v -> upd(false) { tune = v.roundToInt().toDouble() } }, { upd(true) {} }, steps = 47, icon = "Shape pitch")
+            SliderRow("Fine", e.fine.toFloat(), -100f..100f, { "${it.roundToInt()} ct" }, { v -> upd(false) { fine = v.roundToInt().toDouble() } }, { upd(true) {} }, icon = "Shape fine")
+            SliderRow("Pan", e.pan.toFloat(), -1f..1f, { if (abs(it) < .02f) "center" else if (it < 0) "${(-it * 100).roundToInt()}% left" else "${(it * 100).roundToInt()}% right" }, { v -> upd(false) { pan = v.toDouble() } }, { upd(true) {} }, accent = C.Teal, icon = "Shape pan")
+            SliderRow("Tone", e.tone.toFloat(), -1f..1f, { if (abs(it) < .02f) "open" else if (it < 0) "darker ${(-it * 100).roundToInt()}" else "thinner ${(it * 100).roundToInt()}" }, { v -> upd(false) { tone = v.toDouble() } }, { upd(true) {} }, accent = C.Teal, icon = "Shape tone")
+            SliderRow("Attack", e.att.toFloat(), 0f..1f, { "${(it * 1000).roundToInt()} ms" }, { v -> upd(false) { att = v.toDouble() } }, { upd(true) {} }, accent = C.Yellow, icon = "Shape attack")
+            SliderRow("Release", e.rel.toFloat(), 0f..1.5f, { "${(it * 1000).roundToInt()} ms" }, { v -> upd(false) { rel = v.toDouble() } }, { upd(true) {} }, accent = C.Yellow, icon = "Shape release")
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Btn("Normalize", { upd(true) { norm = !norm } }, on = e.norm, small = true, icon = "Steamroller", tag = "doc-norm")
             }
             // choke group: a sound in a group cuts off the others in it
-            T("CHOKE", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
+            // MM-P93 (Tyler: "Choke's gotta have an icon")
+            Row(Modifier.padding(top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icons.named("Choke")?.let { InlayIcon(it, 30.dp, true, "Choke", Modifier.padding(end = 8.dp)) }
+                T("CHOKE", size = 11.sp, color = C.Dim, spacing = .1.em)
+            }
             PickSlider((0..6).map { (if (it == 0) "Off" else "$it") to null }, e.choke.coerceIn(0, 6), { g -> upd(true) { choke = g } },
                 tags = (0..6).map { "choke-$it" }, tag = "choke-chips")
             // Nov 29: the FX tab is gone (the pad's vial strip does it). A sound that already has its own FX can let them go.

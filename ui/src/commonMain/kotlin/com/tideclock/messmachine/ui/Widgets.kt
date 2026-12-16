@@ -66,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -646,8 +647,13 @@ fun PanelHeading(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, show: (Float) -> String,
-              onChange: (Float) -> Unit, onDone: () -> Unit, steps: Int = 0, accent: Color = C.Pink) {
-    Column(Modifier.padding(vertical = 2.dp)) {
+              onChange: (Float) -> Unit, onDone: () -> Unit, steps: Int = 0, accent: Color = C.Pink, icon: String? = null) {
+    // Dec 16 (MM-P93, Tyler: "the icons need to go to the left of sideways bars... to keep it dense"): an icon beside the bar
+    val res = icon?.let { Icons.named(it) }
+    if (res != null) Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        InlayIcon(res, 30.dp, true, label, Modifier.padding(end = 8.dp))
+        Box(Modifier.weight(1f)) { SliderRow(label, value, range, show, onChange, onDone, steps, accent, null) }
+    } else Column(Modifier.padding(vertical = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T(label.uppercase(), size = 12.sp, spacing = .08.em, modifier = Modifier.weight(1f))
             Note(show(value), color = C.Yellow)
@@ -659,6 +665,30 @@ fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float
             onValueChangeFinished = onDone, steps = steps,
             colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent, inactiveTrackColor = C.Card2, activeTickColor = C.Ink, inactiveTickColor = C.Empty),
         )
+    }
+}
+
+/**
+ * Dec 16 (MM-P95, Tyler: "depth behind each individual box... something that can separate things in a meaningful way
+ * and is scalable up and down"): the middle of three levels of box. The panel is the frame, a Group is a sunken well a
+ * shade darker with a soft shadow along its top and its name in small stamped capitals, and the keys sit raised in it.
+ * No new colours: depth does the separating, so each colour still means one thing.
+ */
+@Composable
+fun Group(title: String?, modifier: Modifier = Modifier, tag: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+    Column(
+        modifier.fillMaxWidth().padding(bottom = 8.dp).clip(shape).background(C.Black.copy(alpha = .3f))
+            .drawBehind {
+                val sh = 7.dp.toPx()
+                drawRect(Brush.verticalGradient(listOf(C.Black.copy(alpha = .55f), Color.Transparent), startY = 0f, endY = sh), size = Size(size.width, sh))
+                drawLine(C.Cream.copy(alpha = .07f), Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), strokeWidth = 1.5f)
+            }
+            .padding(start = 8.dp, end = 8.dp, top = if (title != null) 4.dp else 8.dp, bottom = 8.dp)
+            .then(if (tag != null) Modifier.tagged(tag) else Modifier),
+    ) {
+        if (title != null) T(title.uppercase(), size = 9.sp, color = C.Dim, spacing = .14.em, family = Stencil, lines = 1, modifier = Modifier.padding(bottom = 4.dp))
+        content()
     }
 }
 

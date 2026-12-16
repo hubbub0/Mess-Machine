@@ -71,20 +71,26 @@ fun StepsScreen(state: AppState) {
     ScrollPane {
         SeqSwitch(state)
         SlotBar(state, tools = true)
-        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            T("BANK", size = 11.sp, color = C.Dim, spacing = .1.em)
-            // MM-P23 (Dec 7): the banks as the earthworm, as on the Play page (tap picks, hold mutes)
-            Earthworm(state, "steps-banks", { "steps-bank-$it" }, state.bank, !LocalLocked.current, Modifier.weight(1f))
+        // Dec 16 (MM-P91, Tyler: "the fact that we don't have bars right there makes this confusing"): the bank worm and
+        // the bars of the loop sit together in one well, right above the grid; the tools below it are pictures (MM-P94)
+        Group("Bank and bars", tag = "steps-where") {
+            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                T("BANK", size = 11.sp, color = C.Dim, spacing = .1.em)
+                // MM-P23 (Dec 7): the banks as the earthworm, as on the Play page (tap picks, hold mutes)
+                Earthworm(state, "steps-banks", { "steps-bank-$it" }, state.bank, !LocalLocked.current, Modifier.weight(1f))
+            }
+            // MM-P22: every bar of the loop; tap one to view it
+            BarStrip(state)
         }
-        Wrap(Modifier.padding(bottom = 12.dp)) {
-            Btn("Random drums", { state.randomDrums() }, small = true, tag = "random")
-            // MM-P22 (Dec 7): the clears say their scope, and both take hits and notes together
-            val vb = state.viewBar()
-            if (state.barCount() > 1) Btn("Clear bar ${vb + 1}", { state.clearLoopBar(vb) }, small = true, tier = Tier.Danger, enabled = state.barUsed(vb), tag = "clear-bar")
-            Btn("Clear loop ${Project.LETTERS[P.cur]}", { state.clearLoopHits() }, small = true, tier = Tier.Danger, enabled = pat.used(), tag = "clear-loop")
+        Group(null) {
+            Wrap {
+                Btn("Random drums", { state.randomDrums() }, small = true, icon = "Dice", tag = "random")
+                // MM-P22 (Dec 7): the clears say their scope, and both take hits and notes together
+                val vb = state.viewBar()
+                if (state.barCount() > 1) Btn("Clear bar ${vb + 1}", { state.clearLoopBar(vb) }, small = true, tier = Tier.Danger, enabled = state.barUsed(vb), icon = "Clear bar", tag = "clear-bar")
+                Btn("Clear loop ${Project.LETTERS[P.cur]}", { state.clearLoopHits() }, small = true, tier = Tier.Danger, enabled = pat.used(), icon = "Clear loop", tag = "clear-loop")
+            }
         }
-        // MM-P22: every bar of the loop, right above the grid; tap one to view it
-        BarStrip(state)
         val bankRows = (0 until Project.BANK).map { state.bank * Project.BANK + it }.filter { P.kit[it].isNotEmpty() }
         if (bankRows.isEmpty()) Note("Bank ${state.bank + 1} is empty.", color = C.Yellow)
         // MM-P32 (Dec 7): the scratch synth is pad 65, in no bank: its row sits under every bank's rows
@@ -311,7 +317,7 @@ fun RowTools(state: AppState, pad: Int) {
         }
         if (askClear && state.barCount() > 1) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).tagged("row-clear-ask"), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val vb = state.viewBar()
-            Btn("Clear bar ${vb + 1}", { askClear = false; state.clearRowBar(pad, vb) }, small = true, tight = true, tier = Tier.Danger, tag = "row-clear-bar", modifier = Modifier.weight(1f))
+            Btn("Clear bar ${vb + 1}", { askClear = false; state.clearRowBar(pad, vb) }, small = true, tight = true, tier = Tier.Danger, icon = "Clear bar", tag = "row-clear-bar", modifier = Modifier.weight(1f))
             Btn("Clear all ${state.barCount()} bars", { askClear = false; state.clearRowAll(pad) }, small = true, tight = true, tier = Tier.Danger, tag = "row-clear-all", modifier = Modifier.weight(1f))
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
