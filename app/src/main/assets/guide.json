@@ -1,24 +1,21 @@
 {
-  "title": "Your approved cards: Pick chords, the sidebar, one Key box, one font per job, more icons",
+  "title": "Effect controls, and a fingerprint on every sound",
   "thisBuild": [
-    "Smash: tap Pick chords, tap the chord boxes you want (a lime corner), then Smash. Picking plays nothing, so it can't fire while you play.",
-    "Seq: Random drums, Clear bar and Clear loop sit in one row, so the steps start near the top.",
-    "Names: the throws' key is Set up (one touch, then it turns itself off) and the noise tool is De-hiss.",
-    "The start card says how to make your own loop: Press Play, then tap Rec and tap pads.",
-    "Kids: the chord key is drawn as notes, not dots, and the speeds are pictures only.",
-    "Unplay is hidden on the web version, and Ignore the speaker is marked experimental.",
-    "Sidebar: pictures instead of letters (padlock, Hold's clothespin with its count on it, Rec, Mouth), the pitch wheel and filter are glass vials, and Pad/All and Spring/Stay are picture keys.",
-    "The key panel is one Key box: drag the root letter left or right (tap it for the list), then the scale, then the chord set. The chord list shows only the sets that fit your scale; More chord sets shows the rest. Hold's count moved to the Hold key.",
-    "Fonts: key words and headings are one blocky font, labels another, readouts the LCD one. The worn-looking font is gone.",
-    "More icons: the drum models, the sound types on Sounds, Notes and In key, Save and Bypass on the FX row, Straight, Triplet and Dotted, Fit to, the chop controls, Mixer, Let go, By type and By jar.",
-    "Also in from the last two builds: your icon picks, the gray trash cans, De-hiss keeping your steps, and no clicks when Gate or Pump switch on."
+    "Effects have real controls now. Tap Set up on the throws, then a throw: under Amount and where it acts are its own settings. Echo: Time, Feedback, Tone. Gate: Rate, Smooth. Stutter: Length, Repeats (Held, 2, 4 or 8, then it lets go by itself). Crush: Bits, Rate. Dirty: Drive, Tone.",
+    "The pad vials share them: tap a vial's name for Echo (Feedback, Tone), Verb (Damp), Dirt, Crush and Pump (Depth, Rate, Release).",
+    "The settings save with the mess, and every one starts where that effect already sat, so your songs sound the same until you move one.",
+    "Sound fingerprint: a thin bar under each pad name, on the mixer strips and in Sounds. Its length is how long the sound is (red short, green long); the mark is where its energy sits, low on the left, high on the right.",
+    "Fixes: making a chord set, Save set is no longer pushed off the bottom (the Key box steps aside while you make one), and a key whose word was shrinking to fit could freeze the screen on the folded Fold.",
+    "Still in from the last build: Pick chords for Smash, the picture sidebar, one Key box, one font per job and the new icons."
   ],
   "watch": [
-    "Drag the root letter in the Key box: does one semitone per finger width feel right?",
-    "Do the new key words read well, or do any get cut off?",
-    "Pick a few chords and Smash: is Pick chords easy to find?"
+    "Throw Echo with Time at 1/2 and Feedback high: does it build the way you want, and does Tone darken it enough?",
+    "Stutter with Repeats on 2: does it let go at the right moment?",
+    "Is the fingerprint bar readable at a glance, or too thin?"
   ],
   "limits": [
-    "Still to come: the sound fingerprint (P97), real effect controls and new effects (P99), synth bodies (P98), Pedal Station (P100) and Vox (P101)."
+    "The six new effects (Flanger, Auto-pan, Formant, Octave harmony, Transient, Radio) come next, two a build.",
+    "The gate length you set before resets to 1/16: it was kept on the phone, and now it is the Rate in the mess.",
+    "Still to come after that: synth bodies (P98), Pedal Station (P100) and Vox (P101)."
   ]
 }
