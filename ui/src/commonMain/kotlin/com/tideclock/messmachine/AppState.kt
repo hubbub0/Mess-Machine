@@ -149,6 +149,8 @@ sealed class Overlay {
     data object Hunt : Overlay()
     /** MM-P100: the Pedal Station, guitar and bass through the phone mic. */
     data object Pedals : Overlay()
+    /** MM-P101: Vox, a singer's body where each organ is an effect. */
+    data object Vox : Overlay()
 }
 
 /** A saved mess in the list. colors and grid draw its little picture: bank 1's pads, and its first loop with something in it. */
@@ -2718,6 +2720,7 @@ class AppState(
         Overlay.Learn -> "learn"
         Overlay.Hunt -> "hunt"
         Overlay.Pedals -> "pedal station"
+        Overlay.Vox -> "vox"
         Overlay.Mouth -> "mouth control"
         Overlay.AudioCheck -> "latency"
         Overlay.Start -> "start card"
@@ -4443,6 +4446,50 @@ class AppState(
         tunerHz = 0f
     }
 
+    /* ---------------- MM-P101: Vox ---------------- */
+
+    /** Organs switched on, and every organ's knobs (0..1). Kept on the phone, like the pedals. */
+    val voxOn = mutableStateListOf<String>().also { l ->
+        for (id in (prefs.getString("voxOn", "") ?: "").split(",")) if (com.tideclock.messmachine.engine.Vox.organ(id) != null) l.add(id)
+    }
+    val voxKnobs = mutableStateMapOf<String, FloatArray>().also { m ->
+        for (part in (prefs.getString("voxKnobs", "") ?: "").split(";")) {
+            val id = part.substringBefore(":"); val o = com.tideclock.messmachine.engine.Vox.organ(id) ?: continue
+            val vs = part.substringAfter(":").split(",").mapNotNull { it.toFloatOrNull() }
+            m[id] = FloatArray(o.defs.size) { vs.getOrNull(it)?.coerceIn(0f, 1f) ?: o.defs[it] }
+        }
+    }
+    /** The organ whose knobs are open (a hold on it), or null. */
+    var voxOpen by mutableStateOf<String?>(null)
+    private var voxTake = false
+    /** The mic was asked for by Vox's Rec: record through the organs once it is allowed. */
+    var voxAfterAsk = false
+
+    fun voxKnob(id: String, i: Int): Float = voxKnobs[id]?.getOrNull(i) ?: com.tideclock.messmachine.engine.Vox.organ(id)?.defs?.getOrNull(i) ?: 0f
+
+    fun voxSwitch(id: String) {
+        if (id in voxOn) voxOn.remove(id) else voxOn.add(id)
+        prefs.edit().putString("voxOn", voxOn.joinToString(",")).apply()
+        notes.trail("vox $id ${if (id in voxOn) "on" else "off"}")
+    }
+
+    fun setVoxKnob(id: String, i: Int, v: Float) {
+        val o = com.tideclock.messmachine.engine.Vox.organ(id) ?: return
+        val a = (voxKnobs[id] ?: o.defs.copyOf()).copyOf()
+        if (i !in a.indices) return
+        a[i] = v.coerceIn(0f, 1f)
+        voxKnobs[id] = a
+        prefs.edit().putString("voxKnobs", voxKnobs.entries.joinToString(";") { (k, x) -> "$k:" + x.joinToString(",") }).apply()
+    }
+
+    /** Record onto a pad through the organs that are on. */
+    fun voxRec(pad: Int) {
+        if (micOn) { bench.stopMic(); return }
+        if (!device.hasMicPermission()) { voxAfterAsk = true; askMicFor = pad; return }
+        voxTake = true
+        recordToPad(pad)
+    }
+
     /** Auto sample (Nov 24, Tyler's video): the mic waits on this pad and the next sound it hears lands on it. */
     var micAuto by mutableStateOf(false)
         private set
@@ -4487,6 +4534,8 @@ class AppState(
         micPad = -1
         val viaPedals = pedalTake
         pedalTake = false
+        val viaVox = voxTake
+        voxTake = false
         // MM-P105: what the app played while the mic listened (empty when Unplay is off or nothing was kept)
         val played = engine.tapStop()
         if (take0 == null) { say("Nothing came through the mic."); return }
@@ -4508,11 +4557,16 @@ class AppState(
             if (viaPedals && pedalOn.any { it != "tuner" }) try {
                 take = com.tideclock.messmachine.engine.Pedals.run(take, pedalOn.toSet(), pedalKnobs.toMap(), project.bpm)
             } catch (_: Throwable) {}
+            // MM-P101: a Vox take goes through the organs that are on, the Throat pulling to the mess's key
+            if (viaVox && voxOn.isNotEmpty()) try {
+                take = com.tideclock.messmachine.engine.Vox.run(take, voxOn.toSet(), voxKnobs.toMap(), project.root, project.scale)
+            } catch (_: Throwable) {}
             // a take remembers the tempo the mess was at (shown with the sound; it does not make the take follow tempo)
             // MM-P69: a take in Kids mode is the voice pad's, kept apart (kind "kid") and deleted when Kids mode is cleared
             val kid = kidsMode
             val key = if (kid) bench.addSample("kid", "Kids voice", take, project.bpm.toDouble(), 0)
                 else if (viaPedals) bench.addSample("mic", "Pedal take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), 0)
+                else if (viaVox) bench.addSample("mic", "Vox take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), 0)
                 else bench.addSample("mic", "Mic take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), 0)
             main.post {
                 busy = null

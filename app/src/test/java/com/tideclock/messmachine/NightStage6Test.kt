@@ -204,4 +204,22 @@ class NightStage6Test {
         rule.mainClock.advanceTimeBy(400); settle()
         assertTrue("a second tap stomps it off", "drive" !in state.pedalOn)
     }
+
+    /** MM-P101 (Dec 16): Vox opens from the menu, a tap switches an organ, a hold opens its knobs. */
+    @Test fun voxBody() {
+        rule.onNodeWithTag("menu").performClick(); settle()
+        at("vox-open").performClick(); settle()
+        assertEquals(Overlay.Vox, state.overlay)
+        for (o in com.tideclock.messmachine.engine.Vox.ALL) rule.onNodeWithTag("vox-${o.id}").assertExists()
+        at("vox-throat").performTouchInput { down(center); up() }
+        rule.mainClock.advanceTimeBy(400); settle()
+        assertTrue("a tap switches the Throat on", "throat" in state.voxOn)
+        at("vox-skull").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(900); settle()
+        rule.onNodeWithTag("vox-skull").performTouchInput { up() }
+        settle()
+        assertEquals("a hold opens the Skull's knobs", "skull", state.voxOpen)
+        rule.onNodeWithTag("vox-knobs").assertExists()
+        shot("n6-12-vox")
+    }
 }

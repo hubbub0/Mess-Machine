@@ -1174,6 +1174,20 @@ public class EngineTest {
         String.format("Pedals: the tuner leaves a take alone (%b), Delay adds a %.2f s tail that rings (%.3f), Fuzz and Squash hold up the end of a note (%.3f against %.3f)",
           untouched, (dl.data.length - gtr.length) / 44100.0, late, endOut, endIn));
     }
+    // ---- MM-P101: Vox. The Throat pulls a sharp A (450 Hz) down to the A of C major; the Skull leaves a tail
+    {
+      float[] sung = new float[44100 * 2]; for (int i = 0; i < sung.length; i++) { double t = i / 44100.0; sung[i] = (float) (.25 * Math.sin(2 * Math.PI * 450 * t) + .08 * Math.sin(2 * Math.PI * 900 * t)); }
+      Sample sv = new Sample("v", sung, 44100);
+      java.util.Map<String, float[]> none = new java.util.HashMap<>();
+      Sample fixed = Vox.INSTANCE.run(sv, new java.util.HashSet<>(java.util.Arrays.asList("throat")), none, 0, "Major");
+      MouthTracker after = new MouthTracker(44100); after.wantPitch = true;
+      after.feed(fixed.data, 22050, 22050);
+      float gotHz = after.hz;
+      Sample roomy = Vox.INSTANCE.run(sv, new java.util.HashSet<>(java.util.Arrays.asList("skull", "lungs", "breath", "mouth")), none, 0, "Major");
+      double tail = 0; for (int i = sung.length + 2000; i < roomy.data.length; i++) tail = Math.max(tail, Math.abs(roomy.data[i]));
+      check(Math.abs(gotHz - 440) < 6 && roomy.data.length > sung.length && tail > .001,
+        String.format("Vox: the Throat pulls a 450 Hz A to %.1f Hz (440 wanted), and the Skull rings on after the take (%.4f)", gotHz, tail));
+    }
     // ---- Dec 16 (critical review CR-1): a new version of a sound takes the old one's place and keeps everything played
     {
       Project rp2 = Project.demo(); String ok = rp2.kit[0];

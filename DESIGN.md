@@ -128,6 +128,9 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-12-16 MM-P101 first build (Claude): Vox as an anatomy chart, five organs, recorded through like the Pedal
+  Station. Tap switches an organ, hold opens its knobs (the card said organs animate like the synth objects; this first
+  build fills them with colour instead of a drag per organ). The Throat is pitch correction to the mess's key.
 - 2026-12-16 MM-P100 first build (Claude): the Pedal Station, phone mic first, records through the pedals; no live
   monitoring. The latency test the card put first is not in: a round trip measured from a take is off by however long
   the mic takes to open, so it would have shown a wrong number. It needs the platform's own timestamps (Android's

@@ -452,6 +452,18 @@ object Faq {
         Line("pedal-knobs-close", "Close", "Puts the knobs away."),
         Line("tuner-readout", "Tuner", "The note you are playing and how many cents off it is. Green means in tune."),
         Line("pedal-monitor-note", "Live monitoring", "Not built yet: you hear the pedals on the take. A latency test on your phone decides whether live play can work."),
+        // MM-P101 (Dec 16): Vox
+        Line("vox-open", "Vox", "Effects for your voice, drawn as a singer's body: each organ is one effect."),
+        Line("vox-rec", "Rec into pad", "Records your voice onto the pad you picked, through the organs that are on. Tap again to stop."),
+        Line("vox-body", "The body", "Tap an organ to switch it on (it fills with colour), hold it for its knobs."),
+        Line("vox-skull", "Skull: space", "The reverb: a small room to a cave, and how much of it."),
+        Line("vox-mouth", "Mouth: tone", "Dark to bright, and a vowel the voice leans toward."),
+        Line("vox-throat", "Throat: pitch fix", "Pulls each note to the nearest note of the mess's key. Pull is how hard, Speed how fast. Not studio grade."),
+        Line("vox-lungs", "Lungs: squash", "A compressor: the quiet words come up, the loud ones come down."),
+        Line("vox-breath", "Breath: grit and air", "Grit is saturation; Air lifts the top end."),
+        Line("vox-knobs", "Organ knobs", "This organ's knobs. They stay set on this phone."),
+        Line("vox-knobs-close", "Close", "Puts the knobs away."),
+        Line("vox-note", "The key", "The Throat pulls to the key the mess is in. Change the key in the key panel."),
         // MM-P98 (Dec 16): one body per engine
         Line("body-*", "The synth's body", "Each engine's Simple controls as one creature: drag a part up or down, double tap puts it back, a tap aims the MIDI map at it."),
         Line("obj-fb", "Top mouth: Feedback", "FM's top mouth. Drag up and it bites harder: more feedback, grittier."),
