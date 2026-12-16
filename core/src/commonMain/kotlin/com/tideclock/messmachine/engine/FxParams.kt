@@ -38,7 +38,11 @@ object FxParams {
     const val FORM_Q = 21
     const val HARM_INT = 22
     const val HARM_BLEND = 23
-    const val N = 24
+    const val PUNCH_ATK = 24
+    const val PUNCH_SUS = 25
+    const val RADIO_BAND = 26
+    const val RADIO_HISS = 27
+    const val N = 28
 
     @JvmField val ALL: Array<Knob> = arrayOf(
         Knob("echo", "Time", .4f, arrayOf("1/16", "1/8", "3/16", "1/4", "3/8", "1/2")),
@@ -67,6 +71,11 @@ object FxParams {
         Knob("formant", "Focus", .4f),
         Knob("harm", "Interval", 1f, arrayOf("Oct down", "5th up", "Oct up")),
         Knob("harm", "Blend", .5f),
+        // round 4
+        Knob("punch", "Attack", .7f),
+        Knob("punch", "Sustain", .5f),
+        Knob("radio", "Band", .35f),
+        Knob("radio", "Hiss", .3f),
     )
 
     /** The effects that have controls, in the order "fxp" writes them. */
@@ -92,6 +101,7 @@ object FxParams {
             ECHO_TONE, DIRT_TONE -> if (v > .97f) "open" else "${(toneHz(v) / 1000f).let { if (it >= 1) "${fmt(it)} kHz" else "${(it * 1000).roundToInt()} Hz" }}"
             GATE_SMOOTH -> "${(smoothSec(v) * 1000).roundToInt()} ms"
             FLANGE_RATE -> "${fmt(flangeHz(v).toFloat())} Hz"
+            PUNCH_ATK, PUNCH_SUS -> { val x = ((v - .5f) * 200).roundToInt(); if (x == 0) "as is" else if (x > 0) "+$x" else "$x" }
             else -> "${(v * 100).roundToInt()}%"
         }
     }
@@ -136,6 +146,11 @@ object FxParams {
     fun formQ(v: Float): Double = 2.0 + v.toDouble().coerceIn(0.0, 1.0) * 10
     /** Octave harmony: the added voice, in semitones. */
     fun harmSemis(v: Float): Int = intArrayOf(-12, 7, 12)[stop(HARM_INT, v)]
+
+    /** Punch: how hard the start of each hit is pushed (+) or softened (-), and the same for what rings after: -1.5 to 1.5. */
+    fun punchAmt(v: Float): Float = (v.coerceIn(0f, 1f) - .5f) * 3f
+    /** Radio: the band it lets through, low and high edges in Hz (narrow, a phone, to wide, a car radio). */
+    fun radioBand(v: Float): DoubleArray { val x = v.toDouble().coerceIn(0.0, 1.0); return doubleArrayOf(900 - 650 * x, 2200 + 3800 * x) }
 
     /* ---- the mess ---- */
 

@@ -970,6 +970,28 @@ def _():
         d.rectangle([x + 56, y - 198, x + 80, y - 10], fill=col)
     return im
 
+@add('perform', 'Punch', 'Throw: Punch (the transient shaper). A boxing glove with speed lines')
+def _():
+    im, d = new()
+    for y in (190, 260, 330): line(d, [(30, y), (130, y)], K, 26)
+    rect(d, [150, 330, 260, 450], CR, r=24)
+    ell(d, [150, 110, 470, 380], R)
+    ell(d, [140, 230, 270, 360], R)
+    shade(d, [150, 110, 470, 380], RD, 20, 120)
+    return im
+
+@add('perform', 'Radio', 'Throw: Radio. An old radio with a dial and an antenna')
+def _():
+    im, d = new()
+    line(d, [(330, 170), (420, 40)], K, 22)
+    rect(d, [50, 170, 462, 440], OR, r=40)
+    ell(d, [90, 220, 260, 390], K)
+    for y in (250, 290, 330, 360): line(d, [(110, y), (240, y)], G, 12)
+    rect(d, [300, 230, 420, 290], CR, r=12)
+    line(d, [(350, 236), (350, 284)], R, 10)
+    ell(d, [330, 320, 400, 390], Y)
+    return im
+
 def export(out):
     import os
     os.makedirs(out, exist_ok=True)

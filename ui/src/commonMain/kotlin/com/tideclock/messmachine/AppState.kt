@@ -103,6 +103,7 @@ val FX_NAMES = listOf(
     "ring" to "Ring mod", "oct" to "Oct down", "rev" to "Reverse",
     // MM-P99 round 2 (Dec 16): new throws
     "flange" to "Flanger", "pan" to "Auto-pan", "formant" to "Formant", "harm" to "Harmony",
+    "punch" to "Punch", "radio" to "Radio",
 )
 
 /** MM-P99 (Dec 16): throws that only work on the whole mix (no pad or bus target). */

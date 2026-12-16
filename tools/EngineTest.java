@@ -1116,6 +1116,38 @@ public class EngineTest {
         }
         check(g440[1] > g440[0] * 3 && g440[1] > .02, String.format("Harmony: the octave above (440 Hz) comes up from %.4f to %.4f", g440[0], g440[1]));
       }
+      // round 4: Punch makes the start of a hit stand out over its ring; Radio cuts a low hum and hisses on silence
+      {
+        float[] hit = new float[44100]; for (int i = 0; i < hit.length; i++) hit[i] = (float) (.3 * Math.exp(-i / (44100 * .08)) * Math.sin(2 * Math.PI * 330 * i / 44100.0));
+        Engine.SampleSource srcH = k -> new Sample(k, hit, 44100);
+        Project pp4 = new Project(); pp4.bpm = 120; pp4.kit[0] = "h4";
+        double[] ratio = new double[2];
+        for (int c = 0; c < 2; c++) {
+          Engine pe4 = new Engine(rate); pe4.setSnapshot(Engine.Snapshot.build(pp4, srcH, new Engine.Live()));
+          if (c == 1) pe4.fx("punch", true);
+          float[] b4 = new float[512]; for (int i = 0; i < 20; i++) pe4.render(b4, 256);  // let the throw fade in
+          pe4.down(9960, 0, new int[]{0}, false);
+          double e4 = 0, l4 = 0; int f = 0;
+          for (int i = 0; i < 40; i++) {
+            pe4.render(b4, 256);
+            for (int qq = 0; qq < 256; qq++, f++) { double v = Math.abs(b4[qq * 2]); if (f < rate * .012) e4 = Math.max(e4, v); else if (f > rate * .15 && f < rate * .17) l4 = Math.max(l4, v); }
+          }
+          ratio[c] = e4 / Math.max(1e-6, l4);
+        }
+        check(ratio[1] > ratio[0] * 1.3, String.format("Punch: the start of a hit over its ring goes from %.2f to %.2f times", ratio[0], ratio[1]));
+        Project rp4 = new Project(); rp4.bpm = 120; rp4.kit[0] = "l9";
+        double[] hum = new double[2];
+        for (int c = 0; c < 2; c++) {
+          Engine re4 = new Engine(rate); re4.setSnapshot(Engine.Snapshot.build(rp4, srcL, new Engine.Live()));
+          if (c == 1) re4.fx("radio", true);
+          re4.down(9970, 0, new int[]{0}, false, true);
+          float[] b4 = new float[512];
+          for (int i = 0; i < 80; i++) { re4.render(b4, 256); if (i > 40) for (int qq = 0; qq < 256; qq++) hum[c] = Math.max(hum[c], Math.abs(b4[qq * 2])); }
+        }
+        Engine rq = new Engine(rate); rq.setSnapshot(Engine.Snapshot.build(rp4, srcL, new Engine.Live())); rq.fx("radio", true);
+        float[] bq4 = new float[512]; double hiss = 0; for (int i = 0; i < 40; i++) { rq.render(bq4, 256); if (i > 20) for (int qq = 0; qq < 256; qq++) hiss = Math.max(hiss, Math.abs(bq4[qq * 2])); }
+        check(hum[1] < hum[0] * .6 && hiss > .002 && hiss < .05, String.format("Radio: a 220 Hz hum drops from %.3f to %.3f, and silence hisses at %.4f", hum[0], hum[1], hiss));
+      }
     }
     // ---- Dec 16 (critical review CR-1): a new version of a sound takes the old one's place and keeps everything played
     {

@@ -319,6 +319,10 @@ class Engine(private val rate: Int) {
     private val fz = DoubleArray(16)  // four band-pass filters' state: x1 x2 y1 y2 each
     private var fF1 = 730.0; private var fF2 = 1090.0
     private val hbL = FloatArray(8192); private val hbR = FloatArray(8192); private var hbW = 0; private var hPh = 0.0
+    // MM-P99 round 4 (Dec 16): Punch (a transient shaper: the hit's start and its ring, louder or softer) and Radio
+    // (the mix squeezed through a small speaker's band, a little driven, with hiss)
+    private var fxPunch = false; private var fxRadio = false; private var wPunch = 0f; private var wRadio = 0f
+    private var envF = 0f; private var envS = 0f; private val rz = DoubleArray(8); private var noiseS = 22222
     private var ringPh = 0.0; private var ringHz = 220.0; private var gatePh = 0.0
     private val dlyL: FloatArray
     private val dlyR: FloatArray
@@ -357,11 +361,13 @@ class Engine(private val rate: Int) {
             "pan" -> fxPan = on
             "formant" -> fxForm = on
             "harm" -> fxHarm = on
+            "punch" -> fxPunch = on
+            "radio" -> fxRadio = on
         }
     }
 
     /** Which effects are held right now, for the UI and tests. */
-    fun fxActive(): Boolean = fxStut || fxTape || fxOct || fxRev || fxCrush || fxDirt || fxRing || fxGate || fxEcho || fxFlange || fxPan || fxForm || fxHarm || xyOn
+    fun fxActive(): Boolean = fxStut || fxTape || fxOct || fxRev || fxCrush || fxDirt || fxRing || fxGate || fxEcho || fxFlange || fxPan || fxForm || fxHarm || fxPunch || fxRadio || xyOn
 
     // master bus
     private var compEnv = 0f
@@ -1987,7 +1993,12 @@ class Engine(private val rate: Int) {
         val cr = fxp[FxParams.CRUSH_RATE]; val cHold = if (cr <= .5f) 1 else 1 + ((cr - .5f) * 2 * 15).toInt()
         val hpK = exp(-2 * PI * 350 / rate).toFloat()
         val ringInc = 2 * PI * ringHz / rate; val gateInc = 1.0 / (spb * gateSteps) / rate
-        val idle = !filt && !fxCrush && !fxDirt && !fxRing && !fxGate && !fxEcho && !fxFlange && !fxPan && !fxForm && !fxHarm && wCrush < 1e-4f && wDirt < 1e-4f && wRing < 1e-4f && wGate < 1e-4f && wSend < 1e-4f && wFlange < 1e-4f && wPan < 1e-4f && wForm < 1e-4f && wHarm < 1e-4f
+        val idle = !filt && !fxCrush && !fxDirt && !fxRing && !fxGate && !fxEcho && !fxFlange && !fxPan && !fxForm && !fxHarm && !fxPunch && !fxRadio && wCrush < 1e-4f && wDirt < 1e-4f && wRing < 1e-4f && wGate < 1e-4f && wSend < 1e-4f && wFlange < 1e-4f && wPan < 1e-4f && wForm < 1e-4f && wHarm < 1e-4f && wPunch < 1e-4f && wRadio < 1e-4f
+        val pAtk = FxParams.punchAmt(fxp[FxParams.PUNCH_ATK]); val pSus = FxParams.punchAmt(fxp[FxParams.PUNCH_SUS])
+        val eFa = (1 - exp(-1.0 / (.001 * rate))).toFloat(); val eFr = (1 - exp(-1.0 / (.02 * rate))).toFloat()
+        val eSa = (1 - exp(-1.0 / (.03 * rate))).toFloat(); val eSr = (1 - exp(-1.0 / (.2 * rate))).toFloat()
+        val rb = FxParams.radioBand(fxp[FxParams.RADIO_BAND]); val rc = sqrt(rb[0] * rb[1])
+        val rBp = bandPass(rc, maxOf(.7, rc / (rb[1] - rb[0]))); val rHiss = fxp[FxParams.RADIO_HISS] * .04f
         // Formant: the peaks glide to a new vowel over a few blocks; one set of band-pass coefficients a block
         val vw = FxParams.vowel(fxp[FxParams.FORM_VOWEL]); fF1 += (vw[0] - fF1) * .3; fF2 += (vw[1] - fF2) * .3
         val fq = FxParams.formQ(fxp[FxParams.FORM_Q])
@@ -2005,6 +2016,8 @@ class Engine(private val rate: Int) {
             wPan += ((if (fxPan) mixAmt[10] else 0f) - wPan) * k
             wForm += ((if (fxForm) mixAmt[11] else 0f) - wForm) * k
             wHarm += ((if (fxHarm) mixAmt[12] else 0f) - wHarm) * k
+            wPunch += ((if (fxPunch) mixAmt[13] else 0f) - wPunch) * k
+            wRadio += ((if (fxRadio) mixAmt[14] else 0f) - wRadio) * k
             wGate += ((if (fxGate) mixAmt[4] else 0f) - wGate) * k * 2
             wSend += ((if (fxEcho) mixAmt[1] else 0f) - wSend) * k * .5f
             var l = out[i * 2]; var r = out[i * 2 + 1]
@@ -2044,6 +2057,21 @@ class Engine(private val rate: Int) {
                     l += hl * hBlend * wHarm; r += hr * hBlend * wHarm
                 }
                 hbW = (hbW + 1) and 8191; hPh += hInc; if (hPh >= 1) hPh -= 1; if (hPh < 0) hPh += 1
+                if (wPunch > 1e-4f) {
+                    // two followers, a quick one and a slow one: where the quick one is ahead, that is the start of a hit
+                    val m = maxOf(abs(l), abs(r))
+                    envF += (m - envF) * (if (m > envF) eFa else eFr); envS += (m - envS) * (if (m > envS) eSa else eSr)
+                    val ratio = (envF + 1e-5f) / (envS + 1e-5f)
+                    val g = (ratio.toDouble().pow(pAtk.toDouble()) * (1.0 / ratio).pow(pSus.toDouble())).toFloat().coerceIn(.1f, 4f)
+                    val gg = 1 + (g - 1) * wPunch; l *= gg; r *= gg
+                }
+                if (wRadio > 1e-4f) {
+                    noiseS = noiseS * 1664525 + 1013904223
+                    val nz = (noiseS shr 8) / 8388608f
+                    val mono = bq(rz, 0, rBp, ((l + r) * .5).toDouble()).toFloat() * 1.6f
+                    val y = (tanh((mono * 2.2).toDouble()) * .7).toFloat() + nz * rHiss
+                    l = l * (1 - wRadio) + y * wRadio; r = r * (1 - wRadio) + y * wRadio
+                }
                 if (wPan > 1e-4f) {
                     val g = (sin(2 * PI * panPh) * panW * wPan).toFloat()
                     l *= 1 - maxOf(0f, g); r *= 1 + minOf(0f, g)
@@ -2191,7 +2219,7 @@ class Engine(private val rate: Int) {
         // Phaser sweeps, Freeze holds the sound where it is)
         const val T_PUMP = 20; const val T_WARM = 21; const val T_PHASER = 22; const val T_FREEZE = 23; const val NT = 24
         /** The perform effects, in the order the buttons show them. */
-        @JvmField val FXN = arrayOf("stutter", "echo", "crush", "tape", "gate", "dirty", "ring", "oct", "rev", "flange", "pan", "formant", "harm")
+        @JvmField val FXN = arrayOf("stutter", "echo", "crush", "tape", "gate", "dirty", "ring", "oct", "rev", "flange", "pan", "formant", "harm", "punch", "radio")
         private val ZERO9 = FloatArray(FXN.size)
 
         /** Velocity 0..1 to a level: soft hits stay audible, a full hit is a little over a plain tap. */
