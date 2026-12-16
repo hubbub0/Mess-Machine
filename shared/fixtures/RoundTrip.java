@@ -77,6 +77,7 @@ public class RoundTrip {
     check(mo != null && Math.abs(mo[4] - .4f) < 1e-6 && Float.isNaN(mo[5]), "example: pad 1 filter lane");
     check(p.edit(C).mode.equals("gate") && p.edit(C).tune == -2 && p.edit(LP).held.equals("beat") && p.edit(LP).beatN == 2 && Math.abs(p.edit(LP).rvb - .3) < 1e-9, "example: edits");
     Synth.Patch sp = p.synth(S);
+    check("Plain Major".equals(p.opt(2).smashSet()) && p.opt(2).smashPicks().equals(java.util.Arrays.asList(0, 3)) && p.opt(2).smashOn(), "example: pad 2 Smash picks (MM-P102, MM-P112)");
     check(sp != null && sp.kind == Synth.PLUCK && Math.abs(sp.get("decay") - 2.5) < 1e-9, "example: synth:1 is a pluck");
     check(p.opt(1).route == 1 && Math.abs(p.opt(1).fxHome(Engine.T_RVB) - .25) < 1e-9 && p.opt(2).glide && p.opt(2).lfoOn && p.opt(2).ftype == 2, "example: pad options");
 

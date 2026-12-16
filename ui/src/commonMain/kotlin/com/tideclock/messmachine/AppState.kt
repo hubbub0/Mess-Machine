@@ -3291,7 +3291,8 @@ class AppState(
     fun smashPicks(pad: Int): List<Int> {
         if (!chordMode.startsWith("set:")) return emptyList()
         val o = project.opt(pad)
-        if (o.smashSet() != chordMode.removePrefix("set:")) return emptyList()
+        // MM-P112: a "|" in a set name is stored as "/", so compare the same way
+        if (o.smashSet() != chordMode.removePrefix("set:").replace("|", "/")) return emptyList()
         val n = Theory.setSize(chordMode)
         return o.smashPicks().filter { it < n }
     }

@@ -340,7 +340,7 @@ JSON booleans.
 | `xy` | string | `""` | | When set | The pad's XY setup (below). |
 | `pack` | string | `""` | | When set | Strips packed on the pad, comma list from `keys`, `fx`, `lfo`, `xy`, in that order. Unknown names are ignored by the app. |
 | `fx` | string | `""` | | When set | Where the FX faders rest: `"target=value;target=value"`, targets from 6.8, values 0..1 rounded to 3 decimals, sorted by target, zeros left out. |
-| `smash` | string | `""` | | When set | Dec 16 (MM-P102): chord boxes picked on this pad, `"<set name>|<slots>|<0 or 1>"`: the chord set's name (without `set:`), the picked slot numbers from 0, comma separated, and 1 while the Padiano shows only them. Picks apply only while that set is the chord mode. Older readers ignore it. |
+| `smash` | string | `""` | | When set | Dec 16 (MM-P102): chord boxes picked on this pad, `"<set name>|<slots>|<0 or 1>"`: the chord set's name (without `set:`), the picked slot numbers from 0, comma separated, and 1 while the Padiano shows only them. Picks apply only while that set is the chord mode; a `|` in a set's name is written and compared as `/`. Added without a `v` bump, like `shorts` and `csets` (older readers keep it as an unknown key). In `example.mess.json` (pad 2). |
 | `ftype` | number | 1 | 1..3, whole | Always | Pad filter kind: 1 low pass, 2 high pass, 3 band pass. Its presence marks a file from build 106 or later (section 9). |
 | `lfo` | string | | | When not default | The LFO, 9 comma fields (below). |
 
@@ -955,6 +955,7 @@ a 50% clap, and two kick filter locks. Loop B is two bars. The song plays A, B, 
       "legato": true,
       "route": 0,
       "pack": "keys,lfo",
+      "smash": "Plain Major|0,3|1",
       "ftype": 2,
       "lfo": "1,0,4.0,1,0.5,0,0.55,0.25,0"
     }
