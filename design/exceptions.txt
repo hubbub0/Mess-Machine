@@ -26,3 +26,4 @@ label: Share | Nov 29: the Sample sheet's own key shares this sound; the edit tr
 label: SHARE | Nov 29: the Sample sheet's own key shares this sound; the edit tray's shares the pad's (Tyler's review)
 label: Reverse | Nov 29: the sound's own Reverse (Sample sheet) and the Reverse throw are different things
 label: REVERSE | Nov 29: the sound's own Reverse (Sample sheet) and the Reverse throw are different things
+label: Set up | the notes key setup and the throws' Set up both open a setup panel for what they sit on (MM-P108, Tyler's go Dec 16)
