@@ -870,7 +870,7 @@ fun SynthBody(state: AppState, pad: Int, sp: Synth.Patch) {
                     regions = emptyList(), parts = iWl.parts() + listOf(ObjPart("table", Rect(186f, 98f, 226f, 138f)), ObjPart("cut", Rect(180f, 20f, 236f, 80f)),
                         ObjPart("penv", Rect(8f, 112f, 52f, 176f)), ObjPart("pos", Rect(80f, 112f, 150f, 172f)))) {
                     worm(sp.get("pos").toFloat(), k("pos"), sp.get("penv").toFloat(), k("penv"), k("cut"), sp.get("table").toInt(), lime, teal)
-                    inset(iLet) { letter(k("aa"), k("ar"), teal) }
+                    inset(iWl) { letter(k("aa"), k("ar"), teal) }
                 }
             }
             Synth.DRUM -> BodyCell("kit", "Kit creature", "hat, head, belly and sticks", lime, ctl,
