@@ -120,7 +120,9 @@ fun ThrowVial(state: AppState, id: String, label: String, color: Color, modifier
         Icons.named(label)?.let { InlayIcon(it, 30.dp * UiLook.big, lit, label, Modifier.padding(bottom = 4.dp)) }
         Vial(shown, color, true, "fx-$id", height = 140.dp, label = if (id == "stutter" && held) state.stutterName(level) else label.uppercase()) { pos, on ->
             // Dec 16 (MM-P89): in Edit, a touch opens this throw's settings and plays nothing
-            if (state.throwEdit) { if (on && !held) state.fxEditing = if (state.fxEditing == id) null else id; return@Vial }
+            // Dec 16 (critical review CR-8): Edit is one touch: it opens this throw's settings and turns itself off, and a
+            // throw already held when Edit went on still lets go
+            if (state.throwEdit && !held) { if (on) { state.fxEditing = id; state.throwEdit = false }; return@Vial }
             val amt = pos.coerceIn(.05f, 1f)
             if (on && !held) {
                 held = true; level = amt

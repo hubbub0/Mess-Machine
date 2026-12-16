@@ -1431,6 +1431,9 @@ class Engine(private val rate: Int) {
             var dirt = v.fxDirt + (if (p >= 0) padDirt[p] else 0f); var crush = v.fxCrush + (if (p >= 0) padCrush[p] else 0f)
             var chorus = v.fxChorus + (if (p >= 0) padChorus[p] else 0f); var wob = v.fxWob + (if (p >= 0) padWob[p] else 0f)
             val gate = if (p >= 0) padGate[p] else 0f; val ring = if (p >= 0) padRing[p] else 0f
+            // Dec 16 (critical review CR-2): Gate and Pump glide from last block's amount to this one's across the block,
+            // so switching them on or off mid-note is a ramp, not a step
+            val gate0 = if (p >= 0) padGate0[p] else 0f; val pump0 = if (p >= 0) padPump0[p] else 0f
             val rvbS = minOf(1f, v.fxRvb + (if (p >= 0) padRvb[p] else 0f)); val echoS = minOf(1f, v.fxEcho + (if (p >= 0) padEcho[p] else 0f))
             val vol = (if (p >= 0) padVol[p] else 1f) * v.volMul
             var gl = v.gl; var gr = v.gr
@@ -1529,7 +1532,10 @@ class Engine(private val rate: Int) {
                     smp = v.crushVal
                 }
                 if (ring > 0) smp = smp * (1 - ring) + smp * sin(2 * PI * ringHz * (frame + k) / rate).toFloat() * ring
-                if (gate > 0) smp *= 1 - gate * (1 - softSquare(((frame + k) % gateDiv.toLong()) / gateDiv, rate * RAMP_SEC / gateDiv))
+                if (gate > 0 || gate0 > 0) {
+                    val g = gate0 + (gate - gate0) * ((frame + k - blockStart).toFloat() / blockLen).coerceIn(0f, 1f)
+                    smp *= 1 - g * (1 - softSquare(((frame + k) % gateDiv.toLong()) / gateDiv, rate * RAMP_SEC / gateDiv))
+                }
                 if (warm > 0) {
                     // a cheap tanh (x(27 + x^2) / (27 + 9x^2)) for the warmth
                     val xw = smp * (1 + 2 * warm); val x2 = xw * xw
@@ -1545,13 +1551,14 @@ class Engine(private val rate: Int) {
                     val y4 = -c * y3 + v.ap4; v.ap4 = y3 + c * y4
                     smp = x0 * (1 - .5f * phaser) + y4 * .5f * phaser
                 }
-                if (pump > 0) {
+                if (pump > 0 || pump0 > 0) {
+                    val pu = pump0 + (pump - pump0) * ((frame + k - blockStart).toFloat() / blockLen).coerceIn(0f, 1f)
                     // a duck on every beat that comes back up before the next: the sidechain sound
                     val bp = ((((beat0 + (k - k0) / spbV) % 4) + 4) % 4) / 4.0
                     val xr = (1 - bp).toFloat()
                     // Dec 15 (MM-P82): the duck eases in over 4 ms instead of landing in one sample (that was the click)
                     val ease = minOf(1.0, bp * 4 * spbV / (rate * .004)).toFloat()
-                    smp *= 1 - pump * xr * xr * xr * ease
+                    smp *= 1 - pu * xr * xr * xr * ease
                 }
                 smp *= env * vol
                 var sl = smp; var sr = smp
@@ -1721,6 +1728,7 @@ class Engine(private val rate: Int) {
     private val padStut = BooleanArray(Project.SLOTS); private val padRev = BooleanArray(Project.SLOTS)
     private val pStutA = IntArray(Project.SLOTS); private val pStutB = IntArray(Project.SLOTS)
     private val rollNext = LongArray(Project.SLOTS)
+    private val padGate0 = FloatArray(Project.SLOTS); private val padPump0 = FloatArray(Project.SLOTS)
     private var blockStart = 0L
     private var blockLen = 1
     private var spbNow = 1000.0
@@ -1836,7 +1844,7 @@ class Engine(private val rate: Int) {
 
     private fun padBlock(S: Snapshot, frames: Int) {
         blockStart = frame
-        blockLen = frames
+        blockLen = maxOf(1, frames)
         spbNow = spb(S)
         for (p in 0 until Project.SLOTS) {
             val ps = S.pads[p]
@@ -1844,6 +1852,7 @@ class Engine(private val rate: Int) {
             val a = tFx[p]; val b = if (bus > 0) tFx[Project.NPADS + bus] else ZERO9; val m = pMod[p]
             padDirt[p] = maxOf(a[5], b[5]) + m[T_DIRT]
             padCrush[p] = maxOf(a[2], b[2]) + m[T_CRUSH]
+            padGate0[p] = padGate[p]; padPump0[p] = padPump[p]
             padGate[p] = minOf(1f, maxOf(a[4], b[4]) + m[T_GATE])
             padRing[p] = minOf(1f, maxOf(a[6], b[6]) + m[T_RING])
             padEcho[p] = maxOf(a[1], b[1]) + m[T_ECHO]

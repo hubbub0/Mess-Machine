@@ -999,6 +999,16 @@ public class EngineTest {
       for (int i = 0; i < (int) (4 * spbF / 256); i++) me2.render(b, 256);
       check(Math.abs(during - 2) < 1e-6 && Math.abs(me2.padRate(7) - 1) < 1e-6, "a recorded bend plays back on its step and lets go on the next mark: " + during + ", " + me2.padRate(7));
     }
+    // ---- Dec 16 (critical review CR-1): a new version of a sound takes the old one's place and keeps everything played
+    {
+      Project rp2 = Project.demo(); String ok = rp2.kit[0];
+      int before = 0; for (Project.Pattern pt : rp2.pats) for (int jj = 0; jj < pt.len; jj++) if (pt.step(ok, jj)) before++;
+      SoundEdit te = new SoundEdit(); te.tune = 5; rp2.setEdit(ok, te);
+      rp2.replaceSound(ok, ok + "~clean");
+      int after = 0; for (Project.Pattern pt : rp2.pats) for (int jj = 0; jj < pt.len; jj++) if (pt.step(ok + "~clean", jj)) after++;
+      check(before > 0 && after == before && rp2.kit[0].equals(ok + "~clean") && rp2.edit(ok + "~clean").tune == 5 && !rp2.edits.containsKey(ok),
+        "replaceSound keeps the steps (" + before + " -> " + after + ") and the edits on the new key: kit " + rp2.kit[0] + ", tune " + rp2.edit(ok + "~clean").tune + ", old kept " + rp2.edits.containsKey(ok));
+    }
     // ---- MM-P102 Smash: picked chord boxes save with the mess, in order, and an empty pick clears it
     {
       PadOpts sm = new PadOpts();
@@ -1569,6 +1579,22 @@ public class EngineTest {
           }
           check(jumps[0] > 0 && jumps[1] < jumps[0] * 3 && jumps[2] < jumps[0] * 3 && jumps[3] < jumps[0] * 3,
             String.format("no clicks: biggest sample-to-sample jump plain %.4f, Pump %.4f, pad Gate %.4f, master Gate %.4f", jumps[0], jumps[1], jumps[2], jumps[3]));
+          // Dec 16 (critical review CR-2): switching a pad's Gate or Pump on and off mid-note glides too
+          double[] sw = new double[3];
+          for (int c = 0; c < 3; c++) {
+            Engine je = new Engine(rate); je.setSnapshot(Engine.Snapshot.build(fp2, src2, new Engine.Live())); je.play();
+            je.down(7200 + c, 0, new int[]{0}, false, true);
+            float[] jb = new float[512]; float prev = 0; double mx = 0;
+            for (int i = 0; i < (int) (8 * spbE / 256); i++) {
+              if (c > 0 && i == 40) je.mod(0, c == 1 ? Engine.T_GATE : Engine.T_PUMP, 1f);
+              if (c > 0 && i == 90) je.mod(0, c == 1 ? Engine.T_GATE : Engine.T_PUMP, 0f);
+              je.render(jb, 256);
+              for (int q = 0; q < 256; q++) { float v = jb[q * 2]; if (i > 20) mx = Math.max(mx, Math.abs(v - prev)); prev = v; }
+            }
+            sw[c] = mx;
+          }
+          check(sw[0] > 0 && sw[1] < sw[0] * 3 && sw[2] < sw[0] * 3,
+            String.format("no clicks switching on and off mid-note: plain %.4f, pad Gate %.4f, Pump %.4f", sw[0], sw[1], sw[2]));
         }
         Project fz = new Project(); fz.bpm = 120; fz.kit[0] = "short";
         Engine fe2 = new Engine(rate); fe2.setSnapshot(Engine.Snapshot.build(fz, src2, new Engine.Live()));

@@ -81,6 +81,8 @@ fun FxPanel(state: AppState, xyHeight: Dp = 180.dp) {
 @Composable
 fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
     val names = com.tideclock.messmachine.FX_NAMES
+    // CR-8: leaving the throws never leaves them in Edit
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { state.throwEdit = false } }
     Column(Modifier.fillMaxWidth().padding(top = 14.dp).masterPlate().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp).tagged("master-throws")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("MASTER · THROWS", size = 13.sp, color = Hw.Brass, spacing = .12.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
@@ -438,6 +440,9 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
                         // box it started on, so a bottom-row box can be flicked up across the row above)
                         val downAt = HashMap<PointerId, Long>()
                         val startOn = HashMap<PointerId, Int>()
+                        // Dec 16 (critical review CR-3): if the boxes change under a held chord (Smash, the octave),
+                        // this gesture is cancelled; the finally still lets every held chord go
+                        try {
                         do {
                             val ev = awaitPointerEvent()
                             for (c in ev.changes) {
@@ -457,8 +462,10 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
                             }
                             fingers = active.values.toSet()
                         } while (ev.changes.any { it.pressed })
-                        for (j in active.values) state.slotUp(pad, j)
-                        fingers = emptySet()
+                        } finally {
+                            for (j in active.values) state.slotUp(pad, j)
+                            fingers = emptySet()
+                        }
                     }
                 },
         ) {

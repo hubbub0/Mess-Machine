@@ -566,6 +566,7 @@ class AppState(
     /** End the lesson and put your own mess back exactly as it was. */
     fun endTutorial(finished: Boolean) {
         val t = tut ?: return
+        if (t.id == Tutorials.kids.id) { endKidsLesson(finished); return }
         tut = null
         tutWaitFresh = false
         if (playing) togglePlay()
@@ -582,16 +583,24 @@ class AppState(
         val shut = when (tab) { Tab.Steps -> Feat.STEPS; Tab.Roll -> Feat.ROLL; Tab.Synth -> Feat.SYNTH; Tab.Perform -> Feat.PERFORM; else -> null }
         if (shut != null && !opens(shut)) tabState.value = Tab.Pads
         if (!opens(Feat.BANKS)) bank = 0
-        if (t.id == Tutorials.kids.id) {
-            if (finished) say("You made a song! Tap the stoplight any time to hear it again.") else say("Lesson stopped.")
-            return
-        }
         if (finished) {
             tutsDone = tutsDone + t.id
             prefs.edit().putStringSet("tutsDone", tutsDone).apply()
             say("${t.title}: done. Your mess is back.")
             checkLevelUp()
         } else say("Lesson stopped. Your mess is back.")
+    }
+
+    /** Dec 16 (CR-4): the kids' lesson ends with the song still playing and kept: nothing is put back. */
+    private fun endKidsLesson(finished: Boolean) {
+        tut = null
+        tutWaitFresh = false
+        tutBackup = null; tutBackupFile = null
+        try { tutFile.delete(); File(filesDir, "before-lesson.id").delete() } catch (_: Exception) {}
+        if (live.rec) setLive { rec = false }
+        tutLive = null; tutChord = null
+        version++
+        say(if (finished) "You made a song! It is saved. Tap the stoplight to stop it." else "Lesson stopped. Your song is still here.")
     }
 
     private fun restoreAfterLesson() {
@@ -3937,7 +3946,8 @@ class AppState(
 
     fun changeFx(name: String, s: FxSet) {
         val was = fxSet(name)
-        if (name in fxOn && was.target != s.target) { sendFx(name, was, false, 0f); fxOn.remove(name) }
+        // Dec 16 (critical review CR-7): a change of target, or of how it plays (unpinning), lets a throw that is on go
+        if (name in fxOn && (was.target != s.target || was.behave != s.behave)) { sendFx(name, was, false, 0f); fxOn.remove(name); fxLive.remove(name) }
         fxSets[name] = s
         prefs.edit().putString("fxsets", fxSets.entries.joinToString(";") { (k, v) -> "$k:${v.amount}:${v.behave}:${v.target}:${v.steps}" }).apply()
         if (name == "gate") engine.gateLength(s.steps)
@@ -4391,7 +4401,7 @@ class AppState(
                     val u = com.tideclock.messmachine.engine.Unplay.run(take0, played, engine.rate())
                     notes.trail("unplay delay ${u.delay} match ${fmt(u.match, 2)} removed ${fmt(u.removedDb, 1)} dB")
                     if (u.match > .08) { take = u.out; unplayed = " The app's own sound is out of it (Settings, Unplay)." }
-                } catch (_: Exception) {}
+                } catch (_: Throwable) {}   // CR-5: out of memory keeps the take as it came
             }
             // a take remembers the tempo the mess was at (shown with the sound; it does not make the take follow tempo)
             // MM-P69: a take in Kids mode is the voice pad's, kept apart (kind "kid") and deleted when Kids mode is cleared
@@ -6550,7 +6560,8 @@ class AppState(
     }
     /** The lesson's practice mess: a fresh kids' mess (with the voice), not the grown-up starter. */
     fun kidsLessonSetup() {
-        replaceProjectQuiet(Project.fromJson(Kids.starterJson(kidsVoiceKey()), lib::has).project)
+        // Dec 16 (critical review CR-4): the lesson runs on the kids' own mess, and what it makes stays
+        replaceProjectQuiet(Project.fromJson(tutBackup ?: Kids.starterJson(kidsVoiceKey()), lib::has).project)
     }
 
     /** True while the voice pad records. */
@@ -6747,18 +6758,23 @@ class AppState(
      * onto every pad that held the sound, so Undo brings the old one back; the original stays in the Workbench too.
      */
     fun cleanSound(key: String, after: (String) -> Unit = {}) {
-        if (busy != null) return
+        if (busy != null) { say("One moment: still busy with the last job."); return }
+        // Dec 16 (critical review CR-6): a short sound has no quiet stretch, so Clean would learn its own tail as noise
+        val len = lib.get(key)?.seconds() ?: 0.0
+        if (len in 0.0..1.5) { say("Clean is for takes with a quiet moment in them: this sound is too short (under 1.5 seconds)."); return }
         busy = "Cleaning…"
         val title = lib.titleOf(key).ifEmpty { "Sound" } + " clean"
         worker.execute {
-            val out = try { lib.load(key)?.let { com.tideclock.messmachine.engine.Clean.run(it) } } catch (_: Exception) { null }
-            val nk = if (out == null) "" else try { bench.addSample("clean", title, out, project.bpm.toDouble(), 0) } catch (_: Exception) { "" }
+            // CR-5: running out of memory on a long sound is an answer, not a crash
+            val out = try { lib.load(key)?.let { com.tideclock.messmachine.engine.Clean.run(it) } } catch (_: Throwable) { null }
+            val nk = if (out == null) "" else try { bench.addSample("clean", title, out, project.bpm.toDouble(), 0) } catch (_: Throwable) { "" }
             main.post {
                 busy = null
                 if (nk.isEmpty()) { say("Clean could not finish that sound."); return@post }
                 notes.trail("clean $title")
                 val pads = project.kit.indices.filter { project.kit[it] == key }
-                if (pads.isNotEmpty()) edit { for (p in pads) assign(p, nk) }
+                // CR-1: the clean copy takes the old sound's place in every loop, with its trim and tune
+                if (pads.isNotEmpty()) { edit { replaceSound(key, nk) }; loadKit() }
                 say(if (pads.isEmpty()) "Cleaned: \"$title\" is in Your Workbench." else "Cleaned: the room noise is out. Undo brings the old take back.")
                 after(nk)
             }

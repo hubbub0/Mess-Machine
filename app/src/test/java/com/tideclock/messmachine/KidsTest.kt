@@ -208,7 +208,9 @@ class KidsTest {
         tap("kids-play"); state.tutTick()
         tap("kids-play"); state.tutTick(); settle()
         assertEquals("the lesson ends", null, state.tut)
-        assertEquals("the kids' own mess is back", kidsBpm, state.project.bpm)
+        assertEquals("the lesson ran on the kids' own mess", kidsBpm, state.project.bpm)
+        assertTrue("the song keeps playing after the lesson (CR-4)", state.playing)
+        state.kidsPlayStop(); settle()
         assertTrue(state.kidsMode)
         assertFalse("the kids' lesson is not a grown-up level lesson", "kids" in state.tutsDone)
 

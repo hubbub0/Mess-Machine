@@ -667,6 +667,24 @@ class Project {
         sel = pad
     }
 
+    /**
+     * Dec 16 (critical review CR-1): one sound takes another's place everywhere: its pads, every loop's steps, notes,
+     * offsets, accents, chances and locks, its edits (trim, tune, choke), mute, solo and short name. For a new version of
+     * the same sound (Clean, later Split), so nothing played or set is lost.
+     */
+    fun replaceSound(old: String, new: String) {
+        if (old.isEmpty() || new.isEmpty() || old == new) return
+        for (i in kit.indices) if (kit[i] == old) kit[i] = new
+        fun <V> MutableMap<String, V>.move() { val v = remove(old); if (v != null) put(new, v) }
+        for (p in pats) {
+            p.steps.move(); p.notes.move(); p.offs.move(); p.acc.move(); p.chance.move()
+            for (lk in p.locks.keys.filter { it.startsWith("$old@") }) { val v = p.locks.remove(lk); if (v != null) p.locks[new + lk.substring(old.length)] = v }
+        }
+        edits.move(); shorts.move()
+        if (mutes.remove(old)) mutes.add(new)
+        if (solos.remove(old)) solos.add(new)
+    }
+
     fun clearPad(pad: Int) {
         val k = kit[pad]
         if (k.isEmpty()) return

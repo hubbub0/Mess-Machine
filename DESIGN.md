@@ -128,6 +128,12 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-12-16 Critical review (an independent reviewer, Tyler asked for one): fixed the bugs it found in this batch:
+  Clean kept no steps (now `Project.replaceSound`), pad Gate and Pump clicked when switched on or off mid-note (now
+  glide across the block), chords could hang when the chord boxes changed under a finger, the kids' lesson threw away
+  the song (now it runs on and keeps the kids' own mess), Clean and Unplay could crash on low memory, Clean on short
+  sounds (now refused under 1.5 s), unpinning a throw that was on, and the throws' Edit staying on (now one touch).
+  Its design points wait for Tyler (report: scratchpad critical-review-dec16.md, proposals MM-P106 on).
 - 2026-12-16 Tyler's icon review (14 minute video, 12:17 AM, "review and remake as needed"): picked Play A, Stop A and
   Octave Puss A (simplified), kept the screwdriver and hammer for Settings, and flagged 30 icons; all redrawn
   (tools/icons/icons_dec15.py, the Dec 16 block; table in the icon doc). Clears are an old gray metal trash can (lid on, the thing thrown away drawn on its front), not a

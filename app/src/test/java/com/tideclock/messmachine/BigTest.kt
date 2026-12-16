@@ -1321,7 +1321,8 @@ class BigTest {
             at("throws-edit").performScrollTo().performClick(); settle()
             at("fx-crush").performTouchInput { down(Offset(width * .3f, height * .6f)); up() }
             settle()
-            assertFalse("in Edit a touch opens settings and plays nothing", "crush" in state.fxOn)
+            assertEquals("in Edit a touch opens that throw's settings", "crush", state.fxEditing)
+            assertFalse("and Edit turns itself off (one touch)", state.throwEdit)
         } else rule.onNodeWithTag("fxedit-crush").performScrollTo().performClick()
         settle()
         rule.onNodeWithTag("fx-editor").assertExists()
@@ -1332,7 +1333,6 @@ class BigTest {
         assertEquals(state.project.sel, state.fxSet("crush").target)
         rule.onNodeWithTag("fx-editor").performScrollTo()
         shot("35-fx-editor")
-        if (panel) { at("throws-edit").performClick(); settle(); assertFalse(state.throwEdit) }
         // Stays on: one tap on, the next off
         at("fx-crush").performTouchInput { down(Offset(width * .3f, height * .6f)); up() }
         settle()
@@ -1341,7 +1341,13 @@ class BigTest {
         settle()
         assertFalse("crush" in state.fxOn)
         // MM-P89: the pin under a throw: lit is Stays on, a tap makes it play only while held
-        if (panel) { at("fxpin-crush").performScrollTo().performClick(); settle(); assertEquals("held", state.fxSet("crush").behave) }
+        if (panel) {
+            at("fx-crush").performTouchInput { down(Offset(width * .3f, height * .6f)); up() }; settle()
+            assertTrue("pinned and on", "crush" in state.fxOn)
+            at("fxpin-crush").performScrollTo().performClick(); settle()
+            assertEquals("held", state.fxSet("crush").behave)
+            assertFalse("unpinning a throw that is on lets it go (CR-7)", "crush" in state.fxOn)
+        }
         // slide along Echo while holding it: the amount follows the finger (up the vial in the panel Look)
         if (com.tideclock.messmachine.ui.UiLook.panel) at("fx-echo").performTouchInput { down(Offset(width * .5f, height * .7f)); moveTo(Offset(width * .5f, height * .12f)) }
         else at("fx-echo").performTouchInput { down(Offset(width * .2f, height * .6f)); moveTo(Offset(width * .85f, height * .6f)) }
