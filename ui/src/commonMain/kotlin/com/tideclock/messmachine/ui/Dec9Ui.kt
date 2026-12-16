@@ -139,7 +139,8 @@ fun LoopKey(state: AppState, modifier: Modifier, wide: Boolean, free: Boolean = 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 T(text, size = if (text.length > 2) (if (wide) 15 else 12).sp else (if (wide) 26 else 20).sp, color = amber, lines = 1, family = if (panel) Lcd else Mono, weight = FontWeight.Bold,
                     modifier = Modifier.tagged("position"))
-                T("$bars BAR${if (bars > 1) "S" else ""}" + if (state.loopAtBar) " · WAIT" else "", size = if (wide) 11.sp else 9.sp, color = amber.copy(alpha = .7f), lines = 1,
+                // MM-P109 (Dec 16): on the top bar the bars alone, so they fit at a size you can read; the ring and the strip show Wait
+                T("$bars BAR${if (bars > 1) "S" else ""}" + if (state.loopAtBar && wide) " · WAIT" else "", size = if (wide) 11.sp else 10.sp, color = amber.copy(alpha = .7f), lines = 1,
                     family = if (panel) Lcd else Mono, weight = FontWeight.Bold, modifier = Modifier.tagged("loop-bars"))
             }
         }

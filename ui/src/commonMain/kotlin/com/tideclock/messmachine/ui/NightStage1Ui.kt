@@ -38,7 +38,8 @@ import com.tideclock.messmachine.AppState
 /** The start card's three lines (MM-P4, Dec 7: they name only keys the New layout's bar has). */
 val START_LINES = listOf(
     "Tap a pad. It plays. Tap a few at once.",
-    "Press Play. The beat starts looping.",
+    // MM-P109 (Dec 16): the card names Rec, the key that makes the loop your own
+    "Press Play, then tap Rec and tap pads: that is your loop.",
     "Swipe a pad right, then Edit, for its settings.",
 )
 
