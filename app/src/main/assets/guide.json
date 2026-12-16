@@ -1,23 +1,18 @@
 {
-  "title": "Levels, Kids mode and the UFO",
+  "title": "No more clicks, and auto chop that hears every hit",
   "thisBuild": [
-    "A new install now starts small, at level 1 (Grub), and opens up as you do the lessons: Inchworm, Caterpillar, Cocoon, Moth. Your phone already had the app, so it starts at Moth with everything open.",
-    "When a level opens, What the FAQ pops up and says what's new, and the new keys glow for a moment. Learn shows one jar per level and says which lessons open the next one. Skip ahead opens it now.",
-    "Settings, Everything on: every level open in one tap. Turn it off to try the levels from where your lessons left you.",
-    "Settings, Kids mode: the whole app becomes one screen. Eight big creature pads, three jars of sounds, a stoplight for Play and Stop, a red key that records four bars, snail, bunny and cheetah speeds, eight keys that can't hit a wrong note, and Oops.",
-    "Kids mode's microphone creature records a voice while held (up to four seconds) and plays it on a tap. It stays on this phone.",
-    "To leave Kids mode, hold the X in its corner for three seconds and answer the sum. Leave and clear deletes the kids' loops and the voice.",
-    "Synth page, Full view: the LFO is a UFO. Its beams point at what it wobbles (pitch, filter, volume, width); pull a beam down for more. The cauldron is the mixer, and the second Mouth and Letter are oscillator 2 and the filter envelope.",
-    "The web version shows the app once the starter sounds are in and loads the rest while you play."
+    "Gate and Pump no longer click when they drop in and out. Their edges now ramp over 3 ms instead of jumping.",
+    "Auto chop finds the quiet hits after a loud one. It used to stop near the start of a sound.",
+    "Chop has a new Gap slider: how long it waits after a cut before it may cut again.",
+    "In Auto, the wave now shows what chop heard: pink is how hard each moment hits, yellow is the line a hit must clear, and the shading after each cut is its wait.",
+    "By note is now called By pitch."
   ],
   "watch": [
-    "Turn off Everything on and walk the levels: is Grub small enough, and does each level open the right things?",
-    "Hand Kids mode to a kid: can they make a loop and play it back with no help?",
-    "Kids mode: can you get out with the X and the sum, and can a kid not?"
+    "Throw Gate and Pump on a held pad: any click left?",
+    "Auto chop a drum loop: does it cut every hit now, and does Gap help on fast hats?"
   ],
   "limits": [
-    "Kids mode has no animal sounds yet: the first jar is Music until you pick a kid set from the Vault.",
-    "The pad menu (hold a pad) still shows everything at every level.",
-    "The Mess Machine listing stays 'not designed for children' for January 1 (MM-P68)."
+    "The other approved proposals (throws, Steps, XY, Shape, dumpsters, grouping, Smash, Kids, Clean, Unplay) are being built next.",
+    "Icons, fonts and the synth bodies wait for your review."
   ]
 }

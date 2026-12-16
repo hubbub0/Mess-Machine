@@ -128,6 +128,14 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-12-15 Tyler's 30 minute walkthrough became MM-P82 to MM-P105 (doc: claude.ai/artifact/8gV5XBJanhrX78RJdQ1zNs;
+  icons: claude.ai/artifact/VPkzMJ8GWg7nsSc335fw77; design doc: claude.ai/artifact/MbpWnVzS3AsE3mejrQ6D9r). His answers
+  (11:18 PM): approved 82 (no clicks), 83 (auto chop), 89 (throws: pin and Edit key), 91 (Steps strip), 92 (XY header and
+  axes), 93 (Shape icons), 94 (dumpster clears), 95 (three levels of box), 102 (Smash), 103 (Kids chords, Repeat,
+  tutorial), 104 (Clean now, Split later), 105 (Unplay). Held for his review: 84 to 87 (icons, Play and Stop, Octave Puss,
+  Settings key), 96 (fonts), 97 (sound fingerprint), 98 (synth bodies). Not answered: 88 (sidebar; his "Approved" after
+  the icon remark is unclear), 90 (Key box and 8 chord sets), 99 to 101 (effect controls, Pedal Station, Vox). Pedal
+  Station input: both, phone mic first. Built so far: 82 and 83 (both proven by engine tests that fail on the old code).
 - 2026-12-14 Tyler's go (Dec 13, 11:46 PM: "Definitely make the undone Mess Machine ones, like the Kids mode and the
   UFO"): built MM-P3 (web opens on the starter sounds) and MM-P21 (the UFO) from the Hubbub worker's Dec 8 commit,
   MM-P64 to MM-P66 (levels Grub to Moth, opened by lessons; installs before this build start at Moth; locks hidden,
