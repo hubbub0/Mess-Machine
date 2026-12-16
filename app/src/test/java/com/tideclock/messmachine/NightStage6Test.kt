@@ -166,7 +166,9 @@ class NightStage6Test {
             at("synthkind-$kind").performClick(); settle()
             rule.onNodeWithTag("body-${mapOf("fm" to "fm", "wave" to "worm", "drum" to "kit", "pluck" to "pluck").getValue(kind)}").assertExists()
             val k = state.synthOn(state.project.sel)!!.kind
-            val ids = k.params.filter { it.simple && it.id != "mode" && it.id != "model" }.map { it.id }
+            val ids = k.params.filter { it.simple && it.id != "mode" && it.id != "model" && it.id in com.tideclock.messmachine.ui.bodyIds(k) }.map { it.id }
+            // what the body does not draw stays a knob under it
+            for (pm in k.params.filter { it.simple && it.id != "mode" && it.id != "model" && it.id !in com.tideclock.messmachine.ui.bodyIds(k) }) rule.onNodeWithTag("knob-${pm.id}").assertExists()
             for (id in ids) {
                 val pm = k.params.first { it.id == id }
                 val before = ids.associateWith { state.synthOn(state.project.sel)!!.get(it) }

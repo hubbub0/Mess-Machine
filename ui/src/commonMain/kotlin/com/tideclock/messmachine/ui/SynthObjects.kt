@@ -813,6 +813,16 @@ private fun oval(cx: Float, cy: Float, rx: Float, ry: Float): Sk = Sk().m(cx - r
     .c(cx - rx, cy - ry * .55f, cx - rx * .55f, cy - ry, cx, cy - ry).c(cx + rx * .55f, cy - ry, cx + rx, cy - ry * .55f, cx + rx, cy)
     .c(cx + rx, cy + ry * .55f, cx + rx * .55f, cy + ry, cx, cy + ry).c(cx - rx * .55f, cy + ry, cx - rx, cy + ry * .55f, cx - rx, cy).z()
 
+/** The Simple controls a body draws; any other Simple control stays a knob under it (FM's envelope and ratio). */
+fun bodyIds(k: Synth.Kind): Set<String> = when (k) {
+    Synth.ANALOG -> OBJ_IDS.toSet()
+    Synth.FM -> setOf("fb", "bright", "algo")
+    Synth.WAVE -> setOf("table", "pos", "penv", "cut", "aa", "ar")
+    Synth.DRUM -> setOf("tune", "decay", "tone", "snap")
+    Synth.PLUCK -> setOf("decay", "bright", "damp", "body")
+    else -> emptySet()
+}
+
 /** Which engines have a body (Grain keeps its knobs). */
 fun hasBody(k: Synth.Kind): Boolean = k == Synth.ANALOG || k == Synth.FM || k == Synth.WAVE || k == Synth.DRUM || k == Synth.PLUCK
 
