@@ -145,3 +145,12 @@ a stored property (on iOS, true could set the session mode to `.voiceChat`, whic
 `listen` as a no-op or a tap on the mic. Also new in the engine: `Engine.tapStart(seconds)` / `tapStop()` (a mono copy
 of what the engine plays, made on the main thread, written by the render call with no allocation) and core `Unplay`,
 which `AppState.takeArrived` runs after each mic take. Nothing on the iOS side has to call them.
+
+## Dec 16 (later): Pedal Station, Vox, synth bodies, new throws
+
+All of it is shared code, so nothing new is needed on the iPhone side: the Pedal Station (MM-P100) and Vox (MM-P101)
+record through `Bench.startMic` like any take and run the pedals or organs on it after (core `Pedals.kt`, `Vox.kt`).
+The Pedal Station's tuner starts the Mouth mic (`MouthIn`) with `tracker.wantPitch = true` and reads `tracker.hz`; the
+iPhone's `MicIn` already feeds that tracker, so the tuner works once the screens are pinned. The mess format gained an
+optional top-level `fxp` (each effect's own controls, `shared/MESS-FORMAT.md`); `Mess.swift` keeps it as an unknown
+key, which is fine. `Select` gained `icon` and `rowIcon`; no Swift change.
