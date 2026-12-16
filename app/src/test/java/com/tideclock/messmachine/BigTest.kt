@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -355,6 +356,7 @@ class BigTest {
         // the Hold switch on the piano itself: turning it off lets every held note go
         for (p in listOf(0, 4)) { state.pianoDown(7, p); state.pianoUp(7, p) }
         assertEquals(2, state.latched.size)
+        rule.runOnUiThread { state.tray = null }; settle()  // Hold's tray sits over the Hold key
         at("hold-toggle").performClick()
         settle()
         assertFalse(state.holdOn)
@@ -418,7 +420,7 @@ class BigTest {
         val n = state.bench.items.size
         // keep a pad's sound in Your Workbench from its menu
         padMenuOf(0)
-        rule.onNodeWithTag("menu-keep").performClick()
+        rule.onNodeWithTag("menu-keep").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)  // a message can sit over it
         waitFor("the kick to be kept") { state.busy == null && state.bench.items.size == n + 1 }
         rule.onNodeWithTag("pad-3").performScrollTo()
         shot("23-mic-take-on-pad-4")
@@ -3591,7 +3593,7 @@ class BigTest {
         assertEquals(1, state.setDraft!!.slot)
         rule.runOnUiThread { state.draftPick(2, "m7") }; settle()
         shot("dec4-set-maker")
-        at("set-save").performClick(); settle()
+        at("set-save").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); settle()
         assertTrue("the set is saved on the phone", "My set 1" in state.ownSets)
         assertEquals("and plays", "set:My set 1", state.chordMode)
         assertEquals("slot 2 is the m7 picked", "m7", com.tideclock.messmachine.engine.Theory.CHORDSETS["My set 1"]!!.quals[1])

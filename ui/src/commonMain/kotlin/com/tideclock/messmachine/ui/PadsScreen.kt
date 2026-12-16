@@ -350,7 +350,8 @@ fun KeysPanel(state: AppState) {
         // with ‹ ›, the scale and chord set beside it, and Play / Show and Smooth as drawn switches
         // Dec 16 (MM-P95): the key panel in wells. MM-P90 (Tyler's go, Dec 16): one Key box, three rows: the root (drag
         // the letter), the scale (which notes are in the song), the chord set (which chords the Padiano offers from them)
-        Group("Key") {
+        // while you make a set, the maker shows its own home scale, so the Key box steps aside and Save stays in reach
+        if (state.setDraft == null) Group("Key") {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icons.named("Root")?.let { InlayIcon(it, 28.dp, true, "Root") }
             RootDrag(state, "pick-root", small = false)

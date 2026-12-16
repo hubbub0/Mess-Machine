@@ -432,8 +432,11 @@ fun T(
         // the scale is kept while the words change (a readout ticking never blinks) and starts over when the screen's
         // width changes (a Fold opening, a turn), so it grows back where there is room again
         val wide = screenWidthDp()
-        var scale by remember(size, wide) { mutableFloatStateOf(1f) }
-        var fits by remember(size, wide) { mutableStateOf(false) }
+        // Dec 16 (build 380, the Fold cover froze with the song strip open): the scale is no longer thrown away when the
+        // size changes. A key that sizes its word from its own width (a square key) shrank the word, got narrower, picked
+        // a new size, started over at full size, grew back, and never settled
+        var scale by remember(wide) { mutableFloatStateOf(1f) }
+        var fits by remember(wide) { mutableStateOf(false) }
         Text(
             text, modifier = modifier.drawWithContent { if (fits) drawContent() }, color = color, maxLines = 1, softWrap = false,
             overflow = if (scale <= .62f) TextOverflow.Ellipsis else TextOverflow.Clip,
