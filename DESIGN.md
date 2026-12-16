@@ -128,6 +128,15 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-12-16 Tyler (2:10 AM): "All approved" for the 16 numbered cards, then "Skip the open from earlier ones". Approved:
+  MM-P84 (wire the rest of the icon set), P88 (sidebar rework), P90 (one Key box, far fewer chord sets), P96 (one font per
+  job), P97 (sound fingerprint), P98 (one body per synth engine), P99 (real effect controls and six new effects), P100
+  (Pedal Station, phone mic first), P101 (Vox), P106 (Smash picks with a Pick key, not a flick), P107 (Steps tools in one
+  row), P108 (renames: throws' Edit to Set up, Clean to De-hiss), P109 (start card names Rec, readable loop readout), P110
+  (Kids chord key picture, speeds as pictures), P111 (Unplay hidden on the web, Ignore the speaker marked experimental),
+  P112 (Smash picks keyed by set id, a format fixture). Skipped for now: skill branching A1 to A3, the Ring playtest
+  (MM-P79), Daily Monstrosity (MM-P80). Build order: the small cards first, then P88, P90, P96, P84, P97, P99, P98, P100,
+  P101.
 - 2026-12-16 Critical review (an independent reviewer, Tyler asked for one): fixed the bugs it found in this batch:
   Clean kept no steps (now `Project.replaceSound`), pad Gate and Pump clicked when switched on or off mid-note (now
   glide across the block), chords could hang when the chord boxes changed under a finger, the kids' lesson threw away
