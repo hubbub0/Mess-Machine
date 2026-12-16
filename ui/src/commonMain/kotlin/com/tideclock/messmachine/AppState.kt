@@ -3885,6 +3885,8 @@ class AppState(
     /** Effects switched on and staying on (behave = stays or slider), and the one being edited. */
     val fxOn = mutableStateListOf<String>()
     var fxEditing by mutableStateOf<String?>(null)
+    /** Dec 16 (MM-P89): with the throws' Edit key on, touching a throw opens its settings instead of playing it. */
+    var throwEdit by mutableStateOf(false)
     /** Live amount while a finger slides along an effect. */
     val fxLive = mutableStateMapOf<String, Float>()
 

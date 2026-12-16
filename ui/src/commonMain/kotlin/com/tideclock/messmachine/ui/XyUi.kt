@@ -10,6 +10,9 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -116,6 +119,8 @@ fun ThrowVial(state: AppState, id: String, label: String, color: Color, modifier
         // Nov 22: the throw's icon over its vial
         Icons.named(label)?.let { InlayIcon(it, 30.dp * UiLook.big, lit, label, Modifier.padding(bottom = 4.dp)) }
         Vial(shown, color, true, "fx-$id", height = 140.dp, label = if (id == "stutter" && held) state.stutterName(level) else label.uppercase()) { pos, on ->
+            // Dec 16 (MM-P89): in Edit, a touch opens this throw's settings and plays nothing
+            if (state.throwEdit) { if (on && !held) state.fxEditing = if (state.fxEditing == id) null else id; return@Vial }
             val amt = pos.coerceIn(.05f, 1f)
             if (on && !held) {
                 held = true; level = amt
@@ -130,8 +135,10 @@ fun ThrowVial(state: AppState, id: String, label: String, color: Color, modifier
                 if (s.behave == "held") state.fxPress(id, false)
             }
         }
-        // the lamp (lit while it acts) and how it plays; tap either for its settings
-        Column(Modifier.padding(top = 4.dp).clickable { state.fxEditing = if (state.fxEditing == id) null else id }.tagged("fxedit-$id").padding(horizontal = 2.dp, vertical = 3.dp),
+        // Dec 16 (MM-P89, Tyler: "this is confusing having the edit behind a little hold button"): the lamp, and a pin
+        // under it: pinned, the throw stays on after you let go; unpinned, it plays while held. Editing is the panel's Edit key.
+        val pinned = s.behave != "held"
+        Column(Modifier.padding(top = 4.dp).clickable { state.changeFx(id, s.copy(behave = if (pinned) "held" else "stays")) }.tagged("fxpin-$id").padding(horizontal = 2.dp, vertical = 3.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
             Canvas(Modifier.size(12.dp)) {
                 val r = size.minDimension / 2
@@ -139,9 +146,7 @@ fun ThrowVial(state: AppState, id: String, label: String, color: Color, modifier
                 if (lit) drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(color.copy(alpha = .6f), Color.Transparent), center, r * 2.4f), r * 2.4f, center)
                 drawCircle(if (lit) color else Color(0xFF3A3530), r * .7f, center)
             }
-            T(when (s.behave) { "stays" -> "STAYS"; "slider" -> "SLIDE"; else -> "HOLD" },
-                size = 7.5.sp, color = if (lit) color else Hw.Engrave.copy(alpha = .7f), lines = 1, spacing = 0.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal,
-                modifier = Modifier.padding(top = 3.dp))
+            Icons.named("Pin")?.let { InlayIcon(it, 22.dp, pinned, if (pinned) "Pinned" else "Pin", Modifier.padding(top = 3.dp)) }
         }
     }
 }
@@ -197,8 +202,7 @@ fun PadXy(state: AppState, pad: Int, modifier: Modifier = Modifier, tag: String 
     val side = edge ?: xyDp(x.size)
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
-            T("XY ${pad + 1} · ${x.name.uppercase()}", size = 11.sp, color = C.Yellow, spacing = .06.em, lines = 1, modifier = Modifier.weight(1f))
-            T(if (x.four) "4-WAY" else "2-WAY", size = 9.sp, color = C.Dim, family = Mono)
+            T("XY ${pad + 1} · ${x.name.uppercase()}", size = 12.sp, color = C.Yellow, spacing = .1.em, lines = 1, modifier = Modifier.weight(1f))
         }
         Canvas(
             Modifier
@@ -252,7 +256,34 @@ fun PadXy(state: AppState, pad: Int, modifier: Modifier = Modifier, tag: String 
                 drawCircle(C.Cream, radius = 20f, center = Offset(px, py), style = Stroke(4f))
             }
         }
-        Note(xyLegend(x), size = 10.sp)
+        // Dec 16 (MM-P92, Tyler: "a box that represents what's on the x-axis... if you click that box, it allows you to
+        // select what you're modifying"): two-way XYs get a box per axis; four-way keep the arrows line
+        if (x.four) Note(xyLegend(x), size = 10.sp)
+        else Row(Modifier.fillMaxWidth().padding(top = 2.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (axis in 0..1) XyAxisBox(state, pad, x, axis, Modifier.weight(1f))
+        }
+    }
+}
+
+/** One axis of a two-way XY: its icon and what it moves; tap to pick a target from the list. */
+@Composable
+private fun XyAxisBox(state: AppState, pad: Int, x: XySetup, axis: Int, modifier: Modifier) {
+    var open by remember { mutableStateOf(false) }
+    val d = x.dirs[axis]
+    Box(modifier) {
+        Row(Modifier.fillMaxWidth().sticker(C.Card2, shadow = 2.dp).clickable { open = true }.tagged("xy-axis-$axis-$pad").padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Icons.named(if (axis == 0) "X axis" else "Y axis")?.let { InlayIcon(it, 24.dp, true, if (axis == 0) "X axis" else "Y axis", Modifier.padding(end = 6.dp)) }
+            T(xyTarget(d.target).name.uppercase(), size = 11.sp, color = C.Cream, lines = 1, modifier = Modifier.weight(1f))
+            T("▾", size = 11.sp, color = C.Dim)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink).tagged("xy-axis-menu")) {
+            for (t in XY_TARGETS) DropdownMenuItem(text = { T(t.name, size = 14.sp, color = if (t.id == d.target) C.Yellow else C.Cream) }, onClick = {
+                open = false
+                val dirs = x.dirs.toMutableList(); dirs[axis] = XyDir(t.id, t.def, 0f)
+                state.setXy(pad, x.copy(dirs = dirs))
+            })
+        }
     }
 }
 

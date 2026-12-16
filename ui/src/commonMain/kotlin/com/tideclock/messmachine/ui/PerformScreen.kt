@@ -67,10 +67,10 @@ private fun PerformPadSide(state: AppState, room: androidx.compose.ui.unit.Dp) {
     }
     if (k.isEmpty()) { Note("This pad is empty. Hold a pad in the row below to bring it here."); return }
     val col = padColor(Color(state.lib.colorOf(k)))
-    T("XY · " + state.xyOf(pad).name.uppercase(), size = 11.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+    // Dec 16 (MM-P92, Tyler: "take away XY sweep and just have XY 19 sweep, and take away the FX"): one header each,
+    // carried by the XY and the FX strip themselves
     PadXy(state, pad, Modifier.fillMaxWidth(), tag = "perform-xy", edge = (room - 300.dp).coerceIn(160.dp, 420.dp))
-    T("FX", size = 11.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
-    FxStrip(state, pad, col)
+    Box(Modifier.padding(top = 12.dp)) { FxStrip(state, pad, col) }
 }
 
 /** Steps and Roll are one Sequence tab (Nov 21 note): two views of the same loop, switched at the top. */
