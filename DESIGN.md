@@ -187,6 +187,13 @@ One line each, dated, with the reason and who decided (BT-2). Older decisions li
   Settings key), 96 (fonts), 97 (sound fingerprint), 98 (synth bodies). Not answered: 88 (sidebar; his "Approved" after
   the icon remark is unclear), 90 (Key box and 8 chord sets), 99 to 101 (effect controls, Pedal Station, Vox). Pedal
   Station input: both, phone mic first. Built so far: 82 and 83 (both proven by engine tests that fail on the old code). Dec 16: built 89, 91, 92, 93 (only the icons those cards use; the full set waits on 84), 94, 95, 103 (Kids chords, Repeat, the kids' lesson) and 104 (Clean, engine test: hiss down over 10 dB, a tone within 1.5 dB). 102 (Smash on the chord boxes: flick up to pick, Smash and Unsmash; the FX strip and jars come after Tyler tries it) built Dec 16. 105 built Dec 16 (Unplay after the take, engine test: the backing 19 dB down with 98% of the voice kept; Ignore the speaker as a switch).
+- 2026-12-16 Launch plan (MM-P70, accepted Dec 14; replaces the Dec 3 "launch January 1, 2027"): on launch day the
+  direct download goes public and anyone can ask to join the Play closed test. Play production goes live as soon as
+  Google approves it, and the App Store follows the iPhone build. No launch date is set: the Dec 13 note delays Jan 1,
+  and on Dec 16 Tyler said "we're not going to be launching on January 1" (his MM-P72 revise), so the date waits on
+  him. The accepted video end line "Out January 1st." waits on that date too; the old line "Coming to Play and Apple
+  Stores near you on January 1st" is not in this repo or on any Mess Machine video in the Hubbub Library, so no video
+  was changed.
 - 2026-12-14 Tyler's go (Dec 13, 11:46 PM: "Definitely make the undone Mess Machine ones, like the Kids mode and the
   UFO"): built MM-P3 (web opens on the starter sounds) and MM-P21 (the UFO) from the Hubbub worker's Dec 8 commit,
   MM-P64 to MM-P66 (levels Grub to Moth, opened by lessons; installs before this build start at Moth; locks hidden,
@@ -194,7 +201,7 @@ One line each, dated, with the reason and who decided (BT-2). Older decisions li
   MM-P68: the January 1 listing stays "not designed for children" and Kids mode is described as a feature for parents
   to hand the phone over; no kid-styled store art. Declaring a children's audience waits for a Families policy review
   of the whole app (crash reports, bug notes, accounts, the mic). The app has no animal sounds, so Kids mode's first
-  jar is Music until Tyler picks a kid set; MM-P70, P72 and P73 are still open.
+  jar is Music until Tyler picks a kid set; MM-P72 and P73 are still open (MM-P70 done Dec 16, above).
 - 2026-12-13 Design review and Sound Cards (doc: claude.ai/artifact/1XzALmxdtDUzUZ49ndFMzb). Tyler: "proceed with all
   proposed edits as long as we can roll back", and the Jan 1 launch is delayed. Accepted: MM-P74 label fixes (F1 to F6,
   plus F8 short names without BW; F7 dropped because nine vials across a phone leave no room for flat names), MM-P75
@@ -236,7 +243,8 @@ One line each, dated, with the reason and who decided (BT-2). Older decisions li
   MM-P21 and MM-P3.
 - 2026-12-03 Recorded notes on a sound play the whole sound, like live; Stop on let go makes them stop at the note's
   end; synth notes keep their length (Tyler). Stability before launch (Tyler): Beta and Stable channels; crash reports
-  through our own Supabase function; Google Play and a direct download; launch January 1, 2027.
+  through our own Supabase function; Google Play and a direct download; launch January 1, 2027 (launch plan replaced by
+  MM-P70 on Dec 16, above).
 - 2026-11-29 Nov 29 review (Tyler's answers to the fix proposal): the Sample sheet is three tabs, Play, Chop and Shape;
   no FX tab (a sample sits on a pad that has an FX strip), Trim and Tools folded in, Lazy chop folded into Tap. Swipe
   right opens the FX strip alone, without the keys. The bottom bar drops Edit and Pack for MIDI, Mixer and Re-pitch
