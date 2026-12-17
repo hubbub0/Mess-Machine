@@ -191,7 +191,8 @@ One line each, dated, with the reason and who decided (BT-2). Older decisions li
   direct download goes public and anyone can ask to join the Play closed test. Play production goes live as soon as
   Google approves it, and the App Store follows the iPhone build. No launch date is set: the Dec 13 note delays Jan 1,
   and on Dec 16 Tyler said "we're not going to be launching on January 1" (his MM-P72 revise), so the date waits on
-  him. The accepted video end line "Out January 1st." waits on that date too; the old line "Coming to Play and Apple
+  him. Video end line (MM-P85, accepted Dec 17, replaces MM-P70's "Out January 1st."): "Out now on Android. Play Store
+  and iPhone soon." It goes in when the video is next rendered (its own job); the old line "Coming to Play and Apple
   Stores near you on January 1st" is not in this repo or on any Mess Machine video in the Hubbub Library, so no video
   was changed.
 - 2026-12-14 Tyler's go (Dec 13, 11:46 PM: "Definitely make the undone Mess Machine ones, like the Kids mode and the
