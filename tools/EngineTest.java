@@ -1674,10 +1674,61 @@ public class EngineTest {
       float[] quiet = SoundCards.INSTANCE.column(new float[2048], 44100, 512.0, 48); float qmax = 0; for (float v : quiet) qmax = Math.max(qmax, v);
       check(qmax < .05, "hunt: silence stays dark");
     }
+    typeGuessTests(lib);
+    waitDefaultTests(lib);
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
     mouthTests();
     if (failures > 0) System.exit(1);
+  }
+
+  /** MM-P139: the type guesser against the library's own typed sounds, and on made-up hits and tones. */
+  static void typeGuessTests(Library lib) throws Exception {
+    int[] hitN = new int[3], hitOk = new int[3];
+    String[] drums = {"kick", "snare", "hat"};
+    int allN = 0, allOk = 0;
+    StringBuilder miss = new StringBuilder();
+    for (Library.Sound s : lib.sounds) {
+      if (s.type.isEmpty() || s.type.equals("chop")) continue;
+      Sample smp = lib.load(s.key);
+      if (smp == null) continue;
+      TypeGuess.Measures m = TypeGuess.measure(smp);
+      String g = TypeGuess.pick(m);
+      if (System.getenv("MM_TYPES") != null) System.out.println(String.format("TYPE %-34s %-6s guess %-6s len %.2f ring %.2f cen %5.0f att %.4f low %.2f high %.2f noise %.3f busy %.3f",
+        s.key, s.type, g, m.seconds, m.ring, m.centre, m.attack, m.low, m.high, m.noise, m.busy));
+      allN++; if (g.equals(s.type)) allOk++; else miss.append(" ").append(s.key.replace("samples/", "")).append("=").append(g);
+      for (int d = 0; d < 3; d++) if (s.type.equals(drums[d])) { hitN[d]++; if (g.equals(s.type)) hitOk[d]++; }
+    }
+    int dn = hitN[0] + hitN[1] + hitN[2], dok = hitOk[0] + hitOk[1] + hitOk[2];
+    check(dn >= 10 && dok * 10 >= dn * 8, "type guess: at least 8 in 10 of the library's kicks, snares and hats (" + dok + " of " + dn
+      + ": kicks " + hitOk[0] + "/" + hitN[0] + ", snares " + hitOk[1] + "/" + hitN[1] + ", hats " + hitOk[2] + "/" + hitN[2] + ")");
+    for (int d = 0; d < 3; d++) check(hitN[d] > 0 && hitOk[d] * 3 >= hitN[d] * 2, "type guess: " + drums[d] + "s mostly right (" + hitOk[d] + "/" + hitN[d] + ")");
+    System.out.println("INFO type guess: every typed one-shot " + allOk + " of " + allN + "; misses:" + miss);
+    // made-up sounds: a dropping sine thump, a short burst of hiss, a held low tone, a long noisy rush
+    int sr = 44100;
+    float[] k = new float[sr / 2]; double ph = 0;
+    for (int i = 0; i < k.length; i++) { double t = i / (double) sr; ph += 2 * Math.PI * (50 + 100 * Math.exp(-t * 30)) / sr; k[i] = (float) (Math.sin(ph) * Math.exp(-t * 9)); }
+    check(TypeGuess.of(new Sample("k", k, sr)).equals("kick"), "type guess: a dropping sine thump is a kick (" + TypeGuess.of(new Sample("k", k, sr)) + ")");
+    Random rr = new Random(5); float[] h = new float[sr / 10]; float prev = 0;
+    for (int i = 0; i < h.length; i++) { float n = (float) rr.nextGaussian() * .3f; h[i] = (float) ((n - prev) * Math.exp(-i / (double) sr * 40)); prev = n; }
+    check(TypeGuess.of(new Sample("h", h, sr)).equals("hat"), "type guess: a short burst of bright hiss is a hat (" + TypeGuess.of(new Sample("h", h, sr)) + ")");
+    float[] b = new float[sr * 2];
+    for (int i = 0; i < b.length; i++) { double t = i / (double) sr; b[i] = (float) (.5 * Math.sin(2 * Math.PI * 55 * t) * Math.min(1, t * 20) * Math.min(1, (2 - t) * 20)); }
+    check(TypeGuess.of(new Sample("b", b, sr)).equals("bass"), "type guess: a held 55 Hz tone is bass (" + TypeGuess.of(new Sample("b", b, sr)) + ")");
+    float[] f = new float[sr * 2];
+    for (int i = 0; i < f.length; i++) { double t = i / (double) sr; f[i] = (float) (rr.nextGaussian() * .2 * Math.min(1, t * 2)); }
+    check(TypeGuess.of(new Sample("f", f, sr)).equals("fx"), "type guess: a slow rush of noise is fx (" + TypeGuess.of(new Sample("f", f, sr)) + ")");
+  }
+
+  /** MM-P146: new messes start on Wait; saved messes keep theirs (an older file with no say stays unset). */
+  static void waitDefaultTests(Library lib) {
+    check(Boolean.TRUE.equals(Project.starter().wait) && Boolean.TRUE.equals(Project.demo().wait), "wait: a new mess starts on Wait");
+    Project old = Project.fromJson("{\"kit\":[],\"pats\":[{\"steps\":{}}]}", lib::has).project;
+    check(old.wait == null, "wait: a saved mess from before keeps the app's setting (no wait key)");
+    Project now = Project.starter(); now.wait = false;
+    check(Boolean.FALSE.equals(Project.fromJson(now.toJson(), lib::has).project.wait), "wait: Now survives a save");
+    check(Boolean.TRUE.equals(Project.fromJson(Project.starter().toJson(), lib::has).project.wait), "wait: Wait survives a save");
+    check(!Project.fromJson(now.toJson(), lib::has).project.extra.containsKey("wait"), "wait: the key is read, not carried as unknown");
   }
 
   static void repeatPatternTests(int rate) {

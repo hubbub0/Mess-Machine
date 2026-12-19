@@ -536,6 +536,10 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
         // MM-P19 (Dec 7): the short name ("Tape Wobble Chord" reads WOBBLE CHORD)
         main = if (empty) "+" else state.shortOf(key).uppercase()
     }
+    // MM-P137 (Dec 18): a mic take shows a little mic and its number, not the words MIC TAKE (a short name you gave wins)
+    val take = if (!keys && !lv && !empty && P.shorts[key].isNullOrEmpty()) micTakeOf(state.lib.titleOf(key)) else null
+    // MM-P138 (Dec 18): the fingerprint is the pad's bottom band, drawn with the pad
+    val print = if (!keys && !empty) state.printOf(key) else null
     val fill = if (pressed) lerp(base, C.Cream, .55f) else base
     // words on the pad: on the jar they take the pad's colour; on Specimen glass and the Stage body they are light
     val onPad = if (C.skin.pad == "jar") ink(fill) else C.Cream
@@ -600,6 +604,7 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
                             drawRoundRect(Color.White.copy(alpha = .16f), topLeft = Offset(5.dp.toPx(), 4.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width - 10.dp.toPx(), 4.dp.toPx()), cornerRadius = CornerRadius(2.dp.toPx()))
                         }
                     }
+                    if (print != null && !hasKeys) drawPrintBand(print.first, print.second, 8.dp.toPx(), r)
                     if (pressed) drawRoundRect(C.Cream, cornerRadius = r, style = Stroke(width = 6.dp.toPx()))
                     if (state.swapFrom == i) drawRoundRect(C.Yellow, cornerRadius = r, style = Stroke(width = 5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 8f))))
                     if (!hasKeys && P.opt(i).pack.isNotEmpty()) {
@@ -675,7 +680,11 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
             }
             .padding(8.dp),
     ) {
-        T(top, size = 11.sp, color = if (empty) C.Empty else onTop.copy(alpha = .75f), modifier = Modifier.align(Alignment.TopStart))
+        // MM-P139 (Dec 18): the sound's type icon beside its number (kick, snare, hat...), guessed for your own sounds
+        Row(Modifier.align(Alignment.TopStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            T(top, size = 11.sp, color = if (empty) C.Empty else onTop.copy(alpha = .75f))
+            if (!keys && !lv && !empty && padDp >= 56f) TypeBadge(state, key, 15.dp)
+        }
         if (state.midiMapOn) {
             // the MIDI map is up: the controller key on this pad, and a ? on the pad the next key lands on
             val here = com.tideclock.messmachine.MidiTarget("pad", d)
@@ -688,12 +697,17 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
         if (!keys && state.beat.takePad == i && state.beat.takeCount > 0) T("${state.beat.takeCount}", size = 34.sp, color = C.Yellow, family = Mono, weight = FontWeight.Black,
             modifier = Modifier.align(Alignment.Center).tagged("pad-count-$d"))
         if (!keys && (1000 + i) in state.latched) T("H", size = 12.sp, color = onPad, family = Mono, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomEnd))
-        // MM-P97: the sound's fingerprint in the pad's bottom margin
-        if (!empty && !keys) Fingerprint(state, key, Modifier.align(Alignment.BottomCenter).offset(y = 6.dp).height(3.dp))
         if (empty && !keys) T("+", size = 22.sp, color = C.Empty, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomEnd).tagged("pad-pick-$d"))
         // Nov 21 video: with a sheet over the bottom of the grid (the key, a tray) the names go to the top, where they still show
         // MM-P19: two short lines; a name that would be cut off drops one size step first
         else if (keys) T(main, size = 18.sp, color = onPad, weight = FontWeight.Black, lines = 3, modifier = Modifier.align(Alignment.BottomStart))
+        else if (take != null) Row(
+            if (state.keysBarOpen || state.tray != null) Modifier.align(Alignment.TopStart).padding(top = 18.dp) else Modifier.align(Alignment.BottomStart),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            MicGlyph(onPad, if (padDp >= 64f) 22.dp else 17.dp)
+            FitT(take, size = padFont(take, state.dockOpen, padDp), color = onPad, weight = FontWeight.Black, lines = 1, modifier = Modifier.tagged("pad-take-$d"))
+        }
         else FitT(main, size = padFont(main, state.dockOpen, padDp), color = if (empty) C.Empty else onPad, weight = FontWeight.Black, lines = 2,
             modifier = if (!empty && (state.keysBarOpen || state.tray != null)) Modifier.align(Alignment.TopStart).padding(top = 18.dp) else Modifier.align(Alignment.BottomStart))
     }

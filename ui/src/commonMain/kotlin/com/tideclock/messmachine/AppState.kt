@@ -218,6 +218,8 @@ class AppState(
     private val currentFile get() = File(filesDir, modeDir + "current.json")
     /** Built before the mess loads, so pads that use your own sounds find them. */
     val bench: Bench = plat.bench(lib)
+    /** MM-P139: types for your own sounds, guessed or set by hand (SoundTypes.kt). */
+    val types = SoundTypes(lib, prefs, worker, main) { version++ }.also { it.apply() }
 
     var project: Project = loadCurrent()
         private set
@@ -1167,16 +1169,39 @@ class AppState(
     var clonePickerAt by mutableStateOf("key")
     fun openClonePicker(at: String = "key") { if (!opens(Feat.LOOP_SWIPES)) return; notes.trail("clone picker $at"); clonePickerAt = at; clonePickerOpen = true }
 
-    /** The loop key's swipes, from any page: up adds a bar, down drops one, right doubles, left flips Now and Wait bar. */
+    /**
+     * The loop key's swipes, from any page: up adds a bar, down drops one, left doubles, right clones this loop into the
+     * next one and moves you there (MM-P135, Dec 18). Now and Wait moved to a tap on the strip's loop key.
+     */
     fun loopKeySwipe(dir: String) {
         if (locked || !opens(Feat.LOOP_SWIPES)) return
         notes.trail("loop key $dir")
         when (dir) {
             "up" -> { val n = project.pat().len; addBar(); if (project.pat().len != n) sayTop("Loop ${Project.LETTERS[project.cur]}: ${project.pat().len / 16} bars.") }
             "down" -> { val n = project.pat().len; dropBar(); if (project.pat().len != n) sayTop("Loop ${Project.LETTERS[project.cur]}: ${project.pat().len / 16} bar${if (project.pat().len > 16) "s" else ""}.") }
-            "right" -> { val n = project.pat().len; doubleLoop(); if (project.pat().len != n) sayTop("Doubled: ${project.pat().len / 16} bars, the first half copied.") }
-            "left" -> { switchLoopAtBar(); sayTop(if (loopAtBar) "Wait bar: a loop you pick starts at the next bar line." else "Now: a loop you pick starts at once.") }
+            "left" -> { val n = project.pat().len; doubleLoop(); if (project.pat().len != n) sayTop("Doubled: ${project.pat().len / 16} bars, the first half copied.") }
+            "right" -> cloneToNext()
         }
+    }
+
+    /** MM-P135 (Tyler: "pushes you over to the right one loop and clones what you have"): loop A onto B, and you are on B. */
+    fun cloneToNext() {
+        val from = if (pendingSlot >= 0) pendingSlot else project.cur
+        val to = from + 1
+        if (to >= Project.NSLOTS) { sayTop("Loop ${Project.LETTERS[from]} is the last loop: nothing to clone it into."); return }
+        val had = project.pats[to].used()
+        sync?.hint(com.tideclock.messmachine.cloud.Ops.loopCopy(from, to))
+        edit { pats[to] = pats[from].copy() }
+        pickLoop(to)
+        sayTop("Loop ${Project.LETTERS[from]} cloned into ${Project.LETTERS[to]}" + (if (had) " (its old notes replaced: Undo brings them back)." else ".") +
+            if (pendingSlot == to) " It plays at the bar line." else "")
+    }
+
+    /** MM-P135: a tap on the strip's loop key switches Now and Wait (the old left swipe). */
+    fun tapLoopWhen() {
+        if (locked) return
+        switchLoopAtBar(); notes.trail("loop when ${if (loopAtBar) "wait" else "now"}")
+        sayTop(if (loopAtBar) "Wait: a loop you pick starts at the next bar line." else "Now: a loop you pick starts at once.")
     }
 
     /* ---- Dec 9, stage 3: screen space (MM-P35, MM-P37) ---- */
@@ -2359,10 +2384,13 @@ class AppState(
     var loopStripOpen by mutableStateOf(false)
     /** A loop waiting for the bar line, or -1. */
     var pendingSlot by mutableIntStateOf(-1)
-    /** While playing, a picked loop waits for the bar line (Bar) or changes at once (Now). */
-    var loopAtBar by mutableStateOf(prefs.getBoolean("loopAtBar", true))
-        private set
-    fun switchLoopAtBar() { loopAtBar = !loopAtBar; prefs.edit().putBoolean("loopAtBar", loopAtBar).apply() }
+    /**
+     * While playing, a picked loop waits for the bar line (Wait) or changes at once (Now). MM-P146 (Dec 18): it belongs
+     * to the mess, and new messes start on Wait; an older mess that never said uses the app's last setting, as before.
+     */
+    private var loopAtBarPref by mutableStateOf(prefs.getBoolean("loopAtBar", true))
+    val loopAtBar: Boolean get() { @Suppress("UNUSED_VARIABLE") val v = version; return project.wait ?: loopAtBarPref }
+    fun switchLoopAtBar() { val now = !loopAtBar; loopAtBarPref = now; prefs.edit().putBoolean("loopAtBar", now).apply(); view { wait = now } }
 
     fun pickLoop(i: Int) {
         if (i == project.cur && pendingSlot < 0) return
@@ -3841,7 +3869,7 @@ class AppState(
                 try {
                     val s = bench.decode(u)
                     val name = queryName(u).substringBeforeLast('.').ifEmpty { "Import ${bench.count("imp") + 1}" }
-                    keys.add(bench.addSample("imp", name, s)); ok++
+                    keys.add(bench.addSample("imp", name, s).also { types.guessNow(it, s) }); ok++
                 } catch (e: Exception) { err = e.message ?: "unknown" }
             }
             main.post {
@@ -4591,6 +4619,7 @@ class AppState(
                 else if (viaPedals) bench.addSample("mic", "Pedal take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), beats)
                 else if (viaVox) bench.addSample("mic", "Vox take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), beats)
                 else bench.addSample("mic", "Mic take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), beats)
+            if (!kid) types.guessNow(key, take)
             main.post {
                 busy = null
                 if (kid) {
@@ -4902,6 +4931,7 @@ class AppState(
         val pads = (0 until Project.NPADS).filter { project.kit[it] == key || lib.chopOf(project.kit[it]) == key }
         edit { for (p in pads) this.clearPad(p) }
         bench.remove(key)
+        types.forget(key)
         version++
         say("Tossed from Your Workbench.")
     }

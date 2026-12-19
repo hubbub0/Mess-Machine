@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -70,7 +72,8 @@ fun Caterpillar(state: AppState, modifier: Modifier = Modifier) {
     val tm = rememberTextMeasurer()
     val letterFace = Archivo  // read here: a resource font can only be loaded while composing
     val headW = 34.dp
-    Box(modifier.fillMaxWidth().height(54.dp).tagged("caterpillar")) {
+    // MM-P136 (Dec 18): a bit bigger, with bristles on every segment
+    Box(modifier.fillMaxWidth().height(62.dp).tagged("caterpillar")) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -103,6 +106,13 @@ fun Caterpillar(state: AppState, modifier: Modifier = Modifier) {
                     val fill = segFill(i)
                     if (fill == null) penStreak(seg, Family.Places.color, 4.dp.toPx()) else drawPath(seg, fill)
                     penInk(seg, pen)
+                    // two short bristles on top of each segment, leaning back like a real caterpillar's
+                    for (b in 0 until 2) {
+                        val bx = cx + segR * (b - .5f) * .7f
+                        val by = cy - ry * .9f
+                        val hair = Path().apply { moveTo(bx, by); quadraticBezierTo(bx - segR * .1f, by - segR * .4f, bx - segR * .32f, by - segR * .62f) }
+                        penInk(hair, pen * .7f)
+                    }
                 }
                 creatureLabel(tm, Project.LETTERS[i].toString(), Offset(gx0 + segR * 2.6f, cy), PenInk, 14.sp, letterFace, FontWeight.Black)
             }
@@ -181,7 +191,7 @@ fun Caterpillar(state: AppState, modifier: Modifier = Modifier) {
 
 /**
  * The bars of the loop as an inchworm (MM-P22's bar strip, redrawn): a small head at the left, then one segment per
- * bar with a dot for every step that has something on it. The viewed bar is purple with a cream outline; the worm
+ * bar with four belly plates, one per beat, inked where the beat has something (MM-P136). The viewed bar is purple with a cream outline; the worm
  * arches over the bar that is playing, with a yellow dot that moves step by step. Tap a segment to view that bar.
  */
 @Composable
@@ -192,7 +202,10 @@ fun Inchworm(state: AppState, segs: List<BarSeg>, rootTag: String, tagFor: (Int)
     val headW = 32.dp
     val tailW = 8.dp
     val n = maxOf(1, segs.size)
-    Box(modifier.fillMaxWidth().height(50.dp).tagged(rootTag)) {
+    // MM-P136 (Dec 18, Tyler: "these guys can get a little bit bigger... all the dots in him seem a little bit weird"):
+    // taller, and the body shows the bar's four beats as four belly plates (dark where the beat has something) in place
+    // of sixteen tiny step dots
+    Box(modifier.fillMaxWidth().height(60.dp).tagged(rootTag)) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -200,7 +213,7 @@ fun Inchworm(state: AppState, segs: List<BarSeg>, rootTag: String, tagFor: (Int)
             val slot = (w - head - tailW.toPx()) / n
             val pen = 1.6.dp.toPx()
             val base = h - 5.dp.toPx()
-            val bh = 20.dp.toPx()
+            val bh = 25.dp.toPx()
             val now = playingStep(state)  // read while drawing, so the arch and its dot move as the loop plays
             for (s in segs) {
                 val i = s.bar
@@ -208,7 +221,6 @@ fun Inchworm(state: AppState, segs: List<BarSeg>, rootTag: String, tagFor: (Int)
                 val sw = slot - 2.dp.toPx()
                 val playing = now >= 0 && now / 16 == i
                 val pad = 4.dp.toPx()
-                val dotR = min((sw - pad * 2) / 16f * .38f, 1.8.dp.toPx())
                 val mid: (Float) -> Offset
                 val body: Path
                 if (playing) {
@@ -237,19 +249,28 @@ fun Inchworm(state: AppState, segs: List<BarSeg>, rootTag: String, tagFor: (Int)
                         quadPts(Offset(x + sw - bh * .4f, base - bh * 1.05f), Offset(x + sw, cyB), Offset(x + sw - bh * .4f, base - bh * .05f), 6) +
                         quadPts(Offset(x + sw - bh * .4f, base - bh * .05f), Offset(x + sw / 2f, base + 3.dp.toPx()), Offset(x + bh * .4f, base - bh * .05f), 10)
                     body = shakyPath(pts, .5.dp.toPx(), i * 41)
-                    mid = { u -> Offset(x + pad + u * (sw - pad * 2), base - bh * .2f) }
+                    mid = { u -> Offset(x + pad + u * (sw - pad * 2), base - bh * .24f) }
                 }
                 if (s.viewing) penStreak(body, Family.Places.color, 4.dp.toPx()) else drawPath(body, PenPaper)
                 if (s.viewing) penInk(body, 4.dp.toPx(), C.Cream)
                 penInk(body, pen)
-                for (j in 0 until 16) if (s.hits[j]) drawCircle(PenInk, radius = dotR, center = mid((j + .5f) / 16f))
+                // the four beats as belly plates: inked where the beat has a hit or a note, an empty outline where not
+                val plW = min((sw - pad * 2) / 4f * .62f, 16.dp.toPx())
+                val plH = min(bh * .36f, 9.dp.toPx())
+                for (q in 0 until 4) {
+                    val c = mid((q + .5f) / 4f)
+                    val any = (0 until 4).any { s.hits[q * 4 + it] }
+                    val plate = shakyPath(ellipsePts(c.x, c.y, plW / 2f, plH / 2f, 16), .35.dp.toPx(), i * 53 + q * 11)
+                    if (any) { drawPath(plate, PenInk); penInk(plate, pen * .6f, if (s.viewing) C.Cream else PenInk) }
+                    else penInk(plate, pen * .6f, PenInk.copy(alpha = .35f))
+                }
                 if (playing) {
                     val at = mid((now % 16 + .5f) / 16f)
                     drawCircle(Family.Transport.color, radius = 3.4.dp.toPx(), center = at)
                     drawCircle(PenInk, radius = 3.4.dp.toPx(), center = at, style = Stroke(width = 1.dp.toPx()))
                 }
                 // the number inside the body, like the earthworm's and the caterpillar's
-                creatureLabel(tm, "${i + 1}", Offset(x + sw / 2f, if (playing) base - bh * 1.6f else base - bh * .62f), if (s.viewing) C.Cream else PenInk, 12.sp, monoFace)
+                creatureLabel(tm, "${i + 1}", Offset(x + sw / 2f, if (playing) base - bh * 1.6f else base - bh * .74f), if (s.viewing) C.Cream else PenInk, 14.sp, monoFace, FontWeight.Black)
             }
             // the head: a paper ball with one spiral eye and a toothy grin
             val r = min(head * .5f, bh * 1.05f)
@@ -279,9 +300,9 @@ fun Inchworm(state: AppState, segs: List<BarSeg>, rootTag: String, tagFor: (Int)
 // ---------------------------------------------------------------- earthworm: banks 1 to 4
 
 /**
- * The four banks as a small pink earthworm with four rings. The picked bank's ring is purple with a cream outline, a
- * ring whose bank holds sounds has a few freckles, a muted bank is dimmed and crossed out. Tap a ring to pick its
- * bank; hold it to mute the whole bank or bring it back (Nov 21, as the numbers did). [tagFor] keeps each screen's old
+ * The four banks as an earthworm whose body is one joined bar, split into four bands by thin light lines (MM-P134).
+ * The picked bank's band is purple with a cream edge, a band whose bank holds sounds has a few freckles, a muted bank
+ * is dimmed and crossed out. Tap a band to pick its bank; hold it to mute the whole bank or bring it back (Nov 21, as the numbers did). [tagFor] keeps each screen's old
  * bank key tags. [picked] is -1 when no bank shows as picked.
  */
 @Composable
@@ -294,7 +315,7 @@ fun Earthworm(state: AppState, rootTag: String, tagFor: (Int) -> String, picked:
     val monoFace = Mono  // read here: a resource font can only be loaded while composing
     val headW = 18.dp
     val tailW = 6.dp
-    Box(modifier.height(38.dp).tagged(rootTag)) {
+    Box(modifier.height(44.dp).tagged(rootTag)) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -303,8 +324,10 @@ fun Earthworm(state: AppState, rootTag: String, tagFor: (Int) -> String, picked:
             val pen = 1.5.dp.toPx()
             val amp = 1.6.dp.toPx()
             fun cyAt(x: Float): Float = h / 2f + amp * sin((x - head) / slot * PI.toFloat() * .9f + .6f)
-            // the body: a pink band along the wave, a round head end, a thin tail
-            val bt = h * .26f
+            // MM-P134 (Tyler's go, Dec 18: "rather than all be separated... connected without the dark lines in between
+            // them, made a little bit taller... a slight line between them"): one taller joined body, the four banks
+            // split by thin light lines instead of four inked rings
+            val bt = h * .4f
             val x0 = 2.dp.toPx()
             val x1 = w - 1.dp.toPx()
             fun taper(x: Float): Float {
@@ -313,48 +336,61 @@ fun Earthworm(state: AppState, rootTag: String, tagFor: (Int) -> String, picked:
                 val right = if (x > tailStart) 1f - .7f * ((x - tailStart) / (x1 - tailStart)) else 1f
                 return maxOf(.12f, left * right)
             }
-            val steps = 40
+            val steps = 48
             val top = (0..steps).map { k -> val x = x0 + (x1 - x0) * k / steps; Offset(x, cyAt(x) - bt * taper(x)) }
             val bottom = (steps downTo 0).map { k -> val x = x0 + (x1 - x0) * k / steps; Offset(x, cyAt(x) + bt * taper(x)) }
             val body = shakyPath(top + bottom, .5.dp.toPx(), 77)
             drawPath(body, WormBrown)
+            clipPath(body) {
+                for (b in 0 until 4) {
+                    val sx = head + slot * b
+                    val seg = Path().apply { addRect(androidx.compose.ui.geometry.Rect(sx, 0f, sx + slot, h)) }
+                    val dim = if (muted[b]) .45f else 1f
+                    if (b == picked) penStreak(seg, Family.Places.color.copy(alpha = dim), 3.5.dp.toPx())
+                    else drawPath(seg, WormBand.copy(alpha = .55f * dim))
+                    if (muted[b]) drawPath(seg, PenInk.copy(alpha = .4f))
+                    // a few soft creases across each band, so it still reads as a worm
+                    for (k in 1..3) {
+                        val cx = sx + slot * k / 4f
+                        val cy = cyAt(cx)
+                        drawLine(PenInk.copy(alpha = .16f * dim), Offset(cx, cy - bt * .7f), Offset(cx + 1.dp.toPx(), cy + bt * .7f), strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round)
+                    }
+                }
+                // the slight light lines between the banks
+                for (b in 1 until 4) {
+                    val dx = head + slot * b
+                    val cy = cyAt(dx)
+                    drawLine(PenPaper.copy(alpha = .55f), Offset(dx, cy - bt * 1.1f), Offset(dx, cy + bt * 1.1f), strokeWidth = 1.2.dp.toPx())
+                }
+            }
             penInk(body, pen)
-            // the rings
             for (b in 0 until 4) {
                 val cx = head + slot * (b + .5f)
                 val cy = cyAt(cx)
-                // MM-P41 (Dec 9): wider segments, each a scrunched ring: a row of half circles raised along the top and
-                // dropped along the bottom, like the thick band of a real worm
-                val rx = min(slot * .47f, 30.dp.toPx())
-                val ry = h * .32f
                 val dim = if (muted[b]) .45f else 1f
-                val ring = shakyPath(ellipsePts(cx, cy, rx, ry, 26), .5.dp.toPx(), 200 + b * 37)
-                if (b == picked) penStreak(ring, Family.Places.color.copy(alpha = dim), 3.5.dp.toPx()) else drawPath(ring, WormBand.copy(alpha = dim))
-                val bumps = 4
-                val bw = rx * 2f * .8f / bumps
-                for (k in 0 until bumps) {
-                    val bx = cx - rx * .8f + bw * (k + .5f)
-                    val topY = cy - ry * sqrt(maxOf(0f, 1f - ((bx - cx) / rx).let { it * it })) * .92f
-                    val botY = cy + ry * sqrt(maxOf(0f, 1f - ((bx - cx) / rx).let { it * it })) * .92f
-                    drawArc(PenInk.copy(alpha = dim), 180f, 180f, false, topLeft = Offset(bx - bw / 2f, topY - bw * .45f), size = androidx.compose.ui.geometry.Size(bw, bw * .9f), style = Stroke(pen * .8f))
-                    drawArc(PenInk.copy(alpha = dim), 0f, 180f, false, topLeft = Offset(bx - bw / 2f, botY - bw * .45f), size = androidx.compose.ui.geometry.Size(bw, bw * .9f), style = Stroke(pen * .8f))
+                if (b == picked) {
+                    // the picked bank: a cream edge round its own stretch of the body
+                    clipRect(head + slot * b - 1.dp.toPx(), 0f, head + slot * (b + 1) + 1.dp.toPx(), h) { penInk(body, 3.dp.toPx(), C.Cream) }
+                    for (ex in listOf(head + slot * b, head + slot * (b + 1))) {
+                        val ey = cyAt(ex); val half = bt * taper(ex) * .92f
+                        drawLine(C.Cream, Offset(ex, ey - half), Offset(ex, ey + half), strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
+                    }
                 }
-                penInk(ring, pen, PenInk.copy(alpha = dim))
-                if (b == picked) penInk(shakyPath(ellipsePts(cx, cy, rx + 3.dp.toPx(), ry + 2.5.dp.toPx(), 28), .4.dp.toPx(), 260 + b), 2.2.dp.toPx(), C.Cream)
-                if (loaded[b]) for ((fx, fy) in listOf(-.58f to -.42f, .62f to .3f, .42f to -.55f)) {
-                    drawCircle(PenInk.copy(alpha = dim), radius = 1.2.dp.toPx(), center = Offset(cx + rx * fx, cy + ry * fy))
+                if (loaded[b]) for ((fx, fy) in listOf(-.62f to -.45f, .66f to .35f, .46f to -.58f)) {
+                    drawCircle(PenInk.copy(alpha = dim), radius = 1.2.dp.toPx(), center = Offset(cx + slot * .42f * fx, cy + bt * fy))
                 }
-                creatureLabel(tm, "${b + 1}", Offset(cx, cy), PenInk.copy(alpha = if (muted[b]) .55f else 1f), 15.sp, monoFace, FontWeight.Black)
+                creatureLabel(tm, "${b + 1}", Offset(cx, cy), (if (b == picked) C.Cream else PenInk).copy(alpha = if (muted[b]) .55f else 1f), 16.sp, monoFace, FontWeight.Black)
                 if (muted[b]) {
                     // crossed out: two marker strokes in the Record red, as the struck number was
-                    val k = .62f
-                    drawLine(C.Riot, Offset(cx - rx * k, cy - ry * k), Offset(cx + rx * k, cy + ry * k), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                    drawLine(C.Riot, Offset(cx - rx * k, cy + ry * k), Offset(cx + rx * k, cy - ry * k), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                    val kx = slot * .26f; val ky = bt * .62f
+                    drawLine(C.Riot, Offset(cx - kx, cy - ky), Offset(cx + kx, cy + ky), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                    drawLine(C.Riot, Offset(cx - kx, cy + ky), Offset(cx + kx, cy - ky), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
                 }
             }
             // one plain eye on the head end (MM-P41: the spiral was too fine at this size)
-            val ex = x0 + bt * .9f; val ey = cyAt(x0 + bt) - bt * .15f
-            drawCircle(PenPaper, bt * .5f, Offset(ex, ey)); drawCircle(PenInk, bt * .5f, Offset(ex, ey), style = Stroke(pen * .8f)); drawCircle(PenInk, bt * .22f, Offset(ex + bt * .08f, ey))
+            val er = minOf(bt * .36f, head * .3f)
+            val ex = x0 + er * 1.5f; val ey = cyAt(x0 + bt) - bt * .2f
+            drawCircle(PenPaper, er, Offset(ex, ey)); drawCircle(PenInk, er, Offset(ex, ey), style = Stroke(pen * .8f)); drawCircle(PenInk, er * .45f, Offset(ex + er * .15f, ey))
         }
         Row(Modifier.fillMaxSize()) {
             Spacer(Modifier.width(headW).fillMaxHeight())

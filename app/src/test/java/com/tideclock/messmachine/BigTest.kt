@@ -191,7 +191,7 @@ class BigTest {
 
     /** Nov 22: the loop strip (loops, bars, loop tools, Auto, the song) opens from the loop readout on any page. */
     private fun strip() { if (!state.loopStripOpen) { rule.onNodeWithTag("loop-open").performClick(); settle() } }
-    /** Dec 9 (MM-P38): a swipe on the strip's wide loop key (up +1 bar, down -1, right 2x, left Now/Wait). */
+    /** Dec 9 (MM-P38): a swipe on the strip's wide loop key (MM-P135: up +1 bar, down -1, left 2x, right clone to the next loop). */
     private fun loopSwipe(dir: String) {
         strip()
         at("loop-key").performTouchInput { when (dir) { "up" -> swipeUp(); "down" -> swipeDown(); "right" -> swipeRight(); else -> swipeLeft() } }
@@ -2473,14 +2473,14 @@ class BigTest {
         // Nov 22: + adds an empty bar, 2x doubles, - drops the last bar (any 1 to 8 bars)
         val k0 = state.project.kit[0]
         state.edit { pats[cur].setStep(k0, 0, true) }; settle()
-        // Dec 9 (MM-P38): the loop key's swipes do + (up), - (down) and 2x (right)
+        // Dec 9 (MM-P38): the loop key's swipes do + (up), - (down) and 2x (left since MM-P135)
         loopSwipe("up")
         assertEquals("+ adds a bar", 32, state.project.pat().len)
         assertFalse("the new bar is empty", state.project.pat().step(k0, 16))
         assertEquals("+ shows the new bar", 1, state.page)
         loopSwipe("up")
         assertEquals("three bars", 48, state.project.pat().len)
-        loopSwipe("right")
+        loopSwipe("left")
         assertEquals("2x doubles", 96, state.project.pat().len)
         assertTrue("2x copies", state.project.pat().step(k0, 48))
         loopSwipe("up"); loopSwipe("up")
@@ -2865,7 +2865,7 @@ class BigTest {
         settle()
         assertTrue(state.project.mutes.contains(state.project.kit[0]))
         strip()
-        loopSwipe("right")
+        loopSwipe("left")
         assertEquals(32, state.project.pat().len)
         assertEquals("bar one copies into bar two", state.project.pat().step(k, 1), state.project.pat().step(k, 17))
         shot("06-steps-two-bars")
@@ -3098,8 +3098,9 @@ class BigTest {
         assertEquals("", state.barsSide)
         rule.onNodeWithTag("sidebars").assertDoesNotExist()
         tab("Pads")
-        // hold the loop key, then swipe right: the clone picker
-        at("loop-open").performTouchInput { down(center); advanceEventTime(700); moveBy(Offset(width * .9f, 0f)); up() }; settle()
+        // MM-P135: the hold-then-swipe clone is gone; Clone to in the strip opens the clone picker
+        strip()
+        at("loop-clone").performClick(); settle()
         waitFor("the clone picker") { state.clonePickerOpen }
         at("clone-menu").assertExists()
         shot("d9-03-clone-picker")
@@ -3196,12 +3197,13 @@ class BigTest {
         shot("120-count-in")
         state.stop(); state.setLive { rec = false }; state.engine.render(FloatArray(512), 256); state.tick(System.nanoTime()); settle()
 
-        // Dec 9 (MM-P38): the top bar's loop key, from any page: left flips Now and Wait bar, up and down change the bars,
-        // right doubles; the strip has pad-sized loops, the wide loop key, Clone to, the song
+        // Dec 9 (MM-P38): the top bar's loop key, from any page: up and down change the bars; MM-P135: a tap on the
+        // strip's wide key flips Now and Wait; the strip has pad-sized loops, the wide loop key, Clone to, the song
+        strip()
         val wait0 = state.loopAtBar
-        rule.onNodeWithTag("loop-open").performTouchInput { swipeLeft() }; settle()
-        assertEquals("a swipe left flips Now and Wait bar", !wait0, state.loopAtBar)
-        rule.onNodeWithTag("loop-open").performTouchInput { swipeLeft() }; settle()
+        at("loop-key").performClick(); settle()
+        assertEquals("a tap on the strip's loop key flips Now and Wait", !wait0, state.loopAtBar)
+        at("loop-key").performClick(); settle()
         assertEquals(wait0, state.loopAtBar)
         val len0 = state.project.pat().len
         rule.onNodeWithTag("loop-open").performTouchInput { swipeUp() }; settle()
@@ -3889,5 +3891,61 @@ class BigTest {
         settle()
         assertEquals(null, state.overlay)
         assertTrue(Project.LETTERS.length == 8 && Engine.Live().nrRate == 1.0)
+    }
+
+    /** Dec 18 (MM-P134 to P139, P146): the loop key's new swipes, Wait for new messes, the joined banks, takes, the band, types. */
+    @Test fun dec18LoopKeyBanksTakesTypes() {
+        // MM-P146: a new mess starts on Wait, and the switch is kept in the mess
+        rule.runOnUiThread { state.newMess() }; settle()
+        assertTrue("a new mess starts on Wait", state.loopAtBar)
+        assertEquals(true, state.project.wait)
+        tab("Pads")
+        strip()
+        at("loop-key").performClick(); settle()
+        assertFalse("a tap on the loop key switches to Now", state.loopAtBar)
+        assertEquals("and the mess keeps it", false, state.project.wait)
+        at("loop-key").performClick(); settle()
+        assertTrue(state.loopAtBar)
+        for (t in listOf("loop-word-up", "loop-word-down", "loop-word-left", "loop-word-right")) at(t).assertExists()
+        shot("d18-01-loop-key-words")
+        // MM-P135: left doubles, right clones into the next loop and moves you there
+        val k0 = state.project.kit[0]
+        rule.runOnUiThread { state.selectSlot(0); state.edit { pats[0].clear(); pats[0].len = 16; pats[0].setStep(k0, 2, true); pats[1].clear() } }; settle()
+        loopSwipe("left")
+        assertEquals("a swipe left doubles", 32, state.project.pat().len)
+        loopSwipe("right")
+        assertEquals("a swipe right moves you to the next loop", 1, state.project.cur)
+        assertTrue("and clones the loop into it", state.project.pats[1].step(k0, 2) && state.project.pats[1].len == 32)
+        shot("d18-02-cloned-to-b")
+        rule.runOnUiThread { state.loopStripOpen = false }; settle()
+        // MM-P134 and P136: the joined bank bar and the bigger inchworm on Steps
+        tab("Steps")
+        at("steps-banks").assertExists(); at("barstrip").assertExists()
+        at("steps-bank-1").performClick(); settle()
+        assertEquals("a tap on a band picks its bank", 1, state.bank)
+        at("steps-bank-0").performClick(); settle()
+        shot("d18-03-steps-banks-and-bars")
+        // MM-P137 and P139: a mic take shows the mic and its number, and gets a type guess
+        tab("Pads")
+        val rate = 44100
+        val thump = FloatArray(rate / 2) { val t = it / rate.toDouble(); (Math.sin(2 * Math.PI * 60 * t) * Math.exp(-t * 9)).toFloat() }
+        rule.runOnUiThread { state.edit { kit[5] = "" } }; settle()
+        state.takeArrived(com.tideclock.messmachine.engine.Sample("mic", thump, rate), 5)
+        waitFor("the take to land on pad 6") { state.busy == null && state.lib.sound(state.project.kit[5])?.cab == "mine" }
+        val key = state.project.kit[5]
+        waitFor("a type guess for the take") { state.types.typeOf(key).isNotEmpty() }
+        assertTrue("the take is guessed (${state.types.typeOf(key)})", state.types.guessed(key))
+        rule.onNodeWithTag("pad-take-5").assertExists()
+        rule.onNodeWithTag("pad-5").performScrollTo()
+        shot("d18-04-mic-take-type-band")
+        // one tap on its icon in Sounds puts a wrong guess right
+        rule.runOnUiThread { state.openWorkbench() }; settle()
+        at("type-fix-$key").performClick(); settle()
+        rule.onNodeWithTag("type-menu").assertExists()
+        shot("d18-05-type-menu")
+        rule.onNodeWithTag("type-pick-snare").performClick(); settle()
+        assertEquals("snare", state.types.typeOf(key))
+        assertFalse("set by hand, no longer a guess", state.types.guessed(key))
+        assertEquals("the library sound still keeps its own type", "kick", state.types.typeOf("samples/basement-kick.wav"))
     }
 }

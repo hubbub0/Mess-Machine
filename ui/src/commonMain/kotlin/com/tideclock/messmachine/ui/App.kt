@@ -901,7 +901,7 @@ private fun LoopSide(state: AppState, bars: Int) {
         Wrap(gap = 4.dp, modifier = Modifier.tagged("loop-keys")) {
             // Dec 9 (MM-P38, MM-P39): the wide loop key (its four swipes named on its edges) in place of Now, the bars, -, + and 2x;
             // Clone to is a full key with the two sheep
-            LoopKey(state, Modifier.widthIn(min = 190.dp), wide = true)
+            LoopKey(state, Modifier.widthIn(min = 250.dp), wide = true)
             CloneKey(state)
             Btn("Clear loop", { state.clearSlot() }, small = true, tight = true, enabled = P.pat().used(), tier = Tier.Danger, tag = "loop-clear", icon = "Clear loop")
             Btn("Auto", { state.movesOpen = !state.movesOpen }, on = state.movesOpen, onColor = C.Teal, small = true, tight = true, tag = "moves-open", icon = "Auto")
