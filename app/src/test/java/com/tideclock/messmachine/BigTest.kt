@@ -1223,6 +1223,14 @@ class BigTest {
         settle()
         rule.onNodeWithTag("dock").assertExists()
         shot("29-dock")
+        // MM-P132: the sidebar's pictures fill at least 70% of their keys again (Pad/All, Spring/Stay, the padlock)
+        for (key in listOf("dock-pitch-what", "dock-pitch-stay", "dock-lock")) {
+            val kb = rule.onNodeWithTag(key).fetchSemanticsNode().boundsInRoot
+            val ib = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(key)), useUnmergedTree = true)
+                .fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+            assertNotNull("the $key key has its picture", ib)
+            assertTrue("the $key picture fills at least 70% of its key (${ib!!.width} of ${kb.width})", ib.width >= kb.width * .7f || ib.height >= kb.height * .7f)
+        }
         // the dock's filter acts on the whole mix and springs back when let go
         loudest(1024)
         rule.onNodeWithTag("dock-cut").performTouchInput { down(Offset(width / 2f, height * .9f)) }

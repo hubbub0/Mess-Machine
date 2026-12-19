@@ -220,11 +220,19 @@ private fun SideFilter(state: AppState) {
     }
 }
 
-/** MM-P88: a picture key beside a sideways slider (Pad/All, Spring/Stay), 34 dp tall. */
+/** MM-P132: the size the sidebar's pictures ask for (whole pixels may take them a little up or down). */
+internal val SIDE_ICON_KEY = 40.dp
+internal val SIDE_ICON_WORD = 34.dp
+
+/**
+ * MM-P88: a picture key beside a sideways slider (Pad/All, Spring/Stay), 34 dp tall. MM-P132 (Dec 19, Tyler: "bring
+ * these sizes back up"): the picture asks for the key's whole height (it was 24 dp, which the whole-pixel snap took
+ * down to 15 dp on his phone).
+ */
 @Composable
 private fun SideIconWord(icon: String, word: String, tag: String, onClick: () -> Unit) {
     Box(Modifier.heightIn(min = 34.dp).widthIn(min = 40.dp).clickable { onClick() }.tagged(tag).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
-        Icons.named(icon)?.let { InlayIcon(it, 24.dp, true, word) }
+        Icons.named(icon)?.let { InlayIcon(it, SIDE_ICON_WORD, true, word) }
     }
 }
 
@@ -401,7 +409,8 @@ private fun LockButton(state: AppState) {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(46.dp)
+            // MM-P132: a little taller, so the padlock can fill it
+            .height(52.dp)
             .sticker(if (locked) C.Card2 else C.Ink, shadow = if (locked) 0.dp else 3.dp, border = 2.5.dp, shadowColor = Family.Tools.color)
             .tagged("dock-lock")
             .pointerInput(locked) {
@@ -427,7 +436,7 @@ private fun LockButton(state: AppState) {
         contentAlignment = Alignment.Center,
     ) {
         // MM-P88: the padlock icons, open or shut, like every other key
-        Icons.named(if (locked) "Lock shut" else "Lock")?.let { InlayIcon(it, 34.dp, locked, if (locked) "Locked" else "Lock") }
+        Icons.named(if (locked) "Lock shut" else "Lock")?.let { InlayIcon(it, SIDE_ICON_KEY, locked, if (locked) "Locked" else "Lock") }
     }
     if (locked) T("HOLD", size = 9.sp, color = C.Pink, family = Mono)
 }
@@ -489,11 +498,14 @@ private fun DockFilter(state: AppState) {
     }
 }
 
-/** MM-P88: a dock-wide picture key with its word under it (the wheel's and filter's Pad/All and Spring/Stay). */
+/**
+ * MM-P88: a dock-wide picture key with its word under it (the wheel's and filter's Pad/All and Spring/Stay). MM-P132:
+ * the picture fills the dock's width (49 dp inside its padding) again; the word under it stays small.
+ */
 @Composable
 private fun SideIconKey(icon: String, word: String, tag: String, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().heightIn(min = 40.dp).clickable { onClick() }.tagged(tag).padding(vertical = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icons.named(icon)?.let { InlayIcon(it, 24.dp, true, word) }
+        Icons.named(icon)?.let { InlayIcon(it, SIDE_ICON_KEY, true, word) }
         T(word.uppercase(), size = 9.sp, color = C.Dim, family = Stencil, lines = 1)
     }
 }
