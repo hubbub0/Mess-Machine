@@ -135,7 +135,10 @@ class HuntTest {
         waitFor("the kick's card") { state.cards[state.selKey()] != null }
         if (state.sheetSize("card") == 0) state.pickSheetSize("card", 1)
         settle()
-        assertTrue("the shelf shows the card's level in Hunt", has("card-level"))
+        // MM-P129 (Dec 19): the card shelf is hidden on Play until the cards are redrawn, so the level lives on in the
+        // card data the Hunt uses (the shelf drew it from here)
+        assertFalse("no card shelf on Play for now", has("card-shelf"))
+        assertTrue("the kick's card level grew in Hunt: " + state.career.cardLevelOf(state.selKey()), state.career.cardLevelOf(state.selKey()) >= 2)
 
         // ---- tool cards (Dec 14): your level gives them; you bring one into battles
         state.openHunt(); settle()
