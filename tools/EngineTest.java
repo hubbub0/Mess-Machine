@@ -1257,6 +1257,18 @@ public class EngineTest {
         String.format("Tuner: a held E2 reads %s for 3 s, needle %.1f to %.1f cents; a bass low E reads %s; a plucked A reads %s through its decay",
           notes, cmin, cmax, TunerHold.Companion.name(bass.hold.note), plNotes));
     }
+    // ---- MM-P121: the Throat's Shift takes a voice down an octave (Demon) and up an octave (Chipmunk); ten Vox presets
+    {
+      float[] sung = new float[44100 * 2]; for (int i = 0; i < sung.length; i++) { double t = i / 44100.0; sung[i] = (float) (.25 * Math.sin(2 * Math.PI * 330 * t) + .08 * Math.sin(2 * Math.PI * 660 * t)); }
+      Sample sv = new Sample("v", sung, 44100);
+      java.util.Set<String> th = new java.util.HashSet<>(java.util.Arrays.asList("throat"));
+      Sample down = Vox.INSTANCE.run(sv, th, java.util.Collections.singletonMap("throat", new float[]{0f, .7f, 0f}), 0, "Chromatic");
+      Sample up = Vox.INSTANCE.run(sv, th, java.util.Collections.singletonMap("throat", new float[]{0f, .7f, 1f}), 0, "Chromatic");
+      MouthTracker tDown = new MouthTracker(44100); tDown.wantPitch = true; tDown.feed(down.data, 30000, 30000);
+      MouthTracker tUp = new MouthTracker(44100); tUp.wantPitch = true; tUp.feed(up.data, 30000, 30000);
+      check(Math.abs(tDown.hz - 165) < 6 && Math.abs(tUp.hz - 660) < 12 && Vox.PRESETS.size() == 10,
+        String.format("Vox: Shift takes a 330 Hz voice to %.1f Hz (165 wanted) and %.1f Hz (660 wanted); %d presets", tDown.hz, tUp.hz, Vox.PRESETS.size()));
+    }
     // ---- Dec 16 (critical review CR-1): a new version of a sound takes the old one's place and keeps everything played
     {
       Project rp2 = Project.demo(); String ok = rp2.kit[0];
