@@ -166,3 +166,160 @@ JNIEXPORT void JNICALL Java_com_tideclock_messmachine_NativeOut_close(JNIEnv *en
     AAudioStream_close(stream);
     stream = NULL;
 }
+
+/* The output's device, so the app can tell wired headphones from Bluetooth or the speaker (MM-P119); 0 when closed. */
+JNIEXPORT jint JNICALL Java_com_tideclock_messmachine_NativeOut_deviceId(JNIEnv *env, jobject thiz) {
+    (void) env; (void) thiz;
+    return stream ? AAudioStream_getDeviceId(stream) : 0;
+}
+
+/*
+ * MM-P119: the live mic. An AAudio input stream (low latency, MMAP when the phone has it) whose callback writes mono
+ * samples into a ring. The engine's writer thread reads the ring right before it renders each block, so a sample waits
+ * at most one block between the mic and the speaker. Nothing in the callback allocates, locks or calls into Java.
+ */
+#define IRING (1 << 15) /* 32768 samples, about 680 ms at 48 kHz */
+
+static AAudioStream *istream = NULL;
+static float iring[IRING];
+static _Atomic int64_t iw = 0, ir = 0;
+static _Atomic int32_t idead = 0;
+static int32_t ichannels = 1;
+
+static aaudio_data_callback_result_t onInput(AAudioStream *s, void *user, void *data, int32_t n) {
+    (void) s; (void) user;
+    const float *in = (const float *) data;
+    int64_t w = atomic_load_explicit(&iw, memory_order_relaxed);
+    int64_t r = atomic_load_explicit(&ir, memory_order_acquire);
+    /* the reader stopped (live play off but the stream still open): overwrite the oldest rather than block */
+    if (w - r + n > IRING) atomic_store_explicit(&ir, w + n - IRING, memory_order_release);
+    for (int32_t i = 0; i < n; i++) {
+        float v;
+        if (ichannels == 1) v = in[i];
+        else { float sum = 0; for (int32_t c = 0; c < ichannels; c++) sum += in[i * ichannels + c]; v = sum / (float) ichannels; }
+        iring[(w + i) & (IRING - 1)] = v;
+    }
+    atomic_store_explicit(&iw, w + n, memory_order_release);
+    return AAUDIO_CALLBACK_RESULT_CONTINUE;
+}
+
+static void onInputError(AAudioStream *s, void *user, aaudio_result_t err) {
+    (void) s; (void) user; (void) err;
+    atomic_store(&idead, 1);
+}
+
+static AAudioStream *buildIn(int32_t rate, aaudio_sharing_mode_t share) {
+    AAudioStreamBuilder *b = NULL;
+    if (AAudio_createStreamBuilder(&b) != AAUDIO_OK) return NULL;
+    AAudioStreamBuilder_setDirection(b, AAUDIO_DIRECTION_INPUT);
+    AAudioStreamBuilder_setPerformanceMode(b, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
+    AAudioStreamBuilder_setSharingMode(b, share);
+    AAudioStreamBuilder_setFormat(b, AAUDIO_FORMAT_PCM_FLOAT);
+    AAudioStreamBuilder_setChannelCount(b, 1);
+    AAudioStreamBuilder_setSampleRate(b, rate);
+    /* Android 10 and up: the preset made for singing into headphones (no noise suppression, lowest delay) */
+    if (__builtin_available(android 29, *)) AAudioStreamBuilder_setInputPreset(b, AAUDIO_INPUT_PRESET_VOICE_PERFORMANCE);
+    AAudioStreamBuilder_setDataCallback(b, onInput, NULL);
+    AAudioStreamBuilder_setErrorCallback(b, onInputError, NULL);
+    AAudioStream *st = NULL;
+    aaudio_result_t res = AAudioStreamBuilder_openStream(b, &st);
+    AAudioStreamBuilder_delete(b);
+    if (res != AAUDIO_OK) return NULL;
+    int32_t ch = AAudioStream_getChannelCount(st);
+    if (AAudioStream_getSampleRate(st) != rate || AAudioStream_getFormat(st) != AAUDIO_FORMAT_PCM_FLOAT || ch < 1 || ch > 8) {
+        AAudioStream_close(st);
+        return NULL;
+    }
+    ichannels = ch;
+    return st;
+}
+
+/* Open and start the mic at the engine's rate. Returns its burst in frames, or a negative number when it would not open. */
+JNIEXPORT jint JNICALL Java_com_tideclock_messmachine_NativeIn_open(JNIEnv *env, jobject thiz, jint rate) {
+    (void) env; (void) thiz;
+    if (istream) return -2;
+    atomic_store(&iw, 0); atomic_store(&ir, 0); atomic_store(&idead, 0);
+    AAudioStream *st = buildIn(rate, AAUDIO_SHARING_MODE_EXCLUSIVE);
+    if (!st) st = buildIn(rate, AAUDIO_SHARING_MODE_SHARED);
+    if (!st) return -1;
+    int32_t burst = AAudioStream_getFramesPerBurst(st);
+    if (burst <= 0) burst = 192;
+    if (AAudioStream_requestStart(st) != AAUDIO_OK) { AAudioStream_close(st); return -1; }
+    istream = st;
+    return burst;
+}
+
+/* Copy up to frames waiting samples into buf (the writer thread, before each block). Returns how many; -1 when closed or dead. */
+JNIEXPORT jint JNICALL Java_com_tideclock_messmachine_NativeIn_read(JNIEnv *env, jobject thiz, jfloatArray buf, jint frames) {
+    (void) thiz;
+    if (!istream || atomic_load(&idead)) return -1;
+    int64_t r = atomic_load_explicit(&ir, memory_order_relaxed);
+    int64_t w = atomic_load_explicit(&iw, memory_order_acquire);
+    int64_t have = w - r;
+    int32_t take = have < frames ? (int32_t) have : frames;
+    if (take <= 0) return 0;
+    int32_t at = (int32_t) (r & (IRING - 1));
+    int32_t first = take < IRING - at ? take : IRING - at;
+    (*env)->SetFloatArrayRegion(env, buf, 0, first, iring + at);
+    if (take > first) (*env)->SetFloatArrayRegion(env, buf, first, take - first, iring);
+    atomic_store_explicit(&ir, r + take, memory_order_release);
+    return take;
+}
+
+/* Samples waiting in the ring. */
+JNIEXPORT jint JNICALL Java_com_tideclock_messmachine_NativeIn_waiting(JNIEnv *env, jobject thiz) {
+    (void) env; (void) thiz;
+    if (!istream) return 0;
+    int64_t have = atomic_load(&iw) - atomic_load(&ir);
+    return have > 0 ? (jint) have : 0;
+}
+
+/* Drop waiting samples (the mic ran ahead of the speaker). */
+JNIEXPORT void JNICALL Java_com_tideclock_messmachine_NativeIn_skip(JNIEnv *env, jobject thiz, jint frames) {
+    (void) env; (void) thiz;
+    int64_t r = atomic_load(&ir), w = atomic_load(&iw);
+    int64_t to = r + frames; if (to > w) to = w;
+    atomic_store(&ir, to);
+}
+
+/*
+ * How long ago the newest sample in the ring reached the mic, in nanoseconds, from AAudio's own timestamp of the input
+ * (the frame it names was captured at the time it names). now is System.nanoTime(). -1 when there is no timestamp yet.
+ */
+JNIEXPORT jlong JNICALL Java_com_tideclock_messmachine_NativeIn_age(JNIEnv *env, jobject thiz, jlong now, jint rate) {
+    (void) env; (void) thiz;
+    if (!istream) return -1;
+    int64_t pos = 0, t = 0;
+    if (AAudioStream_getTimestamp(istream, CLOCK_MONOTONIC, &pos, &t) != AAUDIO_OK || pos <= 0) return -1;
+    int64_t newest = atomic_load(&iw) - 1;
+    int64_t captured = t + (newest - pos) * 1000000000LL / (rate > 0 ? rate : 48000);
+    return now - captured;
+}
+
+/* "exclusive, low latency" and so on, like the output; "" when closed. */
+JNIEXPORT jstring JNICALL Java_com_tideclock_messmachine_NativeIn_mode(JNIEnv *env, jobject thiz) {
+    (void) thiz;
+    const char *m = "";
+    if (istream) {
+        int fast = AAudioStream_getPerformanceMode(istream) == AAUDIO_PERFORMANCE_MODE_LOW_LATENCY;
+        int ex = AAudioStream_getSharingMode(istream) == AAUDIO_SHARING_MODE_EXCLUSIVE;
+        m = ex ? (fast ? "exclusive, low latency" : "exclusive") : (fast ? "shared, low latency" : "shared, slower path");
+    }
+    return (*env)->NewStringUTF(env, m);
+}
+
+/* The mic's own overruns (samples it lost) plus 1000 if the stream died. */
+JNIEXPORT jint JNICALL Java_com_tideclock_messmachine_NativeIn_trouble(JNIEnv *env, jobject thiz) {
+    (void) env; (void) thiz;
+    if (!istream) return 0;
+    int32_t x = AAudioStream_getXRunCount(istream);
+    return (x > 0 ? x : 0) + (atomic_load(&idead) ? 1000 : 0);
+}
+
+JNIEXPORT void JNICALL Java_com_tideclock_messmachine_NativeIn_close(JNIEnv *env, jobject thiz) {
+    (void) env; (void) thiz;
+    if (!istream) return;
+    AAudioStream_requestStop(istream);
+    AAudioStream_close(istream);
+    istream = NULL;
+}

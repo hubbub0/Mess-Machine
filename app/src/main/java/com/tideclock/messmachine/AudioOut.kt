@@ -344,6 +344,8 @@ object NativeOut {
     external fun behind(now: Long, rate: Int): Long
     external fun mode(): String
     external fun deviceBuffer(): Int
+    /** MM-P119: the output's device id (0 when closed), to tell headphones from the speaker. */
+    external fun deviceId(): Int
     external fun close()
 }
 
