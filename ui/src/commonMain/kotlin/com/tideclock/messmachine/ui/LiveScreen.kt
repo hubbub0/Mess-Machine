@@ -90,7 +90,7 @@ fun PoolView(state: AppState) {
         Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Btn(if (recording && state.micOn) "■ Stop" else "● Rec", { room.poolRec() }, on = recording, onColor = C.Riot, icon = "Rec", tag = "pool-rec", modifier = Modifier.weight(1f))
             CleanKey(state, "pool-clean")
-            Btn(when (state.countInBars) { 0 -> "No count"; 1 -> "Count 1 bar"; else -> "Count 2 bars" }, { state.cycleCountIn() }, on = state.countInBars > 0, icon = "Count in", tag = "pool-countin", small = true)
+            Btn(countKeyLabel(state.countInBars), { state.cycleCountIn() }, on = state.countInBars > 0, icon = "Count in", tag = "pool-countin", small = true)
         }
         T(when (room.poolPhase) {
             "count" -> "Counting in…"
@@ -161,7 +161,7 @@ fun BigClick(state: AppState, modifier: Modifier = Modifier) {
  */
 @Composable
 fun CleanKey(state: AppState, tag: String) {
-    Btn("Clean", { state.liveRoom.switchClean() }, on = state.unplay, onColor = C.Teal, icon = "Ghost", tag = tag, small = true)
+    Btn("Clean (Unplay)", { state.liveRoom.switchClean() }, on = state.unplay, onColor = C.Teal, icon = "Ghost", tag = tag, small = true)
 }
 
 /**
@@ -179,7 +179,6 @@ fun TakeStrip(state: AppState, which: String) {
     val recording = room.want == which && (state.micOn || counting)
     val playingHere = room.playing == which
     @Suppress("UNUSED_VARIABLE") val tick = frameTick(recording || playingHere)
-    val pad = state.project.sel
     val col = if (which == "vox") C.Pink else C.Riot
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).sticker(C.Ink, radius = 10.dp, shadow = 0.dp, border = 2.dp, borderColor = col).padding(8.dp).tagged("$which-take")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -213,9 +212,14 @@ fun TakeStrip(state: AppState, which: String) {
         else {
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Btn(if (playingHere) "■ Stop" else "▶ Play", { room.playTake(which) }, on = playingHere, icon = if (playingHere) "Stop" else "Play", tag = "$which-play", small = true, modifier = Modifier.weight(1f))
+                // Dec 19 review: Send goes to the first empty pad, not the picked one; the pad key steps to the next pad
+                val pad = room.sendPad()
                 Btn("Send to pad ${pad + 1}", { room.sendTake(which, pad) }, icon = "Record to pad", tag = "$which-send", small = true, modifier = Modifier.weight(1.4f))
+                Btn("Pad ${pad + 1}", { room.nextSendPad() }, icon = "Pads", tag = "$which-send-pad", small = true, tight = true)
                 Btn("Drop", { room.dropTake(which) }, icon = "Clear", tier = Tier.Danger, tag = "$which-drop", small = true)
             }
+            if (state.project.kit.getOrElse(room.sendPad()) { "" }.isNotEmpty())
+                T("Pad ${room.sendPad() + 1} has a sound: Send replaces it (Undo brings it back).", size = 11.sp, color = C.Yellow, modifier = Modifier.padding(top = 2.dp).tagged("$which-send-full"))
             T("Take ${take.n} · ${com.tideclock.messmachine.platform.fmt(take.dry.seconds(), 1)} s. ${take.line}", size = 12.sp, color = C.Teal, weight = FontWeight.Medium,
                 modifier = Modifier.padding(top = 4.dp).tagged("$which-unplay"))
         }

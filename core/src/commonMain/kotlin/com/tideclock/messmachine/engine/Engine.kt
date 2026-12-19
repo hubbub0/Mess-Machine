@@ -619,7 +619,13 @@ class Engine(private val rate: Int) {
         if (tb != null) { var n = tapN; for (k in 0 until frames) { if (n >= tb.size) break; tb[n++] = (out[k * 2] + out[k * 2 + 1]) * .5f }; tapN = n }
         // MM-P119: the live mic goes in after the copy, so Unplay never takes your own voice out of a take
         val lr = live
-        if (lr != null) lr.mixInto(out, frames)
+        if (lr != null) {
+            // where the copy is, so a take kept from the live mic can be lined up against it exactly (the pool)
+            lr.tapNow = if (tb != null && tapN < tb.size) tapN else -1
+            lr.mixInto(out, frames)
+            // it lands after the master's limiter, so the sum gets the same soft ceiling: loud singing bends, never cracks
+            if (lr.on) for (k in 0 until frames * 2) out[k] = soft(out[k])
+        }
         uiFrame = frame - frames
         uiNanos = nanos
         // MM-P141: a count on its own is not the loop playing

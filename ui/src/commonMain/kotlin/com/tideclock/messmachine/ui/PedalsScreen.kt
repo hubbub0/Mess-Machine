@@ -289,6 +289,7 @@ private fun TunerDisplay(state: AppState) {
             T(if (note < 0) "-" else TunerHold.name(note), size = 40.sp, family = Lcd, lines = 1,
                 color = if (note < 0) C.Dim else if (!sounding) C.Dim else if (ok) Color(0xFF7CFF7A) else C.Cream, modifier = Modifier.tagged("tuner-note"))
             T(when {
+                room.tunerWaits.isNotEmpty() -> room.tunerWaits
                 note < 0 -> "Play a string"
                 !sounding -> "held"
                 ok -> "in tune"

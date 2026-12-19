@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -44,13 +47,21 @@ fun SingLine(state: AppState, pad: Int) {
     val heard = v.singHeard
     val plays = v.singPlays
     val text = when {
+        heard.isEmpty() && plays.isEmpty() && v.singQuiet -> "Too quiet: sing louder or get closer"
         heard.isEmpty() && plays.isEmpty() -> "Sing: listening..."
         plays.isEmpty() -> "Hears $heard"
         heard.isEmpty() || heard == plays -> "Plays $plays"
         else -> "Hears $heard, plays $plays (in key)"
     }
     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp).tagged("sing-heard-$pad"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        T(text.uppercase(), size = 12.sp, color = if (plays.isEmpty()) C.Dim else C.Pink, family = Mono, lines = 1, modifier = Modifier.weight(1f))
+        // Dec 19 review: a sliver of how loud you are, the gate a tick on it, so a voice under the gate shows why it is not heard
+        val lv = v.singLevel; val gate = v.singGate
+        Canvas(Modifier.width(34.dp).height(8.dp).tagged("sing-level-$pad")) {
+            drawRect(Color(0x33F3EAD6), size = size)
+            drawRect(if (lv >= gate) C.Pink else C.Dim, size = Size(size.width * lv, size.height))
+            drawLine(C.Cream, Offset(size.width * gate, -2f), Offset(size.width * gate, size.height + 2f), 2f)
+        }
+        T(text.uppercase(), size = 12.sp, color = if (plays.isEmpty()) (if (v.singQuiet && heard.isEmpty()) C.Yellow else C.Dim) else C.Pink, family = Mono, lines = 1, modifier = Modifier.weight(1f))
         if (!v.singPhones) T("HEADPHONES ON", size = 10.sp, color = C.Yellow, family = Mono, lines = 1)
     }
 }
@@ -59,7 +70,13 @@ fun SingLine(state: AppState, pad: Int) {
 @Composable
 fun BeatboxKey(state: AppState) {
     val v = state.vocal
-    Btn("Beatbox", { v.beatKey() }, on = v.beatOn || v.beatCard, onColor = if (v.beatOn) C.Pink else C.Yellow, small = true, tight = true, icon = "Kick", tag = "beatbox-key",
+    // Dec 19 review: a hit it was not sure of plays nothing, but its best guess flashes here ("kick?") so you see it heard you
+    var guess by remember { mutableStateOf("") }
+    LaunchedEffect(v.lastHitAt) {
+        val h = v.lastHit
+        if (v.beatOn && h.length > 1 && h.endsWith("?")) { guess = h; kotlinx.coroutines.delay(700); guess = "" } else guess = ""
+    }
+    Btn(guess.ifEmpty { "Beatbox" }, { v.beatKey() }, on = v.beatOn || v.beatCard, onColor = if (v.beatOn) C.Pink else C.Yellow, small = true, tight = true, icon = "Kick", tag = "beatbox-key",
         modifier = Modifier.widthIn(min = Floor.KEY.rdp))
 }
 
@@ -87,7 +104,7 @@ fun BeatboxCard(state: AppState) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Btn(if (v.beatOn) "Listening" else "Listen", { v.switchBeat() }, on = v.beatOn, onColor = C.Pink, enabled = v.trained, small = true, icon = "Mouth", tag = "beatbox-listen")
-                Note("Headphones help. Not sure plays nothing. Rec writes hits where you made them.", modifier = Modifier.weight(1f))
+                Note("Headphones help. Not sure plays nothing (its guess flashes on the Beatbox key). Rec writes hits where you made them; training noises are never written.", modifier = Modifier.weight(1f))
             }
             for (d in v.drumNames.indices) DrumRow(state, d)
         }
@@ -124,7 +141,7 @@ private fun DrumRow(state: AppState, d: Int) {
 private fun BeatMouth(hit: String, at: Long, on: Boolean, modifier: Modifier) {
     val flash = remember(at) { Animatable(if (at == 0L) 0f else 1f) }
     LaunchedEffect(at) { if (at != 0L) flash.animateTo(0f, tween(260)) }
-    Canvas(modifier) { mouth(flash.value, hit == "?", on) }
+    Canvas(modifier) { mouth(flash.value, hit.endsWith("?"), on) }
 }
 
 private fun DrawScope.mouth(open: Float, unsure: Boolean, on: Boolean) {
@@ -171,7 +188,7 @@ fun LivePlayPanel(state: AppState) {
                     }
                     T(if (v.liveGaps == 0) "NO CRACKLES" else "${v.liveGaps} GAPS", size = 10.sp, color = if (v.liveGaps == 0) C.Dim else C.Yellow, family = Mono, lines = 1)
                 }
-                if (v.liveSkips.isNotEmpty()) Note("${v.liveSkips}: on takes only, not live.")
+                if (v.liveNote.isNotEmpty()) Note(v.liveNote, modifier = Modifier.tagged("live-note"))
                 Note(if (v.liveTaking) "Rec is keeping what you hear live." else "Rec in Pedals or Vox keeps what you hear live.")
             }
         }

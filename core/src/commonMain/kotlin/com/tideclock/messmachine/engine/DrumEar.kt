@@ -41,7 +41,7 @@ class DrumEar(@JvmField val rate: Int) {
     private var capturing = false; private var capLeft = 0; private var capStart = 0L; private var capPeak = 0f
     private var capNanos = 0L
     private val feat = FloatArray(NF)
-    private val res = FloatArray(2)
+    private val res = FloatArray(3)
 
     init {
         var r = 256
@@ -54,12 +54,14 @@ class DrumEar(@JvmField val rate: Int) {
 
     // the hits, for the screen to collect with next()
     private val n = 64
-    private val evDrum = IntArray(n); private val evConf = FloatArray(n); private val evVel = FloatArray(n)
+    private val evDrum = IntArray(n); private val evBest = IntArray(n); private val evConf = FloatArray(n); private val evVel = FloatArray(n)
     private val evNanos = LongArray(n); private val evSample = LongArray(n); private val evFeat = FloatArray(n * NF)
     @Volatile private var written = 0
     private var read = 0
     /** The hit [next] last took: the drum (index in the model, -1 unsure or no model), how sure (0..1), velocity, when. */
     @JvmField var outDrum = -1
+    /** The nearest drum even when it was not sure enough to name it (-1 with no model): the "kick?" hint. */
+    @JvmField var outBest = -1
     @JvmField var outConf = 0f
     @JvmField var outVel = 0f
     @JvmField var outNanos = 0L
@@ -72,7 +74,7 @@ class DrumEar(@JvmField val rate: Int) {
         if (read == wr) return false
         if (wr - read > n) read = wr - n
         val i = read % n
-        outDrum = evDrum[i]; outConf = evConf[i]; outVel = evVel[i]; outNanos = evNanos[i]; outSample = evSample[i]
+        outDrum = evDrum[i]; outBest = evBest[i]; outConf = evConf[i]; outVel = evVel[i]; outNanos = evNanos[i]; outSample = evSample[i]
         for (k in 0 until NF) outFeat[k] = evFeat[i * NF + k]
         read++
         return true
@@ -150,10 +152,10 @@ class DrumEar(@JvmField val rate: Int) {
         val dd = 10 * log10(maxOf(1e-12, e3) / maxOf(1e-12, e1))
         feat[4] = ((dd + 40) / 40).toFloat().coerceIn(0f, 1f)
         val m = model
-        if (m != null) m.classify(feat, res, -1) else { res[0] = -1f; res[1] = 0f }
+        if (m != null) m.classify(feat, res, -1) else { res[0] = -1f; res[1] = 0f; res[2] = -1f }
         val vdb = (20 * log10(maxOf(1e-6, capPeak.toDouble()))).toFloat()
         val i = written % n
-        evDrum[i] = res[0].toInt(); evConf[i] = res[1]; evVel[i] = ((vdb + 40f) / 34f).coerceIn(.2f, 1f)
+        evDrum[i] = res[0].toInt(); evConf[i] = res[1]; evBest[i] = res[2].toInt(); evVel[i] = ((vdb + 40f) / 34f).coerceIn(.2f, 1f)
         evNanos[i] = capNanos; evSample[i] = capStart + pre
         for (k in 0 until NF) evFeat[i * NF + k] = feat[k]
         written++
@@ -211,8 +213,9 @@ class DrumModel(@JvmField val names: List<String>, takes: List<Pair<Int, FloatAr
     }
 
     /**
-     * Name a hit's measures: out[0] the drum (-1 not sure), out[1] how sure (0..1). skip leaves one take out (for the
-     * training score). Makes nothing, so the mic thread can call it.
+     * Name a hit's measures: out[0] the drum (-1 not sure), out[1] how sure (0..1), and out[2] (when out has room) the
+     * nearest drum even when not sure. skip leaves one take out (for the training score). Makes nothing, so the mic
+     * thread can call it.
      */
     fun classify(f: FloatArray, out: FloatArray, skip: Int) {
         best.fill(Float.MAX_VALUE)
@@ -230,6 +233,7 @@ class DrumModel(@JvmField val names: List<String>, takes: List<Pair<Int, FloatAr
             if (best[l] == Float.MAX_VALUE) continue
             if (b < 0 || best[l] < best[b]) { if (b >= 0) b2 = minOf(b2, best[b]); b = l } else b2 = minOf(b2, best[l])
         }
+        if (out.size > 2) out[2] = b.toFloat()
         if (b < 0) { out[0] = -1f; out[1] = 0f; return }
         val conf = if (b2 == Float.MAX_VALUE) 1f else (1f - best[b] / maxOf(1e-6f, b2)).coerceIn(0f, 1f)
         out[1] = conf

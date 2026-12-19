@@ -3970,6 +3970,8 @@ class BigTest {
         at("pedals-preset-0").performClick(); settle()
         assertEquals("Funk clean", state.liveRoom.pedalPreset)
         assertTrue("Funk clean squashes", "squash" in state.pedalOn && "verb" in state.pedalOn && "fuzz" !in state.pedalOn)
+        // Dec 19 review: with no take yet, a preset plays on a library pluck at once
+        if (state.liveRoom.pedalTake == null) waitFor("the preset to play on the demo pluck") { state.liveRoom.playing == "pedals" }
         // MM-P113: a kept take plays through the pedals and goes to a pad
         val sr = 44100
         val tone = FloatArray(sr) { (0.2 * Math.sin(2 * Math.PI * 110 * it / sr) * Math.exp(-it / 20000.0)).toFloat() }
@@ -3979,7 +3981,15 @@ class BigTest {
         at("pedals-play").performClick()
         waitFor("the take to play through the pedals") { state.liveRoom.playing == "pedals" }
         shot("dec18-04-pedal-take")
-        val pad = state.project.sel
+        // Dec 19 review: Send goes to the first empty pad (not the picked one, often the kick); the pad key steps on
+        val first = state.liveRoom.sendPad()
+        assertTrue("Send starts on an empty pad", state.project.kit[first].isEmpty() || state.project.kit.none { it.isEmpty() })
+        at("pedals-send-pad").performClick(); settle()
+        assertEquals("the pad key steps Send to the next pad", (first + 1) % state.project.kit.size, state.liveRoom.sendPad())
+        shot("dec18-04b-send-pad")
+        rule.runOnUiThread { repeat(state.project.kit.size - 1) { state.liveRoom.nextSendPad() } }; settle()
+        assertEquals("and comes round again", first, state.liveRoom.sendPad())
+        val pad = first
         val before = state.project.kit[pad]
         at("pedals-send").performClick()
         waitFor("the take to land on the pad") { state.project.kit[pad] != before && state.busy == null }
@@ -4014,7 +4024,10 @@ class BigTest {
         at("pool-via-vox").performClick(); settle()
         assertEquals("vox", state.liveRoom.poolChain)
         shot("dec18-08-live-pool")
-        // MM-P122: the Clean switch is Unplay
+        // Dec 19 review: one count-in key wording everywhere
+        assertTrue("the pool's count key reads like Play's", rule.onAllNodesWithText(com.tideclock.messmachine.ui.countKeyLabel(state.countInBars), substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty())
+        // MM-P122: the Clean switch is Unplay, and says so
+        assertTrue("Clean says it is Unplay", rule.onAllNodesWithText("Clean (Unplay)", substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty())
         val was = state.unplay
         at("pool-clean").performClick(); settle()
         assertEquals("Clean flips Unplay", !was, state.unplay)

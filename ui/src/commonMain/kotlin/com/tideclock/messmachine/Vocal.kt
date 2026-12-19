@@ -40,8 +40,14 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
     val micInUse: Boolean get() = singPad >= 0 || beatListening || liveOn || testing
 
     /** Why the mic cannot be had right now, or null when it is free. */
-    private fun busyWhy(): String? = when {
-        s.micOn -> "The mic is recording a take. Stop that first."
+    private fun busyWhy(): String? = if (s.micOn) s.micBusy(s.micHolder()) else null
+
+    /** Which of these has the mic, in a word or two (for the one busy line), or null. */
+    fun holder(): String? = when {
+        singPad >= 0 -> "Sing"
+        beatListening -> "Beatbox"
+        testing -> "the delay test"
+        liveOn -> "live play"
         else -> null
     }
 
@@ -113,6 +119,7 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         if (testing) endTest(false)
         if (liveOn) switchLive(false)
         if (s.mouthOn) s.switchMouth(false)
+        s.stopTunerNow()
         singEar.reset()
         singEar.root = s.project.root; singEar.scale = s.project.scale
         tr.gateDb = s.mouthGate
@@ -120,6 +127,7 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         tr.singEar = singEar
         if (!mic.start()) { tr.singEar = null; tr.wantPitch = false; s.say("The mic would not open. Another app may be using it."); return }
         singPad = pad
+        singQuietFrom = nanoTime(); singQuiet = false; singLevel = 0f
         singPhones = headphones()
         s.notes.trail("sing on pad ${pad + 1}")
         s.say(if (singPhones) "Sing: each note plays pad ${pad + 1} in the key. Rec writes them where you sang them."
@@ -133,8 +141,19 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         tr.wantPitch = false
         if (!s.mouthOn) mic.stop()
         s.notes.trail("sing off")
-        singPad = -1; singHeard = ""; singPlays = ""; heardInt = -1
+        singPad = -1; singHeard = ""; singPlays = ""; heardInt = -1; singQuiet = false; singLevel = 0f
     }
+
+    /** MM-P144 (Dec 19 review): how loud the voice is, 0..1 on the same scale as [singGate], for the sliver over the keys. */
+    var singLevel by mutableFloatStateOf(0f)
+        private set
+    /** Where the gate sits on that scale: under it, Sing does not hear you. */
+    val singGate: Float get() = levelOf(tr.gateDb)
+    /** Two seconds under the gate: the line says to sing louder or come closer. */
+    var singQuiet by mutableStateOf(false)
+        private set
+    private var singQuietFrom = 0L
+    private fun levelOf(db: Float): Float = ((db + 70f) / 60f).coerceIn(0f, 1f)
 
     private fun singTick() {
         if (!mic.running) { stopSing(); s.say("The mic stopped."); return }
@@ -153,6 +172,12 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
                 singPlays = ""
             }
         }
+        val d = tr.db
+        val lv = levelOf(d)
+        if (kotlin.math.abs(lv - singLevel) > .02f) singLevel = lv
+        val now = nanoTime()
+        if (d > tr.gateDb) { singQuietFrom = now; if (singQuiet) singQuiet = false }
+        else if (!singQuiet && now - singQuietFrom > 2_000_000_000L) singQuiet = true
         val h = singEar.heardMidi
         val hi = if (h < 0) -1 else kotlin.math.round(h).toInt()
         if (hi != heardInt) { heardInt = hi; singHeard = if (hi < 0) "" else SingEar.name(hi) }
@@ -210,16 +235,23 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
     /** Kick, snare and hat each have their five takes. */
     val trained: Boolean get() = (0..2).all { takesOf(it) >= TAKES }
 
-    /** The pad a drum plays: the one you set, or the first pad whose sound is that kind. */
+    /**
+     * The pad a drum plays: the one you set, or the first pad whose sound is that kind: by its name first (a clap is
+     * filed with the snares), then by its type, the library's or the one the app guessed for a mic take or an import
+     * (SoundTypes), so a kick you recorded yourself is found too.
+     */
     fun padOf(d: Int): Int {
         val set = drumPads.getOrElse(d) { -1 }
         if (set >= 0 && s.project.kit.getOrElse(set) { "" }.isNotEmpty()) return set
         val kit = s.project.kit
-        val want = when (d) { 0 -> "kick"; 1 -> "snare"; 2 -> "hat"; 3 -> "clap"; else -> "perc" }
+        val word = when (d) { 0 -> "kick"; 1 -> "snare"; 2 -> "hat"; 3 -> "clap"; else -> "perc" }
+        val type = when (d) { 0 -> "kick"; 1, 3 -> "snare"; 2 -> "hat"; else -> "perc" }
+        for (i in kit.indices) { val k = kit[i]; if (k.isNotEmpty() && s.lib.titleOf(k).lowercase().contains(word)) return i }
+        // a clap with no pad named for it takes the second snare-type pad, so it does not land on the snare's
+        var skip = if (d == 3) 1 else 0
         for (i in kit.indices) {
             val k = kit[i]; if (k.isEmpty()) continue
-            val snd = s.lib.sound(k)
-            if (snd?.type == want || s.lib.titleOf(k).lowercase().contains(if (d == 2) "hat" else want)) return i
+            if (s.types.typeOf(k) == type) { if (skip-- <= 0) return i }
         }
         val start = s.bank * Project.BANK
         return (start + d).coerceAtMost(kit.size - 1)
@@ -238,7 +270,7 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
     fun beatKey() {
         beatCard = !beatCard
         s.notes.trail("beatbox card ${if (beatCard) "open" else "shut"}")
-        if (!beatCard && training >= 0) { training = -1; if (!beatOn) stopBeatMic() }
+        if (!beatCard && training >= 0) { cancelTraining(); if (!beatOn) stopBeatMic() }
     }
 
     /** Listen and play the trained drums, or stop. */
@@ -252,8 +284,18 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
     }
 
     fun stopBeat() {
-        beatOn = false; training = -1
+        beatOn = false
+        if (training >= 0) cancelTraining()
         stopBeatMic()
+    }
+
+    /**
+     * A retrain stopped before its fifth noise: the drum keeps the takes it had (they are only replaced once all five new
+     * ones are in), and the ear goes back to naming hits.
+     */
+    private fun cancelTraining() {
+        training = -1; newTakes.clear()
+        drumEar.model = model
     }
 
     private fun startBeatMic(): Boolean {
@@ -264,6 +306,7 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         if (testing) endTest(false)
         if (liveOn) switchLive(false)
         if (s.mouthOn) s.switchMouth(false)
+        s.stopTunerNow()
         drumEar.gateDb = s.mouthGate
         drumEar.model = if (training >= 0) null else model
         tr.drumEar = drumEar
@@ -277,19 +320,22 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         if (!s.mouthOn && singPad < 0) mic.stop()
     }
 
-    /** Train one drum: its old takes go and the next five noises are its new ones. The others keep theirs. */
+    /** The new takes of the drum being trained; they replace its old ones only when all five are in. */
+    private val newTakes = ArrayList<FloatArray>()
+
+    /** Train one drum: the next five noises are its new takes (the old ones stay until the fifth is in). The others keep theirs. */
     fun train(d: Int) {
         if (d !in drumNames.indices) return
-        if (training == d) { training = -1; if (!beatOn) stopBeatMic(); return }
+        if (training == d) { cancelTraining(); if (!beatOn) stopBeatMic(); return }
         if (!hasMic()) { askedDrum = d; s.askMicFor = MIC_FOR_BEATBOX; return }
         val wasOn = beatOn
         training = d
         trainCount = 0
+        newTakes.clear()
         if (!startBeatMic()) { training = -1; return }
         if (wasOn) beatOn = true
         drumEar.model = null
         drumEar.clear()
-        takes.removeAll { it.first == d }
         s.notes.trail("beatbox train ${drumNames[d]}")
         s.say("Make your ${drumNames[d].lowercase()} noise five times.")
     }
@@ -312,12 +358,16 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         while (drumEar.next()) {
             val t = training
             if (t >= 0) {
-                takes.add(t to drumEar.outFeat.copyOf())
+                newTakes.add(drumEar.outFeat.copyOf())
                 trainCount++
-                hitPad(padOf(t), drumEar.outVel, drumEar.outNanos, false)
+                // a training noise is a preview: you hear the pad, but it is never written into the loop, Rec on or not
+                previewPad(padOf(t))
                 lastHit = drumNames[t]; lastHitAt = nanoTime()
                 if (trainCount >= TAKES) {
                     training = -1
+                    takes.removeAll { it.first == t }
+                    for (f in newTakes) takes.add(t to f)
+                    newTakes.clear()
                     save(); rebuild()
                     drumEar.model = model
                     val a = drumAccuracy.getOrNull(t)
@@ -329,11 +379,15 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
             if (!beatOn) continue
             val d = drumEar.outDrum
             lastHitAt = nanoTime()
-            if (d < 0) { lastHit = "?"; continue }
+            // not sure: it plays nothing (the card's rule), but its best guess flashes by the Beatbox key ("kick?")
+            if (d < 0) { val b = drumEar.outBest; lastHit = if (b in drumNames.indices) drumNames[b].lowercase() + "?" else "?"; continue }
             lastHit = drumNames.getOrElse(d) { "?" }
             hitPad(padOf(d), drumEar.outVel, drumEar.outNanos, true)
         }
     }
+
+    /** A training noise: the pad's sound on its own, never recorded. */
+    private fun previewPad(pad: Int) { val k = s.project.kit.getOrElse(pad) { "" }; if (k.isNotEmpty()) s.preview(k) }
 
     /** A drum heard on the mic plays its pad now; with Rec on, it is written where you made the noise. */
     fun hitPad(pad: Int, vel: Float, atNanos: Long, rec: Boolean) {
@@ -383,8 +437,8 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         private set
     var liveGaps by mutableIntStateOf(0)
         private set
-    /** Pedals and organs that are on but only play on takes. */
-    var liveSkips by mutableStateOf("")
+    /** A line about live play's limits for what is on (the live Throat is looser than on a take), "" when none. */
+    var liveNote by mutableStateOf("")
         private set
     /** A take is being kept from the live mic (Rec in the Pedal Station or Vox while live play is on). */
     val liveTaking: Boolean get() = liveOn && rig.capturing
@@ -407,9 +461,10 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         if (singPad >= 0) stopSing()
         if (beatListening) stopBeat()
         if (s.mouthOn) s.switchMouth(false)
+        s.stopTunerNow()
         val keepLive = liveOn
         if (!lm.isOpen && !lm.open()) { s.say("The mic would not open. Another app may be using it."); return }
-        rig.source = lm
+        if (!keepLive) rig.attach(lm)
         if (!keepLive) rig.on = false
         s.engine.live = rig
         inSamples.clear(); waitSamples.clear(); outSamples.clear()
@@ -484,9 +539,12 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         if (singPad >= 0) stopSing()
         if (beatListening) stopBeat()
         if (s.mouthOn) s.switchMouth(false)
+        s.stopTunerNow()
+        val wasOpen = lm.isOpen
         if (!lm.isOpen && !lm.open()) { s.say("The mic would not open. Another app may be using it."); return }
         pushSettings(true)
-        rig.source = lm
+        // straight after the delay test the mic is already running: keep its place; otherwise the rig starts fresh
+        if (!wasOpen || rig.source !== lm) rig.attach(lm)
         rig.gaps = 0
         rig.on = true
         s.engine.live = rig
@@ -515,29 +573,46 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
 
     private fun pushSettings(force: Boolean) {
         val key = s.pedalOn.joinToString(",") + "|" + s.pedalKnobs.entries.joinToString(";") { (k, v) -> k + v.joinToString(",") } + "|" +
-            s.voxOn.joinToString(",") + "|" + s.voxKnobs.entries.joinToString(";") { (k, v) -> k + v.joinToString(",") } + "|" + s.project.bpm
+            s.voxOn.joinToString(",") + "|" + s.voxKnobs.entries.joinToString(";") { (k, v) -> k + v.joinToString(",") } + "|" + s.project.bpm + "|" + s.project.root + s.project.scale
         if (!force && key == settingsKey) return
         settingsKey = key
+        rig.setKey(s.project.root, s.project.scale)
         rig.set(s.pedalOn.toList(), s.pedalKnobs.toMap(), s.voxOn.toList(), s.voxKnobs.toMap(), s.project.bpm, 1f)
+        // every pedal and organ plays live; only the Throat is looser than on a take (it hears a note a moment late)
         val skipped = (s.pedalOn + s.voxOn).filter { !rig.plays(it) }
-        val names = skipped.map { id -> com.tideclock.messmachine.engine.Pedals.pedal(id)?.name ?: com.tideclock.messmachine.engine.Vox.organ(id)?.name ?: id }
-        liveSkips = names.joinToString(", ")
+        liveNote = when {
+            skipped.isNotEmpty() -> skipped.joinToString(", ") + ": on takes only, not live."
+            "throat" in s.voxOn -> "The Throat live hears each note a moment late, so it pulls looser than on a take."
+            else -> ""
+        }
     }
 
     /**
      * Rec in the Pedal Station or Vox while live play is on: the take comes from the live mic you are hearing (dry; the
      * pedals or organs go on it as on any take). Tap once to start, again to stop. True when it handled the tap.
      */
-    fun liveTake(pad: Int): Boolean {
+    fun liveTake(pad: Int, seconds: Int = 30): Boolean {
         if (!liveOn) return false
         if (rig.capturing) { finishTake(); return true }
         takeTo = pad
-        rig.captureStart(30)
+        rig.captureStart(seconds)
         s.notes.trail("live take onto pad ${pad + 1}")
         return true
     }
 
+    /**
+     * The last live take against the engine's copy of what it played: sample i of the take sat beside sample i + this of
+     * the copy (Int.MIN_VALUE when the copy was not running). The pool lines its take up with it.
+     */
+    var lastTakeTapOffset = Int.MIN_VALUE
+        private set
+
+    /** MM-P119 with MM-P114: the dry live mic, for the tuner while live play has the mic. */
+    fun earPos(): Long = if (liveOn) rig.earPos else 0L
+    fun earRead(dst: FloatArray, from: Long): Int = if (liveOn) rig.earRead(dst, from) else 0
+
     private fun finishTake() {
+        lastTakeTapOffset = rig.captureTapOffset
         val data = rig.captureStop()
         val pad = takeTo
         takeTo = -1
