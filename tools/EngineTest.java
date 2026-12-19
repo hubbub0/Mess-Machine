@@ -1234,6 +1234,9 @@ public class EngineTest {
       double vtail = 0; for (int i = g.length + 4000; i < vb.data.length; i++) vtail = Math.max(vtail, Math.abs(vb.data[i]));
       check(subAmp > 3 && Math.abs(synHz - 110) < 4 && vb.data.length > g.length && vtail > .0005,
         String.format("Pedals: Octave adds a 55 Hz part (%.1f times the dry note's), Synth plays at %.1f Hz on a 110 Hz note, Verb rings on (%.4f)", subAmp, synHz, vtail));
+      int presets = Pedals.PRESETS.size(); boolean known = true;
+      for (Pedals.Preset pr : Pedals.PRESETS) for (String id : pr.on) if (Pedals.INSTANCE.pedal(id) == null) known = false;
+      check(presets == 10 && known, "MM-P118: ten pedal presets, each naming only pedals the board has (" + presets + ")");
     }
     // ---- MM-P114: the tuner holds its note. A held E2 reads one note for 3 s with the needle inside 2 cents; a bass low E
     //      (41 Hz) reads; a plucked A keeps its note through the decay

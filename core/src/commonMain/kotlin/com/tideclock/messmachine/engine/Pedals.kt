@@ -408,4 +408,35 @@ object Pedals {
             tracker.reset(); syHz = 0.0; syF = 0.0; syQuiet = 0; syEnv = 0f; syAmp = 0f; syPh1 = 0.0; syPh2 = 0.0; syL1 = 0f; syL2 = 0f
         }
     }
+
+    /* ---------------- MM-P118: presets ---------------- */
+
+    /**
+     * A preset: which pedals are on and their knobs. [aim] is the band or style it is aiming at (shown in brackets), so
+     * the name says what it sounds like without claiming to be anyone.
+     */
+    class Preset(@JvmField val name: String, @JvmField val aim: String, @JvmField val what: String, @JvmField val on: List<String>, @JvmField val knobs: Map<String, FloatArray>)
+
+    @JvmField val PRESETS: List<Preset> = listOf(
+        Preset("Funk clean", "Chili Peppers", "Squashed, bright and dry, a small room: single notes that pop.",
+            listOf("squash", "chorus", "verb"), mapOf("squash" to floatArrayOf(.62f, .55f), "chorus" to floatArrayOf(.2f, .2f, .2f), "verb" to floatArrayOf(0f, .2f, .16f))),
+        Preset("Dry slapback", "Cake", "One quick echo right behind each note, no reverb, a little bite.",
+            listOf("drive", "delay"), mapOf("drive" to floatArrayOf(.14f, .75f), "delay" to floatArrayOf(0f, 0f, .45f))),
+        Preset("Grunge wall", "Nirvana", "Thick broken chords, loud and soft at once.",
+            listOf("drive", "fuzz", "verb"), mapOf("drive" to floatArrayOf(.7f, .45f), "fuzz" to floatArrayOf(.42f, 0f), "verb" to floatArrayOf(0f, .3f, .12f))),
+        Preset("Doom fuzz", "Black Sabbath", "Slow, dark and huge, with a growl an octave down.",
+            listOf("octave", "drive", "fuzz", "verb"), mapOf("octave" to floatArrayOf(.45f, .9f), "drive" to floatArrayOf(.3f, .12f), "fuzz" to floatArrayOf(.9f, 0f), "verb" to floatArrayOf(0f, .7f, .2f))),
+        Preset("Shoegaze haze", "My Bloody Valentine", "A blur of fuzz, wobble and shimmer that never quite stops.",
+            listOf("fuzz", "chorus", "delay", "verb"), mapOf("fuzz" to floatArrayOf(.5f, .3f), "chorus" to floatArrayOf(.25f, .8f, .6f), "delay" to floatArrayOf(.4f, .5f, .35f), "verb" to floatArrayOf(1f, .85f, .6f))),
+        Preset("Surf spring", "Dick Dale", "Drippy spring reverb and a fast pulse.",
+            listOf("drive", "trem", "verb"), mapOf("drive" to floatArrayOf(.1f, .85f), "trem" to floatArrayOf(.75f, .45f, .15f), "verb" to floatArrayOf(.5f, .6f, .55f))),
+        Preset("Lo-fi tape", "bedroom pop", "Worn, warbly and small, like a cassette left in the sun.",
+            listOf("drive", "crush", "chorus", "verb"), mapOf("drive" to floatArrayOf(.2f, .2f), "crush" to floatArrayOf(.35f, .3f, .6f), "chorus" to floatArrayOf(.12f, .35f, .45f), "verb" to floatArrayOf(0f, .15f, .2f))),
+        Preset("Wah funk", "70s funk", "A quacking wah that opens every time you hit the strings.",
+            listOf("squash", "wah"), mapOf("squash" to floatArrayOf(.5f, .5f), "wah" to floatArrayOf(.28f, .9f))),
+        Preset("Octave bass", "Jack White", "A guitar that hits like a bass: the octave below, squashed and dirty.",
+            listOf("squash", "octave", "drive"), mapOf("squash" to floatArrayOf(.6f, .5f), "octave" to floatArrayOf(1f, .35f), "drive" to floatArrayOf(.3f, .2f))),
+        Preset("Synth lead", "synth solo", "Your guitar line comes out as a synth, with an echo behind it.",
+            listOf("synth", "chorus", "delay", "verb"), mapOf("synth" to floatArrayOf(0f, .55f, .85f), "chorus" to floatArrayOf(.3f, .3f, .3f), "delay" to floatArrayOf(.4f, .35f, .3f), "verb" to floatArrayOf(0f, .4f, .2f))),
+    )
 }
