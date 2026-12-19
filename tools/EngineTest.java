@@ -331,6 +331,34 @@ public class EngineTest {
         int whilePaused = pc.countUi;
         pc.play(16); for (int i = 0; i < 3; i++) pc.render(buf, 256);
         check(whilePaused == 0 && pc.countUi > 0, "count-in: paused it shows nothing, Play carries on counting (" + pc.countUi + " left)");
+        // MM-P141 (Dec 19): a count on its own (for a mic take): clicks, counts 4 3 2 1, ends on the downbeat after one
+        // bar with nothing played and the loop still stopped; the loop never shows as playing
+        Engine oe = new Engine(rate); oe.setSnapshot(Engine.Snapshot.build(p, lib, new Engine.Live()));
+        oe.countIn(16);
+        java.util.List<Integer> seen = new java.util.ArrayList<>(); boolean everPlaying = false; double clickPk = 0; int endBlock = -1;
+        int blocks = (int) (spbK * 20 / 256);
+        for (int i = 0; i < blocks; i++) {
+          oe.render(buf, 256);
+          for (float f : buf) clickPk = Math.max(clickPk, Math.abs(f));
+          if (oe.isPlaying()) everPlaying = true;
+          int cu = oe.countUi; if (cu > 0 && (seen.isEmpty() || seen.get(seen.size() - 1) != cu)) seen.add(cu);
+          if (cu == 0 && !seen.isEmpty() && endBlock < 0) endBlock = i;
+        }
+        double endBeats = endBlock * 256 / (spbK * 4);
+        check(seen.equals(java.util.Arrays.asList(4, 3, 2, 1)) && !everPlaying && clickPk > .05, "count on its own: clicks and counts 4 3 2 1 with the loop never playing: " + seen + ", peak " + String.format("%.2f", clickPk));
+        check(endBlock > 0 && Math.abs(endBeats - 4) < .1 && oe.heard().step < 0 && !oe.isPlaying(), String.format("count on its own: ends on the downbeat after one bar (%.2f beats) and nothing starts", endBeats));
+        Engine.Position op = oe.heard(); oe.render(buf, 256);
+        double after = 0; for (int i = 0; i < 40; i++) { oe.render(buf, 256); for (float f : buf) after = Math.max(after, Math.abs(f)); }
+        check(after < 1e-4, String.format("count on its own: silence after it (the loop's kick did not play, peak %.5f)", after));
+        // Stop and Pause end it at once; Play takes over from it like a normal start
+        Engine os = new Engine(rate); os.setSnapshot(Engine.Snapshot.build(p, lib, new Engine.Live()));
+        os.countIn(16); for (int i = 0; i < 6; i++) os.render(buf, 256); os.pause(); os.render(buf, 256);
+        boolean pausedOff = os.countUi == 0 && !os.isPlaying();
+        os.countIn(32); for (int i = 0; i < 6; i++) os.render(buf, 256); int c2 = os.countUi; os.play(); os.render(buf, 256); os.render(buf, 256);
+        check(pausedOff && c2 == 8 && os.countUi == 0 && os.isPlaying(), "count on its own: Pause ends it; two bars count 8; Play takes over (" + c2 + ")");
+        Engine ol = new Engine(rate); ol.setSnapshot(Engine.Snapshot.build(p, lib, new Engine.Live())); ol.play(); for (int i = 0; i < 6; i++) ol.render(buf, 256);
+        ol.countIn(16); ol.render(buf, 256);
+        check(ol.countUi == 0 && ol.isPlaying(), "count on its own: ignored while the loop plays");
     }
     // Nov 22: loops of any 1 to 8 bars load back (+ and - in the loop strip)
     {

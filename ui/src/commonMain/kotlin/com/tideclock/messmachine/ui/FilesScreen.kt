@@ -300,6 +300,8 @@ fun PlaySettings(state: AppState) {
         }, "set-bgplay")
         SwitchLine("Pad buzz", state.buzz, { state.switchBuzz(!state.buzz) }, "set-buzz")
         // MM-P76 (Dec 13): the picked pad's Sound Card under the pads on Play
+        // MM-P141 (Dec 19): the visual click on the picked pad
+        SwitchLine("Visual click: the picked pad flashes on the beat", state.beat.visual, { state.beat.switchVisual() }, "set-visualclick")
         // MM-P129 (Dec 19): hidden with the shelf until the cards are redrawn
         if (CARD_SHELF_SHOWN) SwitchLine("Sound card under the pads", state.cardShelf, { state.switchCardShelf(!state.cardShelf) }, "set-card-shelf")
         // Nov 18: the finer time grid lets live hits record exactly where they were played

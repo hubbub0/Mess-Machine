@@ -555,6 +555,9 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
                     drawLine(Hw.Oxblood, Offset(size.width * .12f, size.height * .88f), Offset(size.width * .88f, size.height * .12f), strokeWidth = 5.dp.toPx())
                 }
                 if (muteRim) drawRect(Hw.Oxblood, style = androidx.compose.ui.graphics.drawscope.Stroke(4.dp.toPx()))
+                // MM-P141: the visual click. The picked pad's rim (and a pad counting in a take) flashes on every beat,
+                // brighter on a bar's first; the flash is read only here, so only that pad redraws
+                if ((sel && state.beat.visual) || state.beat.takePad == i) beatRim(state)
                 // MM-P17: in Keys mode with chords on, each pad wears its chord's slime along its top
                 if (keyFam != 0) with(Slime) { slimeRun(listOf(Slime.Cell(size.width * .1f, size.width * .9f, keyFam, pressed)), 0f, Slime.unitFor(size.height, size.width * .8f), seed = 7 + d) }
             }
@@ -681,6 +684,9 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
         } else if (!keys && !empty && P.edits.containsKey(key)) T("✂", size = 12.sp, color = onTop, modifier = Modifier.align(Alignment.TopEnd))
         if (!keys && !empty && P.opt(i).route > 0) T("B${P.opt(i).route}", size = 10.sp, color = onTop, family = Mono, modifier = Modifier.align(Alignment.TopCenter))
         // held by Hold: an H in the corner, so you can see what is still playing on its own
+        // MM-P141: a take counting in onto this pad shows the beats left, big
+        if (!keys && state.beat.takePad == i && state.beat.takeCount > 0) T("${state.beat.takeCount}", size = 34.sp, color = C.Yellow, family = Mono, weight = FontWeight.Black,
+            modifier = Modifier.align(Alignment.Center).tagged("pad-count-$d"))
         if (!keys && (1000 + i) in state.latched) T("H", size = 12.sp, color = onPad, family = Mono, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomEnd))
         // MM-P97: the sound's fingerprint in the pad's bottom margin
         if (!empty && !keys) Fingerprint(state, key, Modifier.align(Alignment.BottomCenter).offset(y = 6.dp).height(3.dp))
