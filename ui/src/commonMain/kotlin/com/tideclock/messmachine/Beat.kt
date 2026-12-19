@@ -15,7 +15,7 @@ import kotlin.math.ceil
  *
  *  - The visual click: while the loop plays (or a count-in counts), [flash] jumps to 1 on every beat and falls back
  *    over three quarters of a beat, [strong] on each bar's first beat. The picked pad's rim draws it (and any screen
- *    can, with ui/BeatUi.kt's BigBeat). Settings can turn it off; on out of the box.
+ *    can, with the Live pool's BigClick in ui/LiveScreen.kt). Settings can turn it off; on out of the box.
  *  - The count-in: AppState's Count-in (off, 1 bar, 2 bars) already counted in the loop with Rec on. Now a mic take
  *    counts in too: pad takes, Pedal Station and Vox takes, anything through AppState.startMic, and the Live pool can
  *    call [countIn] with its own start. With the loop stopped the engine clicks the bars on its own (Engine.countIn)

@@ -183,7 +183,7 @@ private fun RowScope.BankButtons(state: AppState) {
     // Nov 24: on a wide screen they moved up to the top bar, on every page
     if (!topClick()) {
         Btn("Click", { state.switchClick() }, small = true, tight = true, on = state.live.click, onColor = C.Yellow, tag = "loop-click", modifier = Modifier.widthIn(min = Floor.KEY.rdp), icon = "Click")
-        Btn(if (state.countInBars == 0) "Count off" else "Count ${state.countInBars}", { state.cycleCountIn() }, small = true, tight = true, on = state.countInBars > 0, onColor = C.Yellow, tag = "loop-countin", modifier = Modifier.widthIn(min = Floor.KEY.rdp), icon = "Count in")
+        Btn(countKeyLabel(state.countInBars), { state.cycleCountIn() }, small = true, tight = true, on = state.countInBars > 0, onColor = C.Yellow, tag = "loop-countin", modifier = Modifier.widthIn(min = Floor.KEY.rdp), icon = "Count in")
     }
     // MM-P145: train your mouth drums and beatbox the pads
     BeatboxKey(state)

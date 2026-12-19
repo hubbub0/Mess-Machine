@@ -388,7 +388,7 @@ fun Transport(state: AppState) {
         // they sit in the top bar on every page; a narrow phone keeps them on the Play page and in Tempo
         if (topClick()) {
             BarBtn(state, "Click", "Click", { state.switchClick() }, on = state.live.click, onColor = C.Yellow, tag = "loop-click", word = "Click", tier = Tier.Quiet, modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
-            BarBtn(state, if (state.countInBars == 0) "Count off" else "Count ${state.countInBars}", "Count in", { state.cycleCountIn() }, on = state.countInBars > 0, onColor = C.Yellow, tag = "loop-countin",
+            BarBtn(state, countKeyLabel(state.countInBars), "Count in", { state.cycleCountIn() }, on = state.countInBars > 0, onColor = C.Yellow, tag = "loop-countin",
                 word = if (state.countInBars == 0) "Count" else "Count ${state.countInBars}", tier = Tier.Quiet, modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
         }
         // What the FAQ (Tyler's name): tap it, then tap anything to learn what it is. Page help moved onto its card

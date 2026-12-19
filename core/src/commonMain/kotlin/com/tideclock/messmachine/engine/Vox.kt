@@ -150,14 +150,14 @@ object Vox {
     class Preset(@JvmField val name: String, @JvmField val what: String, @JvmField val on: List<String>, @JvmField val knobs: Map<String, FloatArray>)
 
     @JvmField val PRESETS: List<Preset> = listOf(
-        Preset("Mumble rap", "Hard, fast pitch snap, squashed flat, a small room.", listOf("throat", "lungs", "breath", "skull"),
-            mapOf("throat" to floatArrayOf(1f, 1f, .5f), "lungs" to floatArrayOf(.78f, .6f), "breath" to floatArrayOf(.3f, .55f), "skull" to floatArrayOf(.1f, .18f))),
+        Preset("Mumble rap", "A quick pitch snap that still slides a little, squashed flat, a small room.", listOf("throat", "lungs", "breath", "skull"),
+            mapOf("throat" to floatArrayOf(1f, .8f, .5f), "lungs" to floatArrayOf(.9f, .62f), "breath" to floatArrayOf(.3f, .55f), "skull" to floatArrayOf(.1f, .18f))),
         Preset("Choir hall", "Soft, gently in key, an O shape, a big hall.", listOf("throat", "mouth", "lungs", "skull"),
             mapOf("throat" to floatArrayOf(.6f, .45f, .5f), "mouth" to floatArrayOf(.45f, .8f), "lungs" to floatArrayOf(.3f, .5f), "skull" to floatArrayOf(.6f, .55f))),
         Preset("Radio DJ", "Close, loud and squashed, a little grit, no room.", listOf("mouth", "lungs", "breath"),
             mapOf("mouth" to floatArrayOf(.68f, 0f), "lungs" to floatArrayOf(.88f, .72f), "breath" to floatArrayOf(.32f, .3f))),
-        Preset("Robot", "Every note snapped to the key at once, gritty, an I shape.", listOf("throat", "mouth", "breath", "skull"),
-            mapOf("throat" to floatArrayOf(1f, 1f, .5f), "mouth" to floatArrayOf(.6f, .5f), "breath" to floatArrayOf(.6f, .2f), "skull" to floatArrayOf(.05f, .12f))),
+        Preset("Robot", "Every note snapped to the key at once, heavy grit, an I shape, bone dry.", listOf("throat", "mouth", "breath"),
+            mapOf("throat" to floatArrayOf(1f, 1f, .5f), "mouth" to floatArrayOf(.6f, .6f), "breath" to floatArrayOf(.9f, .2f))),
         Preset("Demon", "An octave down, dark and dirty, in a cave.", listOf("throat", "mouth", "breath", "skull"),
             mapOf("throat" to floatArrayOf(0f, .7f, 0f), "mouth" to floatArrayOf(.25f, 0f), "breath" to floatArrayOf(.55f, .1f), "skull" to floatArrayOf(.8f, .35f))),
         Preset("Chipmunk", "An octave up and bright.", listOf("throat", "mouth", "lungs"),
@@ -166,8 +166,8 @@ object Vox {
             mapOf("mouth" to floatArrayOf(.75f, 0f), "lungs" to floatArrayOf(.8f, .62f), "breath" to floatArrayOf(.1f, 1f), "skull" to floatArrayOf(.2f, .15f))),
         Preset("Arena shout", "Gritty, pushed hard, a big hall behind it.", listOf("lungs", "breath", "skull"),
             mapOf("lungs" to floatArrayOf(.9f, .7f), "breath" to floatArrayOf(.6f, .5f), "skull" to floatArrayOf(.6f, .45f))),
-        Preset("Bedroom lo-fi", "Dark, a bit dirty, a small room.", listOf("mouth", "lungs", "breath", "skull"),
-            mapOf("mouth" to floatArrayOf(.3f, 0f), "lungs" to floatArrayOf(.5f, .5f), "breath" to floatArrayOf(.35f, .2f), "skull" to floatArrayOf(.15f, .25f))),
+        Preset("Bedroom lo-fi", "Very dark and muffled, a bit dirty, a roomy hall behind it.", listOf("mouth", "lungs", "breath", "skull"),
+            mapOf("mouth" to floatArrayOf(.15f, 0f), "lungs" to floatArrayOf(.5f, .5f), "breath" to floatArrayOf(.35f, .2f), "skull" to floatArrayOf(.4f, .35f))),
         Preset("Cave preacher", "A booming O in a huge cave.", listOf("mouth", "lungs", "breath", "skull"),
             mapOf("mouth" to floatArrayOf(.45f, .8f), "lungs" to floatArrayOf(.6f, .6f), "breath" to floatArrayOf(.2f, .3f), "skull" to floatArrayOf(.95f, .55f))),
     )
