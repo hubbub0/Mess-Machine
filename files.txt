@@ -1,0 +1,22 @@
+total 616
+drwxr-xr-x 6 runner runner   4096 Dec 19 12:04 .
+drwxr-xr-x 3 runner runner   4096 Dec 19 12:04 ..
+drwxr-xr-x 4 runner runner   4096 Dec 19 12:04 assets
+drwxr-xr-x 3 runner runner   4096 Dec 19 12:04 composeResources
+-rw-r--r-- 1 runner runner  33575 Dec 19 12:04 index.html
+-rw-r--r-- 1 runner runner 547892 Dec 19 12:04 mm.js
+-rw-r--r-- 1 runner runner   1298 Dec 19 12:04 mm.js.LICENSE.txt
+-rw-r--r-- 1 runner runner    165 Dec 19 12:04 mmengine.js
+-rw-r--r-- 1 runner runner   8328 Dec 19 12:04 mmengine.uninstantiated.js
+drwxr-xr-x 2 runner runner   4096 Dec 19 12:04 voice
+drwxr-xr-x 2 runner runner   4096 Dec 19 12:04 wasm
+27M	out/page/assets
+2.6M	out/page/composeResources
+36K	out/page/index.html
+536K	out/page/mm.js
+4.0K	out/page/mm.js.LICENSE.txt
+4.0K	out/page/mmengine.js
+12K	out/page/mmengine.uninstantiated.js
+3.0M	out/page/voice
+21M	out/page/wasm
+28M	out/mm-web.zip
