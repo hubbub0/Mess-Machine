@@ -128,6 +128,18 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-12-18 Tyler, 11:52 PM, on the Dec 18 proposals doc (MM-P113 to P146): "Love literally every other proposal...
+  Everything else looks amazing", so all 34 cards are accepted as written, P130's four replacement pads included
+  (Analog bass, Glass Harp, a shaker, Singing Bowl) and P143's four ideas (brows, beard, ears, hair). P134 and P136
+  are built on their stated readings (bank beads; song-lane creatures). P116 has no robot monster pictures yet: built
+  darker in his pen style, the pictures to refine it when they come.
+- 2026-12-18 Tyler, the Face additions: the leftmost tooth of each row is a silver filling that toggles Hold for that
+  row (off by default); a small robotic device beside each eye toggles Hold for that eye's voice (on by default); a
+  mind-control rig coming out of the forehead is Rec and a second head device is Play (the app's own Rec and Play,
+  "if you already had a built in record, play setup, that's okay"). The Frankenstein neck posts are not built ("let's
+  skip the Frankenstein posts"). The right ear's slide repitches only its own 5 s mic snippet, not the song.
+- 2026-12-18 Tyler asked for many agents; built by six agents split by area (pedals and Vox, kids mode, play screen,
+  Face and Teeth, sing and beatbox, Live tab), not more, because most cards touch AppState.kt and the same screens.
 - 2026-12-16 MM-P84 leftovers (Claude): pick list rows carry icons (XY directions, Mouth control, the LFO's Target), Load
   preset and the LFO's On key have theirs. The card's "done when" is half in: the audit lists every key drawn without
   an icon. Build 388's list (125 keys) is saved as design/no-icon.txt, so any new key without an icon fails the build.
