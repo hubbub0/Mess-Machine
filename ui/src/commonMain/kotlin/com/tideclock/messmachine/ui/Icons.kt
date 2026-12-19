@@ -55,6 +55,8 @@ object Icons {
         "Chop gap" to (Res.drawable.ic_gap to "shape"), "By pitch" to (Res.drawable.ic_by_pitch to "shape"), "Threshold" to (Res.drawable.ic_threshold to "shape"),
         "Let go" to (Res.drawable.ic_let_go to "play"), "By type" to (Res.drawable.ic_by_type to "place"), "By jar" to (Res.drawable.ic_by_jar to "place"),
         "Pedal station" to (Res.drawable.ic_pedal_station to "place"), "Vox" to (Res.drawable.ic_vox to "place"),
+        // MM-P140 (Dec 18): the Live tab, a stage mic and its on-air lamp
+        "Live" to (Res.drawable.ic_live to "place"),
         // Dec 16 (MM-P90, the Key box)
         "Scale" to (Res.drawable.ic_scale to "place"), "Root" to (Res.drawable.ic_root to "place"), "Chord colour" to (Res.drawable.ic_chord_colour to "place"),
         "Repeat" to (Res.drawable.ic_repeat to "play"),

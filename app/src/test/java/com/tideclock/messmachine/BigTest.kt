@@ -3640,6 +3640,84 @@ class BigTest {
         assertEquals(0, state.engine.activeVoices())
     }
 
+    /**
+     * MM-P113 to P118, P120 to P122, P140 (Dec 18): the Live tab between Sounds and Bail. The Pedal Station keeps a take
+     * with Play and Send to pad, a screw opens a pedal's knobs, the twelve pedals stomp, presets set the board; Vox shows
+     * its labels and screws and its presets set the Shift; the pool shows its click and picks bars and its chain.
+     */
+    @Test fun dec18LiveTab() {
+        tab("Live")
+        rule.onNodeWithTag("screen-Live").assertIsDisplayed()
+        at("live-view-pedals").performClick(); settle()
+        assertEquals("pedals", state.liveRoom.view)
+        for (p in com.tideclock.messmachine.engine.Pedals.ALL) rule.onNodeWithTag("pedal-${p.id}").assertExists()
+        assertEquals("twelve pedals", 12, com.tideclock.messmachine.engine.Pedals.ALL.size)
+        shot("dec18-01-pedal-station")
+        // MM-P115: the screw under a pedal opens its knobs in one tap
+        at("pedal-set-chorus").performClick(); settle()
+        assertEquals("chorus", state.pedalOpen)
+        rule.onNodeWithTag("pedal-knobs").assertExists()
+        shot("dec18-02-pedal-knobs")
+        at("pedal-verb").performTouchInput { down(center); up() }
+        rule.mainClock.advanceTimeBy(400); settle()
+        assertTrue("a tap stomps Verb on", "verb" in state.pedalOn)
+        // MM-P118: a preset sets the board
+        at("pedals-presets").performClick(); settle()
+        rule.onNodeWithTag("pedals-preset-list").assertExists()
+        shot("dec18-03-pedal-presets")
+        at("pedals-preset-0").performClick(); settle()
+        assertEquals("Funk clean", state.liveRoom.pedalPreset)
+        assertTrue("Funk clean squashes", "squash" in state.pedalOn && "verb" in state.pedalOn && "fuzz" !in state.pedalOn)
+        // MM-P113: a kept take plays through the pedals and goes to a pad
+        val sr = 44100
+        val tone = FloatArray(sr) { (0.2 * Math.sin(2 * Math.PI * 110 * it / sr) * Math.exp(-it / 20000.0)).toFloat() }
+        rule.runOnUiThread { state.liveRoom.keep("pedals", com.tideclock.messmachine.engine.Sample("t", tone, sr), "Unplay: the app was quiet, so there was nothing to take out.") }
+        settle()
+        rule.onNodeWithTag("pedals-unplay").assertExists()
+        at("pedals-play").performClick()
+        waitFor("the take to play through the pedals") { state.liveRoom.playing == "pedals" }
+        shot("dec18-04-pedal-take")
+        val pad = state.project.sel
+        val before = state.project.kit[pad]
+        at("pedals-send").performClick()
+        waitFor("the take to land on the pad") { state.project.kit[pad] != before && state.busy == null }
+        assertTrue("the sent take is a mic take in the Workbench", state.bench.item(state.project.kit[pad])?.kind == "mic")
+        assertTrue("and keeps its Unplay line", state.liveRoom.takeLine(state.project.kit[pad])?.startsWith("Unplay") == true)
+        // MM-P114: the held tuner shows its display when the Tuner is on
+        if ("tuner" !in state.pedalOn) { at("pedal-tuner").performTouchInput { down(center); up() }; rule.mainClock.advanceTimeBy(400); settle() }
+        rule.onNodeWithTag("tuner-readout").assertExists()
+        shot("dec18-05-tuner")
+        // MM-P120, P121: Vox with its labels, screws and presets
+        at("live-view-vox").performClick(); settle()
+        for (o in com.tideclock.messmachine.engine.Vox.ALL) { rule.onNodeWithTag("vox-label-${o.id}").assertExists(); rule.onNodeWithTag("vox-set-${o.id}").assertExists() }
+        shot("dec18-06-vox")
+        at("vox-set-throat").performClick(); settle()
+        assertEquals("throat", state.voxOpen)
+        at("vox-presets").performClick(); settle()
+        at("vox-preset-4").performClick(); settle()
+        assertEquals("Demon", state.liveRoom.voxPreset)
+        assertTrue("Demon shifts the voice down an octave", com.tideclock.messmachine.engine.Vox.shiftSemis(state.voxKnob("throat", 2)) == -12)
+        shot("dec18-07-vox-demon")
+        // MM-P140: the pool, its click, its bars and what it records through
+        at("live-view-pool").performClick(); settle()
+        rule.onNodeWithTag("pool-click").assertExists()
+        rule.onNodeWithTag("pool-rec").assertExists()
+        rule.onNodeWithTag("pool-clean").assertExists()
+        at("pool-bars-2").performClick(); settle()
+        assertEquals(2, state.liveRoom.poolBars)
+        at("pool-via-vox").performClick(); settle()
+        assertEquals("vox", state.liveRoom.poolChain)
+        shot("dec18-08-live-pool")
+        // MM-P122: the Clean switch is Unplay
+        val was = state.unplay
+        at("pool-clean").performClick(); settle()
+        assertEquals("Clean flips Unplay", !was, state.unplay)
+        at("pool-clean").performClick(); settle()
+        // the top menu no longer has the Pedal Station or Vox
+        rule.onNodeWithTag("menu").performClick(); settle()
+        assertTrue("Pedal Station left the menu", rule.onAllNodesWithTag("pedals-open").fetchSemanticsNodes().isEmpty())
+    }
+
     @Test fun everyTabAndPanelOpens() {
         for (t in Tab.entries.filter { it != Tab.Song }) {
             tab(t.label)

@@ -182,11 +182,12 @@ class NightStage6Test {
         }
     }
 
-    /** MM-P100 (Dec 16): the Pedal Station opens from the menu, a tap stomps a pedal, a hold opens its knobs. */
+    /** MM-P100 (Dec 16): the Pedal Station (in the Live tab since MM-P140), a tap stomps a pedal, a hold opens its knobs. */
     @Test fun pedalStation() {
-        rule.onNodeWithTag("menu").performClick(); settle()
-        at("pedals-open").performClick(); settle()
-        assertEquals(Overlay.Pedals, state.overlay)
+        at("tab-Live").performClick(); settle()
+        at("live-view-pedals").performClick(); settle()
+        assertEquals(Tab.Live, state.tab)
+        assertEquals("pedals", state.liveRoom.view)
         rule.onNodeWithTag("pedalboard").assertExists()
         for (p in com.tideclock.messmachine.engine.Pedals.ALL) rule.onNodeWithTag("pedal-${p.id}").assertExists()
         at("pedal-drive").performTouchInput { down(center); up() }
@@ -207,11 +208,11 @@ class NightStage6Test {
         assertTrue("a second tap stomps it off", "drive" !in state.pedalOn)
     }
 
-    /** MM-P101 (Dec 16): Vox opens from the menu, a tap switches an organ, a hold opens its knobs. */
+    /** MM-P101 (Dec 16): Vox (in the Live tab since MM-P140), a tap switches an organ, a hold opens its knobs. */
     @Test fun voxBody() {
-        rule.onNodeWithTag("menu").performClick(); settle()
-        at("vox-open").performClick(); settle()
-        assertEquals(Overlay.Vox, state.overlay)
+        at("tab-Live").performClick(); settle()
+        at("live-view-vox").performClick(); settle()
+        assertEquals("vox", state.liveRoom.view)
         for (o in com.tideclock.messmachine.engine.Vox.ALL) rule.onNodeWithTag("vox-${o.id}").assertExists()
         at("vox-throat").performTouchInput { down(center); up() }
         rule.mainClock.advanceTimeBy(400); settle()

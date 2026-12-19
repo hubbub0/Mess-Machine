@@ -135,10 +135,9 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             else if (ok && pad == com.tideclock.messmachine.MIC_FOR_MOUTH) state.switchMouth(true)
             else if (ok && pad == com.tideclock.messmachine.MIC_FOR_HUNT) state.huntListen()
             else if (ok && pad == com.tideclock.messmachine.MIC_FOR_TUNER) state.startTuner()
-            else if (ok && pad >= 0 && state.pedalAfterAsk) { state.pedalAfterAsk = false; state.pedalRec(pad) }
-            else if (ok && pad >= 0 && state.voxAfterAsk) { state.voxAfterAsk = false; state.voxRec(pad) }
+            // MM-P140: Rec in the Pedal Station, Vox or the live pool asked for it
+            else if (pad == com.tideclock.messmachine.MIC_FOR_POOL) state.liveRoom.allowed(ok)
             else if (ok && pad >= 0) { if (state.autoAfterAsk) { state.autoAfterAsk = false; state.autoSampleTo(pad) } else state.recordToPad(pad) }
-            else if (!ok) { state.pedalAfterAsk = false; state.voxAfterAsk = false }
             if (!ok) state.say("The mic needs permission. You can allow it in the phone's settings for Mess Machine.")
         }
         LaunchedEffect(state.askMicFor) { if (state.askMicFor != -1) micPerm.ask() }
@@ -181,6 +180,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                             Tab.Song -> SongScreen(state)
                             Tab.Perform -> PerformScreen(state)
                             Tab.Sounds -> SoundsScreen(state, null)
+                            Tab.Live -> LiveScreen(state)
                         }
                     }
                 }
@@ -216,8 +216,6 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                     // MM-P78 (Dec 13): Hunt mode's sheet
                     Overlay.Hunt -> Sheet(state, "aRPGio", Family.Places) { HuntScreen(state) }
                     Overlay.Mouth -> Sheet(state, "Mouth control", Family.Play) { MouthScreen(state) }
-                    Overlay.Pedals -> Sheet(state, "Pedal Station", Family.Play) { PedalsScreen(state) }
-                    Overlay.Vox -> Sheet(state, "Vox", Family.Play) { VoxScreen(state) }
                     Overlay.Account -> Sheet(state, "Account") { AccountScreen(state) }
                     is Overlay.Share -> Sheet(state, "Share") { ShareScreen(state, o.cloudId) }
                     is Overlay.Vault -> Sheet(state, "The Vault", Family.Source) { VaultScreen(state, o.key) }
@@ -447,10 +445,7 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
                 // MM-P64: Mouth control and the MIDI map open at Moth
                 if (!state.opens(com.tideclock.messmachine.Feat.MOUTH)) null else Triple("Mouth control: wub with your voice", "mouth") { state.overlay = Overlay.Mouth },
                 if (!state.opens(com.tideclock.messmachine.Feat.MIDI)) null else Triple("MIDI map: teach your keyboard", "midimap-open") { state.switchMidiMap(true) },
-                // MM-P100 (Dec 16): guitar and bass through the phone mic
-                Triple("Pedal Station: guitar and bass", "pedals-open") { state.overlay = Overlay.Pedals },
-                // MM-P101 (Dec 16): a singer's body, each organ an effect
-                Triple("Vox: effects for your voice", "vox-open") { state.overlay = Overlay.Vox },
+                // MM-P140 (Dec 18): the Pedal Station and Vox left this menu for the Live tab on the bottom bar
                 Triple("Redo", "redo") { state.redo() },
             )) {
                 androidx.compose.material3.DropdownMenuItem(
@@ -754,7 +749,7 @@ fun Tabs(state: AppState) {
             for (t in state.barTabs) {
                 val play = t == Tab.Pads
                 val on = state.tab == t || (play && state.tab == Tab.Console) || (t == Tab.Steps && state.tab == Tab.Roll)
-                val icon = when (t) { Tab.Pads -> "Play tab"; Tab.Synth -> "Synth"; Tab.Steps -> "Steps"; Tab.Roll -> "Roll"; Tab.Song -> "Song"; Tab.Perform -> "FX"; else -> "Sounds" }
+                val icon = when (t) { Tab.Pads -> "Play tab"; Tab.Synth -> "Synth"; Tab.Steps -> "Steps"; Tab.Roll -> "Roll"; Tab.Song -> "Song"; Tab.Perform -> "FX"; Tab.Live -> "Live"; else -> "Sounds" }
                 BarBtn(state, t.label, icon, { if (play) state.openPlay() else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}", word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label, modifier = Modifier.weight(1f).levelGlow(state, tabFeat(t)))
             }
             HomePlayKey(state)
@@ -802,7 +797,7 @@ fun TabSlot(state: AppState, modifier: Modifier) {
         for (t in state.barTabs) {
             val play = t == Tab.Pads
             val on = state.tab == t || (play && state.tab == Tab.Console) || (t == Tab.Steps && state.tab == Tab.Roll)
-            val icon = when (t) { Tab.Pads -> "Play tab"; Tab.Synth -> "Synth"; Tab.Steps -> "Steps"; Tab.Roll -> "Roll"; Tab.Song -> "Song"; Tab.Perform -> "FX"; else -> "Sounds" }
+            val icon = when (t) { Tab.Pads -> "Play tab"; Tab.Synth -> "Synth"; Tab.Steps -> "Steps"; Tab.Roll -> "Roll"; Tab.Song -> "Song"; Tab.Perform -> "FX"; Tab.Live -> "Live"; else -> "Sounds" }
             val word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label
             val res = Icons.all[icon]?.first
             Column(
