@@ -1165,16 +1165,39 @@ class AppState(
     var clonePickerAt by mutableStateOf("key")
     fun openClonePicker(at: String = "key") { if (!opens(Feat.LOOP_SWIPES)) return; notes.trail("clone picker $at"); clonePickerAt = at; clonePickerOpen = true }
 
-    /** The loop key's swipes, from any page: up adds a bar, down drops one, right doubles, left flips Now and Wait bar. */
+    /**
+     * The loop key's swipes, from any page: up adds a bar, down drops one, left doubles, right clones this loop into the
+     * next one and moves you there (MM-P135, Dec 18). Now and Wait moved to a tap on the strip's loop key.
+     */
     fun loopKeySwipe(dir: String) {
         if (locked || !opens(Feat.LOOP_SWIPES)) return
         notes.trail("loop key $dir")
         when (dir) {
             "up" -> { val n = project.pat().len; addBar(); if (project.pat().len != n) sayTop("Loop ${Project.LETTERS[project.cur]}: ${project.pat().len / 16} bars.") }
             "down" -> { val n = project.pat().len; dropBar(); if (project.pat().len != n) sayTop("Loop ${Project.LETTERS[project.cur]}: ${project.pat().len / 16} bar${if (project.pat().len > 16) "s" else ""}.") }
-            "right" -> { val n = project.pat().len; doubleLoop(); if (project.pat().len != n) sayTop("Doubled: ${project.pat().len / 16} bars, the first half copied.") }
-            "left" -> { switchLoopAtBar(); sayTop(if (loopAtBar) "Wait bar: a loop you pick starts at the next bar line." else "Now: a loop you pick starts at once.") }
+            "left" -> { val n = project.pat().len; doubleLoop(); if (project.pat().len != n) sayTop("Doubled: ${project.pat().len / 16} bars, the first half copied.") }
+            "right" -> cloneToNext()
         }
+    }
+
+    /** MM-P135 (Tyler: "pushes you over to the right one loop and clones what you have"): loop A onto B, and you are on B. */
+    fun cloneToNext() {
+        val from = if (pendingSlot >= 0) pendingSlot else project.cur
+        val to = from + 1
+        if (to >= Project.NSLOTS) { sayTop("Loop ${Project.LETTERS[from]} is the last loop: nothing to clone it into."); return }
+        val had = project.pats[to].used()
+        sync?.hint(com.tideclock.messmachine.cloud.Ops.loopCopy(from, to))
+        edit { pats[to] = pats[from].copy() }
+        pickLoop(to)
+        sayTop("Loop ${Project.LETTERS[from]} cloned into ${Project.LETTERS[to]}" + (if (had) " (its old notes replaced: Undo brings them back)." else ".") +
+            if (pendingSlot == to) " It plays at the bar line." else "")
+    }
+
+    /** MM-P135: a tap on the strip's loop key switches Now and Wait (the old left swipe). */
+    fun tapLoopWhen() {
+        if (locked) return
+        switchLoopAtBar(); notes.trail("loop when ${if (loopAtBar) "wait" else "now"}")
+        sayTop(if (loopAtBar) "Wait: a loop you pick starts at the next bar line." else "Now: a loop you pick starts at once.")
     }
 
     /* ---- Dec 9, stage 3: screen space (MM-P35, MM-P37) ---- */

@@ -55,54 +55,46 @@ import kotlin.math.sin
  * Dec 9 (Tyler's review of build 318), stage 2.
  *
  * MM-P38: one Loop key. It shows the loop as a ring of its bars (the bar playing is lit) beside a big letter, and its
- * four swipes do the loop's tools from every page: up adds a bar, down drops one, right doubles the loop, left flips Now
- * and Wait bar. A hold, then a swipe right, opens the clone picker (MM-P39). On the top bar a tap opens the loop strip;
- * in the strip the same key is wider and names its four swipes on its edges, so they are clear without a lesson.
+ * four swipes do the loop's tools from every page. On the top bar a tap opens the loop strip; in the strip the same key
+ * is wider and names its four swipes on its edges, so they are clear without a lesson.
+ *
+ * MM-P135 (Tyler's go, Dec 18: "do two x to the left, and do clone to the next to the right"): up adds a bar, down drops
+ * one, left doubles the loop, right clones this loop into the next and moves you there. The edge words are big and
+ * bright. Now and Wait moved to a tap on the strip's key; the hold-then-swipe clone is gone (Clone to stays a key).
  */
 
 /** The loop key's swipes, shared by the top bar and the strip. Returns a modifier that reads them. */
-fun Modifier.loopKeyGestures(state: AppState, free: Boolean, where: String, onTap: () -> Unit): Modifier = composed {
+fun Modifier.loopKeyGestures(state: AppState, free: Boolean, @Suppress("UNUSED_PARAMETER") where: String, onTap: () -> Unit): Modifier = composed {
     val dens = LocalDensity.current
-    val scope = rememberCoroutineScope()
     this.pointerInput(free) {
         if (!free) return@pointerInput
         awaitPointerEventScope {
-            var start = Offset.Zero; var t0 = 0L
+            var start = Offset.Zero
             var id: androidx.compose.ui.input.pointer.PointerId? = null
-            var holdJob: Job? = null
-            var moved = false; var heldAtMove = false
             while (true) {
                 val e = awaitPointerEvent(PointerEventPass.Main)
                 for (c in e.changes) {
                     if (c.pressed && !c.previousPressed && id == null) {
-                        start = c.position; t0 = c.uptimeMillis; id = c.id; moved = false; heldAtMove = false
-                        holdJob?.cancel()
-                        // the lit key while held is only a sign; whether it was a hold is read from the touch's own times
-                        holdJob = scope.launch { delay(450); if (!moved) state.loopHeld = true }
+                        start = c.position; id = c.id
                         c.consume()
                     } else if (c.id == id && c.pressed) {
-                        if (!moved && (c.position - start).getDistance() > 12.dp.toPx()) { moved = true; heldAtMove = c.uptimeMillis - t0 >= 450 }
                         c.consume()
                     } else if (!c.pressed && c.previousPressed && c.id == id) {
-                        id = null; holdJob?.cancel(); holdJob = null
+                        id = null
                         c.consume()
                         val dx = c.position.x - start.x; val dy = c.position.y - start.y
                         val far = with(dens) { 36.dp.toPx() }
                         val ax = abs(dx); val ay = abs(dy)
-                        val wasHeld = heldAtMove || (!moved && c.uptimeMillis - t0 >= 450)
-                        state.loopHeld = false
                         when {
-                            ax > far && ay < ax / 2 && dx > 0 && wasHeld -> state.openClonePicker(where)
                             ax > far && ay < ax / 2 && dx > 0 -> state.loopKeySwipe("right")
                             ax > far && ay < ax / 2 -> state.loopKeySwipe("left")
                             ay > far && ax < ay / 2 && dy < 0 -> state.loopKeySwipe("up")
                             ay > far && ax < ay / 2 -> state.loopKeySwipe("down")
-                            !moved && !wasHeld -> onTap()
-                            !moved && wasHeld -> state.say("Hold, then swipe right, to clone this loop to another letter.")
+                            ax < with(dens) { 12.dp.toPx() } && ay < with(dens) { 12.dp.toPx() } -> onTap()
                         }
                     }
                 }
-                if (e.changes.none { it.pressed || it.previousPressed }) { if (id == null) state.loopHeld = false }
+                if (e.changes.none { it.pressed || it.previousPressed }) id = null
             }
         }
     }
@@ -117,7 +109,7 @@ fun LoopKey(state: AppState, modifier: Modifier, wide: Boolean, free: Boolean = 
     val P = state.project
     val bars = (P.pat().len / 16).coerceAtLeast(1)
     val panel = state.look == "panel"
-    val lit = state.loopStripOpen || state.pendingSlot >= 0 || state.loopHeld
+    val lit = state.loopStripOpen || state.pendingSlot >= 0
     val playingBar = if (state.playing && state.heardStep >= 0 && (state.heardPat == P.cur || P.songMode)) state.heardStep / 16 else -1
     val text = when {
         state.countNow > 0 -> "COUNT ${state.countNow}"
@@ -127,30 +119,38 @@ fun LoopKey(state: AppState, modifier: Modifier, wide: Boolean, free: Boolean = 
     }
     val amber = if (panel) Hw.Amber else C.Yellow
     Box(
-        modifier.height(if (wide) 64.dp else 44.dp)
+        modifier.height(if (wide) 84.dp else 44.dp)
             .let { if (panel) it.lcd(lit = lit) else it.background(if (lit) C.Card2 else C.Black).border(2.dp, if (state.pendingSlot >= 0) C.Yellow else C.Cream) }
-            .loopKeyGestures(state, free, if (wide) "strip" else "top") { if (wide) state.say("Swipe up adds a bar, down drops one, right doubles the loop, left switches Now and Wait bar. Hold, then swipe right, to clone it.") else state.loopStripOpen = !state.loopStripOpen }
+            .loopKeyGestures(state, free, if (wide) "strip" else "top") { if (wide) state.tapLoopWhen() else state.loopStripOpen = !state.loopStripOpen }
             .tagged(if (wide) "loop-key" else "loop-open"),
         contentAlignment = Alignment.Center,
     ) {
-        Row(Modifier.padding(horizontal = if (wide) 10.dp else 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 4.dp)) {
+        Row(Modifier.padding(horizontal = if (wide) 50.dp else 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 4.dp)) {
             // the loop as a ring of its bars
             Canvas(Modifier.size(if (wide) 40.dp else 26.dp).tagged("loop-ring")) { loopRing(bars, playingBar, amber, state.loopAtBar) }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 T(text, size = if (text.length > 2) (if (wide) 15 else 12).sp else (if (wide) 26 else 20).sp, color = amber, lines = 1, family = if (panel) Lcd else Mono, weight = FontWeight.Bold,
                     modifier = Modifier.tagged("position"))
                 // MM-P109 (Dec 16): on the top bar the bars alone, so they fit at a size you can read; the ring and the strip show Wait
-                T("$bars BAR${if (bars > 1) "S" else ""}" + if (state.loopAtBar && wide) " · WAIT" else "", size = if (wide) 11.sp else 10.sp, color = amber.copy(alpha = .7f), lines = 1,
+                // MM-P135: the strip's key always says Now or Wait, and a tap on it switches them
+                T("$bars BAR${if (bars > 1) "S" else ""}" + (if (wide) (if (state.loopAtBar) " · WAIT" else " · NOW") else ""), size = if (wide) 12.sp else 10.sp, color = amber.copy(alpha = .8f), lines = 1,
                     family = if (panel) Lcd else Mono, weight = FontWeight.Bold, modifier = Modifier.tagged("loop-bars"))
             }
         }
         // the strip's key names its swipes on its edges (Tyler: "as long as there's good clarity given to the users")
+        // MM-P135 (Tyler: "it's impossible to tell what it says"): big, bright words, each with an arrow toward its swipe
         if (wide) {
-            val dim = amber.copy(alpha = .55f)
-            T("+ BAR", size = 9.sp, color = dim, lines = 1, family = Mono, modifier = Modifier.align(Alignment.TopCenter).padding(top = 1.dp))
-            T("− BAR", size = 9.sp, color = dim, lines = 1, family = Mono, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp))
-            T(if (state.loopAtBar) "NOW" else "WAIT", size = 9.sp, color = dim, lines = 1, family = Mono, modifier = Modifier.align(Alignment.CenterStart).padding(start = 3.dp))
-            T("2×", size = 10.sp, color = dim, lines = 1, family = Mono, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp))
+            val word = amber
+            T("▲ + BAR", size = 13.sp, color = word, lines = 1, family = Mono, weight = FontWeight.Black, modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp).tagged("loop-word-up"))
+            T("▼ − BAR", size = 13.sp, color = word, lines = 1, family = Mono, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp).tagged("loop-word-down"))
+            Column(Modifier.align(Alignment.CenterStart).padding(start = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                T("◀", size = 11.sp, color = word, lines = 1, family = Mono)
+                T("2×", size = 17.sp, color = word, lines = 1, family = Mono, weight = FontWeight.Black, modifier = Modifier.tagged("loop-word-left"))
+            }
+            Column(Modifier.align(Alignment.CenterEnd).padding(end = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                T("▶", size = 11.sp, color = word, lines = 1, family = Mono)
+                T("CLONE", size = 12.sp, color = word, lines = 1, family = Mono, weight = FontWeight.Black, modifier = Modifier.tagged("loop-word-right"))
+            }
         }
         ClonePicker(state, if (wide) "strip" else "top")
     }

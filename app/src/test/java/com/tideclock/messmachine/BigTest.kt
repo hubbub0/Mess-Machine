@@ -191,7 +191,7 @@ class BigTest {
 
     /** Nov 22: the loop strip (loops, bars, loop tools, Auto, the song) opens from the loop readout on any page. */
     private fun strip() { if (!state.loopStripOpen) { rule.onNodeWithTag("loop-open").performClick(); settle() } }
-    /** Dec 9 (MM-P38): a swipe on the strip's wide loop key (up +1 bar, down -1, right 2x, left Now/Wait). */
+    /** Dec 9 (MM-P38): a swipe on the strip's wide loop key (MM-P135: up +1 bar, down -1, left 2x, right clone to the next loop). */
     private fun loopSwipe(dir: String) {
         strip()
         at("loop-key").performTouchInput { when (dir) { "up" -> swipeUp(); "down" -> swipeDown(); "right" -> swipeRight(); else -> swipeLeft() } }
@@ -2413,14 +2413,14 @@ class BigTest {
         // Nov 22: + adds an empty bar, 2x doubles, - drops the last bar (any 1 to 8 bars)
         val k0 = state.project.kit[0]
         state.edit { pats[cur].setStep(k0, 0, true) }; settle()
-        // Dec 9 (MM-P38): the loop key's swipes do + (up), - (down) and 2x (right)
+        // Dec 9 (MM-P38): the loop key's swipes do + (up), - (down) and 2x (left since MM-P135)
         loopSwipe("up")
         assertEquals("+ adds a bar", 32, state.project.pat().len)
         assertFalse("the new bar is empty", state.project.pat().step(k0, 16))
         assertEquals("+ shows the new bar", 1, state.page)
         loopSwipe("up")
         assertEquals("three bars", 48, state.project.pat().len)
-        loopSwipe("right")
+        loopSwipe("left")
         assertEquals("2x doubles", 96, state.project.pat().len)
         assertTrue("2x copies", state.project.pat().step(k0, 48))
         loopSwipe("up"); loopSwipe("up")
@@ -2805,7 +2805,7 @@ class BigTest {
         settle()
         assertTrue(state.project.mutes.contains(state.project.kit[0]))
         strip()
-        loopSwipe("right")
+        loopSwipe("left")
         assertEquals(32, state.project.pat().len)
         assertEquals("bar one copies into bar two", state.project.pat().step(k, 1), state.project.pat().step(k, 17))
         shot("06-steps-two-bars")
@@ -3038,8 +3038,9 @@ class BigTest {
         assertEquals("", state.barsSide)
         rule.onNodeWithTag("sidebars").assertDoesNotExist()
         tab("Pads")
-        // hold the loop key, then swipe right: the clone picker
-        at("loop-open").performTouchInput { down(center); advanceEventTime(700); moveBy(Offset(width * .9f, 0f)); up() }; settle()
+        // MM-P135: the hold-then-swipe clone is gone; Clone to in the strip opens the clone picker
+        strip()
+        at("loop-clone").performClick(); settle()
         waitFor("the clone picker") { state.clonePickerOpen }
         at("clone-menu").assertExists()
         shot("d9-03-clone-picker")
@@ -3136,12 +3137,13 @@ class BigTest {
         shot("120-count-in")
         state.stop(); state.setLive { rec = false }; state.engine.render(FloatArray(512), 256); state.tick(System.nanoTime()); settle()
 
-        // Dec 9 (MM-P38): the top bar's loop key, from any page: left flips Now and Wait bar, up and down change the bars,
-        // right doubles; the strip has pad-sized loops, the wide loop key, Clone to, the song
+        // Dec 9 (MM-P38): the top bar's loop key, from any page: up and down change the bars; MM-P135: a tap on the
+        // strip's wide key flips Now and Wait; the strip has pad-sized loops, the wide loop key, Clone to, the song
+        strip()
         val wait0 = state.loopAtBar
-        rule.onNodeWithTag("loop-open").performTouchInput { swipeLeft() }; settle()
-        assertEquals("a swipe left flips Now and Wait bar", !wait0, state.loopAtBar)
-        rule.onNodeWithTag("loop-open").performTouchInput { swipeLeft() }; settle()
+        at("loop-key").performClick(); settle()
+        assertEquals("a tap on the strip's loop key flips Now and Wait", !wait0, state.loopAtBar)
+        at("loop-key").performClick(); settle()
         assertEquals(wait0, state.loopAtBar)
         val len0 = state.project.pat().len
         rule.onNodeWithTag("loop-open").performTouchInput { swipeUp() }; settle()
