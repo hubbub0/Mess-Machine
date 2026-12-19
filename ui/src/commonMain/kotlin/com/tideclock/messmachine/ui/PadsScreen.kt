@@ -109,6 +109,9 @@ fun PadsScreen(state: AppState) {
                 }
             }
         }
+        // MM-P145: the Beatbox key sits under the pads, right where its card opens. In the bank row it squeezed the bank
+        // numbers to 22 dp on a phone with the dock open (build 396; the same bug as build 80's Sample and Menu)
+        if (!state.stepMode) Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) { BeatboxKey(state) }
         if (state.vocal.beatCard && !state.stepMode) BeatboxCard(state)
         if (state.showFx) FxPanel(state)
         // MM-P76 (Dec 13): the Card Shelf, in the space kept free under the pads (MM-P1); a sheet opened there takes its place
@@ -185,8 +188,6 @@ private fun RowScope.BankButtons(state: AppState) {
         Btn("Click", { state.switchClick() }, small = true, tight = true, on = state.live.click, onColor = C.Yellow, tag = "loop-click", modifier = Modifier.widthIn(min = Floor.KEY.rdp), icon = "Click")
         Btn(if (state.countInBars == 0) "Count off" else "Count ${state.countInBars}", { state.cycleCountIn() }, small = true, tight = true, on = state.countInBars > 0, onColor = C.Yellow, tag = "loop-countin", modifier = Modifier.widthIn(min = Floor.KEY.rdp), icon = "Count in")
     }
-    // MM-P145: train your mouth drums and beatbox the pads
-    BeatboxKey(state)
 }
 
 /** One key on the bottom dock: its tag, when it goes into ⋯ (higher goes first, 0 never), its words, and how it draws. */
