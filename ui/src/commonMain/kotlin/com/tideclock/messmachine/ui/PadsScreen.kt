@@ -537,6 +537,8 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
     }
     // MM-P137 (Dec 18): a mic take shows a little mic and its number, not the words MIC TAKE (a short name you gave wins)
     val take = if (!keys && !lv && !empty && P.shorts[key].isNullOrEmpty()) micTakeOf(state.lib.titleOf(key)) else null
+    // MM-P138 (Dec 18): the fingerprint is the pad's bottom band, drawn with the pad
+    val print = if (!keys && !empty) state.printOf(key) else null
     val fill = if (pressed) lerp(base, C.Cream, .55f) else base
     // words on the pad: on the jar they take the pad's colour; on Specimen glass and the Stage body they are light
     val onPad = if (C.skin.pad == "jar") ink(fill) else C.Cream
@@ -598,6 +600,7 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
                             drawRoundRect(Color.White.copy(alpha = .16f), topLeft = Offset(5.dp.toPx(), 4.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width - 10.dp.toPx(), 4.dp.toPx()), cornerRadius = CornerRadius(2.dp.toPx()))
                         }
                     }
+                    if (print != null && !hasKeys) drawPrintBand(print.first, print.second, 8.dp.toPx(), r)
                     if (pressed) drawRoundRect(C.Cream, cornerRadius = r, style = Stroke(width = 6.dp.toPx()))
                     if (state.swapFrom == i) drawRoundRect(C.Yellow, cornerRadius = r, style = Stroke(width = 5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 8f))))
                     if (!hasKeys && P.opt(i).pack.isNotEmpty()) {
@@ -683,8 +686,6 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
         if (!keys && !empty && P.opt(i).route > 0) T("B${P.opt(i).route}", size = 10.sp, color = onTop, family = Mono, modifier = Modifier.align(Alignment.TopCenter))
         // held by Hold: an H in the corner, so you can see what is still playing on its own
         if (!keys && (1000 + i) in state.latched) T("H", size = 12.sp, color = onPad, family = Mono, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomEnd))
-        // MM-P97: the sound's fingerprint in the pad's bottom margin
-        if (!empty && !keys) Fingerprint(state, key, Modifier.align(Alignment.BottomCenter).offset(y = 6.dp).height(3.dp))
         if (empty && !keys) T("+", size = 22.sp, color = C.Empty, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomEnd).tagged("pad-pick-$d"))
         // Nov 21 video: with a sheet over the bottom of the grid (the key, a tray) the names go to the top, where they still show
         // MM-P19: two short lines; a name that would be cut off drops one size step first
