@@ -239,9 +239,9 @@ fun PresetBar(state: AppState, which: String) {
     if (!open) return
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).sticker(C.Well, radius = 8.dp, shadow = 0.dp, border = 2.dp, borderColor = C.Yellow).padding(8.dp).tagged("$which-preset-list")) {
         if (vox) for ((i, p) in com.tideclock.messmachine.engine.Vox.PRESETS.withIndex())
-            PresetRow(p.name, "", p.what, current.removeSuffix("*") == p.name, "$which-preset-$i") { room.loadVox(p.name, p.on, p.knobs) }
+            PresetRow(p.name, "", p.what, current.removeSuffix("*") == p.name, "vox-preset-$i") { room.loadVox(p.name, p.on, p.knobs) }
         else for ((i, p) in com.tideclock.messmachine.engine.Pedals.PRESETS.withIndex())
-            PresetRow(p.name, p.aim, p.what, current.removeSuffix("*") == p.name, "$which-preset-$i") { room.loadPedals(p.name, p.on, p.knobs) }
+            PresetRow(p.name, p.aim, p.what, current.removeSuffix("*") == p.name, "pedals-preset-$i") { room.loadPedals(p.name, p.on, p.knobs) }
         val mine = if (vox) room.voxMine else room.pedalMine
         if (mine.isNotEmpty()) SetLabel("YOURS")
         for (m in mine.toList()) Box(Modifier.fillMaxWidth().tapOrHold(m.name, onTap = { if (vox) room.loadVox(m.name, m.on, m.knobs) else room.loadPedals(m.name, m.on, m.knobs) },

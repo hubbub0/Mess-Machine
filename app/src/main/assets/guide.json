@@ -1,24 +1,26 @@
 {
-  "title": "Synth bodies, the Pedal Station and Vox",
+  "title": "The Face, a Live tab, singing and beatbox",
   "thisBuild": [
-    "Synth, Simple view: each engine is one creature now. Analog is a beast (the Eye on its head, the Mouth its jaw, the Letter in its claws). FM is two mouths on one neck. Wave is a worm whose body is the wave. Drums is the kit as a creature: hat Snap, head Tone, belly Tune, sticks Decay. Pluck is a guitar body whose whiskers are the strings. Drag any part up or down, double tap to reset.",
-    "FM keeps Ratio, Attack, Decay and Release as knobs under its two mouths, and the worm's feelers and Pluck's whiskers are easier to see.",
-    "Pedal Station (top menu): Tuner, Squash, Drive, Fuzz, Wah and Delay as stomp boxes. Tap to stomp one on, hold it for its knobs.",
-    "Rec into pad records from the phone mic onto the pad you picked, through the pedals that are on.",
-    "The Tuner listens while the station is open and it is stomped on: the note and a needle, green when in tune.",
-    "Vox (top menu): a singer drawn like an anatomy chart. Skull is the room, Mouth the tone, Throat pulls your notes to the mess's key, Lungs squash, Breath adds grit and air. Tap an organ to switch it on, hold it for its knobs, then Rec into pad.",
-    "Pick lists show icons on their rows (XY directions, Mouth control, the LFO's Target), and Load and the LFO's On key have theirs.",
-    "From the last build: fifteen throws (Flanger, Auto-pan, Formant, Harmony, Punch, Radio) and every effect's own settings under Set up."
+    "The Face (Settings, Play tab shows: Face): teeth play two instruments in key, the mustache shifts octaves and bends, cheeks kick, nostrils snare and clap, the nose tip is a hi-hat, the eyes are held voices (side to side is filter, up and down is pitch in key). The silver filling on each tooth row holds that row; the gadget by each eye holds that eye (on to start). The forehead rig is Rec, the temple valve is Play. Hold any part for a second to give it another sound.",
+    "Teeth: a switch in Padiano settings turns the keys into teeth, on Keys and on Squares.",
+    "Live tab (between Sounds and Bail): the Pool, the Pedal Station and Vox in one place. The Pool has a big beat light, a count-in and a delay test; with wired headphones and a fast enough phone, Hear me live plays your mic through the pedals as you play.",
+    "Pedal Station: six new pedals (Verb, Chorus, Tremolo, Octave, Crush, Synth), ten presets, a settings key on every pedal, darker robot-monster boxes, a tuner that holds its note, and your take stays in the station with Play and Send to pad.",
+    "Vox: every organ is labelled and moves, ten presets, and a Shift knob on the Throat.",
+    "Sing key on every Padiano: sing a tune and it plays in key; with Rec on it writes the notes. Beatbox key by the bank numbers: teach it your kick, snare and hi-hat, then beatbox a beat.",
+    "Kids mode: Music is all melody now, drag a creature onto the keys to play it, ghost recorders, an FX jar, and a four-song game that unlocks it all (grown-ups can open everything).",
+    "Play: Sound Cards hidden for now, new starter pads (shaker, analog bass, Glass Harp, Singing Bowl), Hold is a hand holding a note, sidebar pictures are big again, every part you can grab on a synth glows, the picked pad flashes on the beat, and every mic take can count in.",
+    "Loop key: swipe left for 2x, right to clone into the next loop; big words. New messes start on Wait. Takes show a mic and their number, the length and tone band fills the pad's bottom, and every sound gets a type icon (tap a ? to fix a guess)."
   ],
   "watch": [
-    "Which synth creature reads best, and which one needs another go?",
-    "Tune a string with the Tuner: does it settle on the right note?",
-    "Record a riff through Drive and Delay: is it the sound you expected?",
-    "Sing a line through the Throat: does it pull to the right notes, and is it too robotic at full Pull?"
+    "Play the Face with both hands: do the drums and teeth feel good together, and is anything hard to hit?",
+    "Run the delay test with wired headphones: what number does it show, and does Hear me live feel live?",
+    "Sing a simple tune into the Padiano and beatbox a beat after training: how often does it get it right?",
+    "Give a kid the four-song game: where do they get stuck?"
   ],
   "limits": [
-    "No live monitoring yet: you hear the pedals on the take, not while you play. That needs a latency test built on the phone's own audio timing, which comes next.",
-    "Grain keeps its knobs; the other engines are first drafts of their creatures.",
-    "The Throat is simple pitch correction: fast runs and long held notes may wobble."
+    "Nobody has heard singing, beatbox or live play on a phone yet: tests prove the notes and timing in code, not with your voice.",
+    "Live play is Android only, and Vox's Throat still works on takes only.",
+    "The robot monster pedals were drawn without your son's pictures; send them and they get another pass.",
+    "Some new kids game lines have no voice recording yet, so the guide shows them as text."
   ]
 }

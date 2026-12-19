@@ -4038,7 +4038,7 @@ class BigTest {
         rule.runOnUiThread { state.loopStripOpen = false }; settle()
         // MM-P134 and P136: the joined bank bar and the bigger inchworm on Steps
         tab("Steps")
-        at("steps-banks").assertExists(); at("barstrip").assertExists()
+        at("steps-banks").assertExists(); at("barstrip-0").assertExists()
         at("steps-bank-1").performClick(); settle()
         assertEquals("a tap on a band picks its bank", 1, state.bank)
         at("steps-bank-0").performClick(); settle()
