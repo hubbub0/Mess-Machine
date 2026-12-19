@@ -42,7 +42,9 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
             Sound("eye-l", "Left eye", "Vowel Pad", synth = preset(Synth.WAVE, "Vowel pad", "Vowel Pad")),
             Sound("eye-r", "Right eye", "FM lead", synth = preset(Synth.FM, "Brass", "FM lead") { set("mode", 1.0); set("glide", .05); set("lpitch", .04); set("lrate", 5.5) }),
             Sound("hair-0", "Hair strand 1", "Crash", "samples/trash-can-crash.wav"),
-            Sound("hair-1", "Hair strand 2", "Riser", "samples/servo-whine.wav"),
+            // Review fix (Dec 19): not Servo Whine, the sound Tyler cut ("Servo one needs to go"). The library has no riser, so
+            // the Hydraulic Sigh played backwards rises into the hit
+            Sound("hair-1", "Hair strand 2", "Riser", "samples/hydraulic-sigh.wav", reverse = true),
             Sound("hair-2", "Hair strand 3", "Reverse cymbal", "samples/bw-cymbal-wash.wav", reverse = true),
             Sound("hair-3", "Hair strand 4", "Laser", "samples/laser-zap.wav"),
             Sound("hair-4", "Hair strand 5", "Vocal chop", "samples/bw-voice-ish.wav"),
@@ -87,6 +89,12 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
         app.notes.trail("face ${if (row == 0) "upper" else "lower"} teeth hold ${if (v) "on" else "off"}")
         wake()
     }
+
+    /** Both tooth rows held (the dock's Hold key shows this while the Face is up). */
+    val teethHeld: Boolean get() = rowHold[0].value && rowHold[1].value
+
+    /** The dock's Hold on the Face: both silver fillings at once (Tyler: "a hold on all of your melodics"). */
+    fun holdTeeth() { val v = !teethHeld; for (r in 0..1) if (rowHold[r].value != v) toggleRowHold(r) }
 
     fun toggleEyeHold(e: Int) {
         val v = !eyeHold[e].value
@@ -260,11 +268,11 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
         wake()
     }
 
-    /** The notes an eye can land on: every note of the key over two octaves around the root. */
+    /** The notes an eye can land on: every note of the key over one octave, root to root (review fix: two octaves was about 3.7 dp a note). */
     fun eyeNotes(): List<Int> {
         val P = app.project
         val base = Theory.rootBase(P.root)
-        return (base - 12..base + 12).filter { P.scale == "Chromatic" || Theory.inScale(it, P.scale, P.root) }
+        return (base..base + 12).filter { P.scale == "Chromatic" || Theory.inScale(it, P.scale, P.root) }
     }
 
     /** The note an eye plays at this height (y 0 = top of the eye, 1 = bottom): always a note of the key. */
@@ -294,6 +302,25 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
     fun eyeLift(e: Int) {
         eyeTouched[e] = false
         if (!eyeHold[e].value) eyeStop(e) else wake()
+    }
+
+    /** The eye sounds on its own, held after the finger left (a quick tap on it then stops it). */
+    fun eyeHeldOn(e: Int): Boolean = eyeSounding[e] && eyeHold[e].value && !eyeTouched[e]
+
+    /** Review fix (Dec 19): a quick tap on a held, sounding eye stops it, and its lid snaps shut for a moment. */
+    fun eyeTapStop(e: Int) {
+        eyeTouched[e] = false
+        eyeStop(e)
+        blink(e)
+        app.notes.trail("face eye ${if (e == 0) "left" else "right"} stopped by a tap")
+    }
+
+    /** Shuts an eye's lid for 0.15 s (both eyes when e is -1): the tap that stops it, or the random blink. */
+    fun blink(e: Int = -1) {
+        val now = app.nanoTime()
+        if (e != 1) hitAt["blink0"] = now
+        if (e != 0) hitAt["blink1"] = now
+        wake(300)
     }
 
     private fun eyeStop(e: Int) {
@@ -346,6 +373,38 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
         wake()
     }
     fun strumLetGo() { for (k in 0 until 8) app.engine.up(STRUM_ID + k) }
+
+    /* ---------- the loop playing back: recorded hits move the face too (review fix, Dec 19) ---------- */
+
+    /**
+     * Called on each new step while the loop plays: a recorded kick blushes its cheek, a snare or clap flares a nostril,
+     * a hat squashes the nose, a strand sways, and a recorded note on a tooth row sinks that tooth.
+     */
+    fun onStep(pat: Int, st: Int) {
+        if (st < 0) return
+        val P = app.project
+        val pt = P.pats.getOrNull(pat) ?: return
+        val now = app.nanoTime()
+        var any = false
+        for (s in SOUNDS) {
+            if (s.synth != null) continue
+            val pad = padOf(s.id); if (pad < 0) continue
+            if (pt.step(P.kit[pad], st)) { hitAt[s.id] = now; any = true }
+        }
+        val notes = teethNotes()
+        for (row in 0..1) {
+            val pad = padOf(if (row == 0) "teeth-up" else "teeth-low"); if (pad < 0) continue
+            val ns = pt.notes[P.kit[pad]] ?: continue
+            for (n in ns) {
+                if (n.s != st) continue
+                // the tooth with the same note name, or the nearest one when the note is out of the key
+                var best = 0; var bd = 99
+                for ((i, t) in notes.withIndex()) { val d = Theory.pcOf(n.p - t).let { minOf(it, 12 - it) }; if (d < bd) { bd = d; best = i } }
+                hitAt["ptooth${row * 100 + best}"] = now; any = true
+            }
+        }
+        if (any) wake(400)
+    }
 
     /* ---------- the ears: hold the left to record up to 5 s, the right plays it back, a slide repitches it ---------- */
 

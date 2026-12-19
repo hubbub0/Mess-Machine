@@ -354,7 +354,9 @@ private fun DockItem(state: AppState, t: String) {
     @Suppress("UNUSED_VARIABLE") val lv = state.liveV
     when (t) {
         "lock" -> LockButton(state)
-        "hold" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        // review fix (Dec 19): on the Face, Hold is both silver fillings
+        "hold" -> if (state.tab == com.tideclock.messmachine.Tab.Pads && state.face.on) Btn("Teeth", { state.face.holdTeeth() }, modifier = Modifier.fillMaxWidth(), small = true, tight = true, on = state.face.teethHeld, icon = "Hold", tag = "dock-hold")
+        else Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // MM-P88 (Tyler's go, Dec 16): the hold count on the key itself. MM-P131 (Dec 19): its picture is an open hand, palm up, holding a note
             Btn(if (state.holdCount == 0) "Last" else if (state.holdOn) "${state.latched.size}/${state.holdCount}" else "${state.holdCount}", { state.switchHold() }, modifier = Modifier.fillMaxWidth(), small = true, tight = true, on = state.holdOn, icon = "Hold", tag = "dock-hold")
             DockWord("COUNT", C.Dim, "dock-hold-n") {

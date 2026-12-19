@@ -232,7 +232,10 @@ private fun dockKeys(state: AppState): ArrayList<DockKey> {
         val menuOnHold = state.layout != "classic" && !state.opens(com.tideclock.messmachine.Feat.MIDI)
         keys.add(DockKey("hold-toggle", 3, listOf("Hold", "Last", "8/8")) { m ->
             Box(m, contentAlignment = Alignment.Center) {
-                BarBtn(state, if (!state.holdOn) "○ Hold" else if (state.holdCount == 0) "● Last" else "● ${state.latched.size}/${state.holdCount}", "Hold", { state.switchHold() },
+                // review fix (Dec 19): on the Face, Hold is both silver fillings (face notes never use the pads' Hold)
+                if (state.tab == com.tideclock.messmachine.Tab.Pads && state.face.on) BarBtn(state, if (state.face.teethHeld) "● Hold" else "○ Hold", "Hold", { state.face.holdTeeth() },
+                    on = state.face.teethHeld, onColor = C.Yellow, tag = "hold-toggle", word = "Hold", modifier = Modifier.fillMaxWidth())
+                else BarBtn(state, if (!state.holdOn) "○ Hold" else if (state.holdCount == 0) "● Last" else "● ${state.latched.size}/${state.holdCount}", "Hold", { state.switchHold() },
                     on = state.holdOn, onColor = C.Yellow, tag = "hold-toggle", word = if (!state.holdOn) "Hold" else if (state.holdCount == 0) "Last" else "${state.latched.size}/${state.holdCount}", modifier = Modifier.fillMaxWidth())
                 if (menuOnHold && state.padMenu >= 0) PadMenu(state, state.padMenu)
             }

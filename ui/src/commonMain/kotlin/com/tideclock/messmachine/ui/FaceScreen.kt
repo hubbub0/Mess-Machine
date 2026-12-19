@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +45,9 @@ import androidx.compose.ui.unit.sp
 import com.tideclock.messmachine.AppState
 import com.tideclock.messmachine.FaceState
 import com.tideclock.messmachine.engine.Project
+import kotlinx.coroutines.delay
 import kotlin.math.floor
+import kotlin.random.Random
 import kotlin.math.hypot
 
 /**
@@ -110,10 +113,16 @@ object FaceLayout {
             Zone("fill-low", BOX, MOUTH_L, ROW_SPLIT, MOUTH_L + tw, LOW_B),
             Zone("teeth-up", BOX, MOUTH_L + tw, UP_T, MOUTH_R, ROW_SPLIT),
             Zone("teeth-low", BOX, MOUTH_L + tw, ROW_SPLIT, MOUTH_R, LOW_B),
-            Zone("lip-up", BOX, 22f, 97f, 78f, UP_T),
-            Zone("lip-low", BOX, 22f, LOW_B, 78f, BEARD_T),
-            Zone("bag-l", BOX, 23f, 64.5f, 41f, 69f),
-            Zone("bag-r", BOX, 59f, 64.5f, 77f, 69f),
+            // review fix (Dec 19): the lips' hold areas are the mouth's corners, 10 units tall (37 dp on the Fold cover), where
+            // nothing else plays; the thin strips along the lips stay too. The bags reach down to the cheekbone.
+            Zone("lip-up", BOX, 9f, 91f, 25f, UP_T),
+            Zone("lip-up-r", BOX, 75f, 91f, 91f, UP_T),
+            Zone("lip-low", BOX, 8f, 116f, 24f, 126f),
+            Zone("lip-low-r", BOX, 76f, 116f, 92f, 126f),
+            Zone("lip-up-m", BOX, 25f, 97f, 75f, UP_T),
+            Zone("lip-low-m", BOX, 24f, LOW_B, 76f, BEARD_T),
+            Zone("bag-l", BOX, 23f, 64.5f, 41f, 74.5f),
+            Zone("bag-r", BOX, 59f, 64.5f, 77f, 74.5f),
             Zone("eye-l", BOX, 21f, 49.5f, 43f, 64.5f),
             Zone("eye-r", BOX, 57f, 49.5f, 79f, 64.5f),
             Zone("nostril-l", CIRCLE, NOSTRIL[0].x, NOSTRIL[0].y, 4.5f),
@@ -150,9 +159,14 @@ object FaceLayout {
 
     /** Which sound a one-second hold on a touch area picks (null where a hold does nothing). */
     fun soundFor(zone: String): String? = when (zone) {
-        "lip-up" -> "teeth-up"; "lip-low" -> "teeth-low"; "bag-l" -> "eye-l"; "bag-r" -> "eye-r"
+        "bag-l" -> "eye-l"; "bag-r" -> "eye-r"
         "cheek-l", "cheek-r", "nostril-l", "nostril-r", "nose" -> zone
-        else -> if (zone.startsWith("hair-")) zone else null
+        else -> when {
+            zone.startsWith("lip-up") -> "teeth-up"
+            zone.startsWith("lip-low") -> "teeth-low"
+            zone.startsWith("hair-") -> zone
+            else -> null
+        }
     }
 
     /** The beard's strings: tier k sits at 127 + 4k, six of them. */
@@ -167,6 +181,9 @@ private class FaceTouch(val zone: String, val su: Float, val sv: Float, val t0: 
     var hair = -1
     var moved = false
     var dead = false
+    /** On an eye that was already holding a note: the touch waits to see if it is a quick tap (which stops the eye). */
+    var wasHeld = false
+    var applied = false
     val longOk = FaceLayout.soundFor(zone) != null
 }
 
@@ -189,6 +206,10 @@ fun FaceScreen(state: AppState) {
     val looping = (state.live.rec || state.playing) && !UiFlags.testing
     // (about 30 frames a second is plenty for a pulsing light; the face is a big drawing)
     LaunchedEffect(looping) { if (looping) { var last = 0L; while (true) withFrameNanos { if (it - last > 33_000_000L) { tick = it; last = it } } } }
+    // review fix (Dec 19): the loop's own hits move the face as it plays back (blush, flare, the teeth sink)
+    LaunchedEffect(Unit) { snapshotFlow { state.heardStep }.collect { st -> if (st >= 0) f.onStep(state.heardPat, st) } }
+    // and the face blinks now and then, every 3 to 6 seconds, while it is on screen (not in the test: its pictures stay put)
+    LaunchedEffect(Unit) { if (!UiFlags.testing) while (true) { delay(Random.nextLong(3000L, 6000L)); f.blink() } }
     val held = remember { mutableStateListOf<String>() }
     val tm = rememberTextMeasurer()
     @Suppress("UNUSED_VARIABLE") val v = state.version
@@ -202,13 +223,22 @@ fun FaceScreen(state: AppState) {
                 awaitEachGesture {
                     val ts = HashMap<PointerId, FaceTouch>()
                     var lastT = 0L
-                    fun up(t: FaceTouch) {
+                    fun eyeXY(e: Int, u: Float, vv: Float): Pair<Float, Float> { val z = zones.first { it.id == if (e == 0) "eye-l" else "eye-r" }; return ((u - z.a) / (z.c - z.a)).coerceIn(0f, 1f) to ((vv - z.b) / (z.d - z.b)).coerceIn(0f, 1f) }
+                    fun eyeUp(t: FaceTouch, e: Int, at: Long) {
+                        if (t.wasHeld && !t.applied) {
+                            // a quick tap (under 250 ms, no slide) on a held eye stops it; a longer still touch moves it there
+                            if (at - t.t0 < 250L) { f.eyeTapStop(e); return }
+                            val (x, y) = eyeXY(e, t.su, t.sv); f.eyeMove(e, x, y, false)
+                        }
+                        f.eyeLift(e)
+                    }
+                    fun up(t: FaceTouch, at: Long) {
                         held.remove(t.zone)
                         if (t.dead) return
                         when (t.zone) {
                             "teeth-up", "teeth-low" -> if (t.tooth >= 0) f.toothUp(t.tooth / 100, t.tooth % 100)
-                            "eye-l" -> f.eyeLift(0)
-                            "eye-r" -> f.eyeLift(1)
+                            "eye-l" -> eyeUp(t, 0, at)
+                            "eye-r" -> eyeUp(t, 1, at)
                             "stache-l" -> f.octave(0, false)
                             "stache-r" -> f.octave(1, false)
                             "stache-m" -> f.bendTo(0f, false)
@@ -226,7 +256,6 @@ fun FaceScreen(state: AppState) {
                         if (i < 1 || i > n) return -1
                         return (if (vv < FaceLayout.ROW_SPLIT) 0 else 100) + i - 1
                     }
-                    fun eyeXY(e: Int, u: Float, vv: Float): Pair<Float, Float> { val z = zones.first { it.id == if (e == 0) "eye-l" else "eye-r" }; return ((u - z.a) / (z.c - z.a)).coerceIn(0f, 1f) to ((vv - z.b) / (z.d - z.b)).coerceIn(0f, 1f) }
                     fun browV(vv: Float) = (1f - (vv - 36f) / 13.5f).coerceIn(0f, 1f)
                     fun down(id: PointerId, u: Float, vv: Float, t: Long) {
                         val z = FaceLayout.hit(zones, u, vv) ?: return
@@ -242,7 +271,11 @@ fun FaceScreen(state: AppState) {
                             "fill-up" -> { f.toggleRowHold(0); ft.dead = true }
                             "fill-low" -> { f.toggleRowHold(1); ft.dead = true }
                             "teeth-up", "teeth-low" -> { val k = toothAt(u, vv); ft.tooth = k; if (k >= 0) f.toothDown(k / 100, k % 100) }
-                            "eye-l", "eye-r" -> { val e = if (z.id == "eye-l") 0 else 1; val (x, y) = eyeXY(e, u, vv); f.eyeMove(e, x, y, true) }
+                            "eye-l", "eye-r" -> {
+                                val e = if (z.id == "eye-l") 0 else 1
+                                if (f.eyeHeldOn(e)) ft.wasHeld = true
+                                else { val (x, y) = eyeXY(e, u, vv); f.eyeMove(e, x, y, true) }
+                            }
                             "stache-l" -> f.octave(0, true)
                             "stache-r" -> f.octave(1, true)
                             "stache-m" -> f.bendTo(0f, true)
@@ -251,11 +284,11 @@ fun FaceScreen(state: AppState) {
                             "beard" -> { ft.tier = FaceLayout.tierOf(vv); f.strum(ft.tier) }
                             "ear-l" -> f.earDown()
                             "ear-r" -> { if (!f.earPlay()) ft.dead = true }
-                            "lip-up", "lip-low", "bag-l", "bag-r" -> { f.wake() }
-                            else -> { ft.eid = f.hit(z.id); if (z.id.startsWith("hair-")) ft.hair = z.id.removePrefix("hair-").toInt() }
+                            "bag-l", "bag-r" -> { f.wake() }
+                            else -> if (z.id.startsWith("lip-")) f.wake() else { ft.eid = f.hit(z.id); if (z.id.startsWith("hair-")) ft.hair = z.id.removePrefix("hair-").toInt() }
                         }
                     }
-                    fun move(ft: FaceTouch, u: Float, vv: Float) {
+                    fun move(ft: FaceTouch, u: Float, vv: Float, at: Long) {
                         if (!ft.moved && hypot(u - ft.su, vv - ft.sv) > 2.5f) ft.moved = true
                         f.lookX = u / 100f; f.lookY = vv / FaceLayout.H
                         if (ft.dead) return
@@ -264,7 +297,13 @@ fun FaceScreen(state: AppState) {
                                 val k = toothAt(u, vv)
                                 if (k != ft.tooth) { if (ft.tooth >= 0) f.toothUp(ft.tooth / 100, ft.tooth % 100); if (k >= 0) f.toothDown(k / 100, k % 100); ft.tooth = k }
                             }
-                            "eye-l", "eye-r" -> { val e = if (ft.zone == "eye-l") 0 else 1; val (x, y) = eyeXY(e, u, vv); f.eyeMove(e, x, y, false) }
+                            "eye-l", "eye-r" -> {
+                                val e = if (ft.zone == "eye-l") 0 else 1
+                                // a held eye touched again moves only once the finger slides or stays past a quick tap
+                                if (ft.wasHeld && !ft.applied && !ft.moved && at - ft.t0 < 250L) return
+                                ft.applied = true
+                                val (x, y) = eyeXY(e, u, vv); f.eyeMove(e, x, y, false)
+                            }
                             "stache-m" -> f.bendTo((u - ft.su) / 10f, true)
                             "brow-l" -> f.browTo(0, browV(vv))
                             "brow-r" -> f.browTo(1, browV(vv))
@@ -289,7 +328,7 @@ fun FaceScreen(state: AppState) {
                     }
                     fun fireHold(ft: FaceTouch) {
                         val s = FaceLayout.soundFor(ft.zone) ?: return
-                        up(ft); ft.dead = true
+                        up(ft, lastT); ft.dead = true
                         f.picking = s
                     }
                     try {
@@ -307,14 +346,14 @@ fun FaceScreen(state: AppState) {
                                 val u = fit.u(c.position.x); val vv = fit.v(c.position.y)
                                 val ft = ts[c.id]
                                 if (c.pressed && ft == null && !c.previousPressed) down(c.id, u, vv, c.uptimeMillis)
-                                else if (c.pressed && ft != null) { if (c.position != c.previousPosition) move(ft, u, vv) }
-                                else if (!c.pressed && ft != null) { up(ft); ts.remove(c.id) }
+                                else if (c.pressed && ft != null) { if (c.position != c.previousPosition) move(ft, u, vv, c.uptimeMillis) }
+                                else if (!c.pressed && ft != null) { up(ft, c.uptimeMillis); ts.remove(c.id) }
                                 c.consume()
                             }
                             if (ev.changes.none { it.pressed }) break
                         }
                     } finally {
-                        for (t in ts.values) up(t)
+                        for (t in ts.values) up(t, lastT)
                         ts.clear()
                         f.wake(4000)
                     }
@@ -328,6 +367,8 @@ fun FaceScreen(state: AppState) {
             val r = fit.rect(z.bounds())
             Box(Modifier.offset(with(dens) { r.left.toDp() }, with(dens) { r.top.toDp() }).size(with(dens) { r.width.toDp() }, with(dens) { r.height.toDp() }).tagged("face-${z.id}"))
         }
+        // review fix (Dec 19): a small key back to the pads (it was only in Settings), in the empty corner beside the beard
+        Btn("Pads", { f.pick(false) }, small = true, tight = true, icon = "Pads", tag = "face-pads", modifier = Modifier.align(Alignment.BottomStart).padding(6.dp))
         f.picking?.let { FacePicker(state, it) }
     }
 }

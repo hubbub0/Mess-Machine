@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextMeasurer
 import com.tideclock.messmachine.AppState
@@ -44,7 +45,11 @@ internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.F
     val skin = lerp(PenPaper, C.Card2, .2f)
     val skinShade = lerp(skin, PenInk, .55f)
     val hairInk = lerp(PenInk, C.Card2, .3f)
+    // review fix (Dec 19): a kick on either cheek (played or from the loop) dips the whole head 1 unit, springing back
+    val kick = maxOf(decay("cheek-l", .22f), decay("cheek-r", .22f))
+    val dip = sin(kick * PI.toFloat()) * 1f * s
 
+    translate(top = dip) {
     /* ---------- ears, behind the head ---------- */
     for (e in 0..1) {
         val c = FaceLayout.EAR[e]
@@ -225,6 +230,13 @@ internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.F
             drawCircle(Color.White.copy(alpha = .8f), radius = .8f * s, center = p(ic.x - 1.4f, ic.y - 1.4f))
         }
         penInk(eye, pen)
+        // a blink (now and then, or the quick tap that stops a held eye): the lid shut over it for 0.15 s
+        if (age("blink$e") < .15f) {
+            drawPath(eye, lerp(skin, PenInk, .08f))
+            val shut = quadPts(O(c.x - rx, c.y), O(c.x, c.y + ry * .7f), O(c.x + rx, c.y), 10)
+            penInk(shaky(shut, 190 + e, false, .4f), pen * 1.4f)
+            for (k in 1..4) { val q = shut[k * 2]; drawLine(PenInk, p(q.x, q.y), p(q.x + (q.x - c.x) * .1f, q.y + 2f), strokeWidth = pen * .55f, cap = StrokeCap.Round) }
+        }
         // the heavy upper lid and its lashes
         val lid = quadPts(O(c.x - rx - 1.5f, c.y + .5f), O(c.x, c.y - ry * 2.05f), O(c.x + rx + 1.5f, c.y + .5f), 12)
         penInk(shaky(lid, 160 + e, false, .4f), pen * 1.8f)
@@ -265,7 +277,8 @@ internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.F
     for (e in 0..1) {
         val c = FaceLayout.CHEEK[e]
         val d = decay(if (e == 0) "cheek-l" else "cheek-r", .55f)
-        val r = (8.5f + 1.5f * d) * s
+        // review fix (Dec 19): the blush puffs out about 4 units on its kick, so it reads at a glance
+        val r = (8.5f + 4f * d) * s
         drawCircle(Brush.radialGradient(listOf(C.Pink.copy(alpha = .3f + .6f * d), Color.Transparent), center = p(c.x, c.y), radius = r), radius = r, center = p(c.x, c.y))
         for (k in 0..2) penInk(shaky(listOf(O(c.x - 3f + k * 2.4f, c.y - 1f), O(c.x - 2f + k * 2.4f, c.y + .5f), O(c.x - 3f + k * 2.4f, c.y + 2f)), 210 + k + e * 5, false, .4f), pen * .35f, C.Riot.copy(alpha = .3f + .4f * d))
     }
@@ -306,10 +319,12 @@ internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.F
                 continue
             }
             val k = row * 100 + i - 1
-            val pressed = k in f.teethDown || (FaceState.TOOTH_ID + k) in f.latchedTeeth
+            // the loop's own notes sink their tooth for a moment too (review fix, Dec 19)
+            val played = (f.hitAt["ptooth$k"]?.let { (now - it) / 1e9f } ?: 99f) < .18f
+            val pressed = k in f.teethDown || (FaceState.TOOTH_ID + k) in f.latchedTeeth || played
             val note = notes.getOrElse(i - 1) { 0 }
             val gold = Theory.pcOf(note - state.project.root) == 0
-            val ageMs = f.hitAt["tooth$k"]?.let { (now - it) / 1_000_000L }
+            val ageMs = (if (played) f.hitAt["ptooth$k"] else f.hitAt["tooth$k"])?.let { (now - it) / 1_000_000L }
             with(Teeth) {
                 frontTooth(l, r, fit.y(gumY), fit.y(edgeY), if (gold) Teeth.Look.Gold else Teeth.Look.Plain, if (pressed) 1f else 0f, if (pressed) wobble(ageMs) else 0f, ppx, 410 + k,
                     ring = if ((FaceState.TOOTH_ID + k) in f.latchedTeeth) C.Yellow else null)
@@ -374,6 +389,8 @@ internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.F
                 drawLine(lerp(PenInk, C.Cream, .22f), p(q.x, q.y), p(q.x + penWob(j + k * 13, .9f), q.y + 2.8f), strokeWidth = pen * .45f, cap = StrokeCap.Round)
             }
         }
+    }
+
     }
 
     /* ---------- the glow on every part you can grab (MM-P133) ---------- */
