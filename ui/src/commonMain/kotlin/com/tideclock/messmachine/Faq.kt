@@ -330,6 +330,7 @@ object Faq {
         Line("pick-root-readout", "The key", "The key you are in. Step it with ‹ and ›, or pick it from the list beside them."),
         Line("synth-glide-*", "Glide", "Notes slide into each other, like the keys' Glide. Full shows how long the slide takes.", "pads"),
         Line("glide-*", "Glide", "Notes slide from one pitch to the next."),
+        Line("pset-teeth", "Teeth", "Draws the Padiano as teeth: front teeth and fangs on the keyboard, molars seen from above on the squares. The root is gold, chords drool. Every note stays where it was."),
         Line("pset-*", "Padiano setting", "How the Padiano looks and which notes it shows."),
         Line("pfilt-*", "Pad filter", "A filter for this pad only: slide left to close, up for resonance."),
         Line("xyp-*", "XY", "Push the ball around: it moves what this pad's XY setup says."),

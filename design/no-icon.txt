@@ -126,3 +126,4 @@ xy-save
 xy-spring
 xy-steps
 xy-two
+pset-teeth | a look switch beside Squares and Keyboard, which have no icons either

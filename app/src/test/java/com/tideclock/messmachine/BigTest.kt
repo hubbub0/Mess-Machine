@@ -3640,6 +3640,31 @@ class BigTest {
         assertEquals(0, state.engine.activeVoices())
     }
 
+    private fun hushEngine() { rule.runOnUiThread { state.engine.panic() }; loudest(1024) }
+
+    /** MM-P142: Teeth on the Padiano, both layouts, driven by touch. */
+    @Test fun dec19TeethOnThePadiano() {
+        // MM-P142: Teeth is a Padiano setting; it changes the look only, so notes still play from where they were
+        rule.runOnUiThread { state.switchInKey(false); state.pickChordMode("triad"); state.toggleKeyboard(0) }; settle()
+        at("piano-set-0").performClick(); settle()
+        assertFalse("Teeth starts off", state.face.teeth)
+        at("pset-teeth").performClick(); settle()
+        assertTrue("the Teeth key turns it on", state.face.teeth)
+        at("pset-keys").performClick(); settle()
+        at("pset-rows-2").performClick(); settle()
+        shot("dec19-teeth-settings")
+        at("piano-set-0").performClick(); settle()
+        hushEngine()
+        at("piano-keys-0").performTouchInput { down(Offset(width * .35f, height * .85f)) }; settle()
+        assertTrue("a tooth plays its note", loudest(4096) > .0005f)
+        assertTrue("a chord drools across its teeth", (com.tideclock.messmachine.ui.Teeth.drawn["piano-keys-0"] ?: 0) > 0)
+        shot("dec19-teeth-two-jaws")
+        rule.onNodeWithTag("piano-keys-0").performTouchInput { up() }; settle()
+        rule.runOnUiThread { state.switchPadianoKeys(false) }; settle()
+        shot("dec19-teeth-molars")
+        rule.runOnUiThread { state.toggleKeyboard(0); state.pickChordMode("off"); state.face.switchTeeth(false) }; settle()
+    }
+
     @Test fun everyTabAndPanelOpens() {
         for (t in Tab.entries.filter { it != Tab.Song }) {
             tab(t.label)

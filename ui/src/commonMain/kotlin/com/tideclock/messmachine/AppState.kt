@@ -363,6 +363,8 @@ class AppState(
     /** The Play tab shows the pad grid (Pads or Keys) or My Desk; it opens on the one you used last. */
     var playDesk by mutableStateOf(prefs.getBoolean("playDesk", false))
         private set
+    /** MM-P142, MM-P143: the Face surface and the Padiano's Teeth look (Face.kt). */
+    val face = FaceState(this, plat.settings, plat.main)
     private val tabState = mutableStateOf(Tab.Pads)
     var tab: Tab
         get() = tabState.value
