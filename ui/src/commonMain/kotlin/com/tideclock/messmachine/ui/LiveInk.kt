@@ -88,3 +88,68 @@ internal fun hash01(seed: Int): Float {
     x = (x xor (x ushr 13)) * 1274126177
     return ((x xor (x ushr 16)) and 0xFFFFFF) / 16777216f
 }
+
+/*
+ * Review fix (Dec 19, MM-P116): Tyler's robot monsters are factory robots spliced with cockroaches, rats and other
+ * animals. These are the animal parts every pedal box gets, in the same ink and in the box's 100 by 140 units: little
+ * jointed roach legs under it (drawn first, so the box hides their hips), and over it a pair of long roach antennae
+ * off the lid and the jack cable grown into a rat's tail, ringed and tapering to a point. Each pedal's seed bends them
+ * its own way, the same every time.
+ */
+internal fun DrawScope.critterLegs(seed: Int, ink: Color, shell: Color) {
+    for (i in 0 until 6) {
+        val x = 12f + i * 14.4f
+        val s = if (i < 3) -1f else 1f
+        val bend = .7f + hash01(seed + i * 5) * .6f
+        val knee = Offset(x + s * 6f * bend, 136f + hash01(seed + i * 9) * 1.5f)
+        val foot = Offset(knee.x + s * 4f * bend, 140f)
+        val leg = Pen().m(x, 131f).l(knee.x, knee.y).l(foot.x, foot.y)
+        drawPath(leg.path(.35f, seed + i), ink, style = Stroke(3.4f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(leg.path(.35f, seed + i), shell, style = Stroke(1.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        // the little spines on the shin
+        for (j in 1..2) {
+            val t = j / 3f
+            val px = knee.x + (foot.x - knee.x) * t; val py = knee.y + (foot.y - knee.y) * t
+            drawLine(ink, Offset(px, py), Offset(px - s * 1.8f, py - 1.4f), .8f, cap = StrokeCap.Round)
+        }
+    }
+}
+
+internal fun DrawScope.critterParts(seed: Int, ink: Color, shell: Color, tail: Color) {
+    // roach antennae: long, thin, sweeping back off the lid's front corners, a little kink in each
+    for (s in listOf(-1f, 1f)) {
+        val x0 = 45f + s * 9f
+        val sway = hash01(seed + (s * 3).toInt() + 11) * 6f
+        val a = Pen().m(x0, 6f).c(x0 + s * 6f, -4f - sway, x0 + s * 24f, -8f, x0 + s * (42f + sway), -2f + sway * .5f)
+        drawPath(a.path(.4f, seed + 40), ink, style = Stroke(1.9f, cap = StrokeCap.Round))
+        drawPath(a.path(.4f, seed + 40), shell.copy(alpha = .8f), style = Stroke(.7f, cap = StrokeCap.Round))
+        drawCircle(ink, 1.7f, Offset(x0, 6f))
+    }
+    // the rat's tail: out of the jack on the side wall, curling down past the box, ringed, thick to a point
+    val bend = hash01(seed + 23) * 8f
+    val pts = ArrayList<Offset>()
+    val p0 = Offset(96f, 34f); val p1 = Offset(108f, 40f + bend); val p2 = Offset(92f, 66f); val p3 = Offset(103f, 86f + bend)
+    val p4 = Offset(110f, 100f); val p5 = Offset(98f, 112f - bend * .5f); val p6 = Offset(104f, 124f)
+    fun cub(a: Offset, b: Offset, c: Offset, d: Offset) { for (i in 1..16) { val t = i / 16f; val u = 1 - t; pts.add(a * (u * u * u) + b * (3 * u * u * t) + c * (3 * u * t * t) + d * (t * t * t)) } }
+    pts.add(p0); cub(p0, p1, p2, p3); cub(p3, p4, p5, p6)
+    val n = pts.size
+    for (pass in 0..1) for (i in 1 until n) {
+        val t = i / (n - 1f)
+        val w = 4.6f * (1f - t) + .7f
+        val a = pts[i - 1]; val b = pts[i]
+        val wob = Offset(wobble(b.x, b.y, seed) * .5f, wobble(b.x, b.y, seed + 1) * .5f)
+        if (pass == 0) drawLine(ink, a, b + wob, w + 1.6f, cap = StrokeCap.Round)
+        else drawLine(tail, a, b + wob, w, cap = StrokeCap.Round)
+    }
+    // the rings across it
+    var i = 3
+    while (i < n - 2) {
+        val t = i / (n - 1f)
+        val w = (4.6f * (1f - t) + .7f) * .55f
+        val d = pts[i + 1] - pts[i - 1]
+        val len = d.getDistance().coerceAtLeast(.01f)
+        val nx = -d.y / len * w; val ny = d.x / len * w
+        drawLine(ink.copy(alpha = .7f), Offset(pts[i].x - nx, pts[i].y - ny), Offset(pts[i].x + nx, pts[i].y + ny), .7f)
+        i += 2
+    }
+}

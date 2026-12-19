@@ -125,6 +125,8 @@ private fun DrawScope.robotPedal(id: String, col: Color, on: Boolean, k0: Float,
         val ink = Color(0xFF0A0808)
         // the shadow it casts
         drawRoundRect(Color.Black.copy(alpha = .5f), Offset(6f, 16f), Size(92f, 124f), CornerRadius(10f))
+        // review fix (Dec 19): the roach legs under the box (its body hides their hips)
+        critterLegs(seed, ink, lerp(metal, Color.White, .12f))
         // depth: the lid and the side wall, then the face
         val lid = Pen().m(4f, 14f).l(14f, 5f).l(96f, 5f).l(86f, 14f).z()
         val side = Pen().m(86f, 14f).l(96f, 5f).l(96f, 124f).l(86f, 134f).z()
@@ -143,10 +145,8 @@ private fun DrawScope.robotPedal(id: String, col: Color, on: Boolean, k0: Float,
         for ((x, y) in listOf(9f to 19f, 81f to 19f, 9f to 129f, 81f to 129f, 91f to 14f, 91f to 120f)) {
             drawCircle(Color.Black, 2.7f, Offset(x, y)); drawCircle(lerp(metal, Color.White, .35f), 1.9f, Offset(x, y)); drawCircle(Color.White.copy(alpha = .6f), .7f, Offset(x - .6f, y - .6f))
         }
-        // the jack cable out of the side, curling off
-        val cable = Pen().m(96f, 34f).c(104f, 38f, 92f, 56f, 99f, 66f)
-        drawPath(cable.path(.6f), Color.Black, style = Stroke(4.2f, cap = StrokeCap.Round))
-        drawPath(cable.path(.6f), lerp(col, Color.Black, .6f), style = Stroke(2f, cap = StrokeCap.Round))
+        // the jack cable out of the side grown into a rat's tail, and roach antennae off the lid (LiveInk.kt)
+        critterParts(seed, ink, lerp(metal, Color.White, .2f), lerp(C.Pink, Color.Black, .5f))
         drawRect(Color(0xFF9A948C), Offset(92f, 31f), Size(5f, 6f))
         extras(id, metal, ink, col, on)
         // the lamp: a red eye on the lid, lit when stomped on
