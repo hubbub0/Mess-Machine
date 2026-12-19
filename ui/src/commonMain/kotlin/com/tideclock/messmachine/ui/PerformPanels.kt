@@ -322,6 +322,9 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 2.dp)) {
             Swatch(col)
             FitT(if (pad == com.tideclock.messmachine.engine.Project.SCRATCH) " SCRATCH ${state.synthOn(pad)?.name?.uppercase().orEmpty()}" else " ${pad + 1} ${state.shortOf(k).uppercase()}", size = 11.sp, color = C.Yellow, lines = 2, spacing = .04.em, modifier = Modifier.weight(1f))
+            // MM-P144: sing into this Padiano. Review fix (Dec 19): on the name's line, where it has room; in the row of keys
+            // under it the gear and the close key were squeezed at 360 dp
+            SingKey(state, pad)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End), modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
             if (squares || slots) {
@@ -331,8 +334,6 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
                     Modifier.width(66.dp).height(46.dp), tag = "piano-octopus-$pad")
             }
             PadianoExtras(state, pad)
-            // MM-P144: sing into this Padiano
-            SingKey(state, pad)
             // a synth's Padiano on the grid: one tap to its knobs
             // MM-P28 (Dec 7): the Synth and settings keys wear the drawn Synth and gear icons
             if (synthBtn && com.tideclock.messmachine.engine.Project.isSynth(k)) StripIconKey("◎", "Synth", { state.selectPad(pad, false); state.tab = com.tideclock.messmachine.Tab.Synth }, tag = "piano-synth-$pad")
