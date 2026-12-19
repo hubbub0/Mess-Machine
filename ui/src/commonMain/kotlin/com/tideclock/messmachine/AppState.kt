@@ -218,6 +218,8 @@ class AppState(
     private val currentFile get() = File(filesDir, modeDir + "current.json")
     /** Built before the mess loads, so pads that use your own sounds find them. */
     val bench: Bench = plat.bench(lib)
+    /** MM-P139: types for your own sounds, guessed or set by hand (SoundTypes.kt). */
+    val types = SoundTypes(lib, prefs, worker, main) { version++ }.also { it.apply() }
 
     var project: Project = loadCurrent()
         private set
@@ -3862,7 +3864,7 @@ class AppState(
                 try {
                     val s = bench.decode(u)
                     val name = queryName(u).substringBeforeLast('.').ifEmpty { "Import ${bench.count("imp") + 1}" }
-                    keys.add(bench.addSample("imp", name, s)); ok++
+                    keys.add(bench.addSample("imp", name, s).also { types.guessNow(it, s) }); ok++
                 } catch (e: Exception) { err = e.message ?: "unknown" }
             }
             main.post {
@@ -4594,6 +4596,7 @@ class AppState(
                 else if (viaPedals) bench.addSample("mic", "Pedal take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), 0)
                 else if (viaVox) bench.addSample("mic", "Vox take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), 0)
                 else bench.addSample("mic", "Mic take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), 0)
+            if (!kid) types.guessNow(key, take)
             main.post {
                 busy = null
                 if (kid) {
@@ -4905,6 +4908,7 @@ class AppState(
         val pads = (0 until Project.NPADS).filter { project.kit[it] == key || lib.chopOf(project.kit[it]) == key }
         edit { for (p in pads) this.clearPad(p) }
         bench.remove(key)
+        types.forget(key)
         version++
         say("Tossed from Your Workbench.")
     }

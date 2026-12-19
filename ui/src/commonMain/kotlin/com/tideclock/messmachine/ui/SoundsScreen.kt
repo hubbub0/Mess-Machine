@@ -186,6 +186,8 @@ fun SoundRow(state: AppState, s: Library.Sound, target: Int, picking: Boolean) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(width = 10.dp, height = 34.dp).background(col))
+            // MM-P139: the type icon; on your own sounds a tap picks the type, when the guess is wrong
+            TypeBadge(state, s.key, 26.dp, Modifier.padding(start = 8.dp), fixable = true)
             Column(Modifier.weight(1f).padding(start = 10.dp)) {
                 T(s.title, size = 15.sp, lines = 1)
                 // MM-P97: the fingerprint, so the list is not only words

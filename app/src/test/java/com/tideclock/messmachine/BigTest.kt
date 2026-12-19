@@ -3661,4 +3661,60 @@ class BigTest {
         assertEquals(null, state.overlay)
         assertTrue(Project.LETTERS.length == 8 && Engine.Live().nrRate == 1.0)
     }
+
+    /** Dec 18 (MM-P134 to P139, P146): the loop key's new swipes, Wait for new messes, the joined banks, takes, the band, types. */
+    @Test fun dec18LoopKeyBanksTakesTypes() {
+        // MM-P146: a new mess starts on Wait, and the switch is kept in the mess
+        rule.runOnUiThread { state.newMess() }; settle()
+        assertTrue("a new mess starts on Wait", state.loopAtBar)
+        assertEquals(true, state.project.wait)
+        tab("Pads")
+        strip()
+        at("loop-key").performClick(); settle()
+        assertFalse("a tap on the loop key switches to Now", state.loopAtBar)
+        assertEquals("and the mess keeps it", false, state.project.wait)
+        at("loop-key").performClick(); settle()
+        assertTrue(state.loopAtBar)
+        for (t in listOf("loop-word-up", "loop-word-down", "loop-word-left", "loop-word-right")) at(t).assertExists()
+        shot("d18-01-loop-key-words")
+        // MM-P135: left doubles, right clones into the next loop and moves you there
+        val k0 = state.project.kit[0]
+        rule.runOnUiThread { state.selectSlot(0); state.edit { pats[0].clear(); pats[0].len = 16; pats[0].setStep(k0, 2, true); pats[1].clear() } }; settle()
+        loopSwipe("left")
+        assertEquals("a swipe left doubles", 32, state.project.pat().len)
+        loopSwipe("right")
+        assertEquals("a swipe right moves you to the next loop", 1, state.project.cur)
+        assertTrue("and clones the loop into it", state.project.pats[1].step(k0, 2) && state.project.pats[1].len == 32)
+        shot("d18-02-cloned-to-b")
+        rule.runOnUiThread { state.loopStripOpen = false }; settle()
+        // MM-P134 and P136: the joined bank bar and the bigger inchworm on Steps
+        tab("Steps")
+        at("steps-banks").assertExists(); at("barstrip").assertExists()
+        at("steps-bank-1").performClick(); settle()
+        assertEquals("a tap on a band picks its bank", 1, state.bank)
+        at("steps-bank-0").performClick(); settle()
+        shot("d18-03-steps-banks-and-bars")
+        // MM-P137 and P139: a mic take shows the mic and its number, and gets a type guess
+        tab("Pads")
+        val rate = 44100
+        val thump = FloatArray(rate / 2) { val t = it / rate.toDouble(); (Math.sin(2 * Math.PI * 60 * t) * Math.exp(-t * 9)).toFloat() }
+        rule.runOnUiThread { state.edit { kit[5] = "" } }; settle()
+        state.takeArrived(com.tideclock.messmachine.engine.Sample("mic", thump, rate), 5)
+        waitFor("the take to land on pad 6") { state.busy == null && state.lib.sound(state.project.kit[5])?.cab == "mine" }
+        val key = state.project.kit[5]
+        waitFor("a type guess for the take") { state.types.typeOf(key).isNotEmpty() }
+        assertTrue("the take is guessed (${state.types.typeOf(key)})", state.types.guessed(key))
+        rule.onNodeWithTag("pad-take-5").assertExists()
+        rule.onNodeWithTag("pad-5").performScrollTo()
+        shot("d18-04-mic-take-type-band")
+        // one tap on its icon in Sounds puts a wrong guess right
+        rule.runOnUiThread { state.openWorkbench() }; settle()
+        at("type-fix-$key").performClick(); settle()
+        rule.onNodeWithTag("type-menu").assertExists()
+        shot("d18-05-type-menu")
+        rule.onNodeWithTag("type-pick-snare").performClick(); settle()
+        assertEquals("snare", state.types.typeOf(key))
+        assertFalse("set by hand, no longer a guess", state.types.guessed(key))
+        assertEquals("the library sound still keeps its own type", "kick", state.types.typeOf("samples/basement-kick.wav"))
+    }
 }

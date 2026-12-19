@@ -35,8 +35,45 @@ import com.tideclock.messmachine.SoundTypes
 import com.tideclock.messmachine.engine.Library
 
 /*
- * MM-P137 (the mic on takes), Tyler's go Dec 18.
+ * MM-P139 (type icons) and MM-P137 (the mic on takes), Tyler's go Dec 18.
  */
+
+/**
+ * A sound's type icon (kick, snare, hat...). [fixable]: a tap opens the list of types, and the pick sticks for that
+ * sound (only for your own and pack sounds; library sounds keep their set type). A guessed type wears a small "?".
+ */
+@Composable
+fun TypeBadge(state: AppState, key: String?, size: Dp, modifier: Modifier = Modifier, fixable: Boolean = false) {
+    val t = state.types.typeOf(key)
+    val icon = SoundTypes.icon(t)
+    val canFix = fixable && state.types.canFix(key)
+    var open by remember(key) { mutableStateOf(false) }
+    if (icon == null && !canFix) return
+    Box(modifier.size(size).then(if (canFix) Modifier.clickable { open = true }.tagged("type-fix-$key") else Modifier.tagged("type-icon")), contentAlignment = Alignment.Center) {
+        if (icon != null) PixIcon(icon, size)
+        else T("?", size = (size.value * .6f).sp, color = C.Dim, lines = 1, family = Mono)
+        if (icon != null && key != null && state.types.guessed(key)) {
+            // a guess: a little ? in the corner, so you know one tap can put it right
+            Box(Modifier.align(Alignment.BottomEnd).size(size * .42f).background(C.Ink, androidx.compose.foundation.shape.CircleShape).border(1.dp, C.Cream, androidx.compose.foundation.shape.CircleShape),
+                contentAlignment = Alignment.Center) {
+                T("?", size = (size.value * .28f).sp, color = C.Cream, lines = 1, family = Mono, weight = FontWeight.Bold)
+            }
+        }
+        if (canFix && key != null) DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream).tagged("type-menu")) {
+            T("WHAT IS IT?", size = 12.sp, color = C.Yellow, lines = 1, spacing = .06.em, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
+            for (ty in Library.TYPES) DropdownMenuItem(
+                text = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        PixIcon("Type ${ty[0]}", 22.dp)
+                        T(ty[1].uppercase(), size = 13.sp, color = if (ty[0] == t) C.Yellow else C.Cream, spacing = .06.em, lines = 1)
+                    }
+                },
+                onClick = { open = false; state.types.fix(key, ty[0]); state.say("${state.lib.titleOf(key)} is in ${ty[1]} now.") },
+                modifier = Modifier.tagged("type-pick-${ty[0]}"),
+            )
+        }
+    }
+}
 
 /**
  * MM-P137 (Tyler: "I don't like the mic take... maybe a little microphone"): a take's title as the mic and its number.

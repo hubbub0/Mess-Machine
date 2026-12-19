@@ -676,7 +676,11 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
             }
             .padding(8.dp),
     ) {
-        T(top, size = 11.sp, color = if (empty) C.Empty else onTop.copy(alpha = .75f), modifier = Modifier.align(Alignment.TopStart))
+        // MM-P139 (Dec 18): the sound's type icon beside its number (kick, snare, hat...), guessed for your own sounds
+        Row(Modifier.align(Alignment.TopStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            T(top, size = 11.sp, color = if (empty) C.Empty else onTop.copy(alpha = .75f))
+            if (!keys && !lv && !empty && padDp >= 56f) TypeBadge(state, key, 15.dp)
+        }
         if (state.midiMapOn) {
             // the MIDI map is up: the controller key on this pad, and a ? on the pad the next key lands on
             val here = com.tideclock.messmachine.MidiTarget("pad", d)
