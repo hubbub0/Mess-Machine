@@ -17,6 +17,8 @@ class MouthMic : com.tideclock.messmachine.platform.MouthIn {
     @Volatile override var running = false
         private set
     private var th: Thread? = null
+    /** MM-P114: the tuner's raw samples (see MouthIn.listen). */
+    @Volatile override var listen: ((FloatArray, Int) -> Unit)? = null
 
     /** Open the mic (permission already granted); false when it would not open. */
     @SuppressLint("MissingPermission")
@@ -43,7 +45,7 @@ class MouthMic : com.tideclock.messmachine.platform.MouthIn {
                     val n = rec.read(sb, 0, sb.size)
                     if (n < 0) break
                     for (i in 0 until n) fb[i] = sb[i] / 32768f
-                    if (n > 0) tracker.feed(fb, 0, n)
+                    if (n > 0) { tracker.feed(fb, 0, n); listen?.invoke(fb, n) }
                 }
                 rec.stop()
             } catch (_: Exception) {}

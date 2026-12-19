@@ -1235,6 +1235,25 @@ public class EngineTest {
       check(subAmp > 3 && Math.abs(synHz - 110) < 4 && vb.data.length > g.length && vtail > .0005,
         String.format("Pedals: Octave adds a 55 Hz part (%.1f times the dry note's), Synth plays at %.1f Hz on a 110 Hz note, Verb rings on (%.4f)", subAmp, synHz, vtail));
     }
+    // ---- MM-P114: the tuner holds its note. A held E2 reads one note for 3 s with the needle inside 2 cents; a bass low E
+    //      (41 Hz) reads; a plucked A keeps its note through the decay
+    {
+      int mr = 16000;
+      Tuner tu = new Tuner(mr);
+      float[] heldE2 = new float[mr * 4]; for (int i = 0; i < heldE2.length; i++) { double t = (double) i / mr; heldE2[i] = (float) (.3 * Math.sin(2 * Math.PI * 82.41 * t) + .12 * Math.sin(2 * Math.PI * 164.82 * t) + .06 * Math.sin(2 * Math.PI * 247.23 * t)); }
+      java.util.Set<Integer> notes = new java.util.HashSet<>(); float cmin = 99, cmax = -99;
+      for (int at = 0; at < heldE2.length; at += 128) { tu.feed(heldE2, at, 128); if (at >= mr) { notes.add(tu.hold.note); cmin = Math.min(cmin, tu.hold.cents); cmax = Math.max(cmax, tu.hold.cents); } }
+      Tuner bass = new Tuner(mr);
+      float[] e1 = new float[mr * 2]; for (int i = 0; i < e1.length; i++) { double t = (double) i / mr; e1[i] = (float) (.3 * Math.sin(2 * Math.PI * 41.2 * t) + .2 * Math.sin(2 * Math.PI * 82.4 * t) + .1 * Math.sin(2 * Math.PI * 123.6 * t)); }
+      bass.feed(e1, 0, e1.length);
+      Tuner pl = new Tuner(mr);
+      float[] a2 = new float[mr * 4]; for (int i = 0; i < a2.length; i++) { double t = (double) i / mr; a2[i] = (float) (Math.exp(-t * 1.4) * (.35 * Math.sin(2 * Math.PI * 110 * t) + .25 * Math.exp(-t * 2) * Math.sin(2 * Math.PI * 220 * t) + .15 * Math.exp(-t * 3) * Math.sin(2 * Math.PI * 330 * t))); }
+      java.util.Set<Integer> plNotes = new java.util.HashSet<>();
+      for (int at = 0; at < a2.length; at += 128) { pl.feed(a2, at, 128); if (at > mr / 4 && pl.hold.note >= 0) plNotes.add(pl.hold.note); }
+      check(notes.size() == 1 && notes.contains(40) && cmax - cmin < 2 && bass.hold.note == 28 && plNotes.size() == 1 && plNotes.contains(45),
+        String.format("Tuner: a held E2 reads %s for 3 s, needle %.1f to %.1f cents; a bass low E reads %s; a plucked A reads %s through its decay",
+          notes, cmin, cmax, TunerHold.Companion.name(bass.hold.note), plNotes));
+    }
     // ---- Dec 16 (critical review CR-1): a new version of a sound takes the old one's place and keeps everything played
     {
       Project rp2 = Project.demo(); String ok = rp2.kit[0];
