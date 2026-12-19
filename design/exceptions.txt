@@ -27,3 +27,4 @@ label: SHARE | Nov 29: the Sample sheet's own key shares this sound; the edit tr
 label: Reverse | Nov 29: the sound's own Reverse (Sample sheet) and the Reverse throw are different things
 label: REVERSE | Nov 29: the sound's own Reverse (Sample sheet) and the Reverse throw are different things
 label: Set up | the notes key setup and the throws' Set up both open a setup panel for what they sit on (MM-P108, Tyler's go Dec 16)
+screen: Synth: full | 13 | The Sing key on the synth's Padiano (MM-P144, Tyler's go 2026-12-18 11:52 PM: "sing in your MIDI notes"), next to Mouth control as the card asked

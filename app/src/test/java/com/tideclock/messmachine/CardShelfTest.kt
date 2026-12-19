@@ -51,7 +51,8 @@ class CardShelfTest {
     }
 
     private fun show(alone: Boolean) {
-        rule.setContent { if (alone) androidx.compose.foundation.layout.Column { com.tideclock.messmachine.ui.CardShelf(state) } else MessMachineApp(state, ticker = false) }
+        // alone, it reads the mess version the way PadsScreen does around it, so a newly picked pad redraws it
+        rule.setContent { if (alone) androidx.compose.foundation.layout.Column { @Suppress("UNUSED_VARIABLE") val v = state.version; com.tideclock.messmachine.ui.CardShelf(state) } else MessMachineApp(state, ticker = false) }
         settle()
         waitFor("the starter kit to load") { state.project.kit.filter { it.isNotEmpty() }.all { state.lib.loaded(it) } }
     }
