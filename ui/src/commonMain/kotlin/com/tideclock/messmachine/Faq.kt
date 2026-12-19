@@ -108,6 +108,8 @@ object Faq {
         Line("roll-banks", "Banks", "The earthworm on the Roll: tap a ring for that bank's first sound, hold it to mute the bank."),
         Line("stepbar-*", "Bar", "In Step mode, which bar of the loop the pads show."),
         Line("pad-row-*", "Pads", "A row of four pads."),
+        Line("pad-take-*", "Mic take", "A sound you recorded: the mic and its take number. Its full name is in Sounds, in Your Workbench."),
+        Line("mic-icon", "Mic take", "A sound you recorded with the mic."),
         Line("pad-pick-*", "Pick a sound", "The bottom corner of an empty pad opens the jars to pick a sound for it."),
         Line("pad-*", "A pad", "Tap to play, hold to keep playing, draw a circle to push the pad's XY around. On an empty pad, the top corner records and the bottom corner picks a sound.", "pads"),
         Line("steppad-*", "A step", "In Step mode, tap to flip this step of the picked sound."),

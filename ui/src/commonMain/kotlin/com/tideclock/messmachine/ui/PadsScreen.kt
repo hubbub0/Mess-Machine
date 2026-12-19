@@ -535,6 +535,8 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
         // MM-P19 (Dec 7): the short name ("Tape Wobble Chord" reads WOBBLE CHORD)
         main = if (empty) "+" else state.shortOf(key).uppercase()
     }
+    // MM-P137 (Dec 18): a mic take shows a little mic and its number, not the words MIC TAKE (a short name you gave wins)
+    val take = if (!keys && !lv && !empty && P.shorts[key].isNullOrEmpty()) micTakeOf(state.lib.titleOf(key)) else null
     val fill = if (pressed) lerp(base, C.Cream, .55f) else base
     // words on the pad: on the jar they take the pad's colour; on Specimen glass and the Stage body they are light
     val onPad = if (C.skin.pad == "jar") ink(fill) else C.Cream
@@ -687,6 +689,13 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
         // Nov 21 video: with a sheet over the bottom of the grid (the key, a tray) the names go to the top, where they still show
         // MM-P19: two short lines; a name that would be cut off drops one size step first
         else if (keys) T(main, size = 18.sp, color = onPad, weight = FontWeight.Black, lines = 3, modifier = Modifier.align(Alignment.BottomStart))
+        else if (take != null) Row(
+            if (state.keysBarOpen || state.tray != null) Modifier.align(Alignment.TopStart).padding(top = 18.dp) else Modifier.align(Alignment.BottomStart),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            MicGlyph(onPad, if (padDp >= 64f) 22.dp else 17.dp)
+            FitT(take, size = padFont(take, state.dockOpen, padDp), color = onPad, weight = FontWeight.Black, lines = 1, modifier = Modifier.tagged("pad-take-$d"))
+        }
         else FitT(main, size = padFont(main, state.dockOpen, padDp), color = if (empty) C.Empty else onPad, weight = FontWeight.Black, lines = 2,
             modifier = if (!empty && (state.keysBarOpen || state.tray != null)) Modifier.align(Alignment.TopStart).padding(top = 18.dp) else Modifier.align(Alignment.BottomStart))
     }
