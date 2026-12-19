@@ -339,7 +339,7 @@ object Faq {
         Line("dock-edit", "On the dock", "Picks what sits on the side dock."),
         Line("dock-pick-*", "Dock piece", "On the dock or off it."),
         Line("dock-lock", "Lock", "Tap: locks the page so nothing but playing works. Hold: jumps to the pads, then locks there. Locked, hold it for a second to unlock.", "lock"),
-        Line("dock-hold", "Hold", "The clothespin: Hold on or off. The number on it is how many notes it keeps (and how many it holds now).", "hold"),
+        Line("dock-hold", "Hold", "The open hand holding a note: Hold on or off. The number on it is how many notes it keeps (and how many it holds now).", "hold"),
         Line("dock-hold-n", "Hold's count", "Tap COUNT to change how many notes Hold keeps; Last keeps the newest."),
         Line("dock-repeat", "Repeat", "Note repeat: a held pad or key repeats in time. Swipe up on it for its rate and pattern.", "repeat"),
         Line("dock-rate", "Repeat's rate", "How fast: 1/4 to 1/32, straight, triplet or dotted, and how each repeat sounds. The pattern is its own word under it."),

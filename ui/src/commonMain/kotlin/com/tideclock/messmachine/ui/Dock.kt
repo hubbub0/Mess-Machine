@@ -347,7 +347,7 @@ private fun DockItem(state: AppState, t: String) {
     when (t) {
         "lock" -> LockButton(state)
         "hold" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            // MM-P88 (Tyler's go, Dec 16): the clothespin, the hold count on the key itself
+            // MM-P88 (Tyler's go, Dec 16): the hold count on the key itself. MM-P131 (Dec 19): its picture is an open hand, palm up, holding a note
             Btn(if (state.holdCount == 0) "Last" else if (state.holdOn) "${state.latched.size}/${state.holdCount}" else "${state.holdCount}", { state.switchHold() }, modifier = Modifier.fillMaxWidth(), small = true, tight = true, on = state.holdOn, icon = "Hold", tag = "dock-hold")
             DockWord("COUNT", C.Dim, "dock-hold-n") {
                 state.changeHoldCount(if (state.holdCount >= 8) 0 else state.holdCount + 1)
