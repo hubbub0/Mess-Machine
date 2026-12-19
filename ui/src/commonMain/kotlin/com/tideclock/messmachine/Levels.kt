@@ -76,18 +76,61 @@ object Levels {
 
 /*
  * MM-P67 (Kids mode) and MM-P69 (the voice pad). Three jars of eight sounds, all from the app's own bundled sounds.
- * The card asked for animals, drums and silly; the app has no animal sounds yet, so the first jar holds tuneful sounds
- * until Tyler picks a kid set from the Vault.
+ * MM-P123 (Dec 18, Tyler: "this should all be bass and synth and bells, just good melodic"): the Music jar is eight
+ * melodic synths in pairs, leads and bells on the top row, basses and pads on the bottom one. The two sounds that were
+ * not melodic (the laser zap and the drip) moved to Silly in place of the gulp and the snore.
  */
 object Kids {
+    /** MM-P123: one Music creature: its synth kind and preset, and how it is drawn (lead, bell, bass, pad). */
+    class Voice(val key: String, val kind: String, val preset: String, val look: String)
+
+    /** The Music jar, pad by pad: 0 and 1 leads, 2 and 3 bells (top row), 4 and 5 basses, 6 and 7 pads (bottom row). */
+    val MUSIC: List<Voice> = listOf(
+        Voice("synth:kids-lead-1", "wave", "Sweep lead", "lead"), Voice("synth:kids-lead-2", "analog", "Sync lead", "lead"),
+        Voice("synth:kids-bell-1", "fm", "Bell", "bell"), Voice("synth:kids-bell-2", "analog", "Glass bell", "bell"),
+        Voice("synth:kids-bass-1", "analog", "Mono bass", "bass"), Voice("synth:kids-bass-2", "fm", "FM bass", "bass"),
+        Voice("synth:kids-pad-1", "analog", "Warm pad", "pad"), Voice("synth:kids-pad-2", "wave", "Vowel pad", "pad"),
+    )
+
+    /** A Music creature's synth: the preset, played poly so the chord keys sound all three notes. */
+    fun musicPatch(i: Int): com.tideclock.messmachine.engine.Synth.Patch {
+        val v = MUSIC[i]
+        val k = com.tideclock.messmachine.engine.Synth.kind(v.kind)
+        val p = (k.presets.firstOrNull { it.name == v.preset } ?: com.tideclock.messmachine.engine.Synth.Patch(k, v.preset)).copy()
+        p.set("mode", 0.0)
+        return p
+    }
+
     /** jar name to its 8 sounds; each jar lives on its own bank so everything recorded keeps playing when you switch. */
     val JARS: List<Pair<String, List<String>>> = listOf(
-        "Music" to listOf("glass-harp", "singing-bowl", "wheezy-organ", "bw-bass-note", "bw-chord-stab", "elevator-ding", "laser-zap", "drip"),
-        "Drums" to listOf("basement-kick", "wet-clap", "pot-lid-hat", "tom-of-doom", "bottle-rim", "dumpster-lid", "trash-can-crash", "belly-slap"),
-        "Silly" to listOf("goblin-burp", "gulp", "wet-sneeze", "snore-log", "spring-doink", "bubble-pop", "robot-cough", "slime-squelch"),
-    ).map { (n, l) -> n to l.map { "samples/$it.wav" } }
+        "Music" to MUSIC.map { it.key },
+        "Drums" to listOf("basement-kick", "wet-clap", "pot-lid-hat", "tom-of-doom", "bottle-rim", "dumpster-lid", "trash-can-crash", "belly-slap").map { "samples/$it.wav" },
+        "Silly" to listOf("goblin-burp", "laser-zap", "wet-sneeze", "drip", "spring-doink", "bubble-pop", "robot-cough", "slime-squelch").map { "samples/$it.wav" },
+    )
 
-    /** The Padiano's sound (bank 4, pad 1; a sound sits on one pad only, so it is in no jar) and the voice pad (bank 4, pad 2). */
+    /** The Music and Silly jars before MM-P123, so a kids' mess made before it is brought up to date once. */
+    val OLD_MUSIC = listOf("glass-harp", "singing-bowl", "wheezy-organ", "bw-bass-note", "bw-chord-stab", "elevator-ding", "laser-zap", "drip").map { "samples/$it.wav" }
+
+    /**
+     * MM-P126: the FX jar. Each creature changes the whole song while it is held, like the throws: echo, robot (ring
+     * mod), underwater (a low filter), tape stop, wobble (the gate) and giant (an octave down).
+     */
+    val FX: List<Pair<String, String>> = listOf("echo" to "Echo", "ring" to "Robot", "water" to "Underwater", "tape" to "Tape stop", "gate" to "Wobble", "oct" to "Giant")
+
+    /** What the board shows: the three jars, then the FX jar and the ghosts. */
+    const val VIEW_FX = 3
+    const val VIEW_GHOSTS = 4
+
+    /** MM-P125: the eight ghosts are pads 9 to 16 of bank 4; the longest a ghost listens. */
+    const val GHOST0 = 56
+    const val GHOSTS = 8
+    const val GHOST_MS = 5000L
+    fun isGhost(pad: Int): Boolean = pad in GHOST0 until GHOST0 + GHOSTS
+
+    /**
+     * The Padiano's old sound (bank 4, pad 1, still there in kids' messes made before MM-P124, so their notes keep
+     * playing) and the voice pad (bank 4, pad 2).
+     */
     const val KEYS_PAD = 48
     const val VOICE_PAD = 49
     const val KEYS_SOUND = "samples/bw-porch-pluck.wav"
@@ -95,7 +138,7 @@ object Kids {
     /** Eight keys of a major pentatonic scale from C: no note sounds wrong. */
     val KEY_NOTES = intArrayOf(0, 2, 4, 7, 9, 12, 14, 16)
 
-    /** MM-P103: the four chord keys, the happy set in C (the notes sit on the Padiano's sound). */
+    /** MM-P103: the four chord keys, the happy set in C (the notes sit on the creature the Padiano plays). */
     val CHORDS: List<Pair<String, IntArray>> = listOf(
         "C" to intArrayOf(0, 4, 7), "F" to intArrayOf(5, 9, 12), "G" to intArrayOf(7, 11, 14), "Am" to intArrayOf(9, 12, 16),
     )
@@ -113,13 +156,20 @@ object Kids {
         return a to b
     }
 
-    /** The kids' mess: each jar on its own bank, the Padiano's sound and the voice pad on bank 4, four bars, C major pentatonic. */
+    /**
+     * The kids' mess: each jar on its own bank, the voice pad on bank 4, four bars, C major pentatonic. MM-P123: the
+     * Music jar's synths go in after the rest (a synth needs its patch). The Padiano plays a Music creature now
+     * (KidsPlus.piano), so the old keys sound is not put in a new mess.
+     */
     fun starterJson(voice: String): String {
         val kit = Array(64) { "" }
-        for ((j, jar) in JARS.withIndex()) for ((i, k) in jar.second.withIndex()) kit[j * 16 + i] = k
-        kit[KEYS_PAD] = KEYS_SOUND
+        for ((j, jar) in JARS.withIndex()) if (j > 0) for ((i, k) in jar.second.withIndex()) kit[j * 16 + i] = k
         kit[VOICE_PAD] = voice
         val ks = kit.joinToString(",") { "\"" + it + "\"" }
-        return "{\"name\":\"Kids\",\"bpm\":110,\"scale\":\"Major pentatonic\",\"root\":0,\"kit\":[$ks],\"pats\":[{\"len\":64,\"steps\":{}}]}"
+        val base = "{\"name\":\"Kids\",\"bpm\":110,\"scale\":\"Major pentatonic\",\"root\":0,\"kit\":[$ks],\"pats\":[{\"len\":64,\"steps\":{}}]}"
+        val p = com.tideclock.messmachine.engine.Project.fromJson(base, null).project
+        for (i in MUSIC.indices) { p.synths[MUSIC[i].key] = musicPatch(i); p.kit[i] = MUSIC[i].key }
+        p.sel = 0
+        return p.toJson()
     }
 }

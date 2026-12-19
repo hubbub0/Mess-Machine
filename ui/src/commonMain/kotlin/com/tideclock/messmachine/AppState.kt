@@ -194,6 +194,8 @@ class AppState(
     // CMP step 4: files go through MFile (imported as File); Android's store is java.io.File underneath (set above)
     private val filesDir = File(plat.filesDir)
     private val cacheDir = File(plat.cacheDir)
+    /** MM-P123 to P128 (Dec 18): Kids mode's game, Padiano creature, ghosts and FX jar (KidsPlus.kt). */
+    val kidsPlus = KidsPlus(this, plat)
     /**
      * MM-P78 (Dec 13, Tyler: a switch, Full mode available whenever): Full or Hunt. Hunt keeps its own working mess,
      * saved messes and career under hunt/, so flipping back to Full finds your messes untouched.
@@ -580,7 +582,7 @@ class AppState(
     /** End the lesson and put your own mess back exactly as it was. */
     fun endTutorial(finished: Boolean) {
         val t = tut ?: return
-        if (t.id == Tutorials.kids.id) { endKidsLesson(finished); return }
+        if (t.id.startsWith("kids")) { endKidsLesson(finished, t.id); return }
         tut = null
         tutWaitFresh = false
         if (playing) togglePlay()
@@ -606,7 +608,7 @@ class AppState(
     }
 
     /** Dec 16 (CR-4): the kids' lesson ends with the song still playing and kept: nothing is put back. */
-    private fun endKidsLesson(finished: Boolean) {
+    private fun endKidsLesson(finished: Boolean, id: String) {
         tut = null
         tutWaitFresh = false
         tutBackup = null; tutBackupFile = null
@@ -614,7 +616,8 @@ class AppState(
         if (live.rec) setLive { rec = false }
         tutLive = null; tutChord = null
         version++
-        say(if (finished) "You made a song! It is saved. Tap the stoplight to stop it." else "Lesson stopped. Your song is still here.")
+        // MM-P127: the song goes on the shelf and opens what it opens
+        kidsPlus.songEnded(id, finished)
     }
 
     private fun restoreAfterLesson() {
@@ -734,7 +737,7 @@ class AppState(
         // build 105: the working mess is written to a new file and swapped in, so a crash mid-save leaves the last good
         // copy (current.json, or current.json.bak from the save before) instead of half a file
         for (f in listOf(currentFile, File(currentFile.path + ".bak"))) {
-            try { if (f.exists()) return Project.fromJson(f.readText(), lib::has).project } catch (_: Exception) {}
+            try { if (f.exists()) return kidsPlus.upgrade(Project.fromJson(f.readText(), lib::has).project) } catch (_: Exception) {}
         }
         // MM-P67: Kids mode starts on its three jars, the Padiano's sound and the voice pad
         if (kidsMode) return Project.fromJson(Kids.starterJson(kidsVoiceKey()), lib::has).project
@@ -4402,6 +4405,8 @@ class AppState(
         startMic()
         // MM-P69: the voice pad's take is a few seconds at most, held or not (the mic may have just been allowed)
         if (kidsMode && pad == Kids.VOICE_PAD) main.postDelayed({ if (kidsVoiceRecording) bench.stopMic() }, Kids.VOICE_MS)
+        // MM-P125: a ghost listens for 5 seconds at most
+        if (kidsMode && Kids.isGhost(pad)) main.postDelayed({ if (micOn && micPad == pad) bench.stopMic() }, Kids.GHOST_MS)
     }
 
     /* ---------------- MM-P100: the Pedal Station ---------------- */
@@ -4627,13 +4632,17 @@ class AppState(
             // a take remembers the tempo the mess was at (shown with the sound; it does not make the take follow tempo)
             // MM-P69: a take in Kids mode is the voice pad's, kept apart (kind "kid") and deleted when Kids mode is cleared
             val kid = kidsMode
-            val key = if (kid) bench.addSample("kid", "Kids voice", take, project.bpm.toDouble(), 0)
+            // MM-P125: a ghost keeps only the sound, 5 seconds at most
+            val ghost = kid && Kids.isGhost(pad)
+            if (ghost) take = kidsPlus.chop(take) ?: run { main.post { busy = null; say("No sound came in. Tap the ghost and make a noise!") }; return@execute }
+            val key = if (kid) bench.addSample("kid", if (ghost) "Kids ghost" else "Kids voice", take, project.bpm.toDouble(), 0)
                 else if (viaPedals) bench.addSample("mic", "Pedal take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), beats)
                 else if (viaVox) bench.addSample("mic", "Vox take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), beats)
                 else bench.addSample("mic", "Mic take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), beats)
             if (!kid) types.guessNow(key, take)
             main.post {
                 busy = null
+                if (ghost) { kidsPlus.ghostIn(pad, key); return@post }
                 if (kid) {
                     val old = kidsVoiceKey()
                     prefs.edit().putString("kidsVoice", key).apply()
@@ -6680,10 +6689,11 @@ class AppState(
     fun switchKids(on: Boolean) {
         if (on == kidsMode) return
         // MM-P103: leaving while the kids' lesson runs ends the lesson first (its practice mess goes, the kids' comes back)
-        if (tut != null) { if (kidsMode && tut?.id == Tutorials.kids.id) endTutorial(false) else return }
+        if (tut != null) { if (kidsMode && tut?.id?.startsWith("kids") == true) endTutorial(false) else return }
         if (on && huntMode) { say("Kids mode starts from Full mode. Switch Mode to Full first."); return }
         if (playing) stop()
         if (micOn) bench.stopMic()
+        kidsPlus.leave()
         syncClose()
         saveNow()
         if (on) prefs.edit().putString("fileId-full", fileId).apply()
@@ -6717,6 +6727,7 @@ class AppState(
         for (b in bench.items.filter { it.kind == "kid" }.toList()) try { bench.remove(bench.keyOf(b)) } catch (_: Exception) {}
         if (v.isNotEmpty() && bench.item(v) != null) try { bench.remove(v) } catch (_: Exception) {}
         prefs.edit().putString("kidsVoice", "").apply()
+        kidsPlus.clear()
         notes.trail("kids cleared")
         say("Kids mode cleared: the kids' loops and the voice are gone from this phone.")
     }
@@ -6724,7 +6735,7 @@ class AppState(
     private fun wipe(f: File) { f.listFiles()?.forEach { wipe(it) }; f.delete() }
 
     /** A jar: its eight sounds are their own bank, so a loop made with another jar keeps playing. */
-    fun kidsJar(j: Int) { if (kidsMode && j in Kids.JARS.indices) { bank = j; notes.trail("kids jar ${Kids.JARS[j].first}") } }
+    fun kidsJar(j: Int) { if (kidsMode && j in Kids.JARS.indices) { bank = j; kidsPlus.view = j; kidsPlus.creatureOpen = false; notes.trail("kids jar ${Kids.JARS[j].first}") } }
 
     /** Snail, bunny or cheetah. */
     fun kidsSpeed(i: Int) { Kids.SPEEDS.getOrNull(i)?.let { setBpm(it.second); notes.trail("kids speed ${it.first}") } }
@@ -6751,12 +6762,12 @@ class AppState(
     fun kidsPlayStop() { if (playing) { stop(); if (kidsRecEnd > 0L) { kidsRecEnd = 0L; setLive { rec = false } } } else togglePlay() }
 
     /** A kid pad (0 to 7) on the jar showing. */
-    fun kidsPadDown(i: Int) { if (bank !in Kids.JARS.indices) bank = 0; padDown(i) }
+    fun kidsPadDown(i: Int) { val j = kidsPlus.view; bank = if (j in Kids.JARS.indices) j else 0; padDown(i) }
     fun kidsPadUp(i: Int) = padUp(i)
 
-    /** The eight Padiano keys: a pentatonic scale on the keys sound, so no note sounds wrong. */
-    fun kidsKeyDown(i: Int) { Kids.KEY_NOTES.getOrNull(i)?.let { pianoDown(Kids.KEYS_PAD, it) } }
-    fun kidsKeyUp(i: Int) { Kids.KEY_NOTES.getOrNull(i)?.let { pianoUp(Kids.KEYS_PAD, it) } }
+    /** The eight Padiano keys: a pentatonic scale on the creature dropped on it (MM-P124), so no note sounds wrong. */
+    fun kidsKeyDown(i: Int) { Kids.KEY_NOTES.getOrNull(i)?.let { pianoDown(kidsPlus.pressKey(i), it) } }
+    fun kidsKeyUp(i: Int) { Kids.KEY_NOTES.getOrNull(i)?.let { pianoUp(kidsPlus.letKey(i), it) } }
 
     /* MM-P103 (Tyler's go, Dec 15): simple chords, Repeat and a lesson of their own for Kids mode */
 
@@ -6770,12 +6781,16 @@ class AppState(
     /** A chord key: its three notes go down together on the keys sound, recorded like any other notes. */
     fun kidsChordDown(i: Int) {
         val c = Kids.CHORDS.getOrNull(i) ?: return
-        if (project.kit[Kids.KEYS_PAD].isEmpty()) return
+        val pad = kidsPlus.pressKey(100 + i)
+        if (project.kit[pad].isEmpty()) return
         kidsChordTaps++
         notes.trail("kids chord ${c.first}")
-        melodicDown(pianoId(Kids.KEYS_PAD, 60 + i), Kids.KEYS_PAD, c.second)
+        melodicDown(pianoId(pad, 60 + i), pad, c.second)
     }
-    fun kidsChordUp(i: Int) = melodicUp(pianoId(Kids.KEYS_PAD, 60 + i))
+    fun kidsChordUp(i: Int) = melodicUp(pianoId(kidsPlus.letKey(100 + i), 60 + i))
+
+    /** MM-P127: a song from the kids' shelf becomes the kids' mess on the board. */
+    fun kidsLoad(json: String) { if (kidsMode) replaceProject(Project.fromJson(json, lib::has).project, null) }
 
     /** The grown-up Repeat, put back when Kids mode closes. */
     /** The Repeat key: 0 off, 1 eighths, 2 sixteenths. */
