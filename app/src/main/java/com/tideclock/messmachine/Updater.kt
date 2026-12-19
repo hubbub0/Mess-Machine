@@ -24,6 +24,21 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
 
+/** Dec 19 (MM-P72A): the Google Play build's updater. Play updates the app, so this one never checks or installs. */
+class StoreUpdater : com.tideclock.messmachine.platform.AppUpdater {
+    override val latest get() = current
+    override val status = ""
+    override val busy = false
+    override var later = false
+    override val current get() = BuildConfig.VERSION_CODE
+    override val ready = false
+    override val selfUpdates = false
+    override fun found(build: Int, url: String, size: Long) {}
+    override fun check(quiet: Boolean, done: (String) -> Unit) { done("") }
+    override fun allowed() = false
+    override fun download(before: () -> Unit) {}
+}
+
 /**
  * Update from inside the app (Tyler, Nov 17): the app reads the `latest` release on GitHub, downloads its APK and
  * hands it to Android's installer itself, so there is no browser, no Downloads folder and no file to open.

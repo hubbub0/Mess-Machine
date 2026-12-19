@@ -40,4 +40,4 @@ See [DESIGN.md](DESIGN.md) for how it is put together, what is next, and the wis
 
 ## A note on the signing key
 
-`app/messmachine-sideload.jks` is checked in on purpose, so every build is signed the same way and installs over the last one. That is fine for sideloading to your own phone. Before putting the app in the Play Store, make a private key and keep it out of the repo.
+`app/messmachine-sideload.jks` is checked in on purpose, so every build is signed the same way and installs over the last one. That is fine for sideloading to your own phone. The Google Play build (`./gradlew bundlePlay`, build type `play`) is signed with a private upload key that never goes in the repo; CI reads it from the `MM_UPLOAD_KEYSTORE_B64` and `MM_UPLOAD_KEYSTORE_PASSWORD` secrets (docs/launch/README.md).

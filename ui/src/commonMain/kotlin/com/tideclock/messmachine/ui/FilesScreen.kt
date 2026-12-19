@@ -180,7 +180,9 @@ fun SettingsScreen(state: AppState) {
                 T("BUILD ${state.updater.current}", size = 12.sp, color = C.Yellow, spacing = .1.em)
                 if (state.updater.status.isNotEmpty()) Note(state.updater.status)
             }
-            if (state.updater.ready) Btn("Update to build ${state.updater.latest}", { state.installUpdate() }, small = true, color = C.Teal, enabled = !state.updater.busy, tag = "update-go")
+            // MM-P72A: the Google Play build is updated by Play, so there is nothing to check here
+            if (!state.updater.selfUpdates) Note("Updates come from Google Play.")
+            else if (state.updater.ready) Btn("Update to build ${state.updater.latest}", { state.installUpdate() }, small = true, color = C.Teal, enabled = !state.updater.busy, tag = "update-go")
             else Btn("Check for updates", { state.updater.check(false) }, small = true, enabled = !state.updater.busy, tag = "update-check")
         }
         // MM-P78 (Dec 13, Tyler: a switch, Full mode available whenever): Full has everything open; Hunt is the game

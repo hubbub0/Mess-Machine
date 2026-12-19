@@ -9,18 +9,21 @@
     "Sing key on every Padiano: sing a tune and it plays in key; with Rec on it writes the notes. Beatbox key under the pads: teach it your kick, snare and hi-hat, then beatbox a beat.",
     "Kids mode: Music is all melody now, drag a creature onto the keys to play it, ghost recorders, an FX jar, and a four-song game that unlocks it all (grown-ups can open everything).",
     "Play: Sound Cards hidden for now, new starter pads (shaker, analog bass, Glass Harp, Singing Bowl), Hold is a hand holding a note, sidebar pictures are big again, every part you can grab on a synth glows, the picked pad flashes on the beat, and every mic take can count in.",
-    "Loop key: swipe left for 2x, right to clone into the next loop; big words. New messes start on Wait. Takes show a mic and their number, the length and tone band fills the pad's bottom, and every sound gets a type icon (tap a ? to fix a guess)."
+    "Loop key: swipe left for 2x, right to clone into the next loop; big words. New messes start on Wait. Takes show a mic and their number, the length and tone band fills the pad's bottom, and every sound gets a type icon (tap a ? to fix a guess).",
+    "Also new: a second copy made for Google Play is built beside yours. It has no Update button, and its bug button sends notes straight to Hubbub."
   ],
   "watch": [
     "Play the Face with both hands: do the drums and teeth feel good together, and is anything hard to hit?",
     "Run the delay test with wired headphones: what number does it show, and does Hear me live feel live?",
     "Sing a simple tune into the Padiano and beatbox a beat after training: how often does it get it right?",
-    "Give a kid the four-song game: where do they get stuck?"
+    "Give a kid the four-song game: where do they get stuck?",
+    "Read the six launch pages on GitHub (docs/launch) and say YES or what to change by Dec 30."
   ],
   "limits": [
     "Nobody has heard singing, beatbox or live play on a phone yet: tests prove the notes and timing in code, not with your voice.",
     "Live play is Android only, and Vox's Throat still works on takes only.",
     "The robot monster pedals were drawn without your son's pictures; send them and they get another pass.",
-    "Some new kids game lines have no voice recording yet, so the guide shows them as text."
+    "Some new kids game lines have no voice recording yet, so the guide shows them as text.",
+    "Your phone build and a Play install are signed with different keys, so one cannot install over the other."
   ]
 }

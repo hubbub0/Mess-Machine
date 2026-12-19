@@ -44,6 +44,8 @@ open class MessApp : Application() {  // open: the big test runs TestMessApp (ap
         Thread({
             try {
                 val (title, body) = ExitReports.lastWorthSending(this) ?: return@Thread
+                // MM-P72A: the Google Play build sends it to Tyler's Hubbub, with no key
+                if (BuildConfig.PLAY) { HubbubNotes.post("bug", title + "\n\n" + body, HubbubNotes.buildName()); return@Thread }
                 if (key.isEmpty()) return@Thread
                 val c = java.net.URL("https://api.github.com/repos/$REPO/issues").openConnection() as java.net.HttpURLConnection
                 c.requestMethod = "POST"; c.doOutput = true
@@ -76,8 +78,14 @@ open class MessApp : Application() {  // open: the big test runs TestMessApp (ap
         val sig = trace.hashCode().toString()
         if (sentPrefs.getString("sig", "") == sig) return null
         val key = getSharedPreferences("notes-key", MODE_PRIVATE).getString("key", "").orEmpty()
-        if (key.isEmpty()) return null
+        if (key.isEmpty() && !BuildConfig.PLAY) return null
         val build = try { packageManager.getPackageInfo(packageName, 0).longVersionCode.toString() } catch (_: Throwable) { "?" }
+        // MM-P72A: the Google Play build sends the crash to Tyler's Hubbub, with no key
+        if (BuildConfig.PLAY) return Thread({
+            val first = trace.lineSequence().firstOrNull().orEmpty().take(80)
+            val text = "[Bug] Crash at start, build $build: $first\n\nSent by itself at start: the last run crashed (${Build.MODEL}, Android ${Build.VERSION.RELEASE}).\n\n" + trace.take(3500)
+            if (HubbubNotes.post("bug", text, HubbubNotes.buildName()) in 200..299) sentPrefs.edit().putString("sig", sig).commit()
+        }, "crash-send").also { it.start() }
         return Thread({
             try {
                 val c = java.net.URL("https://api.github.com/repos/$REPO/issues").openConnection() as java.net.HttpURLConnection
@@ -179,6 +187,15 @@ class MainActivity : ComponentActivity() {
     /** GitHub's new-issue page with the crash filled in (you tap Submit); works without the notes key. */
     private fun sendCrashPage(t: String) {
         val build = try { packageManager.getPackageInfo(packageName, 0).longVersionCode.toString() } catch (_: Throwable) { "?" }
+        // MM-P72A: the Google Play build sends it to Tyler's Hubbub instead of opening GitHub
+        if (BuildConfig.PLAY) {
+            val text = "[Bug] Crash at start, build $build: " + t.lineSequence().firstOrNull().orEmpty().take(70) + "\n\n(${Build.MODEL}, Android ${Build.VERSION.RELEASE})\n\n" + t.take(3500)
+            Thread({
+                val ok = HubbubNotes.post("bug", text, HubbubNotes.buildName()) in 200..299
+                runOnUiThread { android.widget.Toast.makeText(this, if (ok) "Sent to Tyler. Thanks." else "It did not go. Check the connection and tap Send again.", android.widget.Toast.LENGTH_SHORT).show() }
+            }, "crash-page").start()
+            return
+        }
         val title = "[Bug] Crash at start, build $build: " + t.lineSequence().firstOrNull().orEmpty().take(70)
         val body = "Crash at start (build $build, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}).\n\n```\n" + t.take(5000) + "\n```\n"
         fun enc(x: String) = java.net.URLEncoder.encode(x, "UTF-8")
@@ -252,10 +269,10 @@ private fun CrashScreen(trace: String, onCopy: () -> Unit, onSend: () -> Unit, o
             .safeDrawingPadding().padding(16.dp),
     ) {
         androidx.compose.material3.Text("Mess Machine crashed last time it opened", color = androidx.compose.ui.graphics.Color(0xFFFFD23F), fontSize = 20.sp)
-        androidx.compose.material3.Text("Send this to Claude so it can be fixed. Then try opening the app.", color = cream, fontSize = 14.sp,
+        androidx.compose.material3.Text(if (BuildConfig.PLAY) "Send this to Tyler so it can be fixed. Then try opening the app." else "Send this to Claude so it can be fixed. Then try opening the app.", color = cream, fontSize = 14.sp,
             modifier = androidx.compose.ui.Modifier.padding(top = 6.dp, bottom = 10.dp))
         androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.Button(onClick = onSend) { androidx.compose.material3.Text("Send on GitHub") }
+            androidx.compose.material3.Button(onClick = onSend) { androidx.compose.material3.Text(if (BuildConfig.PLAY) "Send to Tyler" else "Send on GitHub") }
             androidx.compose.material3.Button(onClick = onCopy) { androidx.compose.material3.Text("Copy") }
             androidx.compose.material3.Button(onClick = onOpen) { androidx.compose.material3.Text("Open the app") }
         }

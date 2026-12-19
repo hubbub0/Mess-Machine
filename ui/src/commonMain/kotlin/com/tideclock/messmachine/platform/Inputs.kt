@@ -42,4 +42,6 @@ interface AppUpdater {
     fun check(quiet: Boolean, done: (String) -> Unit = {})
     fun allowed(): Boolean
     fun download(before: () -> Unit)
+    /** False where a store does the updating (the Google Play build, MM-P72A): Settings then says so instead of offering a check. */
+    val selfUpdates: Boolean get() = true
 }

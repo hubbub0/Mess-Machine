@@ -22,9 +22,13 @@ import java.util.concurrent.Executors
  * hubbub0/Mess-Machine (labels from-app plus the category), and Claude's replies come back from
  * the issue comments. Categories match the bug-testing skill: Bug, Tuning, Feature, Question,
  * Discuss (Note and discuss, grouped by topic) and Wishlist.
+ *
+ * Dec 19 (MM-P72A): the Google Play build (hubbub = true) sends notes to Tyler's Hubbub instead (HubbubNotes, below):
+ * testers need no GitHub account or key, nothing goes to the public repo, and no replies come back into the app.
  */
 
-class NotesBook(private val app: Context) : NoteBook {
+class NotesBook(private val app: Context, private val hubbub: Boolean = BuildConfig.PLAY) : NoteBook {
+    override val keyless get() = hubbub
     private val file = File(app.filesDir, "notes.json")
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
@@ -113,15 +117,16 @@ class NotesBook(private val app: Context) : NoteBook {
      * Option A (note #16, Tyler's pick Nov 16): a GitHub key that can only write issues on this one repo, pasted in
      * once. With it, Send posts the note from inside the app; without it, Send opens the filled-in GitHub page.
      */
-    override var hasKey by mutableStateOf(keyPrefs.getString("key", "").orEmpty().isNotEmpty())
+    override var hasKey by mutableStateOf(hubbub || keyPrefs.getString("key", "").orEmpty().isNotEmpty())
         private set
 
-    override fun saveKey(k: String) { keyPrefs.edit().putString("key", k.trim()).apply(); hasKey = k.isNotBlank() }
+    override fun saveKey(k: String) { if (hubbub) return; keyPrefs.edit().putString("key", k.trim()).apply(); hasKey = k.isNotBlank() }
 
-    override fun forgetKey() { keyPrefs.edit().remove("key").apply(); hasKey = false }
+    override fun forgetKey() { if (hubbub) return; keyPrefs.edit().remove("key").apply(); hasKey = false }
 
     /** Send: post it with the key when there is one, else open GitHub's new-issue page (you tap Submit there). */
     override fun send(n: MNote, details: String, done: (String) -> Unit) {
+        if (hubbub) { postHubbub(n, details, done); return }
         val key = keyPrefs.getString("key", "").orEmpty()
         if (key.isNotEmpty()) { post(n, details, key, done); return }
         openPage(n, details)
@@ -195,8 +200,25 @@ class NotesBook(private val app: Context) : NoteBook {
         }
     }
 
+    /** The Google Play build: the note goes to Tyler's Hubbub (no key, no reply). Offline, it waits like any other. */
+    private fun postHubbub(n: MNote, details: String, done: (String) -> Unit) {
+        val text = titleOf(n) + "\n\n" + bodyOf(n, details, 20, 1500)
+        replace(n.copy(status = "sending"))
+        io.execute {
+            val code = HubbubNotes.post(n.cat, text, HubbubNotes.buildName())
+            val msg = when {
+                code in 200..299 -> { main.post { replace(n.copy(sent = true, status = HubbubNotes.SENT)) }; "Sent to Tyler. Thanks." }
+                code < 0 -> { main.post { replace(n.copy(sent = false, status = "waiting to send")) }; "No connection. The note waits and goes out with the next Send." }
+                code == 429 -> { main.post { replace(n.copy(sent = false, status = "")) }; "Too many notes today. The note is kept; send it tomorrow." }
+                else -> { main.post { replace(n.copy(sent = false, status = "")) }; "The note did not go ($code). It is kept; tap Send to try again." }
+            }
+            main.post { done(msg) }
+        }
+    }
+
     /** Notes that waited for a connection go out now (with the key only). */
     override fun sendWaiting(details: (MNote) -> String, done: (String) -> Unit) {
+        if (hubbub) { for (n in notes.filter { it.status == "waiting to send" && !it.sent }) postHubbub(n, details(n), done); return }
         val key = keyPrefs.getString("key", "").orEmpty()
         if (key.isEmpty()) return
         for (n in notes.filter { it.status == "waiting to send" && it.issue == 0 }) post(n, details(n), key, done)
@@ -251,6 +273,7 @@ class NotesBook(private val app: Context) : NoteBook {
 
     /** Read Claude's replies from the issues. Public repo, so no sign-in needed to read. */
     override fun checkReplies(done: (String) -> Unit) {
+        if (hubbub) { lastCheck = "Notes from the test build go straight to Tyler. He answers by email, not here."; done(lastCheck); return }
         if (checking) return
         checking = true
         io.execute {
@@ -315,4 +338,38 @@ class NotesBook(private val app: Context) : NoteBook {
         fun device(): String = "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})"
         fun newId(): String = java.lang.Long.toString(System.currentTimeMillis(), 36) + (100..999).random()
     }
+}
+
+/**
+ * Dec 19 (MM-P72A): the Google Play build's notes and crash reports go to Tyler's Hubbub, through its public note
+ * drop-box (POST /api/play-note on universe-canon.netlify.app, the one hosted games use: no key, project mess-machine).
+ * Hubbub caps the text at 4000 characters and a project at 200 notes a day, and answers only with an id.
+ */
+object HubbubNotes {
+    const val ENDPOINT = "https://universe-canon.netlify.app/api/play-note"
+    const val PROJECT = "mess-machine"
+    const val MAX = 4000
+    const val SENT = "sent to Tyler"
+
+    /** How a Play build names itself in Hubbub, like "397 play". */
+    fun buildName(): String = "${BuildConfig.VERSION_CODE} play"
+
+    /** The request body. kind is the note's category (bug, tuning, feature, question, discuss, wishlist). */
+    fun json(kind: String, text: String, build: String): String =
+        Json.write(linkedMapOf<String, Any?>("project" to PROJECT, "kind" to kind, "text" to text.take(MAX), "build" to build))
+
+    /** Posts one note; answers the HTTP code, or -1 with no connection. Call it off the main thread. */
+    fun post(kind: String, text: String, build: String): Int = try {
+        val c = URL(ENDPOINT).openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/json")
+            c.setRequestProperty("User-Agent", "MessMachine-Android")
+            c.connectTimeout = 10000
+            c.readTimeout = 20000
+            c.outputStream.use { it.write(json(kind, text, build).toByteArray()) }
+            c.responseCode
+        } finally { c.disconnect() }
+    } catch (_: Exception) { -1 }
 }

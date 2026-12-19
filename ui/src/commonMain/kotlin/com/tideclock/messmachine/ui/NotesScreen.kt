@@ -57,7 +57,8 @@ fun NotesScreen(state: AppState) {
         }
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
             Column {
-                T("New note for Claude", size = 15.sp)
+                // MM-P72A: in the Google Play build (keyless) notes go to Tyler, not to Claude on GitHub
+                T(if (state.notes.keyless) "New note for Tyler" else "New note for Claude", size = 15.sp)
                 // big buttons, three to a row: the kind of note is the first thing to pick (it opens on your last one)
                 Column(Modifier.padding(vertical = 8.dp).tagged("category-chips"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     for (row in NOTE_CATS.chunked(3)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -93,18 +94,19 @@ fun NotesScreen(state: AppState) {
                     Btn("🎤 Speak", {
                         speak()
                     }, small = true, color = C.Teal)
-                    Btn("Send to Claude", { state.saveNote(cat, topic, text, true); text = ""; topic = "" }, small = true, color = C.Pink)
+                    Btn(if (state.notes.keyless) "Send to Tyler" else "Send to Claude", { state.saveNote(cat, topic, text, true); text = ""; topic = "" }, small = true, color = C.Pink)
                     Btn("Keep on phone", { state.saveNote(cat, topic, text, false); text = ""; topic = "" }, small = true)
                 }
                 T(
-                    (if (state.notes.hasKey) "Send posts the note straight to GitHub with your key"
+                    if (state.notes.keyless) "Send goes straight to Tyler. It carries the build, your phone model, the audio buffer and your last few taps. Only Tyler and his helpers read it. Leave personal details out."
+                    else (if (state.notes.hasKey) "Send posts the note straight to GitHub with your key"
                     else "Send opens GitHub with the note filled in; tap Submit there while signed in as hubbub0") +
                         ". It carries the build, your phone, the audio buffer and your last few taps. The repo is public, so anyone can read these notes.",
                     size = 11.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp),
                 )
             }
         }
-        NoteKeyCard(state)
+        if (!state.notes.keyless) NoteKeyCard(state)
         if (state.notes.hasKey) Row(Modifier.padding(bottom = 12.dp)) {
             Btn(if (state.quickSendNow) "Quick notes: send right away" else "Quick notes: wait on the phone", { state.switchQuickSendNow() }, on = state.quickSendNow, onColor = C.Teal, small = true, tag = "notes-sendnow")
         }
@@ -112,7 +114,7 @@ fun NotesScreen(state: AppState) {
             T("Your notes", size = 16.sp, modifier = Modifier.weight(1f))
             val waiting = state.waitingNotes.size
             if (waiting > 0) Btn("Send all ($waiting)", { state.sendAllNotes() }, small = true, color = C.Pink, tag = "notes-sendall")
-            Btn(if (state.notes.checking) "Checking…" else "Check for replies", { state.checkNotes() }, small = true, color = C.Teal, enabled = !state.notes.checking)
+            if (!state.notes.keyless) Btn(if (state.notes.checking) "Checking…" else "Check for replies", { state.checkNotes() }, small = true, color = C.Teal, enabled = !state.notes.checking)
         }
         if (state.notes.lastCheck.isNotEmpty()) Note(state.notes.lastCheck, modifier = Modifier.padding(bottom = 8.dp))
         if (state.notes.notes.isEmpty()) T("No notes yet.", size = 13.sp, color = C.Dim, weight = FontWeight.Medium)

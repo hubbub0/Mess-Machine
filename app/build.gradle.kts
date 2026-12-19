@@ -53,17 +53,38 @@ android {
             keyAlias = "messmachine"
             keyPassword = "messmachine"
         }
+        // Dec 19 (MM-P72A): the Google Play build is signed with a private upload key that never sits in the repo.
+        // CI writes it from the MM_UPLOAD_KEYSTORE_B64 and MM_UPLOAD_KEYSTORE_PASSWORD secrets and passes its path here.
+        // Without it the play build type stays unsigned (and CI makes no bundle).
+        val upload = System.getenv("MM_UPLOAD_STORE_FILE")?.takeIf { it.isNotBlank() }?.let { file(it) }?.takeIf { it.exists() }
+        if (upload != null) create("upload") {
+            storeFile = upload
+            storePassword = System.getenv("MM_UPLOAD_STORE_PASSWORD").orEmpty()
+            keyAlias = System.getenv("MM_UPLOAD_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "upload"
+            keyPassword = System.getenv("MM_UPLOAD_KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: System.getenv("MM_UPLOAD_STORE_PASSWORD").orEmpty()
+        }
     }
 
     buildTypes {
         getByName("debug") {
             signingConfig = signingConfigs.getByName("tide")
+            buildConfigField("boolean", "PLAY", "false")
         }
         getByName("release") {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("tide")
+            buildConfigField("boolean", "PLAY", "false")
+        }
+        // Dec 19 (MM-P72A): the Google Play build (./gradlew bundlePlay). The same app as release, but: no self-updater
+        // and no install permissions (src/play/AndroidManifest.xml), tester notes and crash reports go to Tyler's Hubbub
+        // instead of GitHub, and it is signed with the private upload key above. Tyler's sideload build is untouched.
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += listOf("release")
+            signingConfig = signingConfigs.findByName("upload")
+            buildConfigField("boolean", "PLAY", "true")
         }
     }
 
