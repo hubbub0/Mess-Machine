@@ -291,11 +291,11 @@ class KidsTest {
         tap("kids-song-3")
         assertEquals("songs open in order", null, state.tut)
         fun tick() { state.tutTick(); settle() }
+        // review fix (Dec 19): a song ends on its recording; no Press Stop, Press Play: the finished song plays by itself
         fun recordAndPlay() {
             tap("kids-rec"); tick()
             tap("kids-rec"); tick()
-            tap("kids-play"); tick()
-            tap("kids-play"); tick()
+            assertTrue("the finished song plays by itself", state.playing)
         }
 
         // song 1: a beat
@@ -305,8 +305,11 @@ class KidsTest {
         tap("kids-jar-1"); tick()
         repeat(3) { state.kidsPadDown(0); render(2); state.kidsPadUp(0) }; render(2); tick()
         assertEquals("song 1 is on its recording step", 2, state.tutStep)
-        recordAndPlay()
+        // Stop while it records ends the take too; the made song then starts playing on its own under the sticker
+        tap("kids-rec"); tick()
+        tap("kids-play"); tick()
         assertEquals("song 1 is made", null, state.tut)
+        assertTrue("the finished song plays by itself", state.playing)
         assertEquals(1, kp.songsDone)
         assertTrue("the sticker shows", has("kids-yay") && has("kids-yay-new"))
         shot("kids-13-song-1-made")
@@ -314,13 +317,21 @@ class KidsTest {
         assertTrue("song 1 opened the ghosts", has("kids-ghosts"))
         assertTrue(kp.onShelf(1))
 
-        // song 2: a tune on the keys
+        // song 2 (review fix, Dec 19): the ghosts song 1 opened. Sing into one, drag it onto the keys, play your own voice
         kp.openMap(); settle(); tap("kids-song-2")
         assertEquals("kids-2", state.tut?.id)
-        tap("kids-jar-0"); tick(); tick()
-        kp.setPiano(6); tick(); tick()
+        tap("kids-ghosts"); tick(); tick()
+        assertEquals("song 2 points at an empty ghost", 1, state.tutStep)
+        val rate = 44100
+        val sung = FloatArray(rate * 2) { i -> (kotlin.math.sin(i * 2 * Math.PI * 220 / rate) * .5).toFloat() }
+        state.takeArrived(Sample("mic", sung, rate), Kids.GHOST0)
+        waitFor("the ghost to come alive") { state.project.kit[Kids.GHOST0].isNotEmpty() }
+        tick(); tick()
+        assertEquals("song 2 is on its drag step", 2, state.tutStep)
+        shot("kids-13b-song-2-drag-hand")
+        kp.setPiano(Kids.GHOST0); tick(); tick()
         repeat(4) { state.kidsKeyDown(it); render(2); state.kidsKeyUp(it) }; tick()
-        assertEquals("song 2 is on its recording step", 3, state.tutStep)
+        assertEquals("song 2 is on its recording step", 4, state.tutStep)
         recordAndPlay()
         assertEquals(2, kp.songsDone)
         tap("kids-yay-ok")

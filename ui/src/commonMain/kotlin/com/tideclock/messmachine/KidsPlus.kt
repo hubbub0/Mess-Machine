@@ -98,6 +98,8 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
             markFresh(KidsSongs.opens[n - 1])
         }
         yay = n
+        // review fix (Dec 19): no Press Stop, Press Play at the end; the finished song plays by itself under the sticker
+        if (!s.playing) s.togglePlay()
         s.notes.trail("kids song $n made")
         s.say("You made song $n! It is on your shelf.")
         s.saveNow()
@@ -123,6 +125,8 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
     /** What is on the shelf: songs 1 to 4, and 0 for the mess kept from before a shelf song was opened. */
     private val shelf = mutableStateListOf<Int>().also { l -> for (n in 0..4) if (try { shelfFile(n).exists() } catch (_: Exception) { false }) l.add(n) }
     fun onShelf(n: Int): Boolean = n in shelf
+    /** A sound some song on the shelf (or the mess kept from before one) still plays. */
+    private fun shelfUses(key: String): Boolean = (0..4).any { n -> try { shelfFile(n).exists() && shelfFile(n).readText().contains("\"" + key + "\"") } catch (_: Exception) { true } }
     private fun shelved(n: Int) { if (n !in shelf) shelf.add(n) }
 
     /** Play a song from the shelf: the mess on the board is kept first (the curled arrow brings it back). */
@@ -262,11 +266,19 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
         return if (t.data.size <= most) t else Sample(t.key, t.data.copyOf(most), t.rate)
     }
 
-    /** A ghost's take is saved: it goes on the ghost's pad and the old take goes. */
+    /** The ghost that came alive last (the second song drags it onto the keys). */
+    var lastGhost = 0
+        private set
+
+    /**
+     * A ghost's take is saved: it goes on the ghost's pad and the old take goes, unless something still uses it
+     * (review fix, Dec 19): a song on the shelf, or the board's Undo (Oops brings the old ghost back).
+     */
     fun ghostIn(pad: Int, key: String) {
         val old = s.project.kit.getOrNull(pad).orEmpty()
         s.putOnPad(pad, key)
-        if (old.isNotEmpty() && old != key && s.bench.item(old)?.kind == "kid") try { s.bench.remove(old) } catch (_: Exception) {}
+        if (old.isNotEmpty() && old != key && s.bench.item(old)?.kind == "kid" && !shelfUses(old) && !s.undoUses(old)) try { s.bench.remove(old) } catch (_: Exception) {}
+        lastGhost = pad - Kids.GHOST0
         ghostsMade++
         s.say("Your ghost came alive! Tap it to hear it.")
     }
@@ -327,35 +339,40 @@ object KidsSongs {
     private fun record(key: String) = TutStep("Tap the big red key, then play! It records four bars.", t("kids-rec")) { s, c ->
         if (s.kidsRecEnd > 0L) c.seen.add(key); key in c.seen && s.kidsRecEnd == 0L
     }
-    private fun stopThenPlay(key: String) = listOf(
-        TutStep("Press Stop.", t("kids-play")) { s, c -> if (!s.playing) c.seen.add(key); key in c.seen },
-        TutStep("Press Play.", t("kids-play")) { s, _ -> s.playing },
-    )
+    /** Review fix (Dec 19): the second song's ghost to sing into: the first empty one, or the first one's red dot. */
+    private fun singGhost(s: AppState): String {
+        val e = (0 until Kids.GHOSTS).firstOrNull { s.project.kit[Kids.GHOST0 + it].isEmpty() }
+        return if (e != null) "kids-ghost-$e" else "kids-ghost-redo-0"
+    }
 
     val songs: List<Tutorial> = listOf(
         Tutorial("kids", "Kids", "Boom beat", "A beat on the drums.", listOf(
             TutStep("Tap the drum jar.", t("kids-jar-1")) { s, _ -> s.kidsPlus.view == 1 },
             TutStep("Tap a few pads.", t("kids-pad-0")) { s, c -> played(s, c, 3) },
             record("s1rec"),
-        ) + stopThenPlay("s1stop"), setup = { s -> s.kidsLessonSetup() }),
-        Tutorial("kids-2", "Kids", "Hum a tune", "A creature on the keys.", listOf(
-            TutStep("Tap the music jar.", t("kids-jar-0")) { s, _ -> s.kidsPlus.view == 0 },
-            TutStep("Drag a creature down onto the keys.", t("kids-pad-0")) { s, c -> since(c, "s2drag", s.kidsPlus.pianoSets) > 0 },
-            TutStep("Play a few keys.", t("kids-key-2")) { s, c -> since(c, "s2keys", s.kidsPlus.keyTaps) >= 4 },
+        ), setup = { s -> s.kidsLessonSetup() }),
+        // review fix (Dec 19): the ghosts open after song 1, so song 2 uses them: the kid's own noise becomes the tune
+        Tutorial("kids-2", "Kids", "Hum a tune", "Your own voice on the keys.", listOf(
+            TutStep("Tap the ghosts.", t("kids-ghosts")) { s, _ -> s.kidsPlus.view == Kids.VIEW_GHOSTS },
+            TutStep("Tap a ghost and sing!", { s -> singGhost(s) }) { s, c -> since(c, "s2ghost", s.kidsPlus.ghostsMade) > 0 },
+            TutStep("Drag your ghost onto the keys.", t("kids-piano"), drag = { s -> "kids-ghost-${s.kidsPlus.lastGhost}" }) { s, c ->
+                since(c, "s2drag", s.kidsPlus.pianoSets) > 0 && Kids.isGhost(s.kidsPlus.pianoPad)
+            },
+            TutStep("Play the keys: that's you singing!", t("kids-key-2")) { s, c -> since(c, "s2keys", s.kidsPlus.keyTaps) >= 4 },
             record("s2rec"),
-        ) + stopThenPlay("s2stop"), setup = { s -> s.kidsLessonSetup() }),
+        ), setup = { s -> s.kidsLessonSetup() }),
         Tutorial("kids-3", "Kids", "Big chords", "Three notes at once.", listOf(
             TutStep("Tap the chord key.", t("kids-chords")) { s, _ -> s.kidsChords },
             TutStep("Hold a big key: three notes at once!", t("kids-chord-0")) { s, c -> s.kidsChordTaps > c.taps0 },
             record("s3rec"),
-        ) + stopThenPlay("s3stop"), setup = { s -> s.kidsLessonSetup() }),
+        ), setup = { s -> s.kidsLessonSetup() }),
         Tutorial("kids-4", "Kids", "The whole song", "Play it and change it.", listOf(
             TutStep("Press Play.", t("kids-play")) { s, _ -> s.playing },
             TutStep("Tap the FX jar.", t("kids-jar-fx")) { s, _ -> s.kidsPlus.view == Kids.VIEW_FX },
             TutStep("Hold a creature: the whole song changes!", t("kids-fx-0")) { s, c -> since(c, "s4fx", s.kidsPlus.fxPresses) > 0 && s.kidsPlus.fxHeld.isEmpty() },
             TutStep("Tap the drum jar.", t("kids-jar-1")) { s, _ -> s.kidsPlus.view == 1 },
             record("s4rec"),
-        ) + stopThenPlay("s4stop"), setup = { s -> s.kidsLessonSetup() }),
+        ), setup = { s -> s.kidsLessonSetup() }),
     )
 
     /** What each song opens, in order. */
