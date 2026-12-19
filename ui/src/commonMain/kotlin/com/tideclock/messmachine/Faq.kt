@@ -465,7 +465,8 @@ object Faq {
         Line("vox-knobs-close", "Close", "Puts the knobs away."),
         Line("vox-note", "The key", "The Throat pulls to the key the mess is in. Change the key in the key panel."),
         // MM-P98 (Dec 16): one body per engine
-        Line("body-*", "The synth's body", "Each engine's Simple controls as one creature: drag a part up or down, double tap puts it back, a tap aims the MIDI map at it."),
+        Line("body-*", "The synth's body", "Each engine's Simple controls as one creature. Every part with a glowing outline is one you can grab: drag it up or down, double tap puts it back, a tap aims the MIDI map at it. The part you hold lights up."),
+        Line("glow-*", "Glowing outlines", "Every part of a synth creature you can drag wears a coloured outline. It pulses for a moment, then rests; the part you hold lights up."),
         Line("obj-fb", "Top mouth: Feedback", "FM's top mouth. Drag up and it bites harder: more feedback, grittier."),
         Line("obj-bright", "Bottom mouth or middle whisker: Brightness", "On FM, how hard the operators bend each other. On Pluck, the brightness of the pick."),
         Line("obj-algo", "Neck: Algorithm", "FM's neck. Each ring is a step through the ways the four operators are wired."),
