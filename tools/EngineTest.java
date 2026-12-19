@@ -1627,10 +1627,22 @@ public class EngineTest {
       float[] quiet = SoundCards.INSTANCE.column(new float[2048], 44100, 512.0, 48); float qmax = 0; for (float v : quiet) qmax = Math.max(qmax, v);
       check(qmax < .05, "hunt: silence stays dark");
     }
+    waitDefaultTests(lib);
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
     mouthTests();
     if (failures > 0) System.exit(1);
+  }
+
+  /** MM-P146: new messes start on Wait; saved messes keep theirs (an older file with no say stays unset). */
+  static void waitDefaultTests(Library lib) {
+    check(Boolean.TRUE.equals(Project.starter().wait) && Boolean.TRUE.equals(Project.demo().wait), "wait: a new mess starts on Wait");
+    Project old = Project.fromJson("{\"kit\":[],\"pats\":[{\"steps\":{}}]}", lib::has).project;
+    check(old.wait == null, "wait: a saved mess from before keeps the app's setting (no wait key)");
+    Project now = Project.starter(); now.wait = false;
+    check(Boolean.FALSE.equals(Project.fromJson(now.toJson(), lib::has).project.wait), "wait: Now survives a save");
+    check(Boolean.TRUE.equals(Project.fromJson(Project.starter().toJson(), lib::has).project.wait), "wait: Wait survives a save");
+    check(!Project.fromJson(now.toJson(), lib::has).project.extra.containsKey("wait"), "wait: the key is read, not carried as unknown");
   }
 
   static void repeatPatternTests(int rate) {

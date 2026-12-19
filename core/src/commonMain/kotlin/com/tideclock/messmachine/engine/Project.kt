@@ -32,7 +32,7 @@ class Project {
         const val V = 3
         @JvmField val TOP_KEYS: Set<String> = LinkedHashSet(listOf(
             "name", "bpm", "v", "kit", "sel", "steps", "pats", "song", "swing", "squash", "level", "banks", "mutes", "solos", "scale",
-            "root", "fold", "edits", "synths", "padOpts", "at", "app", "mode", "cur", "csets", "shorts", "fxp"))
+            "root", "fold", "edits", "synths", "padOpts", "at", "app", "mode", "cur", "csets", "shorts", "fxp", "wait"))
         @JvmField val PAT_KEYS: Set<String> = LinkedHashSet(listOf(
             "len", "steps", "notes", "inst", "motion", "offs", "acc", "chance", "locks"))
 
@@ -219,6 +219,8 @@ class Project {
             p.sel = sel
             p.songMode = "song" == q["mode"] && p.songLen() > 0
             p.cur = SoundEdit.clamp(Json.num(q["cur"], 0.0), 0.0, (NSLOTS - 1).toDouble()).toInt()
+            // MM-P146: a file from before has no say (null: the app's own Wait or Now setting applies, as it did)
+            p.wait = q["wait"] as? Boolean
             return Loaded(p, missing, newer)
         }
 
@@ -619,6 +621,12 @@ class Project {
     @JvmField var level = 1.0
     @JvmField var fold = false
     @JvmField var songMode = false
+    /**
+     * MM-P146 (Tyler's go, Dec 18: "make the default setting Wait instead of Now"): while playing, a loop you pick waits
+     * for the bar line (true) or starts at once (false). New messes start on Wait. null: an older file that never said,
+     * which keeps the app's own setting.
+     */
+    @JvmField var wait: Boolean? = true
     @JvmField var scale = "Minor" // new messes start in C minor (Tyler, 2026-11-10); files without a scale still load as Chromatic
     @JvmField val mutes: MutableSet<String> = LinkedHashSet()
     @JvmField val solos: MutableSet<String> = LinkedHashSet()
@@ -821,6 +829,7 @@ class Project {
         o["app"] = "android"
         o["mode"] = if (songMode) "song" else "loop"
         o["cur"] = cur.toDouble()
+        wait?.let { o["wait"] = it }
         val sh = LinkedHashMap<String, Any?>()
         for (e in shorts.entries) if (e.value.isNotEmpty() && slotOf(e.key) >= 0) sh[e.key] = e.value
         if (sh.isNotEmpty()) o["shorts"] = sh

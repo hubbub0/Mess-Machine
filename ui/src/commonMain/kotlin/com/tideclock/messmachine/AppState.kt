@@ -2377,10 +2377,13 @@ class AppState(
     var loopStripOpen by mutableStateOf(false)
     /** A loop waiting for the bar line, or -1. */
     var pendingSlot by mutableIntStateOf(-1)
-    /** While playing, a picked loop waits for the bar line (Bar) or changes at once (Now). */
-    var loopAtBar by mutableStateOf(prefs.getBoolean("loopAtBar", true))
-        private set
-    fun switchLoopAtBar() { loopAtBar = !loopAtBar; prefs.edit().putBoolean("loopAtBar", loopAtBar).apply() }
+    /**
+     * While playing, a picked loop waits for the bar line (Wait) or changes at once (Now). MM-P146 (Dec 18): it belongs
+     * to the mess, and new messes start on Wait; an older mess that never said uses the app's last setting, as before.
+     */
+    private var loopAtBarPref by mutableStateOf(prefs.getBoolean("loopAtBar", true))
+    val loopAtBar: Boolean get() { @Suppress("UNUSED_VARIABLE") val v = version; return project.wait ?: loopAtBarPref }
+    fun switchLoopAtBar() { val now = !loopAtBar; loopAtBarPref = now; prefs.edit().putBoolean("loopAtBar", now).apply(); view { wait = now } }
 
     fun pickLoop(i: Int) {
         if (i == project.cur && pendingSlot < 0) return
