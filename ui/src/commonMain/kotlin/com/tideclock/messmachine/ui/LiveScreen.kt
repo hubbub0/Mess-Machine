@@ -64,11 +64,16 @@ fun LiveScreen(state: AppState) {
     }
 }
 
-/** Redraws every frame while [active] (a playhead, a level meter), and not at all otherwise. */
+/**
+ * Redraws every frame while [active] (a playhead, a level meter), and not at all otherwise. [more] is asked every
+ * frame and ends the loop on its own (a take that has played to its end), so the redraw never outlives what it
+ * draws, even before the app's tick has noticed (build 396: the take strip redrew forever without it).
+ */
 @Composable
-fun frameTick(active: Boolean): Long {
+fun frameTick(active: Boolean, more: () -> Boolean = { true }): Long {
     var t by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(active) { while (active) withFrameNanos { t = it } }
+    val keepOn by androidx.compose.runtime.rememberUpdatedState(more)
+    LaunchedEffect(active) { while (active && keepOn()) withFrameNanos { t = it } }
     return t
 }
 
@@ -178,7 +183,7 @@ fun TakeStrip(state: AppState, which: String) {
     val counting = room.want == which && state.beat.counting
     val recording = room.want == which && (state.micOn || counting)
     val playingHere = room.playing == which
-    @Suppress("UNUSED_VARIABLE") val tick = frameTick(recording || playingHere)
+    @Suppress("UNUSED_VARIABLE") val tick = frameTick(recording || playingHere) { recording || room.playPos(which) >= 0f }
     val pad = state.project.sel
     val col = if (which == "vox") C.Pink else C.Riot
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).sticker(C.Ink, radius = 10.dp, shadow = 0.dp, border = 2.dp, borderColor = col).padding(8.dp).tagged("$which-take")) {

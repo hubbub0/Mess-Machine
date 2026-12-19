@@ -107,7 +107,7 @@ private fun VoxBody(state: AppState) {
     val on = state.voxOn.toSet()
     val recording = room.want == "vox" && state.micOn
     val playing = room.playing == "vox"
-    val tick = frameTick(recording || playing)
+    val tick = frameTick(recording || playing) { recording || room.playPos("vox") >= 0f }
     // how loud right now: the mic while it records, the take where it is playing
     val level = if (recording) room.micLevel else if (playing) heardLevel(room) else 0f
     val sec = room.playSec()
