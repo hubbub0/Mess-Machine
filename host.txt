@@ -1,0 +1,24 @@
+--- host at 11:59:08: start
+ 11:59:08 up 2 min,  0 users,  load average: 2.41, 0.82, 0.30
+               total        used        free      shared  buff/cache   available
+Mem:           15983        4683        4352          48        7339       11299
+Swap:           3071           0        3071
+runner      2144  0.1  0.4 1569956 68052 ?       Sl   11:57   0:00 /home/runner/actions-runner/extracted/externals/node24/bin/node /home/runner/work/_actions/reactivecircus/android-emulator-runner/v2/lib/main.js
+runner      2580  213 20.8 5994500 3404968 ?     Sl   11:58   1:19 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headless -port 5554 -avd test -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+runner      2584  0.0  0.0 173076  4328 ?        Sl   11:58   0:00 /usr/local/lib/android/sdk/emulator/crashpad_handler --no-rate-limit --database=/tmp/android-runner/emu-crash-37.3.10.db --url=https://clients2.google.com/cr/report --annotation=prod=AndroidEmulator --annotation=ver=37.3.10-16970787 --initial-client-fd=4 --shared-client-connection
+runner      2642  0.5  0.1 1133008 25096 ?       Sl   11:58   0:00 /usr/local/lib/android/sdk/emulator/netsimd --host-dns=127.0.0.53
+runner      2854  1.9  0.0  96356  5636 ?        S    11:59   0:00 /usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell cmd overlay enable-exclusive --user 0 --category com.android.internal.emulation.pixel_6
+runner      2858  2.1  0.0  96356  5524 ?        S    11:59   0:00 /usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell cmd overlay enable-exclusive --user current --category com.android.internal.emulation.pixel_6
+runner      2863  2.3  0.0  96356  5544 ?        S    11:59   0:00 /usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell cmd overlay enable-exclusive --user 0 --category com.android.internal.emulation.pixel_6
+runner      2866  2.5  0.0  96356  5648 ?        S    11:59   0:00 /usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell cmd overlay enable-exclusive --user current --category com.android.internal.emulation.pixel_6
+runner      2874  2.8  0.0  96356  5648 ?        S    11:59   0:00 /usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell cmd overlay enable-exclusive --user current --category com.android.systemui.emulation.pixel_6
+runner      2881  3.6  0.0  96356  5620 ?        S    11:59   0:00 /usr/local/lib/android/sdk/platform-tools/adb -s emulator-5554 shell cmd overlay enable-exclusive --user current --category com.android.systemui.emulation.pixel_6
+--- host at 12:06:55: end
+ 12:06:55 up 9 min,  0 users,  load average: 6.96, 4.57, 2.21
+               total        used        free      shared  buff/cache   available
+Mem:           15983        5005        3252          49        8118       10977
+Swap:           3071           0        3071
+runner      2144  0.0  0.4 1569956 68052 ?       Sl   11:57   0:00 /home/runner/actions-runner/extracted/externals/node24/bin/node /home/runner/work/_actions/reactivecircus/android-emulator-runner/v2/lib/main.js
+runner      2580  259 25.4 5843788 4157276 ?     Sl   11:58  21:45 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headless -port 5554 -avd test -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+runner      2584  0.0  0.0 173076  4328 ?        Sl   11:58   0:00 /usr/local/lib/android/sdk/emulator/crashpad_handler --no-rate-limit --database=/tmp/android-runner/emu-crash-37.3.10.db --url=https://clients2.google.com/cr/report --annotation=prod=AndroidEmulator --annotation=ver=37.3.10-16970787 --initial-client-fd=4 --shared-client-connection
+runner      2642  3.5  0.2 1133008 39284 ?       Sl   11:58   0:17 /usr/local/lib/android/sdk/emulator/netsimd --host-dns=127.0.0.53
