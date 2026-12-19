@@ -129,8 +129,9 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
             rememberLine(key, t.line)
             main.post {
                 s.busy = null
+                val had = s.project.kit.getOrElse(pad) { "" }.isNotEmpty()
                 s.putOnPad(pad, key)
-                s.say("Sent to pad ${pad + 1}, as you hear it now. It is in Your Workbench too.")
+                s.say("Sent to pad ${pad + 1}${if (had) ", in place of its old sound (Undo brings it back)" else ""}, as you hear it now. It is in Your Workbench too.")
             }
         }
     }
@@ -138,8 +139,31 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
     /** Keep a dry take in a station ("pedals" or "vox"), with what Unplay did. Main thread (the tests call it too). */
     fun keep(which: String, dry: Sample, line: String) {
         val t = Take(dry, line, ++takeN)
+        // a new take stops what this station was playing (the old take, or a preset's demo)
+        if (playing == which) stopTake()
         if (which == "vox") voxTake = t else pedalTake = t
+        sendPicked = -1
         takeV++
+    }
+
+    /*
+     * Dec 19 review: Send goes to the first empty pad (it used to replace the picked pad, often the kick). The key says
+     * which; the pad key next to it steps to the next pad.
+     */
+    private var sendPicked by mutableIntStateOf(-1)
+
+    /** The pad Send puts the take on: the one you stepped to, or the first empty pad (this bank first), or the picked pad. */
+    fun sendPad(): Int {
+        val kit = s.project.kit
+        if (sendPicked in kit.indices) return sendPicked
+        return s.emptyPadInBank().takeIf { it >= 0 } ?: kit.indexOfFirst { it.isEmpty() }.takeIf { it >= 0 } ?: s.project.sel
+    }
+
+    /** The pad key: step Send to the next pad (empty ones and full ones alike; a full one says it will be replaced). */
+    fun nextSendPad() {
+        val n = s.project.kit.size
+        if (n == 0) return
+        sendPicked = (sendPad() + 1) % n
     }
 
     /** Throw the kept take away. */
@@ -168,15 +192,16 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
         // and Send like any take). Tap once to start, again to stop; it comes back through AppState.liveTakeDone.
         if (s.vocal.liveOn) {
             if (!s.vocal.liveTaking) {
-                if (s.micOn) { s.bench.stopMic(); return }
+                if (s.micOn) { s.stopAnyTake(); return }
                 stopTake()
+                s.stopTunerNow()
                 want = which
                 s.liveTakeStarted()
             }
             s.vocal.liveTake(-1)
             return
         }
-        if (s.micOn) { s.bench.stopMic(); return }
+        if (s.micOn) { s.stopAnyTake(); return }
         if (!device.hasMicPermission()) { askFor = which; s.askMicFor = MIC_FOR_POOL; return }
         stopTake()
         s.stopTunerNow()
@@ -277,7 +302,7 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
     }
 
     /** The Clean switch beside every Rec in the Live tab: Unplay on or off (the same setting as in Settings). */
-    fun switchClean() { s.switchUnplay(!s.unplay); s.say(if (s.unplay) "Clean on: Unplay takes the app's own sound out of the next take." else "Clean off: takes keep the app's sound in them.") }
+    fun switchClean() { s.switchUnplay(!s.unplay); s.say(if (s.unplay) "Clean (Unplay) on: the app's own sound comes out of the next take." else "Clean (Unplay) off: takes keep the app's sound in them.") }
 
     /* ---------------- MM-P114: the held tuner ---------------- */
 
@@ -306,10 +331,49 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
     private fun tunerTick(dt: Float) {
         // a phone that does not pass raw samples on (iPhone, the web): hold the mouth mic's own pitch reading instead
         if (tuner.fed == 0L && s.nanoTime() - tunerStartNanos > 400_000_000L) tuner.hold.offer(s.mouthMic.tracker.hz, dt)
-        val h = tuner.hold
+        show(tuner.hold)
+    }
+
+    private fun show(h: com.tideclock.messmachine.engine.TunerHold) {
         if (h.note != tunerNote) tunerNote = h.note
         if (kotlin.math.abs(h.cents - tunerCents) > .05f) tunerCents = h.cents
         if (h.sounding != tunerSounding) tunerSounding = h.sounding
+    }
+
+    /** "Tuner waits: Sing has the mic." while something else holds the mic and the tuner cannot listen; "" otherwise. */
+    var tunerWaits by mutableStateOf("")
+
+    /*
+     * Dec 19 review: while live play has the mic, the tuner hears the live stream (the rig's dry ear), at a third of the
+     * engine's rate (each three samples averaged), on the screen's thread.
+     */
+    private var earTuner: Tuner? = null
+    private var earFrom = -1L
+    private var viaLive = false
+    private val earBuf = FloatArray(4096)
+    private val earDec = FloatArray(4096 / 3 + 2)
+    private var earAcc = 0f
+    private var earK = 0
+
+    /** The live tuner's last raw reading in Hz (0 when quiet). */
+    val liveHz: Float get() = earTuner?.hz ?: 0f
+
+    /** Every frame from AppState.pedalTick: on, the tuner reads the live mic; off, it lets go. */
+    fun liveTuner(on: Boolean) {
+        if (!on) { if (viaLive) { viaLive = false; tunerSounding = false }; return }
+        val t = earTuner ?: Tuner(maxOf(8000, s.rate / 3)).also { earTuner = it }
+        if (!viaLive) { viaLive = true; t.reset(); earFrom = -1L; earAcc = 0f; earK = 0 }
+        val pos = s.vocal.earPos()
+        if (earFrom < 0 || pos - earFrom > 4096) earFrom = maxOf(0L, pos - 2048)
+        while (earFrom < pos) {
+            val n = s.vocal.earRead(earBuf, earFrom)
+            if (n <= 0) break
+            earFrom += n
+            var m = 0
+            for (i in 0 until n) { earAcc += earBuf[i]; if (++earK == 3) { earDec[m++] = earAcc / 3f; earAcc = 0f; earK = 0 } }
+            if (m > 0) t.feed(earDec, 0, m)
+        }
+        show(t.hold)
     }
 
     /* ---------------- MM-P118 and MM-P121: presets ---------------- */
@@ -351,7 +415,7 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
         pedalPreset = name; prefs.edit().putString("pedalPreset", name).apply()
         presetsOpen = ""
         s.notes.trail("pedal preset $name")
-        if (pedalTake != null) playTake("pedals") else s.say("$name is set. Record a take to hear it.")
+        if (pedalTake != null) playTake("pedals") else playDemo("pedals", name)
     }
 
     fun loadVox(name: String, on: List<String>, knobs: Map<String, FloatArray>) {
@@ -364,7 +428,64 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
         voxPreset = name; prefs.edit().putString("voxPreset", name).apply()
         presetsOpen = ""
         s.notes.trail("vox preset $name")
-        if (voxTake != null) playTake("vox") else s.say("$name is set. Sing a take to hear it.")
+        if (voxTake != null) playTake("vox") else playDemo("vox", name)
+    }
+
+    /**
+     * Dec 19 review: a preset with no take yet plays on a built-in four seconds, so flipping through presets is instant:
+     * a pluck phrase from the library through the pedals, a voice-ish phrase through Vox. Record a take to hear yourself.
+     */
+    private fun playDemo(which: String, name: String) {
+        val vox = which == "vox"
+        val key = demoKey(vox) ?: run { s.say("$name is set. ${if (vox) "Sing" else "Record"} a take to hear it."); return }
+        val f = chain(which)
+        s.notes.trail("live demo $which $name")
+        worker.execute {
+            val src = try { s.lib.get(key) ?: s.lib.load(key) } catch (_: Throwable) { null }
+            if (src == null || src.data.isEmpty()) { main.post { s.say("$name is set. ${if (vox) "Sing" else "Record"} a take to hear it.") }; return@execute }
+            val demo = demoPhrase(src, vox)
+            val out = try { f(demo) } catch (_: Throwable) { demo }
+            main.post {
+                s.engine.stopPreviews()
+                s.engine.preview(out, null, 0)
+                heard = out; heardAt = s.nanoTime(); heardNotes = null
+                playing = which; takeV++
+                s.say("$name, on a ${if (vox) "voice" else "pluck"} from the library. Record a take to hear it on you.")
+            }
+        }
+    }
+
+    /** The library sound the demo plays: the porch pluck (or any pluck, or any keys) for the pedals, a voice for Vox. */
+    private fun demoKey(vox: Boolean): String? {
+        val all = s.lib.sounds
+        val first = if (vox) "samples/bw-voice-ish.wav" else "samples/bw-porch-pluck.wav"
+        if (s.lib.has(first)) return first
+        return (if (vox) all.firstOrNull { it.type == "voice" && it.title.contains("voice", true) } ?: all.firstOrNull { it.type == "voice" }
+            else all.firstOrNull { it.title.contains("pluck", true) } ?: all.firstOrNull { it.type == "keys" })?.key
+    }
+
+    /** Four seconds of the sound played as a little phrase: eight notes for the pluck, four for the voice. */
+    private fun demoPhrase(src: Sample, vox: Boolean): Sample {
+        val r = src.rate
+        val out = FloatArray(r * 4)
+        val notes = if (vox) intArrayOf(0, 3, -2, 0) else intArrayOf(0, 3, 7, 10, 12, 7, 3, 0)
+        val gap = out.size / notes.size
+        val x = src.data
+        for ((k, semis) in notes.withIndex()) {
+            val step = kotlin.math.exp(semis * kotlin.math.ln(2.0) / 12)
+            val at = k * gap
+            var pos = 0.0
+            var i = 0
+            while (at + i < out.size && i < gap && pos < x.size - 1) {
+                val j = pos.toInt(); val fr = (pos - j).toFloat()
+                out[at + i] += (x[j] * (1 - fr) + x[j + 1] * fr) * .8f
+                pos += step; i++
+            }
+            // a short fade where the note is cut, so it never clicks
+            val fade = minOf(i, r / 100)
+            for (q in 0 until fade) out[at + i - 1 - q] *= q.toFloat() / fade
+        }
+        return Sample("demo", out, r)
     }
 
     /** Save the board as it is now as one of your own ("Mine 1", "Mine 2"...). */
@@ -425,21 +546,33 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
         if (s.engine.relayed) { s.say("The pool records on this phone's own sound, not while another phone plays it."); return }
         stopTake()
         s.stopTunerNow()
-        // one mic at a time: the pool records on the take mic, so live play (MM-P119) switches off while it does
-        if (s.vocal.liveOn) s.say("Live play is off while the pool records: one mic at a time.")
         val need = poolBars * 16
         var guard = 0
         while (s.project.pat().len < need && guard++ < 8) s.addBar()
         if (s.project.pat().len < need) { s.say("This loop cannot grow to $poolBars bars."); return }
         want = "pool"
         poolPhase = "count"; poolDone = 0f
-        listenLevel()
-        s.roomMic(false)
         // the copy of what the app plays is the pool's clock: its mark says where bar 1 landed
         s.engine.tapStart(40)
+        if (s.vocal.liveOn) {
+            // Dec 19 review: with Hear me live on, the pool records the live mic you are hearing (live play stays on),
+            // lined up against the copy sample for sample, then moved by your phone's measured delay
+            poolLive = true
+            micLevel = 0f
+            s.liveTakeStarted()
+            val secs = kotlin.math.ceil((poolBars + s.countInBars) * 4 * 60.0 / s.project.bpm + 2).toInt().coerceIn(4, 40)
+            s.vocal.liveTake(-1, secs)
+        } else {
+            poolLive = false
+            listenLevel()
+            s.roomMic(false)
+        }
         s.playCounting(s.countInBars)
         s.notes.trail("pool rec $poolBars bars via $poolChain")
     }
+
+    /** The pool's take is coming from the live mic (Hear me live was on when Rec was tapped). */
+    private var poolLive = false
 
     private fun poolSamples(rate: Int): Int = (poolBars * 4 * 60.0 / s.project.bpm * rate).toInt()
 
@@ -449,11 +582,12 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
         if (!s.micOn) return
         val rate = s.engine.rate()
         val mark = s.engine.tapMarkAt()
-        if (mark < 0) { if (!s.playing) { s.bench.stopMic() }; return }
+        if (poolLive) micLevel = s.vocal.liveLevel
+        if (mark < 0) { if (!s.playing) { s.stopAnyTake() }; return }
         if (poolPhase == "count") poolPhase = "rec"
         val got = s.engine.tapCount() - mark
         poolDone = (got.toFloat() / rate).coerceAtLeast(0f)
-        if (got >= poolSamples(rate) + rate * 4 / 10) s.bench.stopMic()
+        if (got >= poolSamples(rate) + rate * 4 / 10) s.stopAnyTake()
     }
 
     /**
@@ -473,12 +607,21 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
         val via = poolChain
         val f = if (via == "dry") ({ t: Sample -> t }) else chain(via)
         val delayMs = measuredDelayMs
+        // a live take knows where it sat against the copy, sample for sample (Vocal.lastTakeTapOffset)
+        val liveOff = if (poolLive) s.vocal.lastTakeTapOffset else Int.MIN_VALUE
+        poolLive = false
         worker.execute {
             val u = unplay(take0, played, engRate, true)
             val r = take0.rate
-            // where bar 1 is in the take: the mark (in the copy) moved by how far the take lags the copy
-            val lag = if (u.matched) -u.delay else ((delayMs ?: GUESS_DELAY_MS) * r / 1000)
-            val start = (mark.toLong() * r / engRate).toInt() + lag
+            val start = if (liveOff != Int.MIN_VALUE) {
+                // the live mic: bar 1 left the speaker at the mark, and your playing on it reached the mic one measured
+                // round trip later (the delay test's number; live play only runs once it has one)
+                ((mark - liveOff).toLong() * r / engRate).toInt() + (delayMs ?: GUESS_DELAY_MS) * r / 1000
+            } else {
+                // where bar 1 is in the take: the mark (in the copy) moved by how far the take lags the copy
+                val lag = if (u.matched) -u.delay else ((delayMs ?: GUESS_DELAY_MS) * r / 1000)
+                (mark.toLong() * r / engRate).toInt() + lag
+            }
             val len = (bars * 4 * 60.0 / bpm * r).toInt()
             val src = u.take.data
             val seg = FloatArray(len) { val j = start + it; if (j in src.indices) src[j] else 0f }
@@ -492,7 +635,7 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
             for (v in out) peak = maxOf(peak, kotlin.math.abs(v))
             if (peak > .98f) { val g = .98f / peak; for (i in out.indices) out[i] *= g }
             val key = s.bench.addSample("mic", "Live take ${s.bench.count("mic") + 1}", Sample("live", out, r), bpm.toDouble(), bars * 4)
-            val line = u.line + if (!u.matched) " Lined up by ${if (delayMs != null) "your phone's measured delay" else "a guessed delay"}." else ""
+            val line = u.line + if (liveOff != Int.MIN_VALUE || !u.matched) " Lined up by ${if (delayMs != null) "your phone's measured delay" else "a guessed delay"}." else ""
             rememberLine(key, line)
             main.post {
                 s.busy = null

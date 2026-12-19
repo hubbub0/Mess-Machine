@@ -250,7 +250,7 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
     fun ghostRecord(i: Int) {
         val pad = ghostPad(i)
         touched("ghosts")
-        if (s.micOn) { if (s.micPad == pad) s.bench.stopMic(); return }
+        if (s.micOn) { if (s.micPad == pad) s.stopAnyTake() else s.say(s.micBusy(s.micHolder())); return }
         s.notes.trail("kids ghost ${i + 1} listens")
         s.askRecord(pad)
     }

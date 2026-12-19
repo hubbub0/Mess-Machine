@@ -361,7 +361,7 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
     fun earRecording(): Boolean = app.micOn && earPadNow >= 0 && app.micPad == earPadNow
 
     fun earDown() {
-        if (app.micOn) { app.bench.stopMic(); return }
+        if (app.micOn) { app.stopAnyTake(); return }
         val pad = earPad().takeIf { it >= 0 } ?: (Project.NPADS - 1 downTo Project.BANK).firstOrNull { app.project.kit[it].isEmpty() }
         if (pad == null) { app.say("The left ear needs one free pad to record onto. Clear a pad in bank 4."); return }
         earPadNow = pad
