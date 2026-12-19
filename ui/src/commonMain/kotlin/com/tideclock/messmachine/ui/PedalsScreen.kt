@@ -31,7 +31,7 @@ import kotlin.math.sin
 /**
  * MM-P100 (Dec 16, Tyler: "I'd love it to visually look like a set of pedals"): the Pedal Station. A board of stomp
  * boxes, each a creature whose knobs are its eyes. Tap a pedal to stomp it on or off; hold it for its knobs. Phone mic
- * first: Rec records onto the picked pad through the pedals that are on. Live monitoring is not built yet.
+ * first: Rec records onto the picked pad through the pedals that are on. Live play (MM-P119) sits on top, in LivePlayPanel.
  */
 @Composable
 fun PedalsScreen(state: AppState) {
@@ -42,8 +42,8 @@ fun PedalsScreen(state: AppState) {
             Btn(if (state.micOn) "■ Stop" else "● Rec into pad ${pad + 1}", { state.pedalRec(pad) }, on = state.micOn, onColor = C.Riot, icon = "Rec", tag = "pedal-rec")
             T("Phone mic in. Rec runs the take through the pedals that are on.", size = 13.sp, color = C.Cream, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
         }
-        Note("You hear the pedals on the take, not while you play: live monitoring comes after a latency test on your phone.",
-            modifier = Modifier.padding(bottom = 10.dp).tagged("pedal-monitor-note"))
+        // MM-P119: the delay test and live play (moves to the Live section with it)
+        LivePlayPanel(state)
         Wrap(Modifier.fillMaxWidth().tagged("pedalboard"), gap = 10.dp) {
             for (p in Pedals.ALL) StompBox(state, p)
         }

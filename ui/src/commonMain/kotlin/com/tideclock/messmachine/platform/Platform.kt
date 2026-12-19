@@ -28,4 +28,6 @@ interface Platform {
     fun mouthIn(): MouthIn
     /** MM-P61 (Dec 9): What the FAQ's voice. Silent unless the platform plays it (Android and the web do). */
     fun voice(): VoicePlayer = NoVoice
+    /** MM-P119: the live mic for playing through the pedals and Vox, at the engine's rate; null where there is none. */
+    fun liveMic(rate: Int): LiveMicIn? = null
 }

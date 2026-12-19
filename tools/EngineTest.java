@@ -1235,6 +1235,8 @@ public class EngineTest {
       check(Math.abs(gotHz - 440) < 6 && roomy.data.length > sung.length && tail > .001,
         String.format("Vox: the Throat pulls a 450 Hz A to %.1f Hz (440 wanted), and the Skull rings on after the take (%.4f)", gotHz, tail));
     }
+    // ---- MM-P144, MM-P145 and MM-P119 (Dec 19): Sing, Beatbox and the live rig (voiceCards, below)
+    voiceCards();
     // ---- Dec 16 (critical review CR-1): a new version of a sound takes the old one's place and keeps everything played
     {
       Project rp2 = Project.demo(); String ok = rp2.kit[0];
@@ -2184,5 +2186,159 @@ public class EngineTest {
     Engine.Live lv = new Engine.Live(); lv.nr = true; lv.nrRate = 2.0 / 3; lv.arp = "updown"; lv.nrPat = "xx.";
     Engine.Live lb = Engine.Live.fromWire(lv.wire());
     check(lb.nr && lb.nrRate == lv.nrRate && lb.arp.equals("updown") && lb.nrPat.equals("xx.") && !lb.rec, "relay: the transport toggles cross");
+  }
+
+  /** MM-P144, MM-P145 and MM-P119 (Dec 19), in their own method so their names stay apart from main's. */
+  static void voiceCards() {
+    // ---- MM-P144: sing notes into the Padiano. A sung C, E, G (with vibrato, a little flat) come out as C4, E4, G4, each
+    // starting within a sixteenth (125 ms at 120 BPM) of where it was sung; "do do do" on one pitch is three notes
+    {
+      int sr = 16000;
+      java.util.Random rv = new java.util.Random(144);
+      // a voice: a pitch with 5 Hz vibrato, six harmonics, a soft start and end, a little breath noise
+      java.util.function.BiFunction<double[], Integer, float[]> voice = (spec, total) -> {
+        float[] o = new float[total];
+        for (int s = 0; s + 2 < spec.length; s += 3) {
+          int from = (int) (spec[s] * sr), len = (int) (spec[s + 1] * sr); double midi = spec[s + 2];
+          double ph = 0;
+          for (int i = 0; i < len && from + i < total; i++) {
+            double t = i / (double) sr;
+            double f = 440 * Math.pow(2, (midi - 69 + .2 * Math.sin(2 * Math.PI * 5 * t)) / 12);
+            ph += 2 * Math.PI * f / sr;
+            double env = Math.min(1, t / .02) * Math.min(1, (len - i) / (sr * .03));
+            double v = 0; for (int h = 1; h <= 6; h++) v += Math.sin(ph * h) / (h * h * .7 + .3);
+            o[from + i] += (float) (.12 * env * v + .002 * rv.nextGaussian());
+          }
+        }
+        return o;
+      };
+      double[] sung = {0.30, 0.40, 59.7, 0.85, 0.40, 63.75, 1.40, 0.45, 67.2};
+      float[] x = voice.apply(sung, sr * 2);
+      for (int i = 0; i < x.length; i++) x[i] += (float) (.0015 * rv.nextGaussian());
+      MouthTracker mt = new MouthTracker(sr); mt.wantPitch = true;
+      SingEar se = new SingEar(); se.root = 0; se.scale = "Major"; mt.singEar = se;
+      for (int i = 0; i < x.length; i += 128) mt.feedAt(x, i, Math.min(128, x.length - i), 0L);
+      java.util.List<int[]> ons = new java.util.ArrayList<>(); int offs = 0;
+      while (se.next()) { if (se.outOn) ons.add(new int[]{se.outNote, (int) se.outSample}); else offs++; }
+      StringBuilder got = new StringBuilder(); for (int[] e : ons) got.append(SingEar.Companion.name(e[0])).append(" at ").append(String.format("%.3f", e[1] / (double) sr)).append(" s; ");
+      boolean right = ons.size() == 3 && offs == 3;
+      int[] want = {60, 64, 67};
+      for (int k = 0; right && k < 3; k++) right = ons.get(k)[0] == want[k] && Math.abs(ons.get(k)[1] / (double) sr - sung[k * 3]) < .125;
+      check(right, "Sing: C, E, G sung a little off come out as C4, E4, G4 within a sixteenth: " + got + offs + " ends");
+      double[] dodo = {0.20, 0.20, 64.0, 0.43, 0.20, 64.0, 0.66, 0.20, 64.0};
+      float[] y = voice.apply(dodo, sr);
+      // "d": the voice dips 18 dB for 40 ms between the notes rather than stopping
+      float[] hum = voice.apply(new double[]{0.18, 0.72, 64.0}, sr);
+      for (int i = 0; i < y.length; i++) { double t = i / (double) sr; boolean gap = (t > .40 && t < .43) || (t > .63 && t < .66); y[i] = gap ? hum[i] * .12f : (y[i] != 0 ? y[i] : hum[i] * .12f); }
+      MouthTracker m2 = new MouthTracker(sr); m2.wantPitch = true; SingEar s2 = new SingEar(); s2.scale = "Major"; m2.singEar = s2;
+      for (int i = 0; i < y.length; i += 128) m2.feedAt(y, i, Math.min(128, y.length - i), 0L);
+      int n2 = 0; StringBuilder g2 = new StringBuilder(); while (s2.next()) if (s2.outOn) { n2++; g2.append(SingEar.Companion.name(s2.outNote)).append(String.format(" %.2f; ", s2.outSample / (double) sr)); }
+      check(n2 == 3, "Sing: \"do do do\" on one pitch is three notes: " + n2 + " (" + g2 + ")");
+      // the time of a note comes from the mic's clock: a feed stamped 1 s later moves the note 1 s later
+      MouthTracker m3 = new MouthTracker(sr); m3.wantPitch = true; SingEar s3 = new SingEar(); s3.scale = "Major"; m3.singEar = s3;
+      for (int i = 0; i < x.length; i += 128) m3.feedAt(x, i, Math.min(128, x.length - i), 1_000_000_000L + (long) (i * 1e9 / sr));
+      s3.next();
+      check(s3.outOn && Math.abs(s3.outNanos - (1_000_000_000L + (long) (s3.outSample * 1e9 / sr))) < 2_000_000L,
+        "Sing: a note is stamped with the mic's own time (" + s3.outNanos + " ns for sample " + s3.outSample + ")");
+    }
+    // ---- MM-P145: train your mouth drums. Five takes each of a kick, snare and hat noise; then new hits play the right
+    // drum at least 9 times in 10, and a sound unlike any of them plays nothing
+    {
+      int sr = 16000;
+      java.util.Random rd = new java.util.Random(145);
+      // one mouth drum hit: 0 kick ("buh": a falling low thump), 1 snare ("pff": a mid noise burst), 2 hat ("ts": high hiss)
+      java.util.function.Function<Integer, float[]> hit = kind -> {
+        double gain = Math.pow(10, (rd.nextDouble() * 12 - 6) / 20), dec = .7 + rd.nextDouble() * .6, tun = .85 + rd.nextDouble() * .3;
+        float[] o = new float[(int) (sr * .2)];
+        double ph = 0, lp = 0, lp2 = 0, hp = 0, prev = 0;
+        for (int i = 0; i < o.length; i++) {
+          double t = i / (double) sr, nz = rd.nextGaussian(), v;
+          if (kind == 0) { double f = (60 + 110 * Math.exp(-t / .03)) * tun; ph += 2 * Math.PI * f / sr; lp += (nz - lp) * .1; v = Math.sin(ph) * Math.exp(-t / (.07 * dec)) + .15 * lp * Math.exp(-t / .006); }
+          else if (kind == 1) { lp += (nz - lp) * .55; lp2 += (lp - lp2) * .12; double band = lp - lp2; ph += 2 * Math.PI * 190 * tun / sr; v = (1.6 * band + .25 * Math.sin(ph)) * Math.exp(-t / (.05 * dec)); }
+          else { hp = .92 * (hp + nz - prev); prev = nz; v = .9 * hp * Math.exp(-t / (.025 * dec)); }
+          o[i] = (float) (.25 * gain * v * Math.min(1, t / .002));
+        }
+        return o;
+      };
+      // a stream of hits a third of a second apart over quiet room noise, through the mic's drum ear
+      java.util.function.BiFunction<int[], DrumModel, int[]> listen = (kinds, model) -> {
+        int gap = sr / 3;
+        float[] s = new float[gap * (kinds.length + 1)];
+        for (int i = 0; i < s.length; i++) s[i] = (float) (.0008 * rd.nextGaussian());
+        for (int k = 0; k < kinds.length; k++) { float[] h = hit.apply(kinds[k]); int at = gap / 2 + k * gap + rd.nextInt(800); for (int i = 0; i < h.length && at + i < s.length; i++) s[at + i] += h[i]; }
+        MouthTracker t = new MouthTracker(sr); DrumEar de = new DrumEar(sr); de.model = model; t.drumEar = de;
+        for (int i = 0; i < s.length; i += 128) t.feedAt(s, i, Math.min(128, s.length - i), 0L);
+        int[] out = new int[kinds.length]; java.util.Arrays.fill(out, -9); int n = 0;
+        while (de.next()) { if (n < out.length) out[n] = de.outDrum; n++; }
+        return n == kinds.length ? out : null;
+      };
+      java.util.List<String> names = java.util.Arrays.asList("kick", "snare", "hat");
+      java.util.List<kotlin.Pair<Integer, float[]>> takes = new java.util.ArrayList<>();
+      boolean heard = true;
+      for (int d = 0; d < 3; d++) {
+        int[] five = {d, d, d, d, d};
+        int gap = sr / 3; float[] s = new float[gap * 6];
+        for (int i = 0; i < s.length; i++) s[i] = (float) (.0008 * rd.nextGaussian());
+        for (int k = 0; k < 5; k++) { float[] h = hit.apply(d); int at = gap / 2 + k * gap; for (int i = 0; i < h.length; i++) s[at + i] += h[i]; }
+        MouthTracker t = new MouthTracker(sr); DrumEar de = new DrumEar(sr); t.drumEar = de;
+        for (int i = 0; i < s.length; i += 128) t.feedAt(s, i, Math.min(128, s.length - i), 0L);
+        int n = 0; while (de.next()) { takes.add(new kotlin.Pair<>(d, de.outFeat.clone())); n++; }
+        if (n != 5) heard = false;
+      }
+      DrumModel dm = new DrumModel(names, takes);
+      float trainAcc = dm.accuracy().getFirst();
+      int[] kinds = new int[30]; for (int i = 0; i < 30; i++) kinds[i] = i % 3;
+      int[] got = listen.apply(kinds, dm);
+      int right = 0; StringBuilder miss = new StringBuilder();
+      if (got != null) for (int i = 0; i < 30; i++) { if (got[i] == kinds[i]) right++; else miss.append(names.get(kinds[i])).append("->").append(got[i]).append(" "); }
+      check(heard && got != null && right >= 27, "Beatbox: trained on 5 takes each (" + takes.size() + " heard, " + Math.round(trainAcc * 100) + "% in training), 30 new hits play the right drum "
+        + right + " times (" + miss + ")");
+      // a whistle is none of them: not sure, so it plays nothing
+      float[] wh = new float[sr / 2]; for (int i = 0; i < wh.length; i++) { double t = i / (double) sr; wh[i] = (float) (.2 * Math.sin(2 * Math.PI * 1500 * t) * Math.min(1, t / .002) * Math.exp(-t / .2)); }
+      float[] ws = new float[sr]; System.arraycopy(wh, 0, ws, sr / 4, wh.length);
+      MouthTracker tw = new MouthTracker(sr); DrumEar dw = new DrumEar(sr); dw.model = dm; tw.drumEar = dw;
+      tw.feedAt(ws, 0, ws.length, 0L);
+      boolean any = dw.next();
+      check(any && dw.outDrum == -1, "Beatbox: a whistle it was not trained on plays nothing (heard " + any + ", drum " + dw.outDrum + ", sure " + dw.outConf + ")");
+      // kept on the phone as text and read back the same
+      String saved = DrumModel.Companion.save(names, takes);
+      kotlin.Pair<java.util.List<String>, java.util.List<kotlin.Pair<Integer, float[]>>> back = DrumModel.Companion.load(saved);
+      check(back != null && back.getFirst().equals(names) && back.getSecond().size() == takes.size(), "Beatbox: training is saved and read back (" + saved.length() + " characters)");
+    }
+    // ---- MM-P119: the live rig plays the mic through, adds the Delay's echo, and a minute of steady blocks has no gaps
+    {
+      int lr = 48000;
+      final float[] fifo = new float[1 << 16]; final long[] wr = {0}, rdp = {0};
+      LiveSource src = new LiveSource() {
+        public int read(float[] buf, int frames) { int n = (int) Math.min(frames, wr[0] - rdp[0]); for (int i = 0; i < n; i++) buf[i] = fifo[(int) ((rdp[0] + i) & 0xFFFF)]; rdp[0] += n; return n; }
+        public int waiting() { return (int) (wr[0] - rdp[0]); }
+        public void skip(int frames) { rdp[0] += Math.min(frames, wr[0] - rdp[0]); }
+      };
+      java.util.function.IntConsumer micPush = n -> { for (int i = 0; i < n; i++) { fifo[(int) (wr[0] & 0xFFFF)] = (float) (.3 * Math.sin(2 * Math.PI * 220 * wr[0] / 48000.0)); wr[0]++; } };
+      LiveRig rig = new LiveRig(lr); rig.source = src; rig.on = true;
+      rig.set(java.util.Collections.emptySet(), new java.util.HashMap<>(), java.util.Collections.emptySet(), new java.util.HashMap<>(), 120, 1f);
+      float[] out = new float[512];
+      micPush.accept(256); java.util.Arrays.fill(out, 0f); rig.mixInto(out, 256);
+      boolean same = true; for (int i = 0; i < 256; i++) same &= out[i * 2] == (float) (.3 * Math.sin(2 * Math.PI * 220 * i / 48000.0)) && out[i * 2 + 1] == out[i * 2];
+      // a minute of 256-frame blocks with the mic keeping pace: no gaps, the wait stays under two blocks
+      for (int b = 0; b < lr * 60 / 256; b++) { micPush.accept(256); java.util.Arrays.fill(out, 0f); rig.mixInto(out, 256); }
+      int gaps1 = rig.gaps; float wait1 = rig.waitFrames;
+      // the mic a hair fast (one extra sample every block): the extra is dropped, so the delay does not creep
+      for (int b = 0; b < lr * 20 / 256; b++) { micPush.accept(257); rig.mixInto(out, 256); }
+      check(same && gaps1 == 0 && wait1 < 512 && rig.waitFrames < 1100 && rig.skips > 0,
+        "Live: the mic plays through untouched (" + same + "), a minute with " + gaps1 + " gaps and a wait of " + Math.round(wait1) + " samples; a fast mic is trimmed (" + rig.skips + " trims, wait " + Math.round(rig.waitFrames) + ")");
+      // Delay on: an echo a quarter note later at 120 BPM (0.5 s); a short read fades instead of clicking
+      java.util.Map<String, float[]> pk = new java.util.HashMap<>(); pk.put("delay", new float[]{.6f, .3f, .5f});
+      LiveRig r2 = new LiveRig(lr); final long[] base = {wr[0]};
+      LiveSource imp = new LiveSource() {
+        long at = 0;
+        public int read(float[] buf, int frames) { for (int i = 0; i < frames; i++) buf[i] = (at + i) < 480 ? .5f : 0f; at += frames; return frames; }
+        public int waiting() { return 256; }
+        public void skip(int frames) {}
+      };
+      r2.source = imp; r2.on = true; r2.set(java.util.Arrays.asList("delay"), pk, java.util.Collections.emptySet(), new java.util.HashMap<>(), 120, 1f);
+      double echo = 0; for (int b = 0; b < 120; b++) { java.util.Arrays.fill(out, 0f); r2.mixInto(out, 256); int s0 = b * 256; for (int i = 0; i < 256; i++) if (s0 + i > 24000 && s0 + i < 24480) echo = Math.max(echo, Math.abs(out[i * 2])); }
+      check(echo > .1, "Live: the Delay pedal echoes half a second later (" + String.format("%.3f", echo) + ")");
+    }
   }
 }

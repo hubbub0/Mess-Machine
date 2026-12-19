@@ -135,6 +135,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             else if (ok && pad == com.tideclock.messmachine.MIC_FOR_MOUTH) state.switchMouth(true)
             else if (ok && pad == com.tideclock.messmachine.MIC_FOR_HUNT) state.huntListen()
             else if (ok && pad == com.tideclock.messmachine.MIC_FOR_TUNER) state.startTuner()
+            else if (ok && pad <= com.tideclock.messmachine.MIC_FOR_SING && pad >= com.tideclock.messmachine.MIC_FOR_LIVE) state.vocal.micAllowed(pad)
             else if (ok && pad >= 0 && state.pedalAfterAsk) { state.pedalAfterAsk = false; state.pedalRec(pad) }
             else if (ok && pad >= 0 && state.voxAfterAsk) { state.voxAfterAsk = false; state.voxRec(pad) }
             else if (ok && pad >= 0) { if (state.autoAfterAsk) { state.autoAfterAsk = false; state.autoSampleTo(pad) } else state.recordToPad(pad) }

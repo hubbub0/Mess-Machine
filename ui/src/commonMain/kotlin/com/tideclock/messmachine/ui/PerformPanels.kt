@@ -331,6 +331,8 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
                     Modifier.width(66.dp).height(46.dp), tag = "piano-octopus-$pad")
             }
             PadianoExtras(state, pad)
+            // MM-P144: sing into this Padiano
+            SingKey(state, pad)
             // a synth's Padiano on the grid: one tap to its knobs
             // MM-P28 (Dec 7): the Synth and settings keys wear the drawn Synth and gear icons
             if (synthBtn && com.tideclock.messmachine.engine.Project.isSynth(k)) StripIconKey("◎", "Synth", { state.selectPad(pad, false); state.tab = com.tideclock.messmachine.Tab.Synth }, tag = "piano-synth-$pad")
@@ -342,6 +344,7 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
         // MM-P25 (Dec 7): Notes / In key / Chords, one setting shared with the Roll and every other Padiano
         NoteModeSwitch(state, listOf("pmode-notes-$pad", "pmode-inkey-$pad", "pmode-chords-$pad"), Modifier.padding(bottom = 6.dp, end = 6.dp), tag = "pmode-$pad-chips")
         if (showSet) PadianoSettings(state)
+        SingLine(state, pad)
         if (slots) ChordSlots(state, pad, col, base.floorDiv(12))
         else if (squares) PadianoSquares(state, pad, col, base)
         else PadianoKeys(state, pad, col, if (keysHeight != 132.dp) keysHeight else listOf(96.dp, 132.dp, 176.dp, 236.dp, 300.dp)[state.padianoSize])

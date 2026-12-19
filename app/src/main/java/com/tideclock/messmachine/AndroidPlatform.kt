@@ -22,6 +22,7 @@ class AndroidPlatform(private val app: Context) : Platform {
     override fun updater() = Updater(app).also { Updater.live = it }
     override fun mouthIn() = MouthMic()
     override fun voice(): com.tideclock.messmachine.platform.VoicePlayer = AndroidVoice(app)
+    override fun liveMic(rate: Int): com.tideclock.messmachine.platform.LiveMicIn = LiveMic(app, rate)
 }
 
 /** MM-P61 (Dec 9): What the FAQ's clips from assets/voice, through a MediaPlayer (the music keeps its own stream). */

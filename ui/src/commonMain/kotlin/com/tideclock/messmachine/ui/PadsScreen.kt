@@ -109,6 +109,7 @@ fun PadsScreen(state: AppState) {
                 }
             }
         }
+        if (state.vocal.beatCard && !state.stepMode) BeatboxCard(state)
         if (state.showFx) FxPanel(state)
         // MM-P76 (Dec 13): the Card Shelf, in the space kept free under the pads (MM-P1); a sheet opened there takes its place
         // MM-P129: hidden for now (CARD_SHELF_SHOWN)
@@ -184,6 +185,8 @@ private fun RowScope.BankButtons(state: AppState) {
         Btn("Click", { state.switchClick() }, small = true, tight = true, on = state.live.click, onColor = C.Yellow, tag = "loop-click", modifier = Modifier.widthIn(min = Floor.KEY.rdp), icon = "Click")
         Btn(if (state.countInBars == 0) "Count off" else "Count ${state.countInBars}", { state.cycleCountIn() }, small = true, tight = true, on = state.countInBars > 0, onColor = C.Yellow, tag = "loop-countin", modifier = Modifier.widthIn(min = Floor.KEY.rdp), icon = "Count in")
     }
+    // MM-P145: train your mouth drums and beatbox the pads
+    BeatboxKey(state)
 }
 
 /** One key on the bottom dock: its tag, when it goes into ⋯ (higher goes first, 0 never), its words, and how it draws. */

@@ -1301,6 +1301,7 @@ class AppState(
         lastFrame = now
         engine.countUi.let { if (it != countNow) countNow = it }
         mouthTick()
+        vocal.tick()
         pedalTick()
         if (kidsMode) kidsTick()
         if (winStart == 0L) winStart = now
@@ -2891,7 +2892,7 @@ class AppState(
         val fake = fakeVoice != null
         // no speech service on this phone: the note box, as before
         if (!fake && !voice.available()) { overlay = Overlay.Notes; notes.trail("quick note: no speech service"); say("The phone's speech service is not reachable, so the note box opened. The keyboard's mic key works in it."); return }
-        if (micOn || mouthOn) { say("The mic is busy. Stop the recording or mouth control first."); return }
+        if (micOn || mouthOn || vocal.micInUse) { say("The mic is busy. Stop the recording, Mouth control, Sing, Beatbox or live play first."); return }
         val ok = fake || device.hasMicPermission()
         if (!ok) { askMicFor = MIC_FOR_NOTE; return }
         // what was on screen and what you just did, from the moment you started talking
@@ -3372,6 +3373,10 @@ class AppState(
     /* ---------------- mouth control: the mic as a hands-free XY ---------------- */
 
     val mouthMic: com.tideclock.messmachine.platform.MouthIn = plat.mouthIn()
+    /** MM-P144 Sing, MM-P145 Beatbox and MM-P119 live play (Vocal.kt): they share the mic above, one at a time. */
+    val vocal = Vocal(this, plat, prefs)
+    /** MM-P119: a take kept from the live mic lands like any take (Rec set micOn when it started). */
+    fun liveTakeDone(take: Sample?, pad: Int) = takeArrived(take, pad)
     /** Mouth control is listening. */
     var mouthOn by mutableStateOf(false)
         private set
@@ -3416,6 +3421,7 @@ class AppState(
         if (micOn) { say("The mic is recording onto a pad. Stop that first."); return }
         val ok = device.hasMicPermission()
         if (!ok) { askMicFor = MIC_FOR_MOUTH; return }
+        vocal.yieldMic()
         mouthMic.tracker.gateDb = mouthGate
         if (!mouthMic.start()) { say("The mic would not open. Another app may be using it."); return }
         mouthOn = true
@@ -4445,6 +4451,8 @@ class AppState(
 
     /** Record onto a pad through the pedals that are on (the mic is asked for first if it needs to be). */
     fun pedalRec(pad: Int) {
+        // MM-P119: with live play on, the take comes from the live mic you are hearing
+        if (vocal.liveOn) { if (!vocal.liveTaking) { pedalTake = true; micOn = true; micPad = pad }; vocal.liveTake(pad); return }
         if (micOn) { bench.stopMic(); return }
         stopTuner()
         if (!device.hasMicPermission()) { pedalAfterAsk = true; askMicFor = pad; return }
@@ -4456,14 +4464,14 @@ class AppState(
 
     /** Every frame: the tuner listens while the station is open and the Tuner is stomped on. */
     private fun pedalTick() {
-        val want = overlay == Overlay.Pedals && "tuner" in pedalOn && !micOn && !mouthOn
+        val want = overlay == Overlay.Pedals && "tuner" in pedalOn && !micOn && !mouthOn && !vocal.micInUse
         if (want && !tunerMic) startTuner()
         else if (!want && tunerMic) stopTuner()
         if (tunerMic) { val h = mouthMic.tracker.hz; if (kotlin.math.abs(h - tunerHz) > .05f) tunerHz = h }
     }
 
     fun startTuner() {
-        if (tunerMic || micOn || mouthOn) return
+        if (tunerMic || micOn || mouthOn || vocal.micInUse) return
         // asked once per stomp: a no is not asked again every frame
         if (!device.hasMicPermission()) { if (!tunerAsked && askMicFor == -1) { tunerAsked = true; askMicFor = MIC_FOR_TUNER }; return }
         mouthMic.tracker.wantPitch = true
@@ -4474,8 +4482,9 @@ class AppState(
     private fun stopTuner() {
         if (!tunerMic) return
         tunerMic = false
-        mouthMic.tracker.wantPitch = false
-        if (!mouthOn) mouthMic.stop()
+        // MM-P144: Sing keeps the pitch and the mic it may have taken over from the tuner
+        if (vocal.singPad < 0) mouthMic.tracker.wantPitch = false
+        if (!mouthOn && !vocal.micInUse) mouthMic.stop()
         tunerHz = 0f
     }
 
@@ -4517,6 +4526,7 @@ class AppState(
 
     /** Record onto a pad through the organs that are on. */
     fun voxRec(pad: Int) {
+        if (vocal.liveOn) { if (!vocal.liveTaking) { voxTake = true; micOn = true; micPad = pad }; vocal.liveTake(pad); return }
         if (micOn) { bench.stopMic(); return }
         if (!device.hasMicPermission()) { voxAfterAsk = true; askMicFor = pad; return }
         voxTake = true
@@ -4538,6 +4548,7 @@ class AppState(
     fun autoSampleTo(pad: Int) {
         if (micOn) { bench.stopMic(); return }
         if (mouthOn) switchMouth(false)
+        vocal.yieldMic()
         micPad = pad; micOn = true; micAuto = true
         notes.trail("auto sample pad ${pad + 1}")
         say("Listening on pad ${pad + 1}: make a sound.")
@@ -4563,8 +4574,9 @@ class AppState(
     fun stopTakeCount() { if (beat.counting) startMic() }
 
     private fun startMicNow() {
-        // one mic at a time: recording onto a pad stops mouth control
+        // one mic at a time: recording onto a pad stops mouth control (and Sing, Beatbox and live play)
         if (mouthOn) switchMouth(false)
+        vocal.yieldMic()
         micOn = true
         val pad = micPad
         notes.trail(if (pad >= 0) "record onto pad ${pad + 1}" else "mic on")
@@ -6912,6 +6924,7 @@ class AppState(
         if (micOn) { say("The mic is busy."); return }
         if (!device.hasMicPermission()) { askMicFor = MIC_FOR_HUNT; return }
         if (mouthOn) switchMouth(false)
+        vocal.yieldMic()
         huntCols.clear(); huntTake = null; huntCard = null
         huntListening = true
         notes.trail("hunt listen")

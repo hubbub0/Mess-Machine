@@ -490,6 +490,17 @@ class Engine(private val rate: Int) {
     /** Build 108: vel 0..1 is how hard it was hit (a MIDI key, a 16 Levels pad); below 0 = a plain tap, played as before. */
     fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean, latch: Boolean, vel: Float) { send(arrayOf<Any?>("down", id, pad, pitches, mel, nanoTime(), latch, vel)) }
 
+    /**
+     * MM-P144/P145: a note or hit heard from the mic. It sounds now, but Rec writes it at atNanos (when it was sung, from
+     * the mic's own clock), so it sits on the beat you sang it on instead of a tenth of a second late.
+     */
+    fun downAt(id: Int, pad: Int, pitches: IntArray, mel: Boolean, vel: Float, atNanos: Long) { send(arrayOf<Any?>("down", id, pad, pitches, mel, atNanos, false, vel, true)) }
+    /** MM-P144: the end of a sung note, written at atNanos. */
+    fun upAt(id: Int, atNanos: Long) { send(arrayOf<Any?>("up", id, atNanos)) }
+
+    /** MM-P119: the live mic through the pedals and Vox, mixed in after everything else (null when off). */
+    @Volatile @JvmField var live: LiveRig? = null
+
     fun unlatch(id: Int) { send(arrayOf<Any?>("unlatch", id)) }
     fun up(id: Int) { send(arrayOf<Any?>("up", id, nanoTime())) }
     /** Nov 22 (Tyler: a swipe cancels its own hit): the press under this id fades out at once and its recorded hit goes. */
@@ -596,6 +607,9 @@ class Engine(private val rate: Int) {
         // MM-P105: a mono copy of what was played, for Unplay (the buffer is made off the audio thread)
         val tb = tapBuf
         if (tb != null) { var n = tapN; for (k in 0 until frames) { if (n >= tb.size) break; tb[n++] = (out[k * 2] + out[k * 2 + 1]) * .5f }; tapN = n }
+        // MM-P119: the live mic goes in after the copy, so Unplay never takes your own voice out of a take
+        val lr = live
+        if (lr != null) lr.mixInto(out, frames)
         uiFrame = frame - frames
         uiNanos = nanos
         // MM-P141: a count on its own is not the loop playing
@@ -737,7 +751,7 @@ class Engine(private val rate: Int) {
                 restHomes(S)
                 held.clear(); freeOn = false; beatOn = false
             }
-            "down" -> { lastHitWaitNanos = renderNanos - (c[5] as Long); hits++; padDown(S!!, c[1] as Int, c[2] as Int, c[3] as IntArray, c[4] as Boolean, c[5] as Long, renderNanos, c.size > 6 && (c[6] as Boolean), if (c.size > 7) c[7] as Float else -1f) }
+            "down" -> { if (c.size <= 8) lastHitWaitNanos = renderNanos - (c[5] as Long); hits++; padDown(S!!, c[1] as Int, c[2] as Int, c[3] as IntArray, c[4] as Boolean, c[5] as Long, renderNanos, c.size > 6 && (c[6] as Boolean), if (c.size > 7) c[7] as Float else -1f) }
             "cancel" -> {
                 val h = held.remove(c[1] as Int) ?: return
                 // a true fast fade, even for a held synth or a sustained pad (their own release would linger)
