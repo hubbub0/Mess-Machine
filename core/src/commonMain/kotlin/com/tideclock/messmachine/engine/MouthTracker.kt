@@ -69,17 +69,44 @@ class MouthTracker(@JvmField val rate: Int) {
         for (l in 0 until n / 2) { var a = 0.0; for (i in 0 until n - l) a += win[i] * win[i + l]; wac[l] = a / w0 }
     }
 
-    /** Add samples; true when at least one new window was measured. */
-    fun feed(x: FloatArray, off: Int, len: Int): Boolean {
+    /** MM-P144: the sung-note ear, fed each window's pitch and level (set [wantPitch] too). */
+    @JvmField var singEar: SingEar? = null
+    /** MM-P145: the mouth drum ear, fed every sample. */
+    @JvmField var drumEar: DrumEar? = null
+    /** Samples fed so far: the ears stamp what they hear with it. */
+    @JvmField var fed = 0L
+    /** When a platform cannot say when its samples reached the mic, they are taken to be this late (15 ms). */
+    @JvmField var guessInNanos = 15_000_000L
+    /** MM-P144: the mic's own delay from sound to the app, when the platform measures it; -1 when not known. */
+    @Volatile @JvmField var inputMs = -1f
+    private var chunkNanos = 0L; private var chunkFirst = 0L
+
+    /** Add samples; true when at least one new window was measured. Taken to have just arrived (see [feedAt]). */
+    fun feed(x: FloatArray, off: Int, len: Int): Boolean =
+        feedAt(x, off, len, nanoTime() - (len * 1e9 / rate).toLong() - guessInNanos)
+
+    /**
+     * Add samples whose first one reached the mic at [firstNanos] on the engine's clock ([nanoTime]), from the platform's
+     * own mic timestamps. True when at least one new window was measured.
+     */
+    fun feedAt(x: FloatArray, off: Int, len: Int, firstNanos: Long): Boolean {
         var any = false
+        chunkNanos = firstNanos; chunkFirst = fed
+        val de = drumEar
         for (i in 0 until len) {
-            ring[at] = x[off + i]
+            val v = x[off + i]
+            ring[at] = v
             at = (at + 1) % n
             if (filled < n) filled++
+            if (de != null) de.push(v, fed, chunkNanos, chunkFirst)
+            fed++
             if (++sinceHop >= hop && filled >= n) { sinceHop = 0; measure(); any = true }
         }
         return any
     }
+
+    /** When a sample (by its number) reached the mic, on the engine's clock. Good for the samples of the current feed. */
+    fun nanosOf(sample: Long): Long = chunkNanos + ((sample - chunkFirst) * 1e9 / rate).toLong()
 
     private fun measure() {
         var sq = 0.0
@@ -106,6 +133,9 @@ class MouthTracker(@JvmField val rate: Int) {
         val c = if (den > 0) num / den else 0.0
         centroidHz = c.toFloat()
         if (wantPitch) hz = pitch()
+        val se = singEar
+        // the window ends at the newest sample; a voice starting in it shows once it fills about an eighth of it
+        if (se != null) { val now = fed - 1; val on0 = now - n / 8; se.hop(if (wantPitch) hz else 0f, d, gateDb, nanosOf(now), now, nanosOf(on0), on0) }
         // the gate: on above it, off after 80 ms under it (3 dB lower), so a word's gaps don't flicker it
         if (d > gateDb) { on = true; quietHops = 0 }
         else if (d < gateDb - 3 && ++quietHops * hop > rate * .08) on = false
@@ -129,7 +159,9 @@ class MouthTracker(@JvmField val rate: Int) {
         if (r0 <= 0) return 0f
         val lo = maxOf(2, rate / 1000); val hi = minOf(n / 2 - 2, rate / 60)
         // each lag's match as a share of a perfect one, the window's taper taken out
-        for (l in lo - 1..hi + 1) ar[l] = ar[l] / (r0 * maxOf(.05, wac[l]))
+        // capped at a perfect match: at long lags the taper's share is small, and dividing noise by it used to beat the
+        // real peak (MM-P144: a sung G4 with vibrato read as C2, a C4 dropped out at the top of each wobble)
+        for (l in lo - 1..hi + 1) ar[l] = minOf(1.0, ar[l] / (r0 * maxOf(.05, wac[l])))
         var best = 0.0
         for (l in lo..hi) best = maxOf(best, ar[l])
         if (best < .5) return 0f
@@ -147,5 +179,6 @@ class MouthTracker(@JvmField val rate: Int) {
         ring.fill(0f)
         at = 0; sinceHop = 0; filled = 0; quietHops = 0
         vowel = 0f; level = 0f; on = false; db = -120f; centroidHz = 0f; hz = 0f
+        singEar?.reset(); drumEar?.reset()
     }
 }

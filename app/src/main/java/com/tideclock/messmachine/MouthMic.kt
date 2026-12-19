@@ -17,6 +17,7 @@ class MouthMic : com.tideclock.messmachine.platform.MouthIn {
     @Volatile override var running = false
         private set
     private var th: Thread? = null
+    @Volatile private var session = 0
 
     /** Open the mic (permission already granted); false when it would not open. */
     @SuppressLint("MissingPermission")
@@ -33,23 +34,46 @@ class MouthMic : com.tideclock.messmachine.platform.MouthIn {
         // where the phone has one, the echo canceller takes some of the music back out of what the mic hears
         val aec = try { if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(rec.audioSessionId)?.also { it.enabled = true } else null } catch (_: Exception) { null }
         tracker.reset()
+        tracker.inputMs = -1f
         running = true
+        // Dec 19: each opening has its own number, so a thread still closing from the last one (Sing handing the mic to
+        // Mouth control, say) never keeps reading or switches the new one off
+        val me = ++session
         th = Thread({
             val sb = ShortArray(128)
             val fb = FloatArray(128)
+            // MM-P144: when each sample reached the mic, from the mic's own timestamps, on the engine's clock, so a sung
+            // note is written where it was sung
+            val ts = android.media.AudioTimestamp()
+            val toEngine = System.nanoTime() - com.tideclock.messmachine.engine.nanoTime()
+            var got = 0L
+            var tsPos = -1L; var tsNanos = 0L
+            var reads = 0
             try {
                 rec.startRecording()
-                while (running) {
+                while (running && session == me) {
                     val n = rec.read(sb, 0, sb.size)
                     if (n < 0) break
                     for (i in 0 until n) fb[i] = sb[i] / 32768f
-                    if (n > 0) tracker.feed(fb, 0, n)
+                    if (reads++ % 16 == 0) try {
+                        if (rec.getTimestamp(ts, android.media.AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS && ts.framePosition > 0) { tsPos = ts.framePosition; tsNanos = ts.nanoTime }
+                    } catch (_: Exception) {}
+                    if (n > 0) {
+                        if (tsPos > 0) {
+                            val first = tsNanos + ((got - tsPos) * 1e9 / rate).toLong()
+                            val newest = first + ((n - 1) * 1e9 / rate).toLong()
+                            val age = (System.nanoTime() - newest) / 1e6
+                            if (age in 0.0..1000.0) tracker.inputMs = if (tracker.inputMs < 0) age.toFloat() else tracker.inputMs + (age.toFloat() - tracker.inputMs) * .05f
+                            tracker.feedAt(fb, 0, n, first - toEngine)
+                        } else tracker.feed(fb, 0, n)
+                        got += n
+                    }
                 }
                 rec.stop()
             } catch (_: Exception) {}
             try { aec?.release() } catch (_: Exception) {}
             rec.release()
-            running = false
+            if (session == me) running = false
         }, "mess-mouth").also { it.priority = Thread.MAX_PRIORITY; it.start() }
         return true
     }
