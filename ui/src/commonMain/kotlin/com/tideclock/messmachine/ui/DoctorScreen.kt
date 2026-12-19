@@ -104,6 +104,9 @@ fun DoctorScreen(state: AppState, key: String) {
             "${fmt(seconds, 2)} s · plays ${fmt(seconds * (e.en - e.st) / (if (e.pitch == "grain") 1.0 else 2.0.pow(tapeSemis(e) / 12)), 2)} s" + facts,
             size = 12.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(bottom = 8.dp),
         )
+        // MM-P122: a mic take says what Unplay did to it
+        @Suppress("UNUSED_VARIABLE") val lv = state.liveRoom.linesV
+        state.liveRoom.takeLine(key)?.let { T(it, size = 12.sp, color = C.Teal, weight = FontWeight.Medium, modifier = Modifier.padding(bottom = 8.dp).tagged("doc-unplay")) }
         var dragging by remember { mutableStateOf(0) }
         fun toFrac(x: Float, w: Int) = (v0 + (x / w) * (v1 - v0)).coerceIn(0.0, 1.0)
         Canvas(
