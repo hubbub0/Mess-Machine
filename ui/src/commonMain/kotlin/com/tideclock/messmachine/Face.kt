@@ -1,0 +1,430 @@
+package com.tideclock.messmachine
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.tideclock.messmachine.engine.Engine
+import com.tideclock.messmachine.engine.Project
+import com.tideclock.messmachine.engine.SoundEdit
+import com.tideclock.messmachine.engine.Synth
+import com.tideclock.messmachine.engine.Theory
+import com.tideclock.messmachine.platform.MainThread
+import com.tideclock.messmachine.platform.Settings
+
+/**
+ * MM-P143 (Dec 19): the Face, a playing surface picked where the Play tab offers Pads or My Desk, and MM-P142's Teeth
+ * switch for the Padiano. Everything it plays goes through parts the app already has: the drums are pad hits, the teeth
+ * and eyes synth notes in key, the brows the master Mud filter and the Echo throw, the mustache the pitch bend, so Rec
+ * records the face like any pad. Its sounds sit on free pads (bank 4 first, never bank 1), placed the first time the
+ * face shows in a mess. AppState owns one of these (state.face); the screen is ui/FaceScreen.kt.
+ */
+class FaceState(private val app: AppState, private val prefs: Settings, private val main: MainThread) {
+
+    /** A feature that plays a sound: its name, what it starts as, and how that sound is made. */
+    class Sound(val id: String, val name: String, val start: String, val sample: String? = null, val reverse: Boolean = false, val synth: (() -> Synth.Patch)? = null)
+
+    companion object {
+        private fun preset(kind: Synth.Kind, name: String, as_: String, tweak: Synth.Patch.() -> Unit = {}): () -> Synth.Patch = {
+            (kind.presets.firstOrNull { it.name == name } ?: kind.presets.first()).copy().also { it.name = as_; it.tweak() }
+        }
+        val SOUNDS = listOf(
+            Sound("teeth-up", "Upper teeth", "E Piano", synth = preset(Synth.FM, "E piano", "E Piano")),
+            Sound("teeth-low", "Lower teeth", "Analog bass", synth = preset(Synth.ANALOG, "Mono bass", "Analog bass")),
+            Sound("cheek-l", "Left cheek", "Basement Kick", "samples/basement-kick.wav"),
+            Sound("cheek-r", "Right cheek", "Sub Drop", "samples/sub-drop.wav"),
+            Sound("nostril-l", "Left nostril", "Garage Snare", "samples/bw-snare.wav"),
+            Sound("nostril-r", "Right nostril", "Wet Clap", "samples/wet-clap.wav"),
+            Sound("nose", "Nose tip", "Lid Hat", "samples/pot-lid-hat.wav"),
+            Sound("eye-l", "Left eye", "Vowel Pad", synth = preset(Synth.WAVE, "Vowel pad", "Vowel Pad")),
+            Sound("eye-r", "Right eye", "FM lead", synth = preset(Synth.FM, "Brass", "FM lead") { set("mode", 1.0); set("glide", .05); set("lpitch", .04); set("lrate", 5.5) }),
+            Sound("hair-0", "Hair strand 1", "Crash", "samples/trash-can-crash.wav"),
+            Sound("hair-1", "Hair strand 2", "Riser", "samples/servo-whine.wav"),
+            Sound("hair-2", "Hair strand 3", "Reverse cymbal", "samples/bw-cymbal-wash.wav", reverse = true),
+            Sound("hair-3", "Hair strand 4", "Laser", "samples/laser-zap.wav"),
+            Sound("hair-4", "Hair strand 5", "Vocal chop", "samples/bw-voice-ish.wav"),
+        )
+        fun sound(id: String): Sound? = SOUNDS.firstOrNull { it.id == id }
+
+        const val TOOTH_ID = 70000
+        const val EYE_ID = 75000
+        const val STRUM_ID = 80000
+        const val EAR_ID = 85000
+        const val HIT_ID = 60000
+        /** A one-second hold on a sound feature opens its sound picker (Tyler's card: "holding any feature for a second"). */
+        const val HOLD_MS = 1000L
+    }
+
+    /* ---------- which surface the Play tab shows, and the Padiano's Teeth look ---------- */
+
+    /** The Play tab shows the Face (instead of the pads). Picked in Settings beside Pads and My Desk. */
+    var on by mutableStateOf(prefs.getBoolean("playFace", false))
+        private set
+    fun pick(v: Boolean) {
+        on = v; prefs.edit().putBoolean("playFace", v).apply()
+        if (!v) letGoAll()
+        app.notes.trail("play face ${if (v) "on" else "off"}")
+    }
+
+    /** MM-P142: the Padiano drawn as teeth. Off by default, kept on the phone. */
+    var teeth by mutableStateOf(prefs.getBoolean("padTeeth", false))
+        private set
+    fun switchTeeth(v: Boolean = !teeth) { teeth = v; prefs.edit().putBoolean("padTeeth", v).apply(); app.notes.trail("padiano teeth ${if (v) "on" else "off"}") }
+
+    /* ---------- holds: the silver fillings (per tooth row, off) and the eye gadgets (per eye, on) ---------- */
+
+    val rowHold = arrayOf(mutableStateOf(prefs.getBoolean("faceHoldUp", false)), mutableStateOf(prefs.getBoolean("faceHoldLow", false)))
+    val eyeHold = arrayOf(mutableStateOf(prefs.getBoolean("faceHoldEyeL", true)), mutableStateOf(prefs.getBoolean("faceHoldEyeR", true)))
+
+    fun toggleRowHold(row: Int) {
+        val v = !rowHold[row].value
+        rowHold[row].value = v
+        prefs.edit().putBoolean(if (row == 0) "faceHoldUp" else "faceHoldLow", v).apply()
+        if (!v) for (id in latchedTeeth.filter { (it - TOOTH_ID) / 100 == row }) { app.engine.unlatch(id); latchedTeeth.remove(id) }
+        app.notes.trail("face ${if (row == 0) "upper" else "lower"} teeth hold ${if (v) "on" else "off"}")
+        wake()
+    }
+
+    fun toggleEyeHold(e: Int) {
+        val v = !eyeHold[e].value
+        eyeHold[e].value = v
+        prefs.edit().putBoolean(if (e == 0) "faceHoldEyeL" else "faceHoldEyeR", v).apply()
+        if (!v && eyeSounding[e] && !eyeTouched[e]) eyeStop(e)
+        app.notes.trail("face ${if (e == 0) "left" else "right"} eye hold ${if (v) "on" else "off"}")
+        wake()
+    }
+
+    /* ---------- the sounds, and the pads they sit on ---------- */
+
+    /** Sounds picked by a one-second hold, by feature: a key from the mess (a pad's sound or synth). */
+    val picks = mutableStateMapOf<String, String>().also { m ->
+        for (part in (prefs.getString("facePicks", "") ?: "").split("\u0001")) { val i = part.indexOf('='); if (i > 0) m[part.substring(0, i)] = part.substring(i + 1) }
+    }
+    private fun savePicks() { prefs.edit().putString("facePicks", picks.entries.joinToString("\u0001") { "${it.key}=${it.value}" }).apply() }
+
+    /** The feature whose sound picker is open (a one-second hold on it), or null. */
+    var picking by mutableStateOf<String?>(null)
+
+    private fun slot(k: String): Int { if (k.isEmpty()) return -1; for (i in 0 until Project.NPADS) if (app.project.kit[i] == k) return i; return -1 }
+
+    /** The pad a feature plays right now, or -1 when its sound is not on a pad in this mess. */
+    fun padOf(id: String): Int {
+        picks[id]?.let { k -> val p = slot(k); if (p >= 0) return p }
+        val s = sound(id) ?: return -1
+        if (s.sample != null) return slot(s.sample)
+        for (i in 0 until Project.NPADS) { val k = app.project.kit[i]; if (Project.isSynth(k) && app.project.synths[k]?.name == s.start) return i }
+        return -1
+    }
+
+    /** The name of what a feature plays now. */
+    fun soundName(id: String): String {
+        val p = padOf(id)
+        return if (p >= 0) app.shortOf(app.project.kit[p]).ifEmpty { app.lib.titleOf(app.project.kit[p]) } else sound(id)?.start.orEmpty()
+    }
+
+    private var warned = false
+
+    /** Puts every face sound that is missing from the mess on a free pad (bank 4 first, never bank 1), in one change. */
+    fun ensure() {
+        val missing = SOUNDS.filter { padOf(it.id) < 0 && (it.sample == null || app.lib.has(it.sample)) }
+        if (missing.isEmpty()) return
+        val free = (Project.NPADS - 1 downTo Project.BANK).filter { app.project.kit[it].isEmpty() && it != earPadNow }.toMutableList()
+        val plan = ArrayList<Pair<Int, Sound>>()
+        for (s in missing) { val pad = free.removeFirstOrNull() ?: break; plan.add(pad to s) }
+        if (plan.size < missing.size && !warned) {
+            warned = true
+            app.say("The Face needs ${missing.size - plan.size} more free pads for its sounds. Clear a few pads in bank 4.")
+        }
+        if (plan.isEmpty()) return
+        for ((pad, _) in plan) app.sync?.hint(com.tideclock.messmachine.cloud.Ops.padPut(pad))
+        app.edit {
+            for ((pad, s) in plan) {
+                if (s.sample != null) {
+                    kit[pad] = s.sample
+                    if (s.reverse && !edits.containsKey(s.sample)) setEdit(s.sample, SoundEdit().also { it.rev = true })
+                } else {
+                    val key = newSynthKey()
+                    synths[key] = s.synth!!()
+                    kit[pad] = key
+                }
+            }
+        }
+        app.notes.trail("face placed ${plan.size} sounds on pads ${plan.joinToString(",") { "${it.first + 1}" }}")
+    }
+
+    /** The one-second hold's picker: this feature plays that pad's sound from now on. */
+    fun pickSound(id: String, pad: Int) {
+        val k = app.project.kit.getOrNull(pad).orEmpty()
+        if (k.isEmpty()) return
+        picks[id] = k; savePicks()
+        picking = null
+        app.notes.trail("face $id plays pad ${pad + 1}")
+        app.say("${sound(id)?.name ?: "It"} plays ${app.lib.titleOf(k).ifEmpty { "pad ${pad + 1}" }} now.")
+    }
+
+    /** Back to the sound the feature started with. */
+    fun resetSound(id: String) {
+        picks.remove(id); savePicks()
+        picking = null
+        ensure()
+    }
+
+    /* ---------- what the face shows as it plays (read by the drawing) ---------- */
+
+    /** When each feature last played (app.nanoTime), for the blush, the flare, a strand's sway. */
+    val hitAt = mutableStateMapOf<String, Long>()
+    /** Bumped on every touch; the screen's frame clock runs for a moment after each bump. */
+    var wakeN by mutableIntStateOf(0)
+        private set
+    var awakeUntil = 0L
+        private set
+    fun wake(ms: Long = 900) { awakeUntil = maxOf(awakeUntil, app.nanoTime() + ms * 1_000_000L); wakeN++ }
+
+    /** Where the last finger touched, as a fraction of the face (the pupils look there). */
+    var lookX by mutableFloatStateOf(.5f)
+    var lookY by mutableFloatStateOf(.4f)
+    /** Teeth under a finger now (row * 100 + tooth), and teeth held by a filling. */
+    val teethDown = mutableStateListOf<Int>()
+    val latchedTeeth = mutableStateListOf<Int>()
+    /** Each eye's pupil, -1..1 across and up and down, and whether its voice sounds. */
+    val pupil = arrayOf(mutableStateOf(0f to 0f), mutableStateOf(0f to 0f))
+    private val eyeSounding = BooleanArray(2)
+    private val eyeTouched = BooleanArray(2)
+    private val eyeBase = IntArray(2)
+    val eyeOn = arrayOf(mutableStateOf(false), mutableStateOf(false))
+    /** The mustache's middle: the bend, -1..1. The halves: an octave down or up while pressed. */
+    var bend by mutableFloatStateOf(0f)
+        private set
+    val octHeld = arrayOf(mutableStateOf(false), mutableStateOf(false))
+    /** The brows: how far up each one is, 0 (down) to 1 (up); null when nobody holds it. */
+    val brow = arrayOf(mutableStateOf<Float?>(null), mutableStateOf<Float?>(null))
+    /** The beard tier last strummed and when. */
+    var strumTier by mutableIntStateOf(-1)
+
+    /* ---------- playing ---------- */
+
+    private var hitSeq = 0
+
+    /** A drum or one-shot feature: a pad hit, like a finger on the pad. Returns the engine id for the lift. */
+    fun hit(id: String): Int {
+        val pad = padOf(id)
+        if (pad < 0) { ensure(); return -1 }
+        val eid = HIT_ID + (hitSeq++ % 4000)
+        app.engine.down(eid, pad, intArrayOf(0), false, false, -1f)
+        hitAt[id] = app.nanoTime()
+        wake()
+        return eid
+    }
+    fun lift(eid: Int) { if (eid >= 0) app.engine.up(eid) }
+
+    /** One note per note of the key from the root up (an octave and its top root), at most nine. */
+    fun teethNotes(): IntArray {
+        val sc = Theory.scale(app.project.scale)
+        val base = Theory.rootBase(app.project.root)
+        val n = minOf(sc.size + 1, 9)
+        return IntArray(n) { i -> if (i < sc.size) base + sc[i] else base + 12 }
+    }
+
+    private fun octave(): Int = (if (octHeld[1].value) 12 else 0) - (if (octHeld[0].value) 12 else 0)
+
+    /** The last tooth played on the upper row (the beard strums its chord). */
+    private var lastUpper = Int.MIN_VALUE
+    private val swallow = HashSet<Int>()
+
+    fun toothDown(row: Int, i: Int) {
+        val notes = teethNotes()
+        if (i !in notes.indices) return
+        val pad = padOf(if (row == 0) "teeth-up" else "teeth-low")
+        if (pad < 0) { ensure(); return }
+        val id = TOOTH_ID + row * 100 + i
+        val p = notes[i] + octave()
+        if (row == 0) lastUpper = p
+        teethDown.add(row * 100 + i)
+        hitAt["tooth${row * 100 + i}"] = app.nanoTime()
+        if (id in latchedTeeth) { latchedTeeth.remove(id); app.engine.unlatch(id); swallow.add(id); wake(); return }
+        val hold = rowHold[row].value
+        if (hold) latchedTeeth.add(id)
+        app.engine.down(id, pad, intArrayOf(p), true, hold, -1f)
+        app.notes.trail("face tooth ${if (row == 0) "up" else "low"} ${Theory.noteName(p)}")
+        wake()
+    }
+
+    fun toothUp(row: Int, i: Int) {
+        teethDown.remove(row * 100 + i)
+        val id = TOOTH_ID + row * 100 + i
+        if (swallow.remove(id)) return
+        if (id !in latchedTeeth) app.engine.up(id)
+        wake()
+    }
+
+    /** The notes an eye can land on: every note of the key over two octaves around the root. */
+    fun eyeNotes(): List<Int> {
+        val P = app.project
+        val base = Theory.rootBase(P.root)
+        return (base - 12..base + 12).filter { P.scale == "Chromatic" || Theory.inScale(it, P.scale, P.root) }
+    }
+
+    /** The note an eye plays at this height (y 0 = top of the eye, 1 = bottom): always a note of the key. */
+    fun eyePitch(y: Float): Int { val ns = eyeNotes(); return ns[((1f - y.coerceIn(0f, 1f)) * (ns.size - 1) + .5f).toInt().coerceIn(0, ns.size - 1)] }
+    /** What each eye plays now (for the test and the drawing). */
+    val eyeNote = IntArray(2) { Int.MIN_VALUE }
+
+    /** A finger on an eye: x is the eye's filter (left muffles), y its pitch, snapped to the key. */
+    fun eyeMove(e: Int, x: Float, y: Float, down: Boolean) {
+        val pad = padOf(if (e == 0) "eye-l" else "eye-r")
+        if (pad < 0) { if (down) ensure(); return }
+        pupil[e].value = (x * 2f - 1f).coerceIn(-1f, 1f) to (y * 2f - 1f).coerceIn(-1f, 1f)
+        val p = eyePitch(y)
+        val id = EYE_ID + e
+        eyeTouched[e] = true
+        if (!eyeSounding[e]) {
+            eyeBase[e] = p
+            app.engine.down(id, pad, intArrayOf(p), true, eyeHold[e].value, -1f)
+            eyeSounding[e] = true; eyeOn[e].value = true
+            app.notes.trail("face eye ${if (e == 0) "left" else "right"} ${Theory.noteName(p)}")
+        } else if (p != eyeNote[e]) app.engine.noteMod(id, (p - eyeBase[e]).toFloat(), 1f)
+        eyeNote[e] = p
+        app.engine.padFilter(pad, .08f + .92f * x.coerceIn(0f, 1f), .3f, true)
+        wake()
+    }
+
+    fun eyeLift(e: Int) {
+        eyeTouched[e] = false
+        if (!eyeHold[e].value) eyeStop(e) else wake()
+    }
+
+    private fun eyeStop(e: Int) {
+        val pad = padOf(if (e == 0) "eye-l" else "eye-r")
+        val id = EYE_ID + e
+        if (eyeSounding[e]) { app.engine.up(id); app.engine.unlatch(id) }
+        if (pad >= 0) app.engine.padFilter(pad, 1f, 0f, false)
+        eyeSounding[e] = false; eyeOn[e].value = false; eyeNote[e] = Int.MIN_VALUE
+        pupil[e].value = 0f to 0f
+        wake()
+    }
+
+    fun octave(side: Int, held: Boolean) { octHeld[side].value = held; wake() }
+
+    /** The mustache's middle: v -1..1 bends both tooth rows by the pitch wheel's range; let go and it springs back. */
+    fun bendTo(v: Float, on: Boolean) {
+        bend = if (on) v.coerceIn(-1f, 1f) else 0f
+        for (id in listOf("teeth-up", "teeth-low")) {
+            val pad = padOf(id); if (pad < 0) continue
+            if (on) app.engine.mod(pad, Engine.T_PITCH, bend * app.wheelRange) else app.engine.release(pad, Engine.T_PITCH)
+        }
+        wake()
+    }
+
+    /** Left brow: the whole mix's Mud filter, down muffles and up opens. Right brow: an echo throw, as much as it is raised. */
+    fun browTo(side: Int, v: Float?) {
+        val was = brow[side].value
+        brow[side].value = v
+        if (side == 0) {
+            if (v != null) app.xy(.04f + .96f * v.coerceIn(0f, 1f), .85f, true) else app.xy(0f, 0f, false)
+        } else {
+            val amt = if (v == null) 0f else ((v - .45f) / .55f).coerceIn(0f, 1f)
+            if (v != null && was == null) app.fxPress("echo", true, amt.coerceAtLeast(.01f))
+            else if (v != null) app.fxSlide("echo", amt.coerceAtLeast(.01f))
+            else if (was != null) app.fxPress("echo", false)
+        }
+        wake()
+    }
+
+    /** The beard: crossing tier k plays the k-th note of the chord on the upper teeth's sound, like a strummed string. */
+    fun strum(k: Int) {
+        val pad = padOf("teeth-up")
+        if (pad < 0) return
+        val root = if (lastUpper != Int.MIN_VALUE) lastUpper else teethNotes()[0]
+        val c = app.chordFor(root).let { if (it.size > 1) it else Theory.chordOf(root, 0, "triad", app.project.scale, app.project.root) }
+        val p = c[k % c.size] + 12 * (k / c.size)
+        app.engine.down(STRUM_ID + k, pad, intArrayOf(p), true, false, .75f)
+        strumTier = k
+        hitAt["beard"] = app.nanoTime()
+        wake()
+    }
+    fun strumLetGo() { for (k in 0 until 8) app.engine.up(STRUM_ID + k) }
+
+    /* ---------- the ears: hold the left to record up to 5 s, the right plays it back, a slide repitches it ---------- */
+
+    private var earKey: String = prefs.getString("faceEar", "") ?: ""
+    /** The pad the left ear is recording onto (or waiting to), -1 when none. */
+    var earPadNow = -1
+        private set
+    private var earBefore = ""
+    private var bankBefore = 0
+    private var earStarted = 0L
+
+    fun earPad(): Int = slot(earKey)
+    fun earRecording(): Boolean = app.micOn && earPadNow >= 0 && app.micPad == earPadNow
+
+    fun earDown() {
+        if (app.micOn) { app.bench.stopMic(); return }
+        val pad = earPad().takeIf { it >= 0 } ?: (Project.NPADS - 1 downTo Project.BANK).firstOrNull { app.project.kit[it].isEmpty() }
+        if (pad == null) { app.say("The left ear needs one free pad to record onto. Clear a pad in bank 4."); return }
+        earPadNow = pad
+        earBefore = app.project.kit[pad]
+        bankBefore = app.bank
+        earStarted = 0L
+        app.notes.trail("face ear records onto pad ${pad + 1}")
+        app.askRecord(pad)
+        main.postDelayed(::earWatch, 200)
+        wake()
+    }
+
+    fun earUp() { if (earRecording()) app.bench.stopMic() }
+
+    /** While the take runs: stop it at 5 s (the mic may have been asked for first). When it lands, the right ear has it. */
+    private fun earWatch() {
+        val pad = earPadNow
+        if (pad < 0) return
+        if (earRecording()) {
+            val now = app.nowMillis()
+            if (earStarted == 0L) earStarted = now
+            if (now - earStarted >= 5000) app.bench.stopMic()
+            main.postDelayed(::earWatch, 200); wake(400); return
+        }
+        val k = app.project.kit[pad]
+        if (k.isNotEmpty() && k != earBefore) {
+            earKey = k; prefs.edit().putString("faceEar", k).apply()
+            app.bank = bankBefore
+            earPadNow = -1
+            hitAt["ear-l"] = app.nanoTime(); wake()
+            return
+        }
+        // still asking for the mic or saving the take: look again, for up to half a minute
+        if (app.askMicFor == pad || app.busy != null || earStarted == 0L && app.askMicFor != -1) { main.postDelayed(::earWatch, 250); return }
+        if (earStarted != 0L) { main.postDelayed(::earWatch, 250); if (app.nowMillis() - earStarted > 30000) earPadNow = -1; return }
+        earPadNow = -1
+    }
+
+    private var earId = -1
+    fun earPlay(): Boolean {
+        val pad = earPad()
+        if (pad < 0) { app.say("Hold the left ear and make a sound first: the right ear plays it back."); return false }
+        earId = EAR_ID + (hitSeq++ % 100)
+        app.engine.down(earId, pad, intArrayOf(0), false, false, -1f)
+        hitAt["ear-r"] = app.nanoTime(); wake()
+        return true
+    }
+    /** Only the ear's own snippet changes pitch (Tyler: never the song). */
+    fun earPitch(semis: Float) { if (earId >= 0) app.engine.noteMod(earId, semis, 1f); wake() }
+    fun earLift() { if (earId >= 0) app.engine.up(earId); earId = -1 }
+
+    /* ---------- the head gadgets: Rec and Play are the app's own ---------- */
+
+    fun rec() { app.setLive { rec = !rec }; app.notes.trail("face rec ${if (app.live.rec) "on" else "off"}"); wake() }
+    fun play() { app.togglePlay(); wake() }
+
+    /** Lets every held face sound go (leaving the face, or a new mess). */
+    fun letGoAll() {
+        for (id in latchedTeeth) app.engine.unlatch(id)
+        latchedTeeth.clear(); teethDown.clear()
+        for (e in 0..1) if (eyeSounding[e]) eyeStop(e)
+        if (bend != 0f) bendTo(0f, false)
+        for (s in 0..1) if (brow[s].value != null) browTo(s, null)
+        strumLetGo()
+    }
+}

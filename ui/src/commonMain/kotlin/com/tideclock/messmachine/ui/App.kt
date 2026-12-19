@@ -173,7 +173,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                     // pages change with a short fade instead of a hard cut (note #5)
                     Crossfade(targetState = state.tab, animationSpec = tween(150), label = "tab") { t ->
                         when (t) {
-                            Tab.Pads -> PadsScreen(state)
+                            Tab.Pads -> if (state.face.on) FaceScreen(state) else PadsScreen(state)
                             Tab.Console -> ConsoleScreen(state)
                             Tab.Synth -> SynthScreen(state)
                             Tab.Steps -> StepsScreen(state)

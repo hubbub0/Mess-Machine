@@ -220,7 +220,7 @@ fun chordOnScreen(tones: Iterable<Int>, down: Set<Int>, visible: Collection<Int>
     return c
 }
 
-private class NoteLook(state: AppState, pad: Int, fingers: Set<Int>, visible: Collection<Int>) {
+internal class NoteLook(state: AppState, pad: Int, fingers: Set<Int>, visible: Collection<Int>) {
     val P = state.project
     val chromatic = P.scale == "Chromatic"
     val holding = state.heldPitches(pad)
@@ -379,6 +379,8 @@ fun PadianoSettings(state: AppState) {
         Wrap(gap = 6.dp) {
             Btn("Squares", { state.switchPadianoKeys(false) }, on = !state.padianoKeys, onColor = C.Teal, small = true, tag = "pset-squares")
             Btn("Keyboard", { state.switchPadianoKeys(true) }, on = state.padianoKeys, onColor = C.Teal, small = true, tag = "pset-keys")
+            // MM-P142: Teeth changes how the keys look, never where they are, so it works with both
+            Btn("Teeth", { state.face.switchTeeth() }, on = state.face.teeth, onColor = C.Pink, small = true, tag = "pset-teeth")
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
             T("NOTES", size = 11.sp, color = C.Dim, spacing = .1.em)
@@ -554,6 +556,7 @@ fun PadianoSquares(state: AppState, pad: Int, col: Color, base: Int) {
         val monoFace = Mono  // read here: a resource font can only be loaded while composing
         // MM-P17: the slime's drips sway while a chord sounds
         val sway = slimeSway(fingers.isNotEmpty() && state.chordMode != "off")
+        val tAnim = if (state.face.teeth) rememberTeethAnim(fingers) else null  // MM-P142
         Canvas(
             Modifier
                 .fillMaxWidth()
@@ -578,6 +581,7 @@ fun PadianoSquares(state: AppState, pad: Int, col: Color, base: Int) {
             val slimeOn = state.chordMode != "off"
             val u = Slime.unitFor(h, w)
             val nameY = if (slimeOn) Slime.bandDepth(u) + 2f else 5f
+            if (tAnim != null) { teethSquares(state, L, rows, perRow, sub, { r, c -> noteAt(r, c) }, col, tAnim, tm, monoFace, "piano-keys-$pad", sway.value); return@Canvas }
             for (r in 0 until rows) for (c in 0 until perRow) {
                 val p = noteAt(r, c) ?: continue
                 val i = (r % sub) * perRow + c
@@ -659,6 +663,7 @@ fun PadianoKeys(state: AppState, pad: Int, col: Color, keysHeight: Dp) {
                 val from = (first + o * visible).coerceAtMost(whites.size - 1)
                 val shown = whites.subList(from, minOf(from + visible, whites.size))
                 val monoFace = Mono  // read here: a resource font can only be loaded while composing
+                val tAnim = if (state.face.teeth) rememberTeethAnim(fingersBy[o] ?: emptySet()) else null  // MM-P142
                 Canvas(
                     Modifier
                         .fillMaxWidth()
@@ -689,6 +694,7 @@ fun PadianoKeys(state: AppState, pad: Int, col: Color, keysHeight: Dp) {
                     val ww = size.width / visible
                     val bh = size.height * .6f
                     val bw = ww * .6f
+                    if (tAnim != null) { teethKeysRow(state, L, shown, visible, ww, bh, bw, octs > 1 && o == octs - 1, col, tAnim, tm, monoFace, if (o == 0) "piano-keys-$pad" else "piano-keys-$pad-r$o"); return@Canvas }
                     shown.forEachIndexed { i, p ->
                         val x = i * ww
                         val inS = L.inScale(p)

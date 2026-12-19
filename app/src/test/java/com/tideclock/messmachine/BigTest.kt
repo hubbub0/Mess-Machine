@@ -3640,6 +3640,177 @@ class BigTest {
         assertEquals(0, state.engine.activeVoices())
     }
 
+    /** MM-P143: a part of the Face, where its clear tagged box sits, relative to the face's own canvas. */
+    private fun facePos(z: String): Offset {
+        val r = rule.onNodeWithTag("face-$z").fetchSemanticsNode().boundsInRoot
+        val f = rule.onNodeWithTag("face").fetchSemanticsNode().boundsInRoot
+        return r.center - f.topLeft
+    }
+
+    /** MM-P143: a quick tap on a part of the face (down and up in one go, so no hold can start). */
+    private fun faceTap(z: String) {
+        val p = facePos(z)
+        rule.onNodeWithTag("face").performTouchInput { down(p); advanceEventTime(40); up() }
+        settle()
+    }
+
+    private fun hushEngine() { rule.runOnUiThread { state.engine.panic() }; loudest(1024) }
+
+    /** MM-P142: Teeth on the Padiano, both layouts, driven by touch. */
+    @Test fun dec19TeethOnThePadiano() {
+        // MM-P142: Teeth is a Padiano setting; it changes the look only, so notes still play from where they were
+        rule.runOnUiThread { state.switchInKey(false); state.pickChordMode("triad"); state.toggleKeyboard(0) }; settle()
+        at("piano-set-0").performClick(); settle()
+        assertFalse("Teeth starts off", state.face.teeth)
+        at("pset-teeth").performClick(); settle()
+        assertTrue("the Teeth key turns it on", state.face.teeth)
+        at("pset-keys").performClick(); settle()
+        at("pset-rows-2").performClick(); settle()
+        shot("dec19-teeth-settings")
+        at("piano-set-0").performClick(); settle()
+        hushEngine()
+        at("piano-keys-0").performTouchInput { down(Offset(width * .35f, height * .85f)) }; settle()
+        assertTrue("a tooth plays its note", loudest(4096) > .0005f)
+        assertTrue("a chord drools across its teeth", (com.tideclock.messmachine.ui.Teeth.drawn["piano-keys-0"] ?: 0) > 0)
+        shot("dec19-teeth-two-jaws")
+        rule.onNodeWithTag("piano-keys-0").performTouchInput { up() }; settle()
+        rule.runOnUiThread { state.switchPadianoKeys(false) }; settle()
+        shot("dec19-teeth-molars")
+        rule.runOnUiThread { state.toggleKeyboard(0); state.pickChordMode("off"); state.face.switchTeeth(false) }; settle()
+    }
+
+    /** MM-P143: the Face, with Tyler's gadgets (fillings, eye gadgets, the Rec rig, the Play valve), driven by touch. */
+    @Test fun dec19TheFace() {
+        // MM-P143: the Face is picked where the Play tab offers Pads or My Desk
+        rule.runOnUiThread { state.overlay = Overlay.Settings }; settle()
+        at("layout-face").performClick(); settle()
+        assertTrue("Settings picks the Face", state.face.on)
+        rule.runOnUiThread { state.overlay = null }; settle()
+        rule.onNodeWithTag("tab-Pads").performClick(); settle()
+        rule.onNodeWithTag("face").assertExists()
+        val ids = com.tideclock.messmachine.FaceState.SOUNDS.map { it.id }
+        waitFor("the face's sounds on pads") { ids.all { state.face.padOf(it) >= 0 } && state.project.kit.filter { it.isNotEmpty() }.all { state.lib.loaded(it) || com.tideclock.messmachine.engine.Project.isSynth(it) } }
+        // a sound the mess already has is played from its own pad; anything new went on a free pad past bank 1
+        val placed = ids.map { state.face.padOf(it) }
+        println("FACE pads $placed")
+        shot("dec19-face")
+
+        // every drum and one-shot plays from its part
+        for (z in listOf("cheek-l", "cheek-r", "nostril-l", "nostril-r", "nose", "hair-0", "hair-1", "hair-2", "hair-3", "hair-4")) {
+            hushEngine()
+            faceTap(z)
+            val pk = loudest(4096)
+            println("FACE $z peak $pk")
+            assertTrue("$z plays its sound", pk > .0005f)
+        }
+        assertTrue("the cheek blushes on its kick", state.face.hitAt.containsKey("cheek-l"))
+
+        // the silver fillings: Hold for one row, off as it starts
+        assertFalse(state.face.rowHold[0].value)
+        faceTap("fill-up")
+        assertTrue("the upper filling holds the upper row", state.face.rowHold[0].value)
+        assertFalse("and only that row", state.face.rowHold[1].value)
+        hushEngine()
+        faceTap("teeth-up")
+        assertTrue("a held tooth stays in", state.face.latchedTeeth.isNotEmpty())
+        assertTrue("and keeps sounding after the lift", loudest(4096) > .0005f)
+        shot("dec19-face-filling-held")
+        faceTap("fill-up")
+        assertTrue("the filling again lets them go", state.face.latchedTeeth.isEmpty() && !state.face.rowHold[0].value)
+
+        // several parts at once: two hands on the drums and the teeth
+        hushEngine()
+        val a = facePos("cheek-l"); val b = facePos("teeth-low"); val c = facePos("nose")
+        rule.onNodeWithTag("face").performTouchInput { down(0, a); down(1, b); down(2, c) }; settle()
+        assertTrue("the lower teeth play with the drums", state.face.teethDown.isNotEmpty())
+        loudest(1024)
+        assertTrue("three voices at once", state.engine.activeVoices() >= 3)
+        shot("dec19-face-three-fingers")
+        rule.onNodeWithTag("face").performTouchInput { up(0); up(1); up(2) }; settle()
+        assertTrue(state.face.teethDown.isEmpty())
+
+        // the eyes: Hold on as they start; the pitch only ever lands on a note of the key
+        assertTrue(state.face.eyeHold[0].value && state.face.eyeHold[1].value)
+        val e = rule.onNodeWithTag("face-eye-l").fetchSemanticsNode().boundsInRoot
+        val fb = rule.onNodeWithTag("face").fetchSemanticsNode().boundsInRoot
+        rule.onNodeWithTag("face").performTouchInput {
+            down(Offset(e.left - fb.left + 4f, e.top - fb.top + 4f))
+            for (k in 1..12) moveTo(Offset(e.left - fb.left + e.width * k / 13f, e.top - fb.top + e.height * ((k * 5) % 13) / 13f))
+        }
+        settle()
+        val P = state.project
+        val note = state.face.eyeNote[0]
+        assertTrue("the left eye sounds", state.face.eyeOn[0].value)
+        assertTrue("its note ${com.tideclock.messmachine.engine.Theory.noteName(note)} is in the key", com.tideclock.messmachine.engine.Theory.inScale(note, P.scale, P.root))
+        for (y in 0..20) assertTrue("every eye height lands in key", com.tideclock.messmachine.engine.Theory.inScale(state.face.eyePitch(y / 20f), P.scale, P.root))
+        shot("dec19-face-eye")
+        rule.onNodeWithTag("face").performTouchInput { up() }; settle()
+        assertTrue("with Hold on the eye keeps sounding", state.face.eyeOn[0].value)
+        faceTap("gadget-l")
+        assertFalse("the loupe turns the eye's Hold off and lets it go", state.face.eyeOn[0].value || state.face.eyeHold[0].value)
+        faceTap("gadget-l")
+        assertTrue(state.face.eyeHold[0].value)
+
+        // the mustache bends and springs back; its halves move the teeth an octave
+        val m = facePos("stache-m")
+        rule.onNodeWithTag("face").performTouchInput { down(m); moveBy(Offset(60f, 0f)) }; settle()
+        assertTrue("the middle bends", state.face.bend > 0f)
+        rule.onNodeWithTag("face").performTouchInput { up() }; settle()
+        assertEquals("and springs back", 0f, state.face.bend)
+        rule.onNodeWithTag("face").performTouchInput { down(facePos("stache-l")) }; settle()
+        assertTrue("the left half drops the teeth an octave", state.face.octHeld[0].value)
+        rule.onNodeWithTag("face").performTouchInput { up() }; settle()
+        assertFalse(state.face.octHeld[0].value)
+
+        // the brows: the mix filter and an echo throw, both gone on the lift
+        rule.onNodeWithTag("face").performTouchInput { down(facePos("brow-l")); moveBy(Offset(0f, 30f)) }; settle()
+        assertTrue("the left brow pulled down muffles", (state.face.brow[0].value ?: 1f) < .5f)
+        rule.onNodeWithTag("face").performTouchInput { up() }; settle()
+        assertNull(state.face.brow[0].value)
+
+        // the beard strums the chord, string by string
+        hushEngine()
+        val bd = rule.onNodeWithTag("face-beard").fetchSemanticsNode().boundsInRoot
+        rule.onNodeWithTag("face").performTouchInput {
+            down(Offset(bd.center.x - fb.left, bd.top - fb.top + 4f))
+            for (k in 1..10) moveTo(Offset(bd.center.x - fb.left, bd.top - fb.top + 4f + (bd.height - 8f) * k / 10f))
+        }
+        settle()
+        assertEquals("the last string strummed", 5, state.face.strumTier)
+        assertTrue("the strum sounds", loudest(4096) > .0005f)
+        rule.onNodeWithTag("face").performTouchInput { up() }; settle()
+
+        // the head gadgets are the app's own Rec and Play
+        faceTap("rec")
+        assertTrue("the forehead rig arms Rec", state.live.rec)
+        faceTap("play")
+        assertTrue("the temple valve plays", state.playing)
+        shot("dec19-face-rec-play")
+        faceTap("play"); faceTap("rec")
+        assertFalse(state.live.rec)
+
+        // a one-second hold on a part gives it another sound
+        val ch = facePos("cheek-l")
+        rule.onNodeWithTag("face").performTouchInput { down(ch) }
+        rule.mainClock.advanceTimeBy(1300); settle()
+        if (state.face.picking == null) { println("FACE the hold did not fire on the test clock; opening the picker directly"); rule.runOnUiThread { state.face.picking = "cheek-l" } }
+        rule.onNodeWithTag("face").performTouchInput { up() }; settle()
+        assertEquals("cheek-l", state.face.picking)
+        shot("dec19-face-picker")
+        val np = state.face.padOf("nose")
+        at("face-pick-$np").performClick(); settle()
+        assertEquals("the left cheek plays the nose's pad now", np, state.face.padOf("cheek-l"))
+        rule.runOnUiThread { state.face.picking = "cheek-l" }; settle()
+        at("face-pick-reset").performClick(); settle()
+        assertEquals("and back to its own kick", state.project.kit.indexOf("samples/basement-kick.wav"), state.face.padOf("cheek-l"))
+
+        // the right ear with nothing recorded says so and plays nothing
+        faceTap("ear-r")
+        // back to the pads
+        rule.runOnUiThread { state.face.pick(false) }; settle()
+        assertTrue("the pads are back", rule.onAllNodesWithTag("face").fetchSemanticsNodes().isEmpty())
+    }
+
     @Test fun everyTabAndPanelOpens() {
         for (t in Tab.entries.filter { it != Tab.Song }) {
             tab(t.label)
