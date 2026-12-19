@@ -20,7 +20,8 @@ def starter_files():
         m = re.search(name + r'\s*:\s*Array<String>\s*=\s*arrayOf\(([^\n]*\S)\)\s*\n', src) or re.search(name + r'\s*:\s*Array<String>\s*=\s*arrayOf\(\s*\n([\s\S]*?)\n\s*\)', src)
         if not m: raise SystemExit('web-pack: ' + name + ' not found in Project.kt')
         return re.findall(r'"([^"]+)"', re.sub(r'//[^\n]*', '', m.group(1)))
-    keys = ['samples/' + k + '.wav' for k in arr('DEFAULT_KIT')] + arr('STARTER_BANK')
+    # MM-P130: a starter pad made by the app's own synth ("synth:<kind>/<preset>") has no file to pack
+    keys = ['samples/' + k + '.wav' for k in arr('DEFAULT_KIT')] + [k for k in arr('STARTER_BANK') if not k.startswith('synth:')]
     lib = json.load(open(os.path.join(A, 'sounds', 'library.json')))
     by = {s['k']: s for s in lib['sounds']}
     for a, b in lib.get('aliases', {}).items():

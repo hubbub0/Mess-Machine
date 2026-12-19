@@ -78,23 +78,41 @@ class Project {
          * shaker, an 808-style bass, a chord stab, two loops that follow the tempo, and a riser. starter() and demo()
          * keep their 8 pads (the engine tests and the lessons build on them); the app's New mess and first launch go
          * through here. Saved messes never pass through it, so old messes do not change.
+         *
+         * MM-P130 (Dec 19, Tyler: "Garage bass needs to go. Servo one needs to go. Hydraulics needs to go. Garage stab
+         * needs to go"): pad 11 is a shaker and pad 12 a bass, both made by the app's own Analog synth (no shaker is
+         * bundled, and the synth bass plays every note in key), pad 13 Glass Harp and pad 16 Singing Bowl. An entry
+         * "synth:<kind>/<preset>" becomes a fresh copy of that preset under the mess's next free synth key.
          */
         @JvmField val STARTER_BANK: Array<String> = arrayOf(
             "samples/trash-can-crash.wav",  // open hat (a long washy hat)
             "samples/bottle-rim.wav",  // rim
-            "samples/hydraulic-sigh.wav",  // shaker (a short hiss)
-            "samples/bw-bass-note.wav",  // 808-style bass
-            "samples/bw-chord-stab.wav",  // chord stab
+            "synth:analog/Shaker",  // shaker (the Analog synth's noise, was Hydraulic Sigh)
+            "synth:analog/Mono bass",  // analog synth bass that plays in key (was Garage Bass)
+            "samples/glass-harp.wav",  // Glass Harp (was Garage Stab)
             "loop:1-9-driving-bass-whimsy-1",  // loop (follows the tempo)
             "loop:nether-ether-eal-1",  // loop (follows the tempo)
-            "samples/servo-whine.wav",  // riser
+            "samples/singing-bowl.wav",  // Singing Bowl (was Servo Whine)
         )
+
+        /** MM-P130: a STARTER_BANK entry "synth:<kind>/<preset>" as a fresh copy of that preset; null for a sound. */
+        @JvmStatic
+        fun starterSynth(entry: String): Synth.Patch? {
+            if (!isSynth(entry) || entry.indexOf('/') < 0) return null
+            val kindId = entry.substring(6).substringBefore('/')
+            val name = entry.substringAfter('/')
+            val kind = Synth.KINDS.firstOrNull { it.id == kindId } ?: return null
+            return kind.presets.firstOrNull { it.name == name }?.copy()
+        }
 
         @JvmStatic
         fun fullBank(p: Project): Project {
             for (i in STARTER_BANK.indices) {
                 val pad = DEFAULT_KIT.size + i
-                if (pad < SLOTS && p.kit[pad].isEmpty() && p.padOf(STARTER_BANK[i]) < 0) p.kit[pad] = STARTER_BANK[i]
+                if (pad >= SLOTS || p.kit[pad].isNotEmpty()) continue
+                val sp = starterSynth(STARTER_BANK[i])
+                if (sp != null) { val key = p.newSynthKey(); p.synths[key] = sp; p.kit[pad] = key }
+                else if (!isSynth(STARTER_BANK[i]) && p.padOf(STARTER_BANK[i]) < 0) p.kit[pad] = STARTER_BANK[i]
             }
             return p
         }
