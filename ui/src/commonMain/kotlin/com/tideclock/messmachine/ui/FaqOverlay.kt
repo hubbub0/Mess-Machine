@@ -131,7 +131,8 @@ fun BoxScope.FaqOverlay(state: AppState) {
 /** The speed guide's stops: what to ring, and one line about it. */
 val SPEED_STOPS = listOf(
     "topbar" to "The top bar: Play, Stop, Rec, Undo, the tempo, What the FAQ (tap it, then tap anything) and the menu.",
-    "tab-Pads" to "The tabs: Play, Synth, Steps, Roll, Song and Sounds.",
+    // review fix (Dec 19): Live is a tab now (this line has no recorded voice until it is voiced again; it shows as text)
+    "tab-Pads" to "The tabs: Play, Synth, Steps, Roll, Song, Sounds and Live.",
     // MM-P135 (Dec 18): the swipes changed, so this line has no recorded voice until it is voiced again (it shows as text)
     "loop-open" to "The loop key: tap it for loops A to H from any page. Swipe up or down for bars, left to double, right to clone into the next loop.",
     "pad-0" to "Pads: tap to play, hold to keep playing, draw a circle for the pad's XY. Empty pads: top corner records, bottom corner picks a sound.",

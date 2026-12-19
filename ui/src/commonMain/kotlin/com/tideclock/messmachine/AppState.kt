@@ -494,6 +494,8 @@ class AppState(
 
     private val hist = ArrayList<String>()
     private var hi = -1
+    /** Review fix (Dec 19): a sound some Undo step still points at (a kid's old ghost take must not be deleted under it). */
+    fun undoUses(key: String): Boolean { val q = "\"" + key + "\""; return hist.any { it.contains(q) } }
     var canUndo by mutableStateOf(false)
         private set
     var canRedo by mutableStateOf(false)

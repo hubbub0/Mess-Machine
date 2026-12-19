@@ -24,6 +24,8 @@ class TutStep(
     val text: String,
     /** The control to point at: a tag, worked out when the step starts (so it can name the selected pad). */
     val target: (AppState) -> String? = { null },
+    /** A drag step (review fix, Dec 19): where the drag starts; a dashed ghost hand loops from there to the target. */
+    val drag: ((AppState) -> String?)? = null,
     val done: (AppState, TutCtx) -> Boolean,
 )
 

@@ -3803,6 +3803,23 @@ class BigTest {
         }
         assertTrue("the cheek blushes on its kick", state.face.hitAt.containsKey("cheek-l"))
 
+        // review fix (Dec 19): the loop's own hits move the face as it plays back
+        val kickKey = state.project.kit[state.face.padOf("cheek-l")]
+        val upKey = state.project.kit[state.face.padOf("teeth-up")]
+        rule.runOnUiThread {
+            state.edit { pat().setStep(kickKey, 0, true); pat().notes(upKey).add(com.tideclock.messmachine.engine.Project.Note(0, state.face.teethNotes()[2], 1)) }
+            state.face.hitAt.remove("cheek-l")
+            state.face.onStep(state.project.cur, 0)
+        }
+        settle()
+        assertTrue("a recorded kick blushes the cheek", state.face.hitAt.containsKey("cheek-l"))
+        assertTrue("a recorded note sinks its tooth", state.face.hitAt.containsKey("ptooth2"))
+        shot("dec19-face-playback-reacts")
+        rule.runOnUiThread { state.undo() }; settle()
+        // the hold-only parts (lips, eye bags) are big enough to find: at least 10 units tall
+        for (z in com.tideclock.messmachine.ui.FaceLayout.zones(state.face.teethNotes().size).filter { it.id.startsWith("lip-up") && !it.id.endsWith("-m") || it.id.startsWith("lip-low") && !it.id.endsWith("-m") || it.id.startsWith("bag-") })
+            assertTrue("${z.id} is at least 10 units tall", z.bounds().height >= 10f)
+
         // the silver fillings: Hold for one row, off as it starts
         assertFalse(state.face.rowHold[0].value)
         faceTap("fill-up")
@@ -3844,6 +3861,13 @@ class BigTest {
         shot("dec19-face-eye")
         rule.onNodeWithTag("face").performTouchInput { up() }; settle()
         assertTrue("with Hold on the eye keeps sounding", state.face.eyeOn[0].value)
+        // review fix (Dec 19): a quick tap on the held eye stops it, and its lid snaps shut
+        faceTap("eye-l")
+        assertFalse("a quick tap on a held eye stops it", state.face.eyeOn[0].value)
+        assertTrue("and the eye blinks", state.face.hitAt.containsKey("blink0"))
+        assertTrue("its Hold stays on", state.face.eyeHold[0].value)
+        // review fix: the eye spans one octave, root to root
+        assertEquals("an eye covers one octave", 12, state.face.eyePitch(0f) - state.face.eyePitch(1f))
         faceTap("gadget-l")
         assertFalse("the loupe turns the eye's Hold off and lets it go", state.face.eyeOn[0].value || state.face.eyeHold[0].value)
         faceTap("gadget-l")
@@ -3904,8 +3928,17 @@ class BigTest {
 
         // the right ear with nothing recorded says so and plays nothing
         faceTap("ear-r")
-        // back to the pads
-        rule.runOnUiThread { state.face.pick(false) }; settle()
+        // review fix (Dec 19): the dock's Hold holds both rows of teeth while the Face shows
+        if (rule.onAllNodesWithTag("hold-toggle").fetchSemanticsNodes().isNotEmpty()) {
+            at("hold-toggle").performClick(); settle()
+            assertTrue("the dock's Hold holds both tooth rows on the Face", state.face.teethHeld)
+            shot("dec19-face-dock-hold")
+            at("hold-toggle").performClick(); settle()
+            assertFalse(state.face.rowHold[0].value || state.face.rowHold[1].value)
+        }
+        // back to the pads with the Pads key in the corner
+        at("face-pads").performClick(); settle()
+        assertFalse("the Pads key goes back to the pads", state.face.on)
         assertTrue("the pads are back", rule.onAllNodesWithTag("face").fetchSemanticsNodes().isEmpty())
     }
 
