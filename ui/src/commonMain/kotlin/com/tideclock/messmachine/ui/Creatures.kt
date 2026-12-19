@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -294,7 +296,7 @@ fun Earthworm(state: AppState, rootTag: String, tagFor: (Int) -> String, picked:
     val monoFace = Mono  // read here: a resource font can only be loaded while composing
     val headW = 18.dp
     val tailW = 6.dp
-    Box(modifier.height(38.dp).tagged(rootTag)) {
+    Box(modifier.height(44.dp).tagged(rootTag)) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
@@ -303,8 +305,10 @@ fun Earthworm(state: AppState, rootTag: String, tagFor: (Int) -> String, picked:
             val pen = 1.5.dp.toPx()
             val amp = 1.6.dp.toPx()
             fun cyAt(x: Float): Float = h / 2f + amp * sin((x - head) / slot * PI.toFloat() * .9f + .6f)
-            // the body: a pink band along the wave, a round head end, a thin tail
-            val bt = h * .26f
+            // MM-P134 (Tyler's go, Dec 18: "rather than all be separated... connected without the dark lines in between
+            // them, made a little bit taller... a slight line between them"): one taller joined body, the four banks
+            // split by thin light lines instead of four inked rings
+            val bt = h * .4f
             val x0 = 2.dp.toPx()
             val x1 = w - 1.dp.toPx()
             fun taper(x: Float): Float {
@@ -313,48 +317,61 @@ fun Earthworm(state: AppState, rootTag: String, tagFor: (Int) -> String, picked:
                 val right = if (x > tailStart) 1f - .7f * ((x - tailStart) / (x1 - tailStart)) else 1f
                 return maxOf(.12f, left * right)
             }
-            val steps = 40
+            val steps = 48
             val top = (0..steps).map { k -> val x = x0 + (x1 - x0) * k / steps; Offset(x, cyAt(x) - bt * taper(x)) }
             val bottom = (steps downTo 0).map { k -> val x = x0 + (x1 - x0) * k / steps; Offset(x, cyAt(x) + bt * taper(x)) }
             val body = shakyPath(top + bottom, .5.dp.toPx(), 77)
             drawPath(body, WormBrown)
+            clipPath(body) {
+                for (b in 0 until 4) {
+                    val sx = head + slot * b
+                    val seg = Path().apply { addRect(androidx.compose.ui.geometry.Rect(sx, 0f, sx + slot, h)) }
+                    val dim = if (muted[b]) .45f else 1f
+                    if (b == picked) penStreak(seg, Family.Places.color.copy(alpha = dim), 3.5.dp.toPx())
+                    else drawPath(seg, WormBand.copy(alpha = .55f * dim))
+                    if (muted[b]) drawPath(seg, PenInk.copy(alpha = .4f))
+                    // a few soft creases across each band, so it still reads as a worm
+                    for (k in 1..3) {
+                        val cx = sx + slot * k / 4f
+                        val cy = cyAt(cx)
+                        drawLine(PenInk.copy(alpha = .16f * dim), Offset(cx, cy - bt * .7f), Offset(cx + 1.dp.toPx(), cy + bt * .7f), strokeWidth = 1.dp.toPx(), cap = StrokeCap.Round)
+                    }
+                }
+                // the slight light lines between the banks
+                for (b in 1 until 4) {
+                    val dx = head + slot * b
+                    val cy = cyAt(dx)
+                    drawLine(PenPaper.copy(alpha = .55f), Offset(dx, cy - bt * 1.1f), Offset(dx, cy + bt * 1.1f), strokeWidth = 1.2.dp.toPx())
+                }
+            }
             penInk(body, pen)
-            // the rings
             for (b in 0 until 4) {
                 val cx = head + slot * (b + .5f)
                 val cy = cyAt(cx)
-                // MM-P41 (Dec 9): wider segments, each a scrunched ring: a row of half circles raised along the top and
-                // dropped along the bottom, like the thick band of a real worm
-                val rx = min(slot * .47f, 30.dp.toPx())
-                val ry = h * .32f
                 val dim = if (muted[b]) .45f else 1f
-                val ring = shakyPath(ellipsePts(cx, cy, rx, ry, 26), .5.dp.toPx(), 200 + b * 37)
-                if (b == picked) penStreak(ring, Family.Places.color.copy(alpha = dim), 3.5.dp.toPx()) else drawPath(ring, WormBand.copy(alpha = dim))
-                val bumps = 4
-                val bw = rx * 2f * .8f / bumps
-                for (k in 0 until bumps) {
-                    val bx = cx - rx * .8f + bw * (k + .5f)
-                    val topY = cy - ry * sqrt(maxOf(0f, 1f - ((bx - cx) / rx).let { it * it })) * .92f
-                    val botY = cy + ry * sqrt(maxOf(0f, 1f - ((bx - cx) / rx).let { it * it })) * .92f
-                    drawArc(PenInk.copy(alpha = dim), 180f, 180f, false, topLeft = Offset(bx - bw / 2f, topY - bw * .45f), size = androidx.compose.ui.geometry.Size(bw, bw * .9f), style = Stroke(pen * .8f))
-                    drawArc(PenInk.copy(alpha = dim), 0f, 180f, false, topLeft = Offset(bx - bw / 2f, botY - bw * .45f), size = androidx.compose.ui.geometry.Size(bw, bw * .9f), style = Stroke(pen * .8f))
+                if (b == picked) {
+                    // the picked bank: a cream edge round its own stretch of the body
+                    clipRect(head + slot * b - 1.dp.toPx(), 0f, head + slot * (b + 1) + 1.dp.toPx(), h) { penInk(body, 3.dp.toPx(), C.Cream) }
+                    for (ex in listOf(head + slot * b, head + slot * (b + 1))) {
+                        val ey = cyAt(ex); val half = bt * taper(ex) * .92f
+                        drawLine(C.Cream, Offset(ex, ey - half), Offset(ex, ey + half), strokeWidth = 2.2.dp.toPx(), cap = StrokeCap.Round)
+                    }
                 }
-                penInk(ring, pen, PenInk.copy(alpha = dim))
-                if (b == picked) penInk(shakyPath(ellipsePts(cx, cy, rx + 3.dp.toPx(), ry + 2.5.dp.toPx(), 28), .4.dp.toPx(), 260 + b), 2.2.dp.toPx(), C.Cream)
-                if (loaded[b]) for ((fx, fy) in listOf(-.58f to -.42f, .62f to .3f, .42f to -.55f)) {
-                    drawCircle(PenInk.copy(alpha = dim), radius = 1.2.dp.toPx(), center = Offset(cx + rx * fx, cy + ry * fy))
+                if (loaded[b]) for ((fx, fy) in listOf(-.62f to -.45f, .66f to .35f, .46f to -.58f)) {
+                    drawCircle(PenInk.copy(alpha = dim), radius = 1.2.dp.toPx(), center = Offset(cx + slot * .42f * fx, cy + bt * fy))
                 }
-                creatureLabel(tm, "${b + 1}", Offset(cx, cy), PenInk.copy(alpha = if (muted[b]) .55f else 1f), 15.sp, monoFace, FontWeight.Black)
+                creatureLabel(tm, "${b + 1}", Offset(cx, cy), (if (b == picked) C.Cream else PenInk).copy(alpha = if (muted[b]) .55f else 1f), 16.sp, monoFace, FontWeight.Black)
                 if (muted[b]) {
                     // crossed out: two marker strokes in the Record red, as the struck number was
-                    val k = .62f
-                    drawLine(C.Riot, Offset(cx - rx * k, cy - ry * k), Offset(cx + rx * k, cy + ry * k), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                    drawLine(C.Riot, Offset(cx - rx * k, cy + ry * k), Offset(cx + rx * k, cy - ry * k), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                    val kx = slot * .26f; val ky = bt * .62f
+                    drawLine(C.Riot, Offset(cx - kx, cy - ky), Offset(cx + kx, cy + ky), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
+                    drawLine(C.Riot, Offset(cx - kx, cy + ky), Offset(cx + kx, cy - ky), strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
                 }
             }
             // one plain eye on the head end (MM-P41: the spiral was too fine at this size)
-            val ex = x0 + bt * .9f; val ey = cyAt(x0 + bt) - bt * .15f
-            drawCircle(PenPaper, bt * .5f, Offset(ex, ey)); drawCircle(PenInk, bt * .5f, Offset(ex, ey), style = Stroke(pen * .8f)); drawCircle(PenInk, bt * .22f, Offset(ex + bt * .08f, ey))
+            val er = minOf(bt * .36f, head * .3f)
+            val ex = x0 + er * 1.5f; val ey = cyAt(x0 + bt) - bt * .2f
+            drawCircle(PenPaper, er, Offset(ex, ey)); drawCircle(PenInk, er, Offset(ex, ey), style = Stroke(pen * .8f)); drawCircle(PenInk, er * .45f, Offset(ex + er * .15f, ey))
         }
         Row(Modifier.fillMaxSize()) {
             Spacer(Modifier.width(headW).fillMaxHeight())
