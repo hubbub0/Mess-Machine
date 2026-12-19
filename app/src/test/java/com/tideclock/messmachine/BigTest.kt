@@ -486,6 +486,58 @@ class BigTest {
         state.midiDown(36, 20); loudest(1024); state.midiUp(36)
     }
 
+    /**
+     * MM-P141 (Dec 19): the visual click and a mic take's count-in. The picked pad flashes on the beat while the loop
+     * plays (Settings can turn it off); with Count-in on, recording onto a pad clicks in a bar first (the loop stays
+     * stopped), shows the beats left on the pad and in a banner, a second press stops the count, and the take starts on
+     * the downbeat; a counted take is cut to whole beats.
+     */
+    @Test fun visualClickAndTakeCountIn() {
+        // the switch in Settings
+        state.overlay = Overlay.Settings; settle()
+        at("set-visualclick").performClick(); settle()
+        assertFalse("Settings turns the visual click off", state.beat.visual)
+        at("set-visualclick").performClick(); settle()
+        assertTrue("and on again", state.beat.visual)
+        state.overlay = null; settle()
+        // the flash rides the loop's beats
+        state.selectPad(0, false); settle()
+        state.togglePlay()
+        var lit = 0f
+        repeat(30) { loudest(1024); state.tick(System.nanoTime()); lit = maxOf(lit, state.beat.flash) }
+        settle(); shot("p141-01-beat-flash")
+        assertTrue("the picked pad flashes on the beat while the loop plays ($lit)", lit > .3f)
+        state.stop(); loudest(2048); state.tick(System.nanoTime()); settle()
+        // a take counts in from a stop
+        shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>()).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        while (state.countInBars != 1) state.cycleCountIn()
+        rule.runOnUiThread { state.recordToPad(3) }; settle()
+        assertTrue("recording onto a pad counts in first", state.beat.counting && !state.micOn)
+        assertEquals(3, state.beat.takePad)
+        loudest(2048); state.tick(System.nanoTime()); settle()
+        rule.onNodeWithTag("count-banner").assertExists()
+        rule.onNodeWithTag("pad-count-3", useUnmergedTree = true).assertExists()
+        assertFalse("the loop does not start for a take's count", state.playing)
+        shot("p141-02-take-count-in")
+        // a second press stops the count
+        rule.runOnUiThread { state.recordToPad(3) }; settle()
+        assertFalse("a second press stops the count", state.beat.counting || state.micOn)
+        assertTrue("and the banner goes", rule.onAllNodesWithTag("count-banner").fetchSemanticsNodes().isEmpty())
+        // counted through: the take starts on the downbeat (the test phone's mic may not open; then the toast says so)
+        rule.runOnUiThread { state.recordToPad(3) }; settle()
+        var n = 0
+        while (state.beat.counting && n++ < 400) { loudest(1024); state.tick(System.nanoTime()) }
+        settle()
+        assertFalse("the count ran out after a bar", state.beat.counting)
+        println("P141 take after count: mic=${state.micOn} toast=${state.toast}")
+        if (state.micOn) rule.runOnUiThread { state.recordToPad(3) }
+        waitFor("the mic to stop") { !state.micOn }
+        // a counted take is cut to whole beats at its tempo (1.3 beats at 120 comes back as 1 beat, 0.5 s)
+        val (fit, beats) = Beat.fitTake(com.tideclock.messmachine.engine.Sample("t", FloatArray((44100 * .65).toInt()) { .5f }, 44100), 120.0)
+        assertEquals(1, beats); assertEquals(22050, fit.data.size)
+        while (state.countInBars != 0) state.cycleCountIn()
+    }
+
     @Test fun skinsChangeColoursNotButtons() {
         // build 5 of the overhaul: a colour skin is separate from the Look (the button skin)
         // Dec 7 (stage 1): Specimen is the default; Classic, Specimen and Stage are the skins left
@@ -1223,6 +1275,14 @@ class BigTest {
         settle()
         rule.onNodeWithTag("dock").assertExists()
         shot("29-dock")
+        // MM-P132: the sidebar's pictures fill at least 70% of their keys again (Pad/All, Spring/Stay, the padlock)
+        for (key in listOf("dock-pitch-what", "dock-pitch-stay", "dock-lock")) {
+            val kb = rule.onNodeWithTag(key).fetchSemanticsNode().boundsInRoot
+            val ib = rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription) and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(key)), useUnmergedTree = true)
+                .fetchSemanticsNodes().firstOrNull()?.boundsInRoot
+            assertNotNull("the $key key has its picture", ib)
+            assertTrue("the $key picture fills at least 70% of its key (${ib!!.width} of ${kb.width})", ib.width >= kb.width * .7f || ib.height >= kb.height * .7f)
+        }
         // the dock's filter acts on the whole mix and springs back when let go
         loudest(1024)
         rule.onNodeWithTag("dock-cut").performTouchInput { down(Offset(width / 2f, height * .9f)) }

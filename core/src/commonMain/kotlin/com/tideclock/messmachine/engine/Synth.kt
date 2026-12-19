@@ -171,6 +171,9 @@ class Synth private constructor() {
             k.preset("Wobble", "mode", 1, "w1", 2, "w2", 3, "semi2", -12, "sub", 0.4, "cut", 300, "res", 0.5, "fenv", 0.1, "lrate", 3, "lcut", 0.65, "oct", -2, "drive", 0.5)
             k.preset("Glass bell", "w1", 0, "w2", 1, "semi2", 19, "mix2", 0.45, "cut", 8000, "res", 0, "fenv", 0, "ad", 2.2, "as", 0, "ar", 2.2, "lrate", 6, "lamp", 0.08)
             k.preset("Noise sweep", "w1", 0, "mix2", 0, "noise", 1, "ftype", 2, "cut", 300, "res", 0.6, "fenv", 0.9, "fa", 2, "fd", 2, "fs", 0.3, "aa", 0.4, "ar", 1.5)
+            // MM-P130 (Dec 19): a shaker for the starter bank (pad 11), since none is bundled: a short soft-edged burst of
+            // noise through the high filter; the oscillator sits far under the cutoff, so only the hiss is heard
+            k.preset("Shaker", "w1", 0, "mix2", 0, "noise", 1, "ftype", 3, "cut", 6500, "res", 0.25, "fenv", 0, "track", 0, "aa", 0.012, "ad", 0.09, "as", 0, "ar", 0.07, "level", 0.6)
         }
 
         /* ---------- FM (SE-13) ---------- */

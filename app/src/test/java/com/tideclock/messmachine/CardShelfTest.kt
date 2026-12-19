@@ -28,6 +28,9 @@ import org.robolectric.shadows.ShadowLooper
 import java.io.File
 
 /**
+ * MM-P129 (Dec 19): the shelf is hidden on Play and in Settings until the cards are redrawn; the cards are still measured.
+ * The shelf itself is drawn on its own below, so it keeps working for when it comes back.
+ *
  * MM-P76 (Dec 13): the Card Shelf. On Play, under the pads, the picked pad's Sound Card: it measures, shows the
  * creature, flips to the sound picture, swaps when another pad is picked, pulls down to a one-line strip, gives way to
  * the FX panel, and Settings turns it off. Fold cover size, like the other flows.
@@ -45,9 +48,28 @@ class CardShelfTest {
         ctx.getSharedPreferences("mess", 0).edit().putInt("guideSeen", BuildConfig.VERSION_CODE).putBoolean("click", false).putInt("countIn", 0).commit()
         File(ctx.filesDir, "current.json").writeText(Project.demo().toJson())
         state = AppState(ctx)
-        rule.setContent { MessMachineApp(state, ticker = false) }
+    }
+
+    private fun show(alone: Boolean) {
+        rule.setContent { if (alone) androidx.compose.foundation.layout.Column { com.tideclock.messmachine.ui.CardShelf(state) } else MessMachineApp(state, ticker = false) }
         settle()
         waitFor("the starter kit to load") { state.project.kit.filter { it.isNotEmpty() }.all { state.lib.loaded(it) } }
+    }
+
+    /** MM-P129: no shelf under the pads and no switch in Settings, but the picked pad's card is still measured. */
+    @Test fun cardShelfIsHidden() {
+        show(false)
+        assertFalse("the shelf is hidden for now", com.tideclock.messmachine.ui.CARD_SHELF_SHOWN)
+        state.selectPad(0, false); settle()
+        val k0 = state.selKey()
+        state.cardFor(k0)
+        waitFor("the card to be measured (the Hunt uses it)") { state.cards[k0] != null }
+        assertFalse("no shelf under the pads on Play", has("card-shelf"))
+        shot("cards-00-hidden")
+        state.overlay = Overlay.Settings; settle()
+        rule.onAllNodesWithTag("set-bgplay").fetchSemanticsNodes().let { if (it.isNotEmpty()) rule.onNodeWithTag("set-bgplay").performScrollTo() }
+        assertTrue("Settings is open (its Playing group shows)", has("set-bgplay"))
+        assertFalse("no shelf switch in Settings", has("set-card-shelf"))
     }
 
     private fun settle() { repeat(3) { ShadowLooper.idleMainLooper(); rule.waitForIdle() } }
@@ -68,6 +90,7 @@ class CardShelfTest {
     }
 
     @Test fun cardShelfFlow() {
+        show(true)
         assertTrue("the shelf is on to start", state.cardShelf)
         state.selectPad(0, false); settle()
         val k0 = state.selKey()
@@ -99,16 +122,6 @@ class CardShelfTest {
         shot("cards-03-strip")
         state.pickSheetSize("card", 1); settle()
 
-        // a sheet opened in that space takes its place, and the card comes back after
-        state.showFx = true; settle()
-        assertFalse("the FX panel takes the shelf's place", has("card-shelf"))
-        state.showFx = false; settle()
-        assertTrue("the card comes back when it closes", has("card-shelf"))
-
-        // Settings turns it off
-        state.switchCardShelf(false); settle()
-        assertFalse("off in Settings, no shelf", has("card-shelf"))
-        state.switchCardShelf(true); settle()
         assertEquals("cards are measured once and kept", state.cards[k0], state.cardFor(k0))
     }
 }

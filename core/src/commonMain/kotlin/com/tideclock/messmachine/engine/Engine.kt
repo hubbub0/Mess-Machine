@@ -472,6 +472,13 @@ class Engine(private val rate: Int) {
     fun play() { send(arrayOf<Any?>("play")) }
     /** Nov 22 (Tyler: a count-in): from a stop, this many steps of click come first, then the loop starts at its top. */
     fun play(countSteps: Int) { send(arrayOf<Any?>("play", countSteps)) }
+    /**
+     * MM-P141 (Dec 19): a count-in on its own, for a recording that is not the loop's (a mic take, the Live pool): from a
+     * stop or a pause, this many steps of click (high on each bar's first beat) with nothing else playing, read on
+     * countUi; the moment the count ends (the downbeat after it) countUi goes to 0 and the engine is stopped (or paused,
+     * where it was) again. The loop does not start and isPlaying() stays false. Ignored while the loop plays.
+     */
+    fun countIn(countSteps: Int) { send(arrayOf<Any?>("count", countSteps)) }
     fun pause() { send(arrayOf<Any?>("pause")) }
     fun stop() { send(arrayOf<Any?>("stop")) }
     fun panic() { send(arrayOf<Any?>("panic")) }
@@ -591,7 +598,8 @@ class Engine(private val rate: Int) {
         if (tb != null) { var n = tapN; for (k in 0 until frames) { if (n >= tb.size) break; tb[n++] = (out[k * 2] + out[k * 2 + 1]) * .5f }; tapN = n }
         uiFrame = frame - frames
         uiNanos = nanos
-        uiPlaying = playing
+        // MM-P141: a count on its own is not the loop playing
+        uiPlaying = playing && !countOnly
     }
 
     private fun padFilters(frames: Int) {
@@ -681,7 +689,17 @@ class Engine(private val rate: Int) {
     private fun command(S: Snapshot?, c: Array<Any?>, renderNanos: Long) {
         // a Java "break" out of the switch is a return here (nothing follows the switch)
         when (c[0] as String) {
+            "count" -> {
+                // MM-P141: only from a stop or a pause; a pause keeps its place for the next Play
+                if (playing) return
+                if (!paused) { step = 0; songPos = 0; loops = 0 }
+                countTotal = maxOf(0, c[1] as Int); countLeft = countTotal
+                countOnly = countTotal > 0
+                countUi = if (countLeft > 0) (countLeft + 3) / 4 else 0
+                if (countOnly) { playing = true; freeOn = false; nextStepAt = frame + .004 * rate }
+            }
             "play" -> {
+                countOnly = false
                 if (!paused) { step = 0; songPos = 0; loops = 0; countTotal = if (c.size > 1) maxOf(0, c[1] as Int) else 0; countLeft = countTotal }
                 countUi = if (countLeft > 0) (countLeft + 3) / 4 else 0
                 paused = false; playing = true; freeOn = false
@@ -689,6 +707,8 @@ class Engine(private val rate: Int) {
             }
             "pause" -> {
                 armed = null
+                // MM-P141: a count on its own just stops
+                if (countOnly) { countOnly = false; countLeft = 0; countUi = 0; playing = false; return }
                 if (!playing) return
                 countUi = 0
                 val heard = floor(nowStep(S!!, renderNanos, renderNanos)).toInt()
@@ -698,7 +718,7 @@ class Engine(private val rate: Int) {
             }
             "stop" -> {
                 armed = null
-                countLeft = 0; countUi = 0
+                countLeft = 0; countUi = 0; countOnly = false
                 if (!playing && !paused) releaseAll(.03f)
                 fxStut = false; fxTape = false
                 playing = false; paused = false; step = 0; songPos = 0; freeOn = !held.isEmpty() && S!!.live.nr
@@ -994,6 +1014,8 @@ class Engine(private val rate: Int) {
     }
 
     private var countLeft = 0; private var countTotal = 0; private var hitSerial = 0
+    /** MM-P141: the count running now is a count on its own ([countIn]): when it ends, nothing starts. */
+    private var countOnly = false
     /** Beats of count-in still to come (4, 3, 2, 1), 0 when the loop is running. Read by the screen. */
     @Volatile @JvmField var countUi = 0
 
@@ -1015,6 +1037,8 @@ class Engine(private val rate: Int) {
 
     private fun fireStep(S0: Snapshot) {
         var S = S0
+        // MM-P141: a count on its own ends here, on the downbeat after its last click: nothing starts
+        if (countOnly && countLeft == 0) { countOnly = false; countUi = 0; playing = false; return }
         if (countLeft > 0) {
             // the count-in: a click on every beat, the first one high, and the loop waits at its top
             val k = countTotal - countLeft
@@ -1032,7 +1056,7 @@ class Engine(private val rate: Int) {
                 }
             }
             countLeft--
-            if (countLeft == 0) countUi = 0
+            if (countLeft == 0 && !countOnly) countUi = 0
             nextStepAt += spb(S)
             return
         }

@@ -158,13 +158,23 @@ class NightStage6Test {
         assertTrue("Cutoff is the Eye's lid on Full too", rule.onAllNodesWithTag("knob-cut").fetchSemanticsNodes().isEmpty())
         at("synthview-simple").performClick(); settle()
         // and other kinds keep theirs on Simple
+        rule.onNodeWithTag("glow-beast").assertExists()
         at("synthkind-fm").performClick(); settle()
         assertTrue("FM has its own body, not the Analog beast", rule.onAllNodesWithTag("obj-mouth").fetchSemanticsNodes().isEmpty())
+        // MM-P133: a held part lights up (the neck, held still mid-touch)
+        at("obj-algo").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(300); settle()
+        shot("n6-09b-fm-neck-held")
+        rule.onNodeWithTag("obj-algo").performTouchInput { up() }
+        settle()
         shot("n6-09-fm-body")
         // MM-P98 (Dec 16): every engine but Grain is one body, and each of its parts turns its own value
         for (kind in listOf("fm", "wave", "drum", "pluck")) {
             at("synthkind-$kind").performClick(); settle()
-            rule.onNodeWithTag("body-${mapOf("fm" to "fm", "wave" to "worm", "drum" to "kit", "pluck" to "pluck").getValue(kind)}").assertExists()
+            val bodyTag = mapOf("fm" to "fm", "wave" to "worm", "drum" to "kit", "pluck" to "pluck").getValue(kind)
+            rule.onNodeWithTag("body-$bodyTag").assertExists()
+            // MM-P133: every body wears its glow layer (an outline on each part you can grab)
+            rule.onNodeWithTag("glow-$bodyTag").assertExists()
             val k = state.synthOn(state.project.sel)!!.kind
             val ids = k.params.filter { it.simple && it.id != "mode" && it.id != "model" && it.id in com.tideclock.messmachine.ui.bodyIds(k) }.map { it.id }
             // what the body does not draw stays a knob under it

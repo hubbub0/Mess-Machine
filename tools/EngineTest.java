@@ -34,12 +34,24 @@ public class EngineTest {
     // MM-P2 (Dec 7): a new mess fills pads 9 to 16 with bundled sounds; the first 8 pads and the beat stay as they were
     Project full = Project.fourBars(Project.fullBank(Project.demo()));
     boolean fullOk = true; String fullMiss = "";
-    for (int fi = 0; fi < 16; fi++) { String fk = full.kit[fi]; if (fk.isEmpty() || !lib.has(fk) || lib.load(fk) == null) { fullOk = false; fullMiss += " pad " + (fi + 1) + "=" + fk; } }
-    check(fullOk, "starter bank: all 16 pads of bank 1 hold a bundled sound that loads" + fullMiss);
+    for (int fi = 0; fi < 16; fi++) { String fk = full.kit[fi]; boolean has = Project.isSynth(fk) ? full.synths.containsKey(fk) : lib.has(fk) && lib.load(fk) != null; if (fk.isEmpty() || !has) { fullOk = false; fullMiss += " pad " + (fi + 1) + "=" + fk; } }
+    check(fullOk, "starter bank: all 16 pads of bank 1 hold a bundled sound that loads, or one of the app's own synths" + fullMiss);
     boolean firstSame = true; Project dm = Project.demo(); for (int fi = 0; fi < 8; fi++) if (!full.kit[fi].equals(dm.kit[fi])) firstSame = false;
     check(firstSame && full.pats[0].step(full.kit[0], 0) && full.pats[0].notes(full.kit[7]).size() == 8, "starter bank: today's 8 pads and beat are kept");
-    int fullLoops = 0; for (int fi = 8; fi < 16; fi++) if (lib.sound(full.kit[fi]).bpm > 0) fullLoops++;
+    int fullLoops = 0; for (int fi = 8; fi < 16; fi++) { Library.Sound fs = lib.sound(full.kit[fi]); if (fs != null && fs.bpm > 0) fullLoops++; }
     check(fullLoops == 2, "starter bank: two of the new pads are loops that follow the tempo: " + fullLoops);
+    // MM-P130 (Dec 19): Hydraulic Sigh, Garage Bass, Garage Stab and Servo Whine are out; a synth shaker and a synth bass,
+    // Glass Harp and Singing Bowl are in, and the two synths survive a save
+    java.util.List<String> fullKit = java.util.Arrays.asList(full.kit).subList(0, 16);
+    boolean goneOk = !fullKit.contains("samples/hydraulic-sigh.wav") && !fullKit.contains("samples/bw-bass-note.wav") && !fullKit.contains("samples/bw-chord-stab.wav") && !fullKit.contains("samples/servo-whine.wav");
+    Synth.Patch shk = full.synth(full.kit[10]), bas = full.synth(full.kit[11]);
+    check(goneOk && shk != null && shk.kind == Synth.ANALOG && "Shaker".equals(shk.name) && bas != null && bas.kind == Synth.ANALOG && "Mono bass".equals(bas.name)
+        && "samples/glass-harp.wav".equals(full.kit[12]) && "samples/singing-bowl.wav".equals(full.kit[15]) && !full.kit[10].equals(full.kit[11]),
+      "starter bank (MM-P130): pad 11 a synth shaker, 12 a synth bass, 13 Glass Harp, 16 Singing Bowl: " + fullKit);
+    Project fullRt = Project.fromJson(full.toJson(), lib::has).project;
+    check(fullRt.synth(fullRt.kit[10]) != null && "Shaker".equals(fullRt.synth(fullRt.kit[10]).name) && fullRt.synth(fullRt.kit[11]) != null, "starter bank (MM-P130): the starter synths survive a save");
+    check(Project.starterSynth("samples/glass-harp.wav") == null && Project.starterSynth("synth:analog/Nope") == null && Project.starterSynth("synth:analog/Shaker") != Project.starterSynth("synth:analog/Shaker"),
+      "starter bank (MM-P130): only synth entries make patches, and each a fresh copy");
     int demoLoaded = 0; for (String dk : Project.demo().kit) if (!dk.isEmpty()) demoLoaded++;
     check(demoLoaded == 8 && Project.starter().kit[8].isEmpty(), "starter bank: starter() and demo() keep their 8 pads (tests and lessons build on them)");
     check(Project.fromJson(dm.toJson(), lib::has).project.kit[8].isEmpty(), "starter bank: an old mess opens unchanged (pad 9 stays empty)");
@@ -319,6 +331,34 @@ public class EngineTest {
         int whilePaused = pc.countUi;
         pc.play(16); for (int i = 0; i < 3; i++) pc.render(buf, 256);
         check(whilePaused == 0 && pc.countUi > 0, "count-in: paused it shows nothing, Play carries on counting (" + pc.countUi + " left)");
+        // MM-P141 (Dec 19): a count on its own (for a mic take): clicks, counts 4 3 2 1, ends on the downbeat after one
+        // bar with nothing played and the loop still stopped; the loop never shows as playing
+        Engine oe = new Engine(rate); oe.setSnapshot(Engine.Snapshot.build(p, lib, new Engine.Live()));
+        oe.countIn(16);
+        java.util.List<Integer> seen = new java.util.ArrayList<>(); boolean everPlaying = false; double clickPk = 0; int endBlock = -1;
+        int blocks = (int) (spbK * 20 / 256);
+        for (int i = 0; i < blocks; i++) {
+          oe.render(buf, 256);
+          for (float f : buf) clickPk = Math.max(clickPk, Math.abs(f));
+          if (oe.isPlaying()) everPlaying = true;
+          int cu = oe.countUi; if (cu > 0 && (seen.isEmpty() || seen.get(seen.size() - 1) != cu)) seen.add(cu);
+          if (cu == 0 && !seen.isEmpty() && endBlock < 0) endBlock = i;
+        }
+        double endBeats = endBlock * 256 / (spbK * 4);
+        check(seen.equals(java.util.Arrays.asList(4, 3, 2, 1)) && !everPlaying && clickPk > .05, "count on its own: clicks and counts 4 3 2 1 with the loop never playing: " + seen + ", peak " + String.format("%.2f", clickPk));
+        check(endBlock > 0 && Math.abs(endBeats - 4) < .1 && oe.heard().step < 0 && !oe.isPlaying(), String.format("count on its own: ends on the downbeat after one bar (%.2f beats) and nothing starts", endBeats));
+        Engine.Position op = oe.heard(); oe.render(buf, 256);
+        double after = 0; for (int i = 0; i < 40; i++) { oe.render(buf, 256); for (float f : buf) after = Math.max(after, Math.abs(f)); }
+        check(after < 1e-4, String.format("count on its own: silence after it (the loop's kick did not play, peak %.5f)", after));
+        // Stop and Pause end it at once; Play takes over from it like a normal start
+        Engine os = new Engine(rate); os.setSnapshot(Engine.Snapshot.build(p, lib, new Engine.Live()));
+        os.countIn(16); for (int i = 0; i < 6; i++) os.render(buf, 256); os.pause(); os.render(buf, 256);
+        boolean pausedOff = os.countUi == 0 && !os.isPlaying();
+        os.countIn(32); for (int i = 0; i < 6; i++) os.render(buf, 256); int c2 = os.countUi; os.play(); os.render(buf, 256); os.render(buf, 256);
+        check(pausedOff && c2 == 8 && os.countUi == 0 && os.isPlaying(), "count on its own: Pause ends it; two bars count 8; Play takes over (" + c2 + ")");
+        Engine ol = new Engine(rate); ol.setSnapshot(Engine.Snapshot.build(p, lib, new Engine.Live())); ol.play(); for (int i = 0; i < 6; i++) ol.render(buf, 256);
+        ol.countIn(16); ol.render(buf, 256);
+        check(ol.countUi == 0 && ol.isPlaying(), "count on its own: ignored while the loop plays");
     }
     // Nov 22: loops of any 1 to 8 bars load back (+ and - in the loop strip)
     {
@@ -657,6 +697,13 @@ public class EngineTest {
         {
           Engine de = eng.apply(Synth.DRUM.presets.get(0).copy()); de.down(1, 0, new int[]{0}, true); run.apply(de, 1.5);
           check(de.activeVoices() == 0, "Synth Drums: a kick ends by itself while the pad is still held");
+          // MM-P130: the starter shaker is a bright hiss (most of it above 3 kHz, by how often it crosses zero), short
+          Engine sh = eng.apply(Project.starterSynth("synth:analog/Shaker")); sh.down(1, 0, new int[]{0}, true);
+          float[] shb = run.apply(sh, .08); sh.up(1);
+          double shPk = 0; int shZc = 0; for (int i = 1; i < shb.length; i++) { shPk = Math.max(shPk, Math.abs(shb[i])); if ((shb[i] >= 0) != (shb[i - 1] >= 0)) shZc++; }
+          double shHz = shZc / 2.0 / (shb.length / (double) rate);
+          run.apply(sh, .6);
+          check(shPk > .03 && shHz > 3000 && sh.activeVoices() == 0, String.format("Starter shaker: a short bright hiss (peak %.2f, about %.0f Hz) that ends", shPk, shHz));
           Synth.Patch pl = new Synth.Patch(Synth.PLUCK, "p"); pl.set("decay", 6);
           Engine pe2 = eng.apply(pl); pe2.down(1, 0, new int[]{12}, true); run.apply(pe2, .1); float[] py = run.apply(pe2, .3);
           int best = 0; double bc = -1; for (int lag = 40; lag < 200; lag++) { double c = 0; for (int i = 0; i < 8000; i++) c += py[i] * py[i + lag]; if (c > bc) { bc = c; best = lag; } }

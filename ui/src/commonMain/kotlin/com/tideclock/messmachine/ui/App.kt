@@ -251,6 +251,8 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             if (state.quickText != null) QuickNoteBar(state, Modifier.align(Alignment.BottomStart))
             // over every sheet too (the Messes sheet is where a clash is most often seen)
             state.twoPhones?.let { TwoPhonesBanner(state, it, Modifier.align(Alignment.TopCenter).padding(top = 56.dp, start = 8.dp, end = 8.dp)) }
+            // MM-P141: a take counting in, over every sheet too (Pedal Station and Vox takes count in there)
+            TakeCountBanner(state, Modifier.align(Alignment.TopCenter).padding(top = 56.dp, start = 8.dp, end = 8.dp))
             state.toast?.let { msg ->
                 // above the tabs, and above the bottom dock where it shows, so a message never covers Menu or the dock's Fold
                 val dockUp = state.tab == Tab.Pads || state.tab == Tab.Console || state.tab == Tab.Synth

@@ -39,6 +39,13 @@ import kotlin.math.sin
  * control lives on it.
  */
 
+/**
+ * MM-P129 (Dec 19, Tyler: "the design is too kitty... for now, let's hide the sound cards"): the shelf is off on Play
+ * and its Settings switch is hidden until the cards are redrawn (that redesign goes to Tyler as a proposal first). The
+ * cards themselves are still measured and kept, so the Hunt and aRPGio keep working. Turn this back on to bring it back.
+ */
+const val CARD_SHELF_SHOWN = false
+
 /** The site's element colours (content, so they sit outside the key families). */
 fun elementColor(e: SoundCards.Element): Color = when (e) {
     SoundCards.Element.MUD -> Color(0xFFFF4A2E)

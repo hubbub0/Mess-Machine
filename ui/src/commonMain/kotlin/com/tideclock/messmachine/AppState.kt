@@ -1293,6 +1293,7 @@ class AppState(
         val st = if (p.playing) p.step else -1
         if (heardStep != st) { heardStep = st; if (recHold.isNotEmpty() && st != recStep) { writeMoves(); if (sync != null) changed(false) else rebuild() }; undoMarkStep(st) }
         if (heardPat != p.pat) heardPat = p.pat
+        beat.tick(now)  // MM-P141: the visual click and a take's count-in
         // a loop picked while playing changes on the last step of the bar, so the next bar starts on it
         if (pendingSlot >= 0 && (!p.playing || (st >= 0 && st % 16 == 15))) { val k = pendingSlot; pendingSlot = -1; selectSlot(k) }
         if (heardSong != p.songPos) heardSong = p.songPos
@@ -1355,10 +1356,12 @@ class AppState(
         }
     }
 
-    /** Count-in before a recording starts: off, 1 or 2 bars. Remembered. */
+    /** Count-in before a recording starts: off, 1 or 2 bars. Remembered. MM-P141: mic takes count in too (Beat.kt). */
     var countInBars by mutableStateOf(prefs.getInt("countIn", 1))
     fun cycleCountIn() { countInBars = (countInBars + 1) % 3; prefs.edit().putInt("countIn", countInBars).apply()
-        sayTop(if (countInBars == 0) "No count-in." else "With Rec on, Play counts in ${countInBars} bar${if (countInBars > 1) "s" else ""} first.") }
+        sayTop(if (countInBars == 0) "No count-in." else "Recordings count in ${countInBars} bar${if (countInBars > 1) "s" else ""} first: the loop with Rec on, and mic takes.") }
+    /** MM-P141: the visual click and the count-in for every recording. */
+    val beat by lazy { Beat(this, prefs) }
     /** The metronome. On out of the box (Tyler, Nov 22) and remembered. */
     fun switchClick() { if (!live.click && huntLocked(Hunt.Gate.CLICK)) return; setLive { click = !click }; prefs.edit().putBoolean("click", live.click).apply() }
 
@@ -4521,13 +4524,25 @@ class AppState(
     }
 
     private fun startMic() {
+        // MM-P141: a second press while a take counts in stops the count; with Count-in on, a take clicks in first
+        if (beat.counting) { beat.cancel(); micPad = -1; pedalTake = false; voxTake = false; say("Count-in stopped."); return }
+        beat.lastTakeCounted = false
+        if (!kidsMode && beat.countIn(micPad) { startMicNow() }) return
+        startMicNow()
+    }
+
+    /** MM-P141: the count-in banner's tap: stop a take's count-in. */
+    fun stopTakeCount() { if (beat.counting) startMic() }
+
+    private fun startMicNow() {
         // one mic at a time: recording onto a pad stops mouth control
         if (mouthOn) switchMouth(false)
         micOn = true
         val pad = micPad
         notes.trail(if (pad >= 0) "record onto pad ${pad + 1}" else "mic on")
         tapForTake()
-        bench.startMic(autoTrim) { take -> main.post { takeArrived(take, pad) } }
+        // MM-P141: a counted take keeps its front, which is the downbeat (trimming the quiet there would move it off the beat)
+        bench.startMic(autoTrim && !beat.lastTakeCounted) { take -> main.post { takeArrived(take, pad) } }
     }
 
     /** A mic take is in: keep it in Your Workbench and put it on its pad (or the first empty one). */
@@ -4538,6 +4553,8 @@ class AppState(
         pedalTake = false
         val viaVox = voxTake
         voxTake = false
+        val counted = beat.lastTakeCounted
+        beat.lastTakeCounted = false
         // MM-P105: what the app played while the mic listened (empty when Unplay is off or nothing was kept)
         val played = engine.tapStop()
         if (take0 == null) { say("Nothing came through the mic."); return }
@@ -4563,13 +4580,17 @@ class AppState(
             if (viaVox && voxOn.isNotEmpty()) try {
                 take = com.tideclock.messmachine.engine.Vox.run(take, voxOn.toSet(), voxKnobs.toMap(), project.root, project.scale)
             } catch (_: Throwable) {}
+            // MM-P141: a counted take started on the beat: cut to whole beats at this tempo, it lands in time and follows
+            // the tempo like a loop (Beat.fitTake); other takes keep their length and do not follow tempo
+            var beats = 0
+            if (counted && !kidsMode) { val f = Beat.fitTake(take, project.bpm.toDouble()); take = f.first; beats = f.second }
             // a take remembers the tempo the mess was at (shown with the sound; it does not make the take follow tempo)
             // MM-P69: a take in Kids mode is the voice pad's, kept apart (kind "kid") and deleted when Kids mode is cleared
             val kid = kidsMode
             val key = if (kid) bench.addSample("kid", "Kids voice", take, project.bpm.toDouble(), 0)
-                else if (viaPedals) bench.addSample("mic", "Pedal take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), 0)
-                else if (viaVox) bench.addSample("mic", "Vox take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), 0)
-                else bench.addSample("mic", "Mic take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), 0)
+                else if (viaPedals) bench.addSample("mic", "Pedal take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), beats)
+                else if (viaVox) bench.addSample("mic", "Vox take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), beats)
+                else bench.addSample("mic", "Mic take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), beats)
             main.post {
                 busy = null
                 if (kid) {

@@ -267,7 +267,12 @@ class NightStage1Test {
         // ---- MM-P2: a new mess fills pads 9 to 16
         rule.runOnUiThread { state.newMess() }; settle()
         for (i in 0 until 16) assertTrue("pad ${i + 1} has a sound", state.project.kit[i].isNotEmpty())
-        assertEquals("pads 9 to 16 are the starter bank", Project.STARTER_BANK.toList(), (8 until 16).map { state.project.kit[it] })
+        // MM-P130: a "synth:<kind>/<preset>" entry lands as one of the mess's own synths, playing that preset
+        for (i in Project.STARTER_BANK.indices) {
+            val want = Project.STARTER_BANK[i]; val got = state.project.kit[8 + i]
+            if (Project.starterSynth(want) != null) assertEquals("pad ${9 + i} is the starter synth $want", want.substringAfter('/'), state.project.synth(got)?.name)
+            else assertEquals("pad ${9 + i} is the starter bank's sound", want, got)
+        }
         waitFor("the new pads to load") { (8 until 16).all { state.lib.loaded(state.project.kit[it]) } }
         shot("night1-10-sixteen-pads")
     }
