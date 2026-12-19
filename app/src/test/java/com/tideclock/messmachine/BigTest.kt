@@ -3687,6 +3687,8 @@ class BigTest {
         if ("tuner" !in state.pedalOn) { at("pedal-tuner").performTouchInput { down(center); up() }; rule.mainClock.advanceTimeBy(400); settle() }
         rule.onNodeWithTag("tuner-readout").assertExists()
         shot("dec18-05-tuner")
+        // the tuner off again, so its mic does not run on through the rest of the test
+        rule.runOnUiThread { state.stomp("tuner") }; settle()
         // MM-P120, P121: Vox with its labels, screws and presets
         at("live-view-vox").performClick(); settle()
         for (o in com.tideclock.messmachine.engine.Vox.ALL) { rule.onNodeWithTag("vox-label-${o.id}").assertExists(); rule.onNodeWithTag("vox-set-${o.id}").assertExists() }
