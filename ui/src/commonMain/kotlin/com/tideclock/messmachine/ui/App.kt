@@ -208,7 +208,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                     Overlay.Files -> Sheet(state, "Messes", Family.Places) { FilesScreen(state) }
                     Overlay.Settings -> Sheet(state, "Settings") { SettingsScreen(state) }
                     Overlay.Tempo -> TempoDrop(state)
-                    Overlay.Notes -> Sheet(state, "Notes for Claude") { NotesScreen(state) }
+                    Overlay.Notes -> Sheet(state, if (state.notes.keyless) "Notes for Tyler" else "Notes for Claude") { NotesScreen(state) }
                     Overlay.Start -> Sheet(state, "Welcome to the mess", Family.Places) { StartScreen(state) }
                     Overlay.AudioCheck -> Sheet(state, "Latency") { AudioCheckScreen(state) }
                     Overlay.Packs -> Sheet(state, "Packs", Family.Source) { PacksScreen(state) }
@@ -441,7 +441,7 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
                 Triple("Messes", "messes") { state.refreshFiles(); state.cloudRefresh(); state.overlay = Overlay.Files },
                 if (store == null) null else Triple(if (store.state == com.tideclock.messmachine.cloud.CloudStore.OUT) "Sign in to save online" else "Account", "acct-open") { state.overlay = Overlay.Account },
                 Triple("Settings", "settings") { state.overlay = Overlay.Settings },
-                Triple("Notes for Claude" + state.waitingNotes.size.let { if (it > 0) " ($it waiting)" else "" }, "notes-open") { state.overlay = Overlay.Notes },
+                Triple((if (state.notes.keyless) "Notes for Tyler" else "Notes for Claude") + state.waitingNotes.size.let { if (it > 0) " ($it waiting)" else "" }, "notes-open") { state.overlay = Overlay.Notes },
                 Triple("Learn: lessons for every feature", "learn") { state.overlay = Overlay.Learn },
                 Triple(if (state.huntMode) "aRPGio: level ${state.career.level}, hunt and battle" else "aRPGio: the game mode", "hunt-open") { state.openHunt() },
                 // MM-P64: Mouth control and the MIDI map open at Moth

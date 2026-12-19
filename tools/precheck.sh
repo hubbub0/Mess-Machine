@@ -112,5 +112,8 @@ for k, v in bad.items(): print(f'PRECHECK settings key "{k}" is stored as {" and
 sys.exit(1 if bad else 0)
 EOF
 
+# MM-P72A: the tutorial and tester guide pages are made from docs/launch/*.md; they must match
+python3 tools/launch-pages.py --check || fail=1
+
 [ $fail = 0 ] && echo "precheck: all clear" || echo "precheck: fix the lines above before pushing"
 exit $fail

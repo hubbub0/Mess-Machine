@@ -36,6 +36,11 @@ interface NoteBook {
     fun sendWaiting(details: (MNote) -> String, done: (String) -> Unit)
     fun openBundle(waiting: List<MNote>, details: String): Int
     fun checkReplies(done: (String) -> Unit)
+    /**
+     * True in the Google Play build (MM-P72A): notes go straight to Tyler's Hubbub with no key and no GitHub page, and no
+     * replies come back into the app. hasKey is then always true, so Send, Send all and quick notes post at once.
+     */
+    val keyless: Boolean get() = false
 }
 
 /** A new note's id: the time in base 36 and three random digits (as NotesBook.newId always made them). */

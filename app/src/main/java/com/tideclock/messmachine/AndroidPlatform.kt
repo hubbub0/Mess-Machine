@@ -19,7 +19,8 @@ class AndroidPlatform(private val app: Context) : Platform {
     override fun notes() = NotesBook(app)
     override fun packs(lib: Library) = AndroidPacks(app.filesDir, lib)
     override fun speech(heard: (String) -> Unit, done: (text: String, problem: String?) -> Unit) = VoiceNote(app, heard, done)
-    override fun updater() = Updater(app).also { Updater.live = it }
+    // Dec 19 (MM-P72A): the Google Play build has no self-updater; Play updates it
+    override fun updater(): com.tideclock.messmachine.platform.AppUpdater = if (BuildConfig.PLAY) StoreUpdater() else Updater(app).also { Updater.live = it }
     override fun mouthIn() = MouthMic()
     override fun voice(): com.tideclock.messmachine.platform.VoicePlayer = AndroidVoice(app)
 }

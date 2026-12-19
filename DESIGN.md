@@ -187,6 +187,15 @@ One line each, dated, with the reason and who decided (BT-2). Older decisions li
   Settings key), 96 (fonts), 97 (sound fingerprint), 98 (synth bodies). Not answered: 88 (sidebar; his "Approved" after
   the icon remark is unclear), 90 (Key box and 8 chord sets), 99 to 101 (effect controls, Pedal Station, Vox). Pedal
   Station input: both, phone mic first. Built so far: 82 and 83 (both proven by engine tests that fail on the old code). Dec 16: built 89, 91, 92, 93 (only the icons those cards use; the full set waits on 84), 94, 95, 103 (Kids chords, Repeat, the kids' lesson) and 104 (Clean, engine test: hiss down over 10 dB, a tone within 1.5 dB). 102 (Smash on the chord boxes: flick up to pick, Smash and Unsmash; the FX strip and jars come after Tyler tries it) built Dec 16. 105 built Dec 16 (Unplay after the take, engine test: the backing 19 dB down with 98% of the voice kept; Ignore the speaker as a switch).
+- 2026-12-19 Launch prep (MM-P72A, accepted Dec 19): `docs/launch/` holds the review list (tutorial, tester guide,
+  invite email, privacy, terms, store listing; Tyler's YES by Dec 30) and the Play answer sheets. Download page, tutorial
+  and tester guide are on the account site (`web/account/get/`; the two guides are made from their Markdown by
+  `tools/launch-pages.py`). Privacy and terms lost their draft boxes. The Play build is the `play` build type
+  (`./gradlew bundlePlay`, `BuildConfig.PLAY`): no self-updater or install permissions, notes and crash reports to
+  Hubbub's note drop-box, signed with a private upload key from the `MM_UPLOAD_KEYSTORE_B64` and
+  `MM_UPLOAD_KEYSTORE_PASSWORD` secrets. The `play` job runs after `publish` on main and adds `MessMachine-play.aab` to
+  `latest` only when the key exists; it never uploads to Play. Open: the swear words in five sound names decide the
+  content rating (docs/launch/PLAY-CONTENT-RATING.md).
 - 2026-12-16 Launch plan (MM-P70, accepted Dec 14; replaces the Dec 3 "launch January 1, 2027"): on launch day the
   direct download goes public and anyone can ask to join the Play closed test. Play production goes live as soon as
   Google approves it, and the App Store follows the iPhone build. No launch date is set: the Dec 13 note delays Jan 1,

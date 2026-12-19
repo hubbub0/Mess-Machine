@@ -441,7 +441,7 @@ async function runAt(browser, w) {
 
   // ---- home
   page = await open(ctx, acct + "/", [acct, cloudOrigin]);
-  check(T("home: links to privacy, terms and delete"), (await page.locator("main a.key").count()) === 3);
+  check(T("home: links to the download page, privacy, terms and delete"), (await page.locator("main a.key").count()) === 4 && (await page.locator('main a.key[href="/get/"]').count()) === 1);
   await layout(page, "home", w); await shot(page, "home", w); await clean(page, T("home")); await page.close();
 
   // ---- delete: wrong code, right code, delete, confirmation
@@ -526,11 +526,12 @@ async function runAt(browser, w) {
 
   // ---- privacy and terms
   page = await open(ctx, acct + "/privacy/", [acct, cloudOrigin]);
-  check(T("privacy: marked as a draft, with a blank to fill"), await has(page, ".draft", "Draft") && (await page.locator(".blank").count()) >= 1 && await has(page, "main", "up to 7 days") && await has(page, "main", "GitHub"));
+  // MM-P72A (Dec 19): finished, no draft box; says where notes and crash reports go in each build
+  check(T("privacy: finished (no draft box), notes and crash reports explained"), (await page.locator(".draft").count()) === 0 && await has(page, "main", "up to 7 days") && await has(page, "main", "GitHub") && await has(page, "main", "Google Play") && await has(page, "main", "Crash reports") && await has(page, "main", "the United States"));
   await layout(page, "privacy", w); await shot(page, "privacy", w); await clean(page, T("privacy")); await page.close();
   page = await open(ctx, acct + "/terms/", [acct, cloudOrigin]);
   await vis(page, "#grant-state");
-  check(T("terms: marked as a draft; 13 or older, no tolerance, 24 hours"), await has(page, ".draft", "Draft") && await has(page, "main", "13 or older") && await has(page, "main", "no tolerance for objectionable content or abusive users") && await has(page, "main", "within 24 hours"));
+  check(T("terms: finished (no draft box); 13 or older, no tolerance, 24 hours"), (await page.locator(".draft").count()) === 0 && (await page.locator("main .blank").count()) === 0 && await has(page, "main", "13 or older") && await has(page, "main", "no tolerance for objectionable content or abusive users") && await has(page, "main", "within 24 hours"));
   check(T("terms: the Vault grant version matches vault_grant and shows the server's text"), (await text(page, "#grant-version")) === st.grant.version && (await text(page, "#grant-body")) === st.grant.body && await has(page, "#grant-state.ok", "version 2026-11"));
   await layout(page, "terms", w); await shot(page, "terms", w); await clean(page, T("terms")); await page.close();
   st.grant = { version: "2027-01", body: "New words <b>bold</b> " + XSS };
@@ -538,6 +539,18 @@ async function runAt(browser, w) {
   await vis(page, "#grant-state");
   check(T("terms: a newer grant on the server is shown as text and flagged"), (await text(page, "#grant-version")) === "2027-01" && (await text(page, "#grant-body")) === st.grant.body && await has(page, "#grant-state.bad", "Update this page") && await page.evaluate(() => document.querySelector("#grant-body").childElementCount === 0));
   await clean(page, T("terms, newer grant")); await page.close();
+
+  // ---- MM-P72A: the download page, the tutorial and the tester guide
+  page = await open(ctx, acct + "/get/", [acct, cloudOrigin]);
+  check(T("get: the big button opens Google Play's test opt-in for the store id"), (await page.getAttribute("#join", "href")) === "https://play.google.com/apps/testing/app.shotgunstudio.messmachine" && await has(page, "main", "14 days"));
+  check(T("get: links to the tutorial and the tester guide"), (await page.locator('main a[href="/get/tutorial/"]').count()) === 1 && (await page.locator('main a[href="/get/testers/"]').count()) === 1);
+  await layout(page, "get", w); await shot(page, "get", w); await clean(page, T("get")); await page.close();
+  page = await open(ctx, acct + "/get/tutorial/", [acct, cloudOrigin]);
+  check(T("tutorial: the first lesson and Notes for Tyler"), await has(page, "main", "Pads and banks") && await has(page, "main", "Notes for Tyler"));
+  await layout(page, "tutorial", w); await shot(page, "tutorial", w); await clean(page, T("tutorial")); await page.close();
+  page = await open(ctx, acct + "/get/testers/", [acct, cloudOrigin]);
+  check(T("tester guide: 12 testers, 14 days, Become a tester"), await has(page, "main", "14 days") && await has(page, "main", "Become a tester") && await has(page, "main", "at least 12 testers"));
+  await layout(page, "tester guide", w); await shot(page, "testers", w); await clean(page, T("tester guide")); await page.close();
 
   // ---- the Vault desk, not an admin
   const vctx = await browser.newContext({ viewport: { width: w, height: w < 600 ? 740 : 900 }, deviceScaleFactor: w < 600 ? 2 : 1, hasTouch: w < 600 });
