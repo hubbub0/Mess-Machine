@@ -200,7 +200,8 @@ class WebBench(private val lib: Library) : Bench {
         }
         val sorted = rms.copyOf().also { it.sort() }
         val floor = sorted[minOf(sorted.size - 1, sorted.size / 10)]
-        val th = maxOf(peak * .03f, floor * 4f, .001f)
+        // a take with no quiet part (a held hum, a steady drone) has a loud floor: cap it, or the whole take reads as silence
+        val th = maxOf(peak * .03f, minOf(floor * 4f, peak * .25f), .001f)
         var first = 0
         while (first < nw && rms[first] < th) first++
         if (first >= nw) return null
