@@ -3627,6 +3627,42 @@ class BigTest {
         shot("nov23-missing-pad")
     }
 
+    /**
+     * Dec 18 kids cards (MM-P123 to P128): the board with the melodic Music jar, the songs' start screen, the ghosts,
+     * the FX jar and the keys' synth creature, each drawn, and every kids control has its line in the FAQ. The kids
+     * flows themselves (drag, ghosts, FX, the four songs) are in KidsTest.
+     */
+    @Test fun kidsBoardDec18() {
+        state.switchKids(true); settle()
+        waitFor("the kids' sounds to load") { state.project.kit.filter { it.isNotEmpty() && !Project.isSynth(it) }.all { state.lib.loaded(it) } }
+        val missing = LinkedHashSet<String>()
+        fun sweep(where: String) {
+            settle()
+            for (n in rule.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()) {
+                val tag = generateSequence(n) { it.parent }.mapNotNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag) }.firstOrNull() ?: continue
+                if (com.tideclock.messmachine.Faq.lineFor(tag) == null) missing.add("$tag ($where)")
+            }
+        }
+        shot("kids-dec18-01-music"); sweep("kids board")
+        rule.onNodeWithTag("kids-map").performClick(); settle()
+        assertTrue(state.kidsPlus.mapOpen)
+        shot("kids-dec18-02-songs"); sweep("kids songs")
+        rule.onNodeWithTag("kids-map-close").performClick(); settle()
+        assertFalse(state.kidsPlus.mapOpen)
+        state.kidsPlus.openEverything(); settle()
+        rule.onNodeWithTag("kids-ghosts").performClick(); settle()
+        shot("kids-dec18-03-ghosts"); sweep("kids ghosts")
+        rule.onNodeWithTag("kids-jar-fx").performClick(); settle()
+        shot("kids-dec18-04-fx"); sweep("kids fx")
+        rule.onNodeWithTag("kids-piano-head").performClick(); settle()
+        assertTrue("the keys' head opens their creature", state.kidsPlus.creatureOpen)
+        shot("kids-dec18-05-creature"); sweep("kids creature")
+        rule.onNodeWithTag("kids-creature-close").performClick(); settle()
+        println("KIDS FAQ MISSING: $missing")
+        assertTrue("kids controls with no FAQ line: $missing", missing.isEmpty())
+        state.switchKids(false); settle()
+    }
+
     @Test fun hushStopsEverything() {
         state.togglePlay()
         loudest(4800)
