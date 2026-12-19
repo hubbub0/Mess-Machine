@@ -4,6 +4,13 @@ import java.io.*;
 import java.util.*;
 
 public class EngineTest {
+  /** RMS of x[from..to) through a band-pass (Q 6) at hz: MM-P117's octave check. */
+  static double bandRms(float[] x, int sr, double hz, int from, int to) {
+    double w = 2 * Math.PI * hz / sr, al = Math.sin(w) / 12, a0 = 1 + al, b0 = al / a0, b2 = -al / a0, a1 = -2 * Math.cos(w) / a0, a2 = (1 - al) / a0;
+    double x1 = 0, x2 = 0, y1 = 0, y2 = 0, e = 0;
+    for (int i = 0; i < to; i++) { double y = b0 * x[i] + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x[i]; y2 = y1; y1 = y; if (i >= from) e += y * y; }
+    return Math.sqrt(e / Math.max(1, to - from));
+  }
   static void check(boolean ok, String what){ System.out.println((ok ? "PASS " : "FAIL ") + what); if (!ok) failures++; }
   static int failures = 0;
   static String fmt(double[] x) { return String.format("%.2f s at %.0f Hz", x[0], x[1]); }
@@ -1187,6 +1194,46 @@ public class EngineTest {
       double tail = 0; for (int i = sung.length + 2000; i < roomy.data.length; i++) tail = Math.max(tail, Math.abs(roomy.data[i]));
       check(Math.abs(gotHz - 440) < 6 && roomy.data.length > sung.length && tail > .001,
         String.format("Vox: the Throat pulls a 450 Hz A to %.1f Hz (440 wanted), and the Skull rings on after the take (%.4f)", gotHz, tail));
+    }
+    // ---- MM-P117: six more pedals. Each changes a test take, the board runs the same in small blocks as all at once,
+    //      Octave puts energy an octave below, Synth plays on the note it hears, Verb rings on after the take
+    {
+      int sr = 44100;
+      float[] g = new float[sr * 2]; for (int i = 0; i < g.length; i++) { double t = (double) i / sr; g[i] = (float) (.25 * Math.exp(-t * 1.2) * (Math.sin(2 * Math.PI * 110 * t) + .4 * Math.sin(2 * Math.PI * 220 * t))); }
+      Sample tk = new Sample("t", g, sr);
+      java.util.Map<String, float[]> none = new java.util.HashMap<>();
+      StringBuilder msg = new StringBuilder();
+      boolean allChange = true;
+      for (String id : new String[]{"verb", "chorus", "trem", "octave", "crush", "synth"}) {
+        Sample o = Pedals.INSTANCE.run(tk, new java.util.HashSet<>(java.util.Arrays.asList(id)), none, 120);
+        double diff = 0, en = 0; boolean finite = true;
+        for (int i = 0; i < g.length; i++) { double d = o.data[i] - g[i]; diff += d * d; en += g[i] * g[i]; if (Float.isNaN(o.data[i]) || Float.isInfinite(o.data[i])) finite = false; }
+        double rel = Math.sqrt(diff / en);
+        msg.append(String.format(" %s %.2f", id, rel));
+        if (!(rel > .05 && finite)) allChange = false;
+      }
+      check(allChange, "Pedals: every new pedal changes a take (difference against the dry take:" + msg + ")");
+      // block by block equals all at once (it really is a running chain)
+      java.util.Set<String> lots = new java.util.HashSet<>(java.util.Arrays.asList("squash", "octave", "synth", "drive", "chorus", "trem", "crush", "delay", "verb"));
+      Pedals.Board b1 = new Pedals.Board(sr); b1.configure(lots, none, 120);
+      Pedals.Board b2 = new Pedals.Board(sr); b2.configure(lots, none, 120);
+      float[] whole = g.clone(); b1.process(whole, 0, whole.length);
+      float[] blocks = g.clone(); for (int at = 0; at < blocks.length; at += 192) b2.process(blocks, at, Math.min(192, blocks.length - at));
+      double worst = 0; for (int i = 0; i < g.length; i++) worst = Math.max(worst, Math.abs(whole[i] - blocks[i]));
+      check(worst < 1e-6, String.format("Pedals: the board in 192-sample blocks matches one pass (worst %.2e)", worst));
+      // Octave: a 55 Hz part appears under a 110 Hz note
+      float[] tone = new float[sr]; for (int i = 0; i < tone.length; i++) tone[i] = (float) (.3 * Math.sin(2 * Math.PI * 110 * i / (double) sr));
+      Sample oc = Pedals.INSTANCE.run(new Sample("o", tone, sr), new java.util.HashSet<>(java.util.Arrays.asList("octave")), none, 120);
+      // energy in a narrow band round 55 Hz, against the dry note's (a grain shifter's phase jumps rule out one long sine fit)
+      double subAmp = bandRms(oc.data, sr, 55, sr / 4, sr) / Math.max(1e-9, bandRms(tone, sr, 55, sr / 4, sr));
+      // Synth: with Mix all the way up, what comes out has the played pitch
+      Sample sy = Pedals.INSTANCE.run(new Sample("s", tone, sr), new java.util.HashSet<>(java.util.Arrays.asList("synth")), java.util.Collections.singletonMap("synth", new float[]{0f, .6f, 1f}), 120);
+      MouthTracker st = new MouthTracker(sr); st.wantPitch = true; st.feed(sy.data, sr / 2, sr / 4);
+      float synHz = st.hz;
+      Sample vb = Pedals.INSTANCE.run(tk, new java.util.HashSet<>(java.util.Arrays.asList("verb")), none, 120);
+      double vtail = 0; for (int i = g.length + 4000; i < vb.data.length; i++) vtail = Math.max(vtail, Math.abs(vb.data[i]));
+      check(subAmp > 3 && Math.abs(synHz - 110) < 4 && vb.data.length > g.length && vtail > .0005,
+        String.format("Pedals: Octave adds a 55 Hz part (%.1f times the dry note's), Synth plays at %.1f Hz on a 110 Hz note, Verb rings on (%.4f)", subAmp, synHz, vtail));
     }
     // ---- Dec 16 (critical review CR-1): a new version of a sound takes the old one's place and keeps everything played
     {
