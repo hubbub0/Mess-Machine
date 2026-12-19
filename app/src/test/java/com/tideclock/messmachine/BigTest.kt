@@ -1083,7 +1083,8 @@ class BigTest {
         state.setLive { nr = true }
         settle()
         rule.onNodeWithTag("dock-repeat").assertIsSelected()
-        rule.onNodeWithTag("dock-repeat").performClick()
+        // MM-P132 (Dec 19): the dock's pictures fill their keys again, so the dock is taller and scrolls to RPT first
+        at("dock-repeat").performClick()
         settle()
         assertFalse(state.live.nr)
         // Repeat's rate lives under RPT now (it left the top bar)
@@ -3769,8 +3770,9 @@ class BigTest {
         hushEngine()
         at("piano-keys-0").performTouchInput { down(Offset(width * .35f, height * .85f)) }; settle()
         assertTrue("a tooth plays its note", loudest(4096) > .0005f)
-        assertTrue("a chord drools across its teeth", (com.tideclock.messmachine.ui.Teeth.drawn["piano-keys-0"] ?: 0) > 0)
         shot("dec19-teeth-two-jaws")
+        // read after the screenshot: the drool count is kept when the keys are drawn
+        assertTrue("a chord drools across its teeth", (com.tideclock.messmachine.ui.Teeth.drawn["piano-keys-0"] ?: 0) > 0)
         rule.onNodeWithTag("piano-keys-0").performTouchInput { up() }; settle()
         rule.runOnUiThread { state.switchPadianoKeys(false) }; settle()
         shot("dec19-teeth-molars")
@@ -3819,12 +3821,18 @@ class BigTest {
         // several parts at once: two hands on the drums and the teeth
         hushEngine()
         val a = facePos("cheek-l"); val b = facePos("teeth-low"); val c = facePos("nose")
+        // the clock stands still while the three fingers are down: a second's hold on the cheek or the nose opens its
+        // sound picker (MM-P143), and settling with the clock running held them that long (build 396: the picker's
+        // scrim then took the eye's touch below)
+        rule.mainClock.autoAdvance = false
         rule.onNodeWithTag("face").performTouchInput { down(0, a); down(1, b); down(2, c) }; settle()
         assertTrue("the lower teeth play with the drums", state.face.teethDown.isNotEmpty())
         loudest(1024)
         assertTrue("three voices at once", state.engine.activeVoices() >= 3)
         shot("dec19-face-three-fingers")
         rule.onNodeWithTag("face").performTouchInput { up(0); up(1); up(2) }; settle()
+        rule.mainClock.autoAdvance = true
+        assertTrue("no sound picker opened", state.face.picking == null)
         assertTrue(state.face.teethDown.isEmpty())
 
         // the eyes: Hold on as they start; the pitch only ever lands on a note of the key
