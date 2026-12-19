@@ -2381,6 +2381,7 @@ public class EngineTest {
       tw.feedAt(ws, 0, ws.length, 0L);
       boolean any = dw.next();
       check(any && dw.outDrum == -1, "Beatbox: a whistle it was not trained on plays nothing (heard " + any + ", drum " + dw.outDrum + ", sure " + dw.outConf + ")");
+      check(!any || (dw.outBest >= 0 && dw.outBest < names.size()), "Beatbox: an unsure hit still has a best guess to show (" + dw.outBest + ")");
       // kept on the phone as text and read back the same
       String saved = DrumModel.Companion.save(names, takes);
       kotlin.Pair<java.util.List<String>, java.util.List<kotlin.Pair<Integer, float[]>>> back = DrumModel.Companion.load(saved);
@@ -2420,6 +2421,63 @@ public class EngineTest {
       r2.source = imp; r2.on = true; r2.set(java.util.Arrays.asList("delay"), pk, java.util.Collections.emptySet(), new java.util.HashMap<>(), 120, 1f);
       double echo = 0; for (int b = 0; b < 120; b++) { java.util.Arrays.fill(out, 0f); r2.mixInto(out, 256); int s0 = b * 256; for (int i = 0; i < 256; i++) if (s0 + i > 24000 && s0 + i < 24480) echo = Math.max(echo, Math.abs(out[i * 2])); }
       check(echo > .1, "Live: the Delay pedal echoes half a second later (" + String.format("%.3f", echo) + ")");
+      // Dec 19 review: every pedal plays live (the rig runs the Pedals.Board): Tremolo pulses a steady tone
+      {
+        LiveRig r3 = new LiveRig(lr);
+        LiveSource sine = new LiveSource() {
+          long at = 0;
+          public int read(float[] buf, int frames) { for (int i = 0; i < frames; i++) buf[i] = (float) (.3 * Math.sin(2 * Math.PI * 220 * (at + i) / 48000.0)); at += frames; return frames; }
+          public int waiting() { return 256; }
+          public void skip(int frames) {}
+        };
+        java.util.Map<String, float[]> tk = new java.util.HashMap<>(); tk.put("trem", new float[]{.5f, 1f, 1f});
+        r3.source = sine; r3.on = true; r3.set(java.util.Arrays.asList("trem"), tk, java.util.Collections.emptySet(), new java.util.HashMap<>(), 120, 1f);
+        float lo = 9, hi = 0;
+        for (int b = 0; b < 200; b++) { java.util.Arrays.fill(out, 0f); r3.mixInto(out, 256); float bp = 0; for (int i = 0; i < 256; i++) bp = Math.max(bp, Math.abs(out[i * 2])); if (b > 20) { lo = Math.min(lo, bp); hi = Math.max(hi, bp); } }
+        check(r3.plays("trem") && r3.plays("verb") && r3.plays("synth") && r3.plays("throat") && hi > .25f && lo < .1f,
+          "Live: every pedal plays live; Tremolo pulses the live mic (" + String.format("%.2f", lo) + " to " + String.format("%.2f", hi) + ")");
+        // the live Throat: Shift down an octave moves a 220 Hz voice to about 110 Hz
+        LiveRig r4 = new LiveRig(lr);
+        java.util.Map<String, float[]> ok = new java.util.HashMap<>(); ok.put("throat", new float[]{0f, .7f, 0f});
+        r4.source = sine; r4.on = true; r4.set(java.util.Collections.emptySet(), new java.util.HashMap<>(), java.util.Arrays.asList("throat"), ok, 120, 1f);
+        MouthTracker heard = new MouthTracker(lr); heard.wantPitch = true; heard.gateDb = -60f;
+        float[] mono = new float[256];
+        for (int b = 0; b < 300; b++) { java.util.Arrays.fill(out, 0f); r4.mixInto(out, 256); for (int i = 0; i < 256; i++) mono[i] = out[i * 2]; heard.feed(mono, 0, 256); }
+        check(heard.hz > 95 && heard.hz < 125, "Live: the Throat's Shift plays an octave down live (" + Math.round(heard.hz) + " Hz from 220)");
+        // the mic opened again: the rig starts fresh, so it waits for a whole block instead of playing an old last sample
+        final int[] wait = {0};
+        LiveSource slow = new LiveSource() {
+          public int read(float[] buf, int frames) { int n = Math.min(frames, wait[0]); for (int i = 0; i < n; i++) buf[i] = .2f; wait[0] -= n; return n; }
+          public int waiting() { return wait[0]; }
+          public void skip(int frames) { wait[0] = Math.max(0, wait[0] - frames); }
+        };
+        LiveRig r5 = new LiveRig(lr); r5.attach(slow); r5.on = true;
+        r5.set(java.util.Collections.emptySet(), new java.util.HashMap<>(), java.util.Collections.emptySet(), new java.util.HashMap<>(), 120, 1f);
+        wait[0] = 256; java.util.Arrays.fill(out, 0f); r5.mixInto(out, 256);
+        wait[0] = 0; java.util.Arrays.fill(out, 0f); r5.mixInto(out, 256);
+        int g1 = r5.gaps;
+        r5.attach(slow); wait[0] = 100; java.util.Arrays.fill(out, 0f); r5.mixInto(out, 256);
+        boolean quiet = true; for (int i = 0; i < 512; i++) quiet &= out[i] == 0f;
+        check(g1 == 1 && r5.gaps == 1 && quiet, "Live: a reopened mic waits for a whole block again (gaps " + g1 + " then " + r5.gaps + ", silent " + quiet + ")");
+        // a take kept from the live mic knows where it sat against the engine's copy
+        LiveRig r6 = new LiveRig(lr); r6.source = sine; r6.on = false;
+        r6.captureStart(2); r6.tapNow = 1256; r6.mixInto(out, 256); r6.tapNow = 1512; r6.mixInto(out, 256);
+        check(r6.captureTapOffset == 1000, "Live: a live take is lined up with the copy (offset " + r6.captureTapOffset + ")");
+        // the engine soft-clips the live mic's sum, so loud singing over a loud mix never passes full scale
+        Engine le = new Engine(lr);
+        LiveRig r7 = new LiveRig(lr);
+        LiveSource loud = new LiveSource() {
+          long at = 0;
+          public int read(float[] buf, int frames) { for (int i = 0; i < frames; i++) buf[i] = (float) (1.6 * Math.sin(2 * Math.PI * 300 * (at + i) / 48000.0)); at += frames; return frames; }
+          public int waiting() { return 512; }
+          public void skip(int frames) {}
+        };
+        r7.source = loud; r7.on = true; r7.set(java.util.Collections.emptySet(), new java.util.HashMap<>(), java.util.Collections.emptySet(), new java.util.HashMap<>(), 120, 2f);
+        le.live = r7;
+        float[] lb = new float[1024]; float peak = 0;
+        for (int b = 0; b < 40; b++) { le.render(lb, 512); for (float v : lb) peak = Math.max(peak, Math.abs(v)); }
+        check(peak > .5f && peak <= 1f, "Live: the live mic is soft-clipped with the mix (peak " + String.format("%.3f", peak) + ")");
+      }
     }
   }
 }

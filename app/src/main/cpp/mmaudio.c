@@ -179,6 +179,7 @@ JNIEXPORT jint JNICALL Java_com_tideclock_messmachine_NativeOut_deviceId(JNIEnv 
  * at most one block between the mic and the speaker. Nothing in the callback allocates, locks or calls into Java.
  */
 #define IRING (1 << 15) /* 32768 samples, about 680 ms at 48 kHz */
+#define IBEHIND (IRING - 4096) /* a reader this far behind may be reading slots the writer is filling: it jumps */
 
 static AAudioStream *istream = NULL;
 static float iring[IRING];
@@ -190,9 +191,8 @@ static aaudio_data_callback_result_t onInput(AAudioStream *s, void *user, void *
     (void) s; (void) user;
     const float *in = (const float *) data;
     int64_t w = atomic_load_explicit(&iw, memory_order_relaxed);
-    int64_t r = atomic_load_explicit(&ir, memory_order_acquire);
-    /* the reader stopped (live play off but the stream still open): overwrite the oldest rather than block */
-    if (w - r + n > IRING) atomic_store_explicit(&ir, w + n - IRING, memory_order_release);
+    /* only the reader moves ir: when it has fallen a whole ring behind (live play off but the stream still open), the
+       oldest samples are simply written over, and the reader jumps forward itself (NativeIn_read) */
     for (int32_t i = 0; i < n; i++) {
         float v;
         if (ichannels == 1) v = in[i];
@@ -256,6 +256,8 @@ JNIEXPORT jint JNICALL Java_com_tideclock_messmachine_NativeIn_read(JNIEnv *env,
     int64_t r = atomic_load_explicit(&ir, memory_order_relaxed);
     int64_t w = atomic_load_explicit(&iw, memory_order_acquire);
     int64_t have = w - r;
+    /* written over while nobody read: jump to the newest half ring (the writer is filling the slots just behind it) */
+    if (have > IBEHIND) { r = w - IRING / 2; have = IRING / 2; }
     int32_t take = have < frames ? (int32_t) have : frames;
     if (take <= 0) return 0;
     int32_t at = (int32_t) (r & (IRING - 1));
@@ -271,6 +273,7 @@ JNIEXPORT jint JNICALL Java_com_tideclock_messmachine_NativeIn_waiting(JNIEnv *e
     (void) env; (void) thiz;
     if (!istream) return 0;
     int64_t have = atomic_load(&iw) - atomic_load(&ir);
+    if (have > IBEHIND) have = IRING / 2; /* read jumps to the newest half ring */
     return have > 0 ? (jint) have : 0;
 }
 
@@ -278,6 +281,7 @@ JNIEXPORT jint JNICALL Java_com_tideclock_messmachine_NativeIn_waiting(JNIEnv *e
 JNIEXPORT void JNICALL Java_com_tideclock_messmachine_NativeIn_skip(JNIEnv *env, jobject thiz, jint frames) {
     (void) env; (void) thiz;
     int64_t r = atomic_load(&ir), w = atomic_load(&iw);
+    if (w - r > IBEHIND) r = w - IRING / 2;
     int64_t to = r + frames; if (to > w) to = w;
     atomic_store(&ir, to);
 }

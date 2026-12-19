@@ -6,6 +6,7 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.tanh
@@ -24,9 +25,10 @@ interface LiveSource {
  * MM-P119 (Tyler: "playing in a pool with like four bars and doing it with your FX on"): the mic played live through the
  * pedals and Vox organs that are on, mixed into the engine's output on the audio thread.
  *
- * These are streaming copies of the Pedal Station's Squash, Drive, Fuzz, Wah and Delay, and Vox's Mouth, Lungs, Breath and
- * Skull, so they sound like the take does. The Throat (pitch fix) and pedals added later play on takes only: a live pitch
- * fix needs to hear a whole cycle first, which is the delay this is trying to keep down.
+ * Every pedal plays live: the rig runs its own [Pedals.Board], the same chain a take goes through (the six newer pedals
+ * and the presets included). Vox plays live too: the Throat (pitch fix and Shift) on a short running shifter, then the
+ * Mouth, Lungs, Breath and Skull. Order: Throat, the pedals, then the other organs. The live Throat hears each note
+ * about 30 ms in and adds about 12 ms of its own, so it is looser than on a take.
  *
  * Nothing is made on the audio thread: every buffer is made when the rig is built, and the settings arrive as a whole new
  * array from the screen ([set]).
@@ -46,29 +48,65 @@ class LiveRig(@JvmField val rate: Int) {
     /** Blocks seen, so the screen can tell it is running. */
     @Volatile @JvmField var blocks = 0L
 
+    /** Bumped by [attach]: the mic was opened again, so the rig starts fresh (no stale last sample, no old echoes). */
+    @Volatile private var gen = 0
+    private var seenGen = -1
+    private var seenSrc: LiveSource? = null
+
+    /** Plug a mic in (or the same one again after it was closed). */
+    fun attach(src: LiveSource) { source = src; gen++ }
+
     /*
      * A take of what the live mic hears, dry (the pedals go on afterwards, as on any Pedal Station take). The buffer is
      * made on the screen's thread, so the audio thread never makes one.
      */
     @Volatile private var capBuf: FloatArray? = null
     @Volatile private var capN = 0
-    fun captureStart(seconds: Int) { capN = 0; capBuf = FloatArray(rate * seconds) }
+    /**
+     * Where the take sits against the engine's copy of what it played (Engine.tapStart): sample i of the take was read
+     * from the mic in the same block as sample i + this of the copy. Int.MIN_VALUE when the copy was not running.
+     */
+    @Volatile @JvmField var captureTapOffset = Int.MIN_VALUE
+    /** Set by the engine before each block: how many samples its copy holds after this block, -1 when it keeps none. */
+    @JvmField var tapNow = -1
+    fun captureStart(seconds: Int) { capN = 0; captureTapOffset = Int.MIN_VALUE; capBuf = FloatArray(rate * seconds) }
     /** The take so far (empty when none was started); stops taking. */
     fun captureStop(): FloatArray { val b = capBuf ?: return FloatArray(0); capBuf = null; return b.copyOf(minOf(capN, b.size)) }
     val capturing: Boolean get() = capBuf != null
     /** The take is as long as it can be. */
     val captureFull: Boolean get() { val b = capBuf; return b != null && capN >= b.size }
 
+    /*
+     * The ear: the last few thousand dry mic samples, for the tuner while live play has the mic. The audio thread writes,
+     * the screen reads behind it ([earRead]); nothing waits on anything.
+     */
+    private val ear = FloatArray(EAR)
+    @Volatile private var earW = 0L
+
+    /**
+     * Copy the dry mic samples that arrived since [from] (a count from [earPos]) into dst, newest last; returns how many.
+     * A reader more than half the ear behind skips ahead. Screen thread.
+     */
+    fun earRead(dst: FloatArray, from: Long): Int {
+        val w = earW
+        var r = from
+        if (w - r > EAR / 2) r = w - EAR / 2
+        val n = minOf((w - r).toInt(), dst.size)
+        for (i in 0 until n) dst[i] = ear[((r + i) and (EAR - 1).toLong()).toInt()]
+        return n
+    }
+    /** How many samples the ear has heard so far. */
+    val earPos: Long get() = earW
+
     @Volatile private var p = FloatArray(NP)
     private val inBuf = FloatArray(8192)
     private var primed = false
     private var last = 0f
 
-    // effect state
-    private var sqEnv = 0f; private var drZ = 0f
-    private var wEnv = 0f; private var wx1 = 0.0; private var wx2 = 0.0; private var wy1 = 0.0; private var wy2 = 0.0
-    private var wb0 = 0.0; private var wb2 = 0.0; private var wa1 = 0.0; private var wa2 = 0.0; private var wCount = 0
-    private val dl = FloatArray(rate * 3 + 16); private var dlW = 0; private var dlLp = 0f
+    /** Every pedal, as a running chain (MM-P117). Configured from the screen's thread, run here. */
+    private val board = Pedals.Board(rate)
+
+    // organ state
     private var moLp = 0f
     private val vz = DoubleArray(8)
     private val vCoef = DoubleArray(10); private var vVowel = -1
@@ -79,39 +117,53 @@ class LiveRig(@JvmField val rate: Int) {
     private val apMax = IntArray(2) { (intArrayOf(556, 441)[it] * rate / 44100.0 * 1.5).toInt() + 8 }
     private val aps = Array(2) { FloatArray(apMax[it]) }
     private val ai = IntArray(2)
+    // the live Throat: its own pitch reader and a short shifter
+    private val thTr = MouthTracker(rate).also { it.wantPitch = true; it.gateDb = -55f }
+    private val thShift = Pedals.Shifter(rate, .025)
+    private var thCur = 1.0
+    private val thHop = maxOf(32, (rate * .008).toInt())
+    @Volatile private var inKey = BooleanArray(12) { true }
+    @Volatile private var keyRoot = 0
+
+    /** The mess's key, for the Throat's pull. Screen thread. */
+    fun setKey(root: Int, scale: String) {
+        val steps = Theory.SCALES[scale] ?: Theory.SCALES["Chromatic"]!!
+        inKey = BooleanArray(12) { it in steps }
+        keyRoot = root
+    }
 
     /**
      * New settings from the screen: which pedals and organs are on, their knobs (0..1, the defaults where missing), and
-     * the tempo for the Delay. Ids the rig does not have are left out (they play on takes only).
+     * the tempo for the Delay and the Tremolo.
      */
     fun set(pedals: Collection<String>, pedalKnobs: Map<String, FloatArray>, organs: Collection<String>, organKnobs: Map<String, FloatArray>, bpm: Int, volume: Float) {
+        board.configure(pedals, pedalKnobs, bpm)
         val a = FloatArray(NP)
-        fun pk(id: String, i: Int, def: Float): Float = pedalKnobs[id]?.getOrNull(i) ?: def
-        fun ok(id: String, i: Int, def: Float): Float = organKnobs[id]?.getOrNull(i) ?: def
-        if ("squash" in pedals) { a[SQ] = 1f; a[SQ + 1] = pk("squash", 0, .5f); a[SQ + 2] = pk("squash", 1, .5f) }
-        if ("drive" in pedals) { a[DR] = 1f; a[DR + 1] = pk("drive", 0, .5f); a[DR + 2] = pk("drive", 1, .6f) }
-        if ("fuzz" in pedals) { a[FZ] = 1f; a[FZ + 1] = pk("fuzz", 0, .6f); a[FZ + 2] = pk("fuzz", 1, 0f) }
-        if ("wah" in pedals) { a[WA] = 1f; a[WA + 1] = pk("wah", 0, .5f); a[WA + 2] = pk("wah", 1, .6f) }
-        if ("delay" in pedals) {
-            a[DL] = 1f
-            val steps = Pedals.delaySteps(pk("delay", 0, .4f))
-            a[DL + 1] = (rate * 60.0 / maxOf(40, bpm) / 4 * steps).toFloat().coerceIn(1f, (dl.size - 1).toFloat())
-            a[DL + 2] = pk("delay", 1, .4f); a[DL + 3] = pk("delay", 2, .35f)
-        }
+        fun ok(id: String, i: Int, def: Float): Float = (organKnobs[id]?.getOrNull(i) ?: def).coerceIn(0f, 1f)
         if ("mouth" in organs) { a[MO] = 1f; a[MO + 1] = ok("mouth", 0, .55f); a[MO + 2] = ok("mouth", 1, 0f) }
         if ("lungs" in organs) { a[LU] = 1f; a[LU + 1] = ok("lungs", 0, .5f); a[LU + 2] = ok("lungs", 1, .5f) }
         if ("breath" in organs) { a[BR] = 1f; a[BR + 1] = ok("breath", 0, .25f); a[BR + 2] = ok("breath", 1, .4f) }
         if ("skull" in organs) { a[SK] = 1f; a[SK + 1] = ok("skull", 0, .45f); a[SK + 2] = ok("skull", 1, .25f) }
+        if ("throat" in organs) {
+            a[TH] = 1f; a[TH + 1] = ok("throat", 0, .8f); a[TH + 2] = ok("throat", 1, .7f)
+            a[TH + 3] = 2.0.pow(Vox.shiftSemis(ok("throat", 2, .5f)) / 12.0).toFloat()
+        }
         a[VOL] = volume.coerceIn(0f, 2f)
         p = a
     }
 
-    /** The ids [set] can play live; anything else that is on plays on takes only. */
-    fun plays(id: String): Boolean = id in LIVE_IDS
+    /** Every pedal and organ plays live now (the tuner shows, it changes nothing). */
+    fun plays(id: String): Boolean = Pedals.pedal(id) != null || Vox.organ(id) != null
 
     /** Read this block's mic samples and, when on, play them through the chain into out (interleaved stereo). */
     fun mixInto(out: FloatArray, frames: Int) {
         val src = source ?: return
+        // a new mic, or the same one opened again: start fresh, so the last sample and old echoes from before are gone
+        if (src !== seenSrc || gen != seenGen) {
+            seenSrc = src; seenGen = gen
+            primed = false; last = 0f
+            board.reset(); resetOrgans()
+        }
         blocks++
         val want = minOf(frames, inBuf.size)
         val have = src.waiting()
@@ -131,9 +183,18 @@ class LiveRig(@JvmField val rate: Int) {
         if (left > want * 2 + 256) { src.skip(left - want); skips++ }
         last = inBuf[got - 1]
         val cb = capBuf
-        if (cb != null) { var c = capN; for (i in 0 until want) { if (c >= cb.size) break; cb[c++] = inBuf[i] }; capN = c }
+        if (cb != null) {
+            var c = capN; for (i in 0 until want) { if (c >= cb.size) break; cb[c++] = inBuf[i] }; capN = c
+            val t = tapNow
+            if (t >= 0 && c < cb.size) captureTapOffset = t - c
+        }
+        var ew = earW
+        for (i in 0 until want) { ear[(ew and (EAR - 1).toLong()).toInt()] = inBuf[i]; ew++ }
+        earW = ew
         if (!on) { level = 0f; return }
         val a = p
+        if (a[TH] > 0) throat(a, inBuf, want)
+        board.process(inBuf, 0, want)
         process(a, inBuf, want)
         val vol = a[VOL]
         var pk = 0f
@@ -147,49 +208,33 @@ class LiveRig(@JvmField val rate: Int) {
         level = pk
     }
 
+    /** The live Throat: the pitch of the newest window, pulled toward the key, gliding at Speed, then shifted (and Shift). */
+    private fun throat(a: FloatArray, x: FloatArray, n: Int) {
+        thTr.feed(x, 0, n)
+        val hz = thTr.hz
+        var want = 1.0
+        if (hz > 60f) {
+            val m = 69 + 12 * ln(hz / 440.0) / ln(2.0)
+            val k = inKey; val root = keyRoot
+            val c = kotlin.math.round(m).toInt()
+            var best = c; var bd = 99.0
+            for (q in c - 2..c + 2) { if (!k[((q - root) % 12 + 12) % 12]) continue; val d = abs(q - m); if (d < bd) { bd = d; best = q } }
+            want = 2.0.pow((best - m) * a[TH + 1] / 12.0)
+        }
+        // the take's glide is per 8 ms reading; a block may be shorter or longer than that
+        val g = 1 - (1 - (.05 + .9 * a[TH + 2])).pow(n.toDouble() / thHop)
+        thCur += (want - thCur) * g
+        val r = thCur * a[TH + 3]
+        for (i in 0 until n) x[i] = thShift.next(x[i], r)
+    }
+
+    private fun resetOrgans() {
+        moLp = 0f; vz.fill(0.0); luEnv = 0f; brLp = 0f
+        for (b in combs) b.fill(0f); for (b in aps) b.fill(0f); ci.fill(0); ai.fill(0); cz.fill(0f)
+        thTr.reset(); thShift.reset(); thCur = 1.0
+    }
+
     private fun process(a: FloatArray, x: FloatArray, n: Int) {
-        if (a[SQ] > 0) {
-            val amt = a[SQ + 1]; val th = 10f.pow(-(6f + 30f * amt) / 20f); val ratio = 1.5f + 8.5f * amt
-            val at = (1 - exp(-1.0 / (.003 * rate))).toFloat(); val rl = (1 - exp(-1.0 / (.25 * rate))).toFloat()
-            val make = 10f.pow((-6f + 24f * a[SQ + 2]) / 20f) * (1 + amt * 2)
-            for (i in 0 until n) { val v = abs(x[i]); sqEnv += (v - sqEnv) * (if (v > sqEnv) at else rl); val g = if (sqEnv > th) (th * (sqEnv / th).pow(1f / ratio)) / sqEnv else 1f; x[i] *= g * make }
-        }
-        if (a[DR] > 0) {
-            val pre = 1f + a[DR + 1] * 30f; val norm = (1 / tanh(pre.toDouble())).toFloat()
-            val c = (1 - exp(-2 * PI * (600.0 * 2.0.pow(a[DR + 2] * 4.5)) / rate)).toFloat()
-            for (i in 0 until n) { val y = (tanh((x[i] * pre).toDouble()) * norm * .6).toFloat(); drZ += (y - drZ) * c; x[i] = drZ }
-        }
-        if (a[FZ] > 0) {
-            val pre = 4f + a[FZ + 1] * 80f; val oct = a[FZ + 2]
-            for (i in 0 until n) { var v = x[i]; if (oct > .05f) v = v * (1 - oct) + abs(v) * 2 * oct; x[i] = (v * pre).coerceIn(-1f, 1f) * .5f }
-        }
-        if (a[WA] > 0) {
-            val sweep = a[WA + 1]; val follow = a[WA + 2]
-            val ea = (1 - exp(-1.0 / (.01 * rate))).toFloat(); val er = (1 - exp(-1.0 / (.15 * rate))).toFloat()
-            for (i in 0 until n) {
-                val v = abs(x[i]); wEnv += (v - wEnv) * (if (v > wEnv) ea else er)
-                if (wCount++ % 32 == 0) {
-                    val pos = (sweep + follow * minOf(1f, wEnv * 6f)).coerceIn(0f, 1f)
-                    val f = 350.0 * 2.0.pow(pos * 3.0); val w = 2 * PI * f / rate; val al = sin(w) / (2 * 5.0); val a0 = 1 + al
-                    wb0 = al / a0; wb2 = -al / a0; wa1 = -2 * cos(w) / a0; wa2 = (1 - al) / a0
-                }
-                val y = wb0 * x[i] + wb2 * wx2 - wa1 * wy1 - wa2 * wy2
-                wx2 = wx1; wx1 = x[i].toDouble(); wy2 = wy1; wy1 = y
-                x[i] = (y * 3).toFloat()
-            }
-        }
-        if (a[DL] > 0) {
-            val d = a[DL + 1].toInt(); val fb = .15f + .7f * a[DL + 2]; val mix = a[DL + 3]
-            val size = dl.size
-            for (i in 0 until n) {
-                var r = dlW - d; if (r < 0) r += size
-                val e = dl[r]
-                dlLp += (e - dlLp) * .5f
-                dl[dlW] = x[i] + dlLp * fb
-                x[i] = x[i] + e * mix
-                if (++dlW >= size) dlW = 0
-            }
-        }
         if (a[MO] > 0) {
             val lpA = (1 - exp(-2 * PI * 1200.0 / rate)).toFloat(); val tilt = (a[MO + 1] - .5f) * 2f
             for (i in 0 until n) { moLp += (x[i] - moLp) * lpA; val hi = x[i] - moLp; x[i] = if (tilt >= 0) x[i] + hi * tilt * 1.2f else moLp + hi * (1 + tilt) }
@@ -270,12 +315,12 @@ class LiveRig(@JvmField val rate: Int) {
     }
 
     companion object {
-        private const val SQ = 0; private const val DR = 3; private const val FZ = 6; private const val WA = 9
-        private const val DL = 12; private const val MO = 16; private const val LU = 19; private const val BR = 22
-        private const val SK = 25; private const val VOL = 28; private const val NP = 30
+        private const val MO = 0; private const val LU = 3; private const val BR = 6; private const val SK = 9
+        private const val TH = 12; private const val VOL = 16; private const val NP = 18
+        /** The ear's length: a power of two, about a third of a second at 48 kHz. */
+        private const val EAR = 16384
         private val COMB = intArrayOf(1116, 1188, 1277, 1356)
         private val AP = intArrayOf(556, 441)
         private val VOWELS = arrayOf(doubleArrayOf(730.0, 1090.0), doubleArrayOf(530.0, 1840.0), doubleArrayOf(270.0, 2290.0), doubleArrayOf(570.0, 840.0), doubleArrayOf(300.0, 870.0))
-        @JvmField val LIVE_IDS = setOf("tuner", "squash", "drive", "fuzz", "wah", "delay", "mouth", "lungs", "breath", "skull")
     }
 }

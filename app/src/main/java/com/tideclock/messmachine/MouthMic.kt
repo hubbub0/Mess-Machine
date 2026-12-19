@@ -25,6 +25,8 @@ class MouthMic : com.tideclock.messmachine.platform.MouthIn {
     @SuppressLint("MissingPermission")
     override fun start(): Boolean {
         if (running) return true
+        // a reader still closing from the last opening lets go first (stop() normally waited already)
+        th?.let { t -> if (t.isAlive && t !== Thread.currentThread()) try { t.join(250) } catch (_: InterruptedException) { Thread.currentThread().interrupt() } }
         val rate = tracker.rate
         val min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         fun open(src: Int): AudioRecord? = try {
@@ -81,5 +83,13 @@ class MouthMic : com.tideclock.messmachine.platform.MouthIn {
         return true
     }
 
-    override fun stop() { running = false }
+    /**
+     * Dec 19 review: stop, and wait (a read of 8 ms and a release, at most a quarter second) for the reader to let go of
+     * the mic, so whoever opens it next (Sing to Beatbox, the tuner to a take) never finds it still held.
+     */
+    override fun stop() {
+        running = false
+        val t = th ?: return
+        if (t !== Thread.currentThread()) try { t.join(250) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+    }
 }
