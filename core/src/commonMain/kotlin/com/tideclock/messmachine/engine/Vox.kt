@@ -23,21 +23,32 @@ import kotlin.math.tanh
  *  - Skull: the space, a small room to a cave, and how much of it.
  */
 object Vox {
-    class Organ(@JvmField val id: String, @JvmField val name: String, @JvmField val knobs: Array<String>, @JvmField val defs: FloatArray)
+    class Organ(
+        @JvmField val id: String, @JvmField val name: String, @JvmField val knobs: Array<String>, @JvmField val defs: FloatArray,
+        /** MM-P120: the short label on the chart, the organ's one job. */
+        @JvmField val job: String = "",
+        /** MM-P120: one plain line on what it does to your voice. */
+        @JvmField val what: String = "",
+    )
 
     @JvmField val ALL: List<Organ> = listOf(
-        Organ("skull", "Skull", arrayOf("Space", "Mix"), floatArrayOf(.45f, .25f)),
-        Organ("mouth", "Mouth", arrayOf("Tone", "Vowel"), floatArrayOf(.55f, 0f)),
-        Organ("throat", "Throat", arrayOf("Pull", "Speed"), floatArrayOf(.8f, .7f)),
-        Organ("lungs", "Lungs", arrayOf("Squash", "Level"), floatArrayOf(.5f, .5f)),
-        Organ("breath", "Breath", arrayOf("Grit", "Air"), floatArrayOf(.25f, .4f)),
+        Organ("skull", "Skull", arrayOf("Space", "Mix"), floatArrayOf(.45f, .25f), "room", "The space your voice is in: a small room, a hall, a cave."),
+        Organ("mouth", "Mouth", arrayOf("Tone", "Vowel"), floatArrayOf(.55f, 0f), "tone", "Dark to bright, and a vowel your voice leans toward."),
+        // MM-P121: Shift moves the whole voice down or up an octave (Demon and Chipmunk)
+        Organ("throat", "Throat", arrayOf("Pull", "Speed", "Shift"), floatArrayOf(.8f, .7f, .5f), "pulls to key", "Pulls every note to the nearest note of the key. Shift drops or lifts it an octave."),
+        Organ("lungs", "Lungs", arrayOf("Squash", "Level"), floatArrayOf(.5f, .5f), "squash", "Brings the quiet words up and holds the loud ones down."),
+        Organ("breath", "Breath", arrayOf("Grit", "Air"), floatArrayOf(.25f, .4f), "grit and air", "Grit is dirt on the voice; Air is the breathy top."),
     )
+
+    /** MM-P121: the Throat's Shift knob in semitones: an octave down, off, an octave up. */
+    fun shiftSemis(v: Float): Int = if (v < .33f) -12 else if (v > .66f) 12 else 0
 
     fun organ(id: String): Organ? = ALL.firstOrNull { it.id == id }
 
     fun label(organ: String, knob: Int, v: Float): String = when {
         organ == "mouth" && knob == 1 -> if (v < .05f) "none" else arrayOf("A", "E", "I", "O", "U")[((v - .05f) / .95f * 4.99f).toInt().coerceIn(0, 4)]
         organ == "skull" && knob == 0 -> if (v < .33f) "small room" else if (v < .66f) "hall" else "cave"
+        organ == "throat" && knob == 2 -> when (shiftSemis(v)) { -12 -> "down an octave"; 12 -> "up an octave"; else -> "off" }
         else -> "${(v * 100).roundToInt()}%"
     }
 
@@ -47,7 +58,7 @@ object Vox {
         val rate = take.rate
         val tail = if ("skull" in on) (rate * (.6 + 2.4 * k("skull", 0))).toInt() else 0
         var x = take.data.copyOf(take.data.size + tail)
-        if ("throat" in on) x = throat(x, rate, k("throat", 0), k("throat", 1), root, scale)
+        if ("throat" in on) x = throat(x, rate, k("throat", 0), k("throat", 1), root, scale, shiftSemis(k("throat", 2)))
         if ("mouth" in on) mouth(x, rate, k("mouth", 0), k("mouth", 1))
         if ("lungs" in on) lungs(x, rate, k("lungs", 0), k("lungs", 1))
         if ("breath" in on) breath(x, rate, k("breath", 0), k("breath", 1))
@@ -76,11 +87,12 @@ object Vox {
      * Pitch fix: the pitch read every 8 ms (the Mouth tracker's own reading), each pulled toward the nearest note of the
      * key by Pull, gliding there at Speed, then the take re-pitched by two crossfaded read heads, as Harmony does.
      */
-    private fun throat(x: FloatArray, rate: Int, pull: Float, speed: Float, root: Int, scale: String): FloatArray {
+    private fun throat(x: FloatArray, rate: Int, pull: Float, speed: Float, root: Int, scale: String, shift: Int = 0): FloatArray {
+        val sh = 2.0.pow(shift / 12.0)
         val tr = MouthTracker(rate)
         tr.wantPitch = true; tr.gateDb = -55f
         val hop = maxOf(32, (rate * .008).roundToInt())
-        val ratios = FloatArray(x.size / hop + 2) { 1f }
+        val ratios = FloatArray(x.size / hop + 2) { sh.toFloat() }
         var i = 0; var h = 0; var cur = 1.0
         val glide = .05 + .9 * speed
         while (i < x.size) {
@@ -93,7 +105,7 @@ object Vox {
                 2.0.pow((t - m) * pull / 12.0)
             } else 1.0
             cur += (want - cur) * glide
-            ratios[h++] = cur.toFloat()
+            ratios[h++] = (cur * sh).toFloat()
             i += n
         }
         // the shift: two read heads 40 ms apart, each faded in and out, the window walking at (1 - ratio)
@@ -112,6 +124,53 @@ object Vox {
         }
         return out
     }
+
+    /**
+     * MM-P120: the note the Throat pulls to, every [hopSec] seconds of a take (-1 where nothing clear was sung), so
+     * the chart can show it as the take plays.
+     */
+    fun noteTrack(x: FloatArray, rate: Int, root: Int, scale: String, hopSec: Double = .05): IntArray {
+        val tr = MouthTracker(rate)
+        tr.wantPitch = true; tr.gateDb = -55f
+        val hop = maxOf(32, (rate * hopSec).roundToInt())
+        val out = IntArray(x.size / hop + 1) { -1 }
+        var i = 0; var h = 0
+        while (i < x.size && h < out.size) {
+            val n = minOf(hop, x.size - i)
+            tr.feed(x, i, n)
+            val hz = tr.hz
+            if (hz > 60f) out[h] = nearestInKey(69 + 12 * ln(hz / 440.0) / ln(2.0), root, scale)
+            h++; i += n
+        }
+        return out
+    }
+
+    /* ---------------- MM-P121: presets ---------------- */
+
+    class Preset(@JvmField val name: String, @JvmField val what: String, @JvmField val on: List<String>, @JvmField val knobs: Map<String, FloatArray>)
+
+    @JvmField val PRESETS: List<Preset> = listOf(
+        Preset("Mumble rap", "Hard, fast pitch snap, squashed flat, a small room.", listOf("throat", "lungs", "breath", "skull"),
+            mapOf("throat" to floatArrayOf(1f, 1f, .5f), "lungs" to floatArrayOf(.78f, .6f), "breath" to floatArrayOf(.3f, .55f), "skull" to floatArrayOf(.1f, .18f))),
+        Preset("Choir hall", "Soft, gently in key, an O shape, a big hall.", listOf("throat", "mouth", "lungs", "skull"),
+            mapOf("throat" to floatArrayOf(.6f, .45f, .5f), "mouth" to floatArrayOf(.45f, .8f), "lungs" to floatArrayOf(.3f, .5f), "skull" to floatArrayOf(.6f, .55f))),
+        Preset("Radio DJ", "Close, loud and squashed, a little grit, no room.", listOf("mouth", "lungs", "breath"),
+            mapOf("mouth" to floatArrayOf(.68f, 0f), "lungs" to floatArrayOf(.88f, .72f), "breath" to floatArrayOf(.32f, .3f))),
+        Preset("Robot", "Every note snapped to the key at once, gritty, an I shape.", listOf("throat", "mouth", "breath", "skull"),
+            mapOf("throat" to floatArrayOf(1f, 1f, .5f), "mouth" to floatArrayOf(.6f, .5f), "breath" to floatArrayOf(.6f, .2f), "skull" to floatArrayOf(.05f, .12f))),
+        Preset("Demon", "An octave down, dark and dirty, in a cave.", listOf("throat", "mouth", "breath", "skull"),
+            mapOf("throat" to floatArrayOf(0f, .7f, 0f), "mouth" to floatArrayOf(.25f, 0f), "breath" to floatArrayOf(.55f, .1f), "skull" to floatArrayOf(.8f, .35f))),
+        Preset("Chipmunk", "An octave up and bright.", listOf("throat", "mouth", "lungs"),
+            mapOf("throat" to floatArrayOf(0f, .7f, 1f), "mouth" to floatArrayOf(.72f, 0f), "lungs" to floatArrayOf(.4f, .5f))),
+        Preset("Whisper", "All breath and air, squashed up close.", listOf("mouth", "lungs", "breath", "skull"),
+            mapOf("mouth" to floatArrayOf(.75f, 0f), "lungs" to floatArrayOf(.8f, .62f), "breath" to floatArrayOf(.1f, 1f), "skull" to floatArrayOf(.2f, .15f))),
+        Preset("Arena shout", "Gritty, pushed hard, a big hall behind it.", listOf("lungs", "breath", "skull"),
+            mapOf("lungs" to floatArrayOf(.9f, .7f), "breath" to floatArrayOf(.6f, .5f), "skull" to floatArrayOf(.6f, .45f))),
+        Preset("Bedroom lo-fi", "Dark, a bit dirty, a small room.", listOf("mouth", "lungs", "breath", "skull"),
+            mapOf("mouth" to floatArrayOf(.3f, 0f), "lungs" to floatArrayOf(.5f, .5f), "breath" to floatArrayOf(.35f, .2f), "skull" to floatArrayOf(.15f, .25f))),
+        Preset("Cave preacher", "A booming O in a huge cave.", listOf("mouth", "lungs", "breath", "skull"),
+            mapOf("mouth" to floatArrayOf(.45f, .8f), "lungs" to floatArrayOf(.6f, .6f), "breath" to floatArrayOf(.2f, .3f), "skull" to floatArrayOf(.95f, .55f))),
+    )
 
     private fun read(x: FloatArray, at: Double): Double {
         val i = floor(at).toInt()

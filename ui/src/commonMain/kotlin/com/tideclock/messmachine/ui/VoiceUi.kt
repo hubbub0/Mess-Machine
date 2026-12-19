@@ -142,9 +142,8 @@ private fun DrawScope.mouth(open: Float, unsure: Boolean, on: Boolean) {
 }
 
 /**
- * MM-P119: the delay test and Hear me live, in the Pedal Station (the Live section's spot for it, until the Live tab
- * takes it). The test says the round trip and its three parts; live play switches on only after a pass on wired
- * headphones.
+ * MM-P119: the delay test and Hear me live, in the Live tab's pool (through LiveMonitorHook). The test says the round
+ * trip and its three parts; live play switches on only after a pass on wired headphones.
  */
 @Composable
 fun LivePlayPanel(state: AppState) {
@@ -173,7 +172,7 @@ fun LivePlayPanel(state: AppState) {
                     T(if (v.liveGaps == 0) "NO CRACKLES" else "${v.liveGaps} GAPS", size = 10.sp, color = if (v.liveGaps == 0) C.Dim else C.Yellow, family = Mono, lines = 1)
                 }
                 if (v.liveSkips.isNotEmpty()) Note("${v.liveSkips}: on takes only, not live.")
-                Note(if (v.liveTaking) "Rec is keeping what you hear live." else "Rec records what you play through the pedals.")
+                Note(if (v.liveTaking) "Rec is keeping what you hear live." else "Rec in Pedals or Vox keeps what you hear live.")
             }
         }
     }

@@ -17,6 +17,14 @@ interface MouthIn {
     val running: Boolean
     fun start(): Boolean
     fun stop()
+    /**
+     * MM-P114 (Dec 18): raw mic samples as they are read (samples, count), for the tuner's own pitch reader, which can
+     * read a bass's low E. Called on the mic thread. A platform that does not pass them on keeps null and ignores it;
+     * the tuner then holds the tracker's own pitch.
+     */
+    var listen: ((FloatArray, Int) -> Unit)?
+        get() = null
+        set(@Suppress("UNUSED_PARAMETER") v) {}
 }
 
 /**

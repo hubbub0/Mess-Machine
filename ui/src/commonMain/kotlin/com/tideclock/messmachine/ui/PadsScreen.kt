@@ -897,7 +897,7 @@ fun SideBars(state: AppState, side: String) {
             for (t in state.barTabs) {
                 val play = t == com.tideclock.messmachine.Tab.Pads
                 val on = state.tab == t || (play && state.tab == com.tideclock.messmachine.Tab.Console) || (t == com.tideclock.messmachine.Tab.Steps && state.tab == com.tideclock.messmachine.Tab.Roll)
-                val icon = when (t) { com.tideclock.messmachine.Tab.Pads -> "Play tab"; com.tideclock.messmachine.Tab.Synth -> "Synth"; com.tideclock.messmachine.Tab.Steps -> "Steps"; com.tideclock.messmachine.Tab.Roll -> "Roll"; com.tideclock.messmachine.Tab.Song -> "Song"; com.tideclock.messmachine.Tab.Perform -> "FX"; else -> "Sounds" }
+                val icon = when (t) { com.tideclock.messmachine.Tab.Pads -> "Play tab"; com.tideclock.messmachine.Tab.Synth -> "Synth"; com.tideclock.messmachine.Tab.Steps -> "Steps"; com.tideclock.messmachine.Tab.Roll -> "Roll"; com.tideclock.messmachine.Tab.Song -> "Song"; com.tideclock.messmachine.Tab.Perform -> "FX"; com.tideclock.messmachine.Tab.Live -> "Live"; else -> "Sounds" }
                 BarBtn(state, t.label, icon, { if (play) state.openPlay() else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}",
                     word = if (play) "Play" else if (t == com.tideclock.messmachine.Tab.Steps) "Seq" else t.label, modifier = Modifier.fillMaxWidth())
             }

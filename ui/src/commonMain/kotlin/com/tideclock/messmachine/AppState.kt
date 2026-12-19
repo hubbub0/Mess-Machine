@@ -25,11 +25,14 @@ import com.tideclock.messmachine.platform.MFile as File
 import com.tideclock.messmachine.platform.fmt
 import com.tideclock.messmachine.platform.jround
 
-enum class Tab(val label: String) { Pads("Pads"), Console("Console"), Synth("Synth"), Steps("Steps"), Roll("Roll"), Song("Song"), Perform("Perform"), Sounds("Sounds") }
+enum class Tab(val label: String) { Pads("Pads"), Console("Console"), Synth("Synth"), Steps("Steps"), Roll("Roll"), Song("Song"), Perform("Perform"), Sounds("Sounds"),
+    /** MM-P140 (Dec 18): the Live tab, the Pedal Station, Vox and the live pool (LiveRoom). */
+    Live("Live") }
 
 /** The tabs on the bar (Nov 21): Steps and Roll share one Sequence tab, and Perform sits next to Song. */
 // Nov 22: Song moved into the loop strip (Tyler: the bars are managed there), so it has no tab of its own
-val BAR_TABS = listOf(Tab.Pads, Tab.Synth, Tab.Steps, Tab.Perform, Tab.Sounds)
+// MM-P140 (Dec 18, Tyler: "between here and the jar, we could have like a live sign"): Live sits between Sounds and Bail
+val BAR_TABS = listOf(Tab.Pads, Tab.Synth, Tab.Steps, Tab.Perform, Tab.Sounds, Tab.Live)
 
 /**
  * One piece of Your Console. type picks what it is, pad which pad it plays (pianos, filters, a pad
@@ -147,10 +150,6 @@ sealed class Overlay {
     data class Vault(val key: String) : Overlay()
     /** MM-P78: the Hunt sheet (level, cards, keepers) and a mimic battle against a keeper. */
     data object Hunt : Overlay()
-    /** MM-P100: the Pedal Station, guitar and bass through the phone mic. */
-    data object Pedals : Overlay()
-    /** MM-P101: Vox, a singer's body where each organ is an effect. */
-    data object Vox : Overlay()
 }
 
 /** A saved mess in the list. colors and grid draw its little picture: bank 1's pads, and its first loop with something in it. */
@@ -2756,8 +2755,6 @@ class AppState(
         Overlay.Packs -> "packs"
         Overlay.Learn -> "learn"
         Overlay.Hunt -> "hunt"
-        Overlay.Pedals -> "pedal station"
-        Overlay.Vox -> "vox"
         Overlay.Mouth -> "mouth control"
         Overlay.AudioCheck -> "latency"
         Overlay.Start -> "start card"
@@ -3380,6 +3377,8 @@ class AppState(
     val vocal = Vocal(this, plat, prefs)
     /** MM-P119: a take kept from the live mic lands like any take (Rec set micOn when it started). */
     fun liveTakeDone(take: Sample?, pad: Int) = takeArrived(take, pad)
+    /** MM-P119 with MM-P113: a Live room Rec started keeping the live mic (the take banner shows, a second Rec stops it). */
+    fun liveTakeStarted() { micOn = true; micPad = -1 }
     /** Mouth control is listening. */
     var mouthOn by mutableStateOf(false)
         private set
@@ -4424,8 +4423,6 @@ class AppState(
     }
     /** The pedal whose knobs are open (a hold on it), or null. */
     var pedalOpen by mutableStateOf<String?>(null)
-    /** The next mic take goes through the pedals. */
-    private var pedalTake = false
     /** What the tuner hears, in Hz (0 when quiet). */
     var tunerHz by mutableFloatStateOf(0f)
         private set
@@ -4454,25 +4451,59 @@ class AppState(
         prefs.edit().putString("pedalKnobs", pedalKnobs.entries.joinToString(";") { (k, x) -> "$k:" + x.joinToString(",") }).apply()
     }
 
-    /** Record onto a pad through the pedals that are on (the mic is asked for first if it needs to be). */
-    fun pedalRec(pad: Int) {
-        // MM-P119: with live play on, the take comes from the live mic you are hearing
-        if (vocal.liveOn) { if (!vocal.liveTaking) { pedalTake = true; micOn = true; micPad = pad }; vocal.liveTake(pad); return }
-        if (micOn) { bench.stopMic(); return }
-        stopTuner()
-        if (!device.hasMicPermission()) { pedalAfterAsk = true; askMicFor = pad; return }
-        pedalTake = true
-        recordToPad(pad)
-    }
-    /** The mic was asked for by the Pedal Station's Rec: record through the pedals once it is allowed. */
-    var pedalAfterAsk = false
+    /**
+     * MM-P113: Rec in the Pedal Station records a take that stays in the station (LiveRoom), not straight onto a pad.
+     * MM-P119: with live play on, LiveRoom takes it from the live mic you are hearing instead.
+     */
+    fun pedalRec() = liveRoom.rec("pedals")
 
-    /** Every frame: the tuner listens while the station is open and the Tuner is stomped on. */
+    /** Every frame: the tuner listens while the Pedal Station shows and the Tuner is stomped on; the Live tab's ticks. */
     private fun pedalTick() {
-        val want = overlay == Overlay.Pedals && "tuner" in pedalOn && !micOn && !mouthOn && !vocal.micInUse
+        val want = tab == Tab.Live && liveRoom.view == "pedals" && overlay == null && "tuner" in pedalOn && !micOn && !mouthOn && !vocal.micInUse && !beat.counting
         if (want && !tunerMic) startTuner()
         else if (!want && tunerMic) stopTuner()
         if (tunerMic) { val h = mouthMic.tracker.hz; if (kotlin.math.abs(h - tunerHz) > .05f) tunerHz = h }
+        liveRoom.tick()
+    }
+
+    /** The Live room stops the tuner before it records. */
+    fun stopTunerNow() = stopTuner()
+
+    /**
+     * MM-P113 and MM-P140: a mic take for the Live room (its station takes and the pool). [trim]: trim the quiet ends
+     * (off for the pool, whose timing counts). The take comes back through takeArrived to LiveRoom.arrived.
+     */
+    fun roomMic(trim: Boolean) {
+        // MM-P141 with MM-P140: one count-in system, Count-in's bars. A station take counts in through Beat like any mic
+        // take; the pool counts in with the loop itself (playCounting, the engine's count), so Beat never clicks over it.
+        // A second Rec while a station take counts in stops the count.
+        if (beat.counting) {
+            beat.cancel()
+            if (liveRoom.want != "pool") { liveRoom.cancelWant(); say("Count-in stopped."); return }
+        }
+        beat.lastTakeCounted = false
+        if (liveRoom.want != "pool" && !kidsMode && beat.countIn(-1) { roomMicNow(false) }) return
+        roomMicNow(trim)
+    }
+
+    private fun roomMicNow(trim: Boolean) {
+        // one mic at a time: Mouth control, the tuner, Sing, Beatbox and live play let go of it
+        if (mouthOn) switchMouth(false)
+        stopTuner()
+        vocal.yieldMic()
+        micOn = true; micPad = -1
+        notes.trail("live take ${liveRoom.want}")
+        tapForTake()
+        bench.startMic(trim) { take -> main.post { takeArrived(take, -1) } }
+    }
+
+    /** MM-P140: start from the top of the loop with [bars] of count-in (the Live pool's Rec). */
+    fun playCounting(bars: Int) {
+        notes.trail("play counting $bars")
+        if (playing) engine.stop()
+        follow = true
+        undoSessionStart()
+        engine.play(bars * 16); playing = true
     }
 
     fun startTuner() {
@@ -4482,11 +4513,13 @@ class AppState(
         mouthMic.tracker.wantPitch = true
         if (!mouthMic.start()) { mouthMic.tracker.wantPitch = false; say("The mic would not open. Another app may be using it."); return }
         tunerMic = true
+        liveRoom.tunerStarted()
     }
 
     private fun stopTuner() {
         if (!tunerMic) return
         tunerMic = false
+        liveRoom.tunerStopped()
         // MM-P144: Sing keeps the pitch and the mic it may have taken over from the tuner
         if (vocal.singPad < 0) mouthMic.tracker.wantPitch = false
         if (!mouthOn && !vocal.micInUse) mouthMic.stop()
@@ -4508,9 +4541,6 @@ class AppState(
     }
     /** The organ whose knobs are open (a hold on it), or null. */
     var voxOpen by mutableStateOf<String?>(null)
-    private var voxTake = false
-    /** The mic was asked for by Vox's Rec: record through the organs once it is allowed. */
-    var voxAfterAsk = false
 
     fun voxKnob(id: String, i: Int): Float = voxKnobs[id]?.getOrNull(i) ?: com.tideclock.messmachine.engine.Vox.organ(id)?.defs?.getOrNull(i) ?: 0f
 
@@ -4529,14 +4559,11 @@ class AppState(
         prefs.edit().putString("voxKnobs", voxKnobs.entries.joinToString(";") { (k, x) -> "$k:" + x.joinToString(",") }).apply()
     }
 
-    /** Record onto a pad through the organs that are on. */
-    fun voxRec(pad: Int) {
-        if (vocal.liveOn) { if (!vocal.liveTaking) { voxTake = true; micOn = true; micPad = pad }; vocal.liveTake(pad); return }
-        if (micOn) { bench.stopMic(); return }
-        if (!device.hasMicPermission()) { voxAfterAsk = true; askMicFor = pad; return }
-        voxTake = true
-        recordToPad(pad)
-    }
+    /** MM-P113: Rec in Vox records a take that stays in Vox (LiveRoom), like the Pedal Station's. */
+    fun voxRec() = liveRoom.rec("vox")
+
+    /** MM-P140: the Live tab's state: the stations' takes, presets, the held tuner, the pool, Unplay's lines. */
+    val liveRoom = LiveRoom(this, plat)
 
     /** Auto sample (Nov 24, Tyler's video): the mic waits on this pad and the next sound it hears lands on it. */
     var micAuto by mutableStateOf(false)
@@ -4569,7 +4596,7 @@ class AppState(
 
     private fun startMic() {
         // MM-P141: a second press while a take counts in stops the count; with Count-in on, a take clicks in first
-        if (beat.counting) { beat.cancel(); micPad = -1; pedalTake = false; voxTake = false; say("Count-in stopped."); return }
+        if (beat.counting) { beat.cancel(); micPad = -1; say("Count-in stopped."); return }
         beat.lastTakeCounted = false
         if (!kidsMode && beat.countIn(micPad) { startMicNow() }) return
         startMicNow()
@@ -4594,37 +4621,21 @@ class AppState(
     fun takeArrived(take0: Sample?, pad: Int) {
         micOn = false
         micPad = -1
-        val viaPedals = pedalTake
-        pedalTake = false
-        val viaVox = voxTake
-        voxTake = false
+        // MM-P141: a counted take (the count-in ended on its downbeat) is cut to whole beats below
         val counted = beat.lastTakeCounted
         beat.lastTakeCounted = false
         // MM-P105: what the app played while the mic listened (empty when Unplay is off or nothing was kept)
         val played = engine.tapStop()
+        // MM-P113, MM-P140: the Pedal Station's, Vox's and the pool's takes are the Live room's
+        if (liveRoom.claims()) { liveRoom.arrived(take0, played); return }
         if (take0 == null) { say("Nothing came through the mic."); return }
         busy = "Saving the take…"
+        val engRate = engine.rate()
         worker.execute {
-            var take: Sample = take0
-            var unplayed = ""
-            if (unplay && played.size > 4096) {
-                var e = 0.0
-                for (v in played) e += v * v
-                // only when the app was audibly playing: a quiet take keeps every sample as it came
-                if (e / played.size > 1e-5) try {
-                    val u = com.tideclock.messmachine.engine.Unplay.run(take0, played, engine.rate())
-                    notes.trail("unplay delay ${u.delay} match ${fmt(u.match, 2)} removed ${fmt(u.removedDb, 1)} dB")
-                    if (u.match > .08) { take = u.out; unplayed = " The app's own sound is out of it (Settings, Unplay)." }
-                } catch (_: Throwable) {}   // CR-5: out of memory keeps the take as it came
-            }
-            // MM-P100: a Pedal Station take goes through the pedals that are on
-            if (viaPedals && pedalOn.any { it != "tuner" }) try {
-                take = com.tideclock.messmachine.engine.Pedals.run(take, pedalOn.toSet(), pedalKnobs.toMap(), project.bpm)
-            } catch (_: Throwable) {}
-            // MM-P101: a Vox take goes through the organs that are on, the Throat pulling to the mess's key
-            if (viaVox && voxOn.isNotEmpty()) try {
-                take = com.tideclock.messmachine.engine.Vox.run(take, voxOn.toSet(), voxKnobs.toMap(), project.root, project.scale)
-            } catch (_: Throwable) {}
+            // MM-P122: Unplay, and one line on what it did, for every mic take (shown now and kept with the sound)
+            val un = liveRoom.unplay(take0, played, engRate, false)
+            var take: Sample = un.take
+            val unplayed = " " + un.line
             // MM-P141: a counted take started on the beat: cut to whole beats at this tempo, it lands in time and follows
             // the tempo like a loop (Beat.fitTake); other takes keep their length and do not follow tempo
             var beats = 0
@@ -4636,10 +4647,8 @@ class AppState(
             val ghost = kid && Kids.isGhost(pad)
             if (ghost) take = kidsPlus.chop(take) ?: run { main.post { busy = null; say("No sound came in. Tap the ghost and make a noise!") }; return@execute }
             val key = if (kid) bench.addSample("kid", if (ghost) "Kids ghost" else "Kids voice", take, project.bpm.toDouble(), 0)
-                else if (viaPedals) bench.addSample("mic", "Pedal take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), beats)
-                else if (viaVox) bench.addSample("mic", "Vox take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), beats)
                 else bench.addSample("mic", "Mic take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), beats)
-            if (!kid) types.guessNow(key, take)
+            if (!kid) { types.guessNow(key, take); liveRoom.rememberLine(key, un.line) }
             main.post {
                 busy = null
                 if (ghost) { kidsPlus.ghostIn(pad, key); return@post }

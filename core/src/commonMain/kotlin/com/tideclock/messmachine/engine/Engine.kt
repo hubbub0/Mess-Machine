@@ -550,7 +550,16 @@ class Engine(private val rate: Int) {
      */
     @Volatile private var tapBuf: FloatArray? = null
     @Volatile private var tapN = 0
-    fun tapStart(seconds: Int) { tapN = 0; tapBuf = FloatArray(rate * seconds) }
+    fun tapStart(seconds: Int) { tapN = 0; tapMark = -1; tapBuf = FloatArray(rate * seconds) }
+    /**
+     * MM-P140 (the Live pool): where in the copy the loop's top (step 0) first played after [tapStart], or -1 before it
+     * has. With the take lined up against the copy, this says where bar 1 of the pool sits in the take.
+     */
+    @Volatile private var tapMark = -1
+    fun tapMarkAt(): Int = tapMark
+    /** Samples kept in the copy so far. */
+    fun tapCount(): Int = tapN
+    private var tapBlock0 = 0L
     /** What was played since [tapStart], at this engine's rate; empty when nothing was kept. */
     fun tapStop(): FloatArray { val b = tapBuf ?: return FloatArray(0); tapBuf = null; return b.copyOf(minOf(tapN, b.size)) }
 
@@ -559,6 +568,7 @@ class Engine(private val rate: Int) {
     /** Fill out with frames of interleaved stereo. */
     fun render(out: FloatArray, frames: Int) {
         val nanos = nanoTime()
+        tapBlock0 = frame
         val S = snap.load()
         // the step length first: notes started by this block's commands fit loops to the tempo (SE-4)
         if (S != null) { spbNow = spb(S); fxp = S.fxp; gateSteps = FxParams.gateSteps(fxp[FxParams.GATE_RATE]); rampSec = FxParams.smoothSec(fxp[FxParams.GATE_SMOOTH]) }
@@ -1084,6 +1094,8 @@ class Engine(private val rate: Int) {
             val a = wrapSwap()
             if (a != null) { S = a; pi = playingPat(S); P = if (pi >= 0) S.pats[pi] else null; len = if (P != null) P.len else 16 }
         }
+        // MM-P140: the Live pool's mark, the first loop top after the copy started
+        if (step == 0 && tapMark < 0 && tapBuf != null) tapMark = tapN + (frame - tapBlock0).toInt()
         if (stopAfter >= 0 && fired >= stopAfter) { playing = false; return }
         var spb = spb(S); var rateMul = oct()
         var mute = false

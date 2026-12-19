@@ -1,0 +1,527 @@
+package com.tideclock.messmachine
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.tideclock.messmachine.engine.Pedals
+import com.tideclock.messmachine.engine.Sample
+import com.tideclock.messmachine.engine.Tuner
+import com.tideclock.messmachine.engine.Unplay
+import com.tideclock.messmachine.engine.Vox
+import com.tideclock.messmachine.platform.fmt
+import kotlin.concurrent.Volatile
+
+/** askMicFor: the Live pool's Rec wants the mic (MM-P140). -11 to -13 are Vocal's (Sing, Beatbox, live play). */
+const val MIC_FOR_POOL = -14
+
+/**
+ * The Live tab (MM-P140, Dec 18) and what lives in it: the Pedal Station's and Vox's takes (MM-P113), their presets
+ * (MM-P118, MM-P121), the held tuner (MM-P114), the live pool, and the line every mic take gets about Unplay (MM-P122).
+ * AppState owns one ([AppState.liveRoom]); the pedals' and organs' on/off and knobs stay in AppState as before.
+ */
+class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform.Platform) {
+    private val main = plat.main
+    private val worker = plat.worker
+    private val prefs = plat.settings
+    private val device = plat.device
+
+    /** Which part of the Live tab shows: "pool", "pedals" or "vox". Remembered. */
+    var view by mutableStateOf(prefs.getString("liveView", "pedals")?.takeIf { it in VIEWS } ?: "pedals")
+        private set
+
+    fun openView(v: String) {
+        if (v !in VIEWS || v == view) { s.tab = Tab.Live; return }
+        stopTake()
+        view = v; prefs.edit().putString("liveView", v).apply(); s.notes.trail("live $v")
+        s.tab = Tab.Live
+    }
+
+    /** Open the Live tab on one of its parts (the old menu entries and the tests use this). */
+    fun open(v: String) { openView(v); s.overlay = null }
+
+    /* ---------------- MM-P113: the take stays in the station ---------------- */
+
+    /** A take kept in the station: dry, as the mic heard it (Unplay already done). [line] is what Unplay did. */
+    class Take(val dry: Sample, val line: String, val n: Int)
+
+    var pedalTake by mutableStateOf<Take?>(null)
+        private set
+    var voxTake by mutableStateOf<Take?>(null)
+        private set
+    private var takeN = 0
+
+    /** "pedals" or "vox" while a take plays through its chain; null when quiet. */
+    var playing by mutableStateOf<String?>(null)
+        private set
+    /** The processed take that is playing (for the playhead and Vox's moving organs) and when it started. */
+    var heard: Sample? = null
+        private set
+    var heardAt = 0L
+        private set
+    /** MM-P120: the note the Throat pulls to every 50 ms of the playing take (-1 where nothing clear was sung). */
+    var heardNotes: IntArray? = null
+        private set
+    /** Bumped when a take arrives or starts playing, so the strips redraw. */
+    var takeV by mutableIntStateOf(0)
+        private set
+
+    fun takeOf(which: String): Take? = if (which == "vox") voxTake else pedalTake
+
+    /** Where the playing take is, 0..1, or -1 when nothing plays. */
+    fun playPos(which: String): Float {
+        val h = heard ?: return -1f
+        if (playing != which) return -1f
+        val sec = (s.nanoTime() - heardAt) / 1e9
+        val f = (sec / maxOf(.01, h.seconds())).toFloat()
+        return if (f > 1f) -1f else f
+    }
+
+    /** Seconds into the playing take, or -1. */
+    fun playSec(): Double = if (heard == null || playing == null) -1.0 else (s.nanoTime() - heardAt) / 1e9
+
+    /** The take through its chain as the knobs are now. Read the state here (main thread); the work runs on [worker]. */
+    private fun chain(which: String): (Sample) -> Sample {
+        if (which == "vox") {
+            val on = s.voxOn.toSet(); val kn = s.voxKnobs.toMap(); val root = s.project.root; val scale = s.project.scale
+            return { t -> if (on.isEmpty()) t else Vox.run(t, on, kn, root, scale) }
+        }
+        val on = s.pedalOn.toSet(); val kn = s.pedalKnobs.toMap(); val bpm = s.project.bpm
+        return { t -> if (on.none { it != "tuner" }) t else Pedals.run(t, on, kn, bpm) }
+    }
+
+    /** Play the kept take through the pedals (or organs) as they are now: turn a knob, press Play, hear the change. */
+    fun playTake(which: String) {
+        val t = takeOf(which) ?: run { s.say(if (which == "vox") "Sing a take first: tap Rec." else "Record a take first: tap Rec."); return }
+        if (playing == which) { stopTake(); return }
+        val f = chain(which)
+        val root = s.project.root; val scale = s.project.scale
+        s.notes.trail("live play $which")
+        worker.execute {
+            val out = try { f(t.dry) } catch (_: Throwable) { t.dry }
+            val notes = if (which == "vox") try { Vox.noteTrack(t.dry.data, t.dry.rate, root, scale) } catch (_: Throwable) { null } else null
+            main.post {
+                s.engine.stopPreviews()
+                s.engine.preview(out, null, 0)
+                heard = out; heardAt = s.nanoTime(); heardNotes = notes
+                playing = which; takeV++
+            }
+        }
+    }
+
+    fun stopTake() {
+        if (playing == null) return
+        s.engine.stopPreviews(); playing = null; takeV++
+    }
+
+    /** Bake the take through the pedals (or organs) as they are now, and put it on a pad (and in Your Workbench). */
+    fun sendTake(which: String, pad: Int) {
+        val t = takeOf(which) ?: return
+        val f = chain(which)
+        val bpm = s.project.bpm.toDouble()
+        s.busy = "Saving the take…"
+        s.notes.trail("live send $which pad ${pad + 1}")
+        worker.execute {
+            val out = try { f(t.dry) } catch (_: Throwable) { t.dry }
+            val key = s.bench.addSample("mic", (if (which == "vox") "Vox take " else "Pedal take ") + t.n, out, bpm, 0)
+            rememberLine(key, t.line)
+            main.post {
+                s.busy = null
+                s.putOnPad(pad, key)
+                s.say("Sent to pad ${pad + 1}, as you hear it now. It is in Your Workbench too.")
+            }
+        }
+    }
+
+    /** Keep a dry take in a station ("pedals" or "vox"), with what Unplay did. Main thread (the tests call it too). */
+    fun keep(which: String, dry: Sample, line: String) {
+        val t = Take(dry, line, ++takeN)
+        if (which == "vox") voxTake = t else pedalTake = t
+        takeV++
+    }
+
+    /** Throw the kept take away. */
+    fun dropTake(which: String) {
+        if (playing == which) stopTake()
+        if (which == "vox") voxTake = null else pedalTake = null
+        takeV++
+    }
+
+    /* ---------------- recording into the room ---------------- */
+
+    /** The next mic take is the room's: "pedals", "vox" or "pool". null: an ordinary take. */
+    var want by mutableStateOf<String?>(null)
+        private set
+    fun claims(): Boolean = want != null
+    /** Room takes keep their silence for the pool (its timing counts); the stations trim like any take. */
+    fun trims(): Boolean = want != "pool" && s.autoTrim
+
+    /** The mic's level while a room take records (0..1), for the meters and Vox's breathing lungs. */
+    @Volatile var micLevel = 0f
+        private set
+
+    /** Rec in the Pedal Station or Vox: record a take that stays here. Tap again to stop. */
+    fun rec(which: String) {
+        // MM-P119: with live play on, the take is what you are hearing live (the live mic, dry; the chain goes on at Play
+        // and Send like any take). Tap once to start, again to stop; it comes back through AppState.liveTakeDone.
+        if (s.vocal.liveOn) {
+            if (!s.vocal.liveTaking) {
+                if (s.micOn) { s.bench.stopMic(); return }
+                stopTake()
+                want = which
+                s.liveTakeStarted()
+            }
+            s.vocal.liveTake(-1)
+            return
+        }
+        if (s.micOn) { s.bench.stopMic(); return }
+        if (!device.hasMicPermission()) { askFor = which; s.askMicFor = MIC_FOR_POOL; return }
+        stopTake()
+        s.stopTunerNow()
+        want = which
+        listenLevel()
+        s.roomMic(trims())
+    }
+
+    /** A station take's count-in was stopped before the mic opened: nothing is waiting for a take any more. */
+    fun cancelWant() {
+        want = null
+        s.bench.listen(null); micLevel = 0f
+        poolPhase = ""
+    }
+
+    /** Which Rec asked for the mic (MIC_FOR_POOL covers all three). */
+    private var askFor = ""
+    fun allowed(ok: Boolean) { val a = askFor; askFor = ""; if (ok) when (a) { "pool" -> poolRec(); "pedals", "vox" -> rec(a) } }
+
+    private fun listenLevel() {
+        micLevel = 0f
+        s.bench.listen { x ->
+            var e = 0.0
+            for (v in x) e += v * v
+            val rms = kotlin.math.sqrt(e / maxOf(1, x.size))
+            val l = ((20 * kotlin.math.log10(maxOf(1e-5, rms)) + 50) / 44).toFloat().coerceIn(0f, 1f)
+            micLevel += (l - micLevel) * (if (l > micLevel) .6f else .25f)
+        }
+    }
+
+    /** A room take is in (from AppState.takeArrived): Unplay, then keep it in its station, or line it up in the pool. */
+    fun arrived(take0: Sample?, played: FloatArray) {
+        val w = want ?: return
+        want = null
+        s.bench.listen(null); micLevel = 0f
+        if (take0 == null) { poolPhase = ""; s.say("Nothing came through the mic."); return }
+        if (w == "pool") { poolArrived(take0, played); return }
+        s.busy = "Saving the take…"
+        val engRate = s.engine.rate()
+        worker.execute {
+            val u = unplay(take0, played, engRate, false)
+            main.post {
+                s.busy = null
+                keep(w, u.take, u.line)
+                s.say("Got it, ${fmt(u.take.seconds(), 1)} seconds. ${u.line} Play hears it through the ${if (w == "vox") "organs" else "pedals"}; Send puts it on a pad.")
+                playTake(w)
+            }
+        }
+    }
+
+    /* ---------------- MM-P122: what Unplay did, on every mic take ---------------- */
+
+    /** A take after Unplay: the take, the line that says what happened, and the alignment Unplay found. */
+    class Unplayed(val take: Sample, val line: String, val delay: Int, val matched: Boolean)
+
+    /**
+     * Unplay on a mic take, and one plain line saying what it did. [align]: work out where the app's sound sits in the
+     * take even with Unplay off (the pool needs it to line the take up). Runs on the worker.
+     */
+    fun unplay(take0: Sample, played: FloatArray, playedRate: Int, align: Boolean): Unplayed {
+        val on = s.unplay
+        var e = 0.0
+        for (v in played) e += v * v
+        val loud = played.size > 4096 && e / played.size > 1e-5
+        if (!loud) return Unplayed(take0, if (on) "Unplay: the app was quiet, so there was nothing to take out." else "Unplay is off (Settings, Playing).", 0, false)
+        if (!on && !align) return Unplayed(take0, "Unplay is off (Settings, Playing), so the beat is still in the take.", 0, false)
+        return try {
+            val u = Unplay.run(take0, played, playedRate)
+            s.notes.trail("unplay delay ${u.delay} match ${fmt(u.match, 2)} removed ${fmt(u.removedDb, 1)} dB")
+            val matched = u.match > .08
+            when {
+                !on -> Unplayed(take0, "Unplay is off (Settings, Playing), so the beat is still in the take.", u.delay, matched)
+                matched -> Unplayed(u.out, "Unplay took out the beat (${kotlin.math.round(u.removedDb).toInt()} dB).", u.delay, true)
+                else -> Unplayed(take0, "Unplay: the beat barely reached the mic, so nothing was taken out.", u.delay, false)
+            }
+        } catch (_: Throwable) { Unplayed(take0, "Unplay could not run on this take (it was too long), so it is as the mic heard it.", 0, false) }
+    }
+
+    /** Main thread only. */
+    private val lines = LinkedHashMap<String, String>().also { m ->
+        for (row in (prefs.getString("takeLines", "") ?: "").split("\n")) { val k = row.substringBefore("\t"); if (k.isNotEmpty() && "\t" in row) m[k] = row.substringAfter("\t") }
+    }
+    /** Bumped when a line is kept, so a screen showing one redraws. */
+    var linesV by mutableIntStateOf(0)
+        private set
+
+    /** What Unplay did on this sound's take, if it was a mic take made since these lines began. Main thread. */
+    fun takeLine(key: String): String? = lines[key]
+
+    /** Keep a take's Unplay line (any thread; it is stored on the main thread). The last 80 are kept. */
+    fun rememberLine(key: String, line: String) {
+        main.post {
+            lines.remove(key); lines[key] = line
+            while (lines.size > 80) lines.remove(lines.keys.first())
+            prefs.edit().putString("takeLines", lines.entries.joinToString("\n") { "${it.key}\t${it.value}" }).apply()
+            linesV++
+        }
+    }
+
+    /** The Clean switch beside every Rec in the Live tab: Unplay on or off (the same setting as in Settings). */
+    fun switchClean() { s.switchUnplay(!s.unplay); s.say(if (s.unplay) "Clean on: Unplay takes the app's own sound out of the next take." else "Clean off: takes keep the app's sound in them.") }
+
+    /* ---------------- MM-P114: the held tuner ---------------- */
+
+    /** The tuner's pitch reader, at the mouth mic's rate. */
+    val tuner = Tuner(s.mouthMic.tracker.rate)
+    /** The tuner's note and cents for the screen, refreshed every frame while it listens. */
+    var tunerNote by mutableIntStateOf(-1)
+        private set
+    var tunerCents by mutableFloatStateOf(0f)
+        private set
+    var tunerSounding by mutableStateOf(false)
+        private set
+    private var tunerStartNanos = 0L
+    private var tunerOn = false
+    private var lastTick = 0L
+
+    /** The mic opened for the tuner: raw samples go to the tuner's own reader where the phone passes them on. */
+    fun tunerStarted() {
+        tuner.reset(); tunerStartNanos = s.nanoTime(); tunerOn = true
+        s.mouthMic.listen = { x, n -> tuner.feed(x, 0, n) }
+    }
+
+    fun tunerStopped() { s.mouthMic.listen = null; tunerOn = false; tunerSounding = false }
+
+    /** Every frame while the tuner listens. */
+    private fun tunerTick(dt: Float) {
+        // a phone that does not pass raw samples on (iPhone, the web): hold the mouth mic's own pitch reading instead
+        if (tuner.fed == 0L && s.nanoTime() - tunerStartNanos > 400_000_000L) tuner.hold.offer(s.mouthMic.tracker.hz, dt)
+        val h = tuner.hold
+        if (h.note != tunerNote) tunerNote = h.note
+        if (kotlin.math.abs(h.cents - tunerCents) > .05f) tunerCents = h.cents
+        if (h.sounding != tunerSounding) tunerSounding = h.sounding
+    }
+
+    /* ---------------- MM-P118 and MM-P121: presets ---------------- */
+
+    /** The preset last loaded (shown on the Presets key), per station. Turning a knob after keeps the name with a star. */
+    var pedalPreset by mutableStateOf(prefs.getString("pedalPreset", "") ?: "")
+        private set
+    var voxPreset by mutableStateOf(prefs.getString("voxPreset", "") ?: "")
+        private set
+    /** The presets list is open, per station. */
+    var presetsOpen by mutableStateOf("")
+
+    /** Your own presets: name, what is on, every knob. */
+    class Mine(val name: String, val on: List<String>, val knobs: Map<String, FloatArray>)
+    val pedalMine = mutableStateListOf<Mine>().also { it.addAll(readMine("pedalMine")) }
+    val voxMine = mutableStateListOf<Mine>().also { it.addAll(readMine("voxMine")) }
+
+    private fun readMine(k: String): List<Mine> = (prefs.getString(k, "") ?: "").split("\n").mapNotNull { row ->
+        val parts = row.split("|")
+        if (parts.size < 3 || parts[0].isEmpty()) return@mapNotNull null
+        val kn = HashMap<String, FloatArray>()
+        for (p in parts[2].split(";")) { val id = p.substringBefore(":"); if (id.isNotEmpty()) kn[id] = p.substringAfter(":").split(",").mapNotNull { it.toFloatOrNull() }.toFloatArray() }
+        Mine(parts[0], parts[1].split(",").filter { it.isNotEmpty() }, kn)
+    }
+
+    private fun writeMine(k: String, l: List<Mine>) {
+        prefs.edit().putString(k, l.joinToString("\n") { m -> m.name + "|" + m.on.joinToString(",") + "|" + m.knobs.entries.joinToString(";") { (id, v) -> id + ":" + v.joinToString(",") } }).apply()
+    }
+
+    fun loadPedals(name: String, on: List<String>, knobs: Map<String, FloatArray>) {
+        stopTake()
+        val order = Pedals.ALL.map { it.id }
+        // the tuner stays as it was: it changes nothing in the sound
+        val tunerOn = "tuner" in s.pedalOn
+        s.pedalOn.clear()
+        for (id in order) if (id in on || (id == "tuner" && tunerOn)) s.pedalOn.add(id)
+        prefs.edit().putString("pedalsOn", s.pedalOn.joinToString(",")).apply()
+        for (p in Pedals.ALL) { val v = knobs[p.id] ?: continue; for (i in p.defs.indices) s.setPedalKnob(p.id, i, v.getOrNull(i) ?: p.defs[i]) }
+        pedalPreset = name; prefs.edit().putString("pedalPreset", name).apply()
+        presetsOpen = ""
+        s.notes.trail("pedal preset $name")
+        if (pedalTake != null) playTake("pedals") else s.say("$name is set. Record a take to hear it.")
+    }
+
+    fun loadVox(name: String, on: List<String>, knobs: Map<String, FloatArray>) {
+        stopTake()
+        s.voxOn.clear()
+        for (o in Vox.ALL) if (o.id in on) s.voxOn.add(o.id)
+        prefs.edit().putString("voxOn", s.voxOn.joinToString(",")).apply()
+        // a preset sets every organ's knobs: the ones it leaves off go back to their defaults, so Shift is never left down
+        for (o in Vox.ALL) { val v = knobs[o.id]; for (i in o.defs.indices) s.setVoxKnob(o.id, i, v?.getOrNull(i) ?: o.defs[i]) }
+        voxPreset = name; prefs.edit().putString("voxPreset", name).apply()
+        presetsOpen = ""
+        s.notes.trail("vox preset $name")
+        if (voxTake != null) playTake("vox") else s.say("$name is set. Sing a take to hear it.")
+    }
+
+    /** Save the board as it is now as one of your own ("Mine 1", "Mine 2"...). */
+    fun saveMine(which: String) {
+        val vox = which == "vox"
+        val list = if (vox) voxMine else pedalMine
+        var n = list.size + 1
+        while (list.any { it.name == "Mine $n" }) n++
+        val name = "Mine $n"
+        val m = if (vox) Mine(name, s.voxOn.toList(), Vox.ALL.associate { o -> o.id to FloatArray(o.defs.size) { s.voxKnob(o.id, it) } })
+            else Mine(name, s.pedalOn.filter { it != "tuner" }, Pedals.ALL.associate { p -> p.id to FloatArray(p.defs.size) { s.pedalKnob(p.id, it) } })
+        list.add(m)
+        writeMine(if (vox) "voxMine" else "pedalMine", list)
+        if (vox) { voxPreset = name; prefs.edit().putString("voxPreset", name).apply() } else { pedalPreset = name; prefs.edit().putString("pedalPreset", name).apply() }
+        s.say("Saved as $name. Hold it in the list to delete it.")
+    }
+
+    fun deleteMine(which: String, name: String) {
+        val vox = which == "vox"
+        val list = if (vox) voxMine else pedalMine
+        list.removeAll { it.name == name }
+        writeMine(if (vox) "voxMine" else "pedalMine", list)
+        s.say("$name deleted.")
+    }
+
+    /** A knob or switch moved by hand: the preset name gets a star (it is no longer exactly the preset). */
+    fun touched(which: String) {
+        if (which == "vox") { if (voxPreset.isNotEmpty() && !voxPreset.endsWith("*")) voxPreset += "*" }
+        else if (pedalPreset.isNotEmpty() && !pedalPreset.endsWith("*")) pedalPreset += "*"
+    }
+
+    /* ---------------- MM-P140: the live pool ---------------- */
+
+    /** How long the pool's loop is, in bars (1, 2 or 4). Remembered. */
+    var poolBars by mutableIntStateOf(prefs.getInt("poolBars", 4).takeIf { it == 1 || it == 2 || it == 4 } ?: 4)
+        private set
+    /** What the pool records through: "pedals", "vox" or "dry". Remembered. */
+    var poolChain by mutableStateOf(prefs.getString("poolChain", "pedals")?.takeIf { it in listOf("pedals", "vox", "dry") } ?: "pedals")
+        private set
+    /** "" idle, "count" waiting for bar 1, "rec" recording, "save" lining it up. */
+    var poolPhase by mutableStateOf("")
+        private set
+    /** Seconds of the pool recorded so far (for its bar), while it records. */
+    var poolDone by mutableFloatStateOf(0f)
+        private set
+
+    fun pickPoolBars(n: Int) { if (n == 1 || n == 2 || n == 4) { poolBars = n; prefs.edit().putInt("poolBars", n).apply() } }
+    fun pickPoolChain(c: String) { poolChain = c; prefs.edit().putString("poolChain", c).apply() }
+
+    /**
+     * Rec in the pool: the loop grows to the pool's length if it is shorter, starts from the top with the count-in,
+     * and the mic records exactly that many bars from bar 1. The take is lined up against what the app played, run
+     * through the pedals or Vox, and put on an empty pad playing from step 1 of the loop, in time with the tempo.
+     */
+    fun poolRec() {
+        if (s.micOn) { s.bench.stopMic(); return }
+        if (!device.hasMicPermission()) { askFor = "pool"; s.askMicFor = MIC_FOR_POOL; return }
+        if (s.engine.relayed) { s.say("The pool records on this phone's own sound, not while another phone plays it."); return }
+        stopTake()
+        s.stopTunerNow()
+        // one mic at a time: the pool records on the take mic, so live play (MM-P119) switches off while it does
+        if (s.vocal.liveOn) s.say("Live play is off while the pool records: one mic at a time.")
+        val need = poolBars * 16
+        var guard = 0
+        while (s.project.pat().len < need && guard++ < 8) s.addBar()
+        if (s.project.pat().len < need) { s.say("This loop cannot grow to $poolBars bars."); return }
+        want = "pool"
+        poolPhase = "count"; poolDone = 0f
+        listenLevel()
+        s.roomMic(false)
+        // the copy of what the app plays is the pool's clock: its mark says where bar 1 landed
+        s.engine.tapStart(40)
+        s.playCounting(s.countInBars)
+        s.notes.trail("pool rec $poolBars bars via $poolChain")
+    }
+
+    private fun poolSamples(rate: Int): Int = (poolBars * 4 * 60.0 / s.project.bpm * rate).toInt()
+
+    /** Every frame: the pool stops the mic once its bars are in (plus a little for the sound to come back). */
+    private fun poolTick() {
+        if (want != "pool") return
+        if (!s.micOn) return
+        val rate = s.engine.rate()
+        val mark = s.engine.tapMarkAt()
+        if (mark < 0) { if (!s.playing) { s.bench.stopMic() }; return }
+        if (poolPhase == "count") poolPhase = "rec"
+        val got = s.engine.tapCount() - mark
+        poolDone = (got.toFloat() / rate).coerceAtLeast(0f)
+        if (got >= poolSamples(rate) + rate * 4 / 10) s.bench.stopMic()
+    }
+
+    /**
+     * MM-P119: the measured delay from the mic to the speaker and back, in ms, once the delay test (Vocal) has run on
+     * this phone; null before. The pool uses it to line a take up when Unplay cannot find the beat in it (on headphones).
+     */
+    val measuredDelayMs: Int? get() = s.vocal.testMs.takeIf { it >= 0f }?.let { kotlin.math.round(it).toInt() }
+
+    private fun poolArrived(take0: Sample, played: FloatArray) {
+        val mark = s.engine.tapMarkAt()
+        if (mark < 0) { poolPhase = ""; s.say("The loop never reached bar 1, so nothing was kept. Tap Rec in the pool to try again."); return }
+        poolPhase = "save"
+        s.busy = "Lining up the take…"
+        val engRate = s.engine.rate()
+        val bpm = s.project.bpm
+        val bars = poolBars
+        val via = poolChain
+        val f = if (via == "dry") ({ t: Sample -> t }) else chain(via)
+        val delayMs = measuredDelayMs
+        worker.execute {
+            val u = unplay(take0, played, engRate, true)
+            val r = take0.rate
+            // where bar 1 is in the take: the mark (in the copy) moved by how far the take lags the copy
+            val lag = if (u.matched) -u.delay else ((delayMs ?: GUESS_DELAY_MS) * r / 1000)
+            val start = (mark.toLong() * r / engRate).toInt() + lag
+            val len = (bars * 4 * 60.0 / bpm * r).toInt()
+            val src = u.take.data
+            val seg = FloatArray(len) { val j = start + it; if (j in src.indices) src[j] else 0f }
+            val fade = minOf(len / 4, r / 200)
+            for (i in 0 until fade) { val g = i.toFloat() / fade; seg[i] *= g; seg[len - 1 - i] *= g }
+            val wet = try { f(Sample("pool", seg, r)).data } catch (_: Throwable) { seg }
+            // a loop: the echoes and the room that run past the end come round onto its start
+            val out = seg.copyOf()
+            for (i in wet.indices) out[i % len] += if (i < len) wet[i] - seg[i] else wet[i]
+            var peak = 0f
+            for (v in out) peak = maxOf(peak, kotlin.math.abs(v))
+            if (peak > .98f) { val g = .98f / peak; for (i in out.indices) out[i] *= g }
+            val key = s.bench.addSample("mic", "Live take ${s.bench.count("mic") + 1}", Sample("live", out, r), bpm.toDouble(), bars * 4)
+            val line = u.line + if (!u.matched) " Lined up by ${if (delayMs != null) "your phone's measured delay" else "a guessed delay"}." else ""
+            rememberLine(key, line)
+            main.post {
+                s.busy = null
+                poolPhase = ""
+                val pad = s.emptyPadInBank().takeIf { it >= 0 } ?: s.project.kit.indexOfFirst { it.isEmpty() }
+                if (pad < 0) { s.say("No empty pad for it, so the take is in Your Workbench. $line"); return@post }
+                s.putOnPad(pad, key)
+                s.edit { pat().setStep(key, 0, true) }
+                s.say("$bars bar${if (bars > 1) "s" else ""} in the pool, on pad ${pad + 1}, playing from bar 1. $line")
+            }
+        }
+    }
+
+    /* ---------------- every frame ---------------- */
+
+    fun tick() {
+        val now = s.nanoTime()
+        val dt = if (lastTick == 0L) .016f else ((now - lastTick) / 1e9f).coerceIn(0f, .2f)
+        lastTick = now
+        if (tunerOn) tunerTick(dt)
+        poolTick()
+        // a take that has played to its end
+        val h = heard
+        if (playing != null && h != null && (now - heardAt) / 1e9 > h.seconds() + .05) { playing = null; takeV++ }
+    }
+
+    companion object {
+        val VIEWS = listOf("pool", "pedals", "vox")
+        /** When nothing better is known: a typical phone's mic-to-speaker-and-back delay. [Guessing] */
+        const val GUESS_DELAY_MS = 120
+    }
+}

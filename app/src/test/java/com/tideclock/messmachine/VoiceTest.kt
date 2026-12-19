@@ -136,9 +136,9 @@ class VoiceTest {
         assertFalse(state.vocal.beatCard)
     }
 
-    /** MM-P119: the Pedal Station has the delay test and Hear me live; live play stays off until a test passes. */
+    /** MM-P119: the Live tab's pool has the delay test and Hear me live; live play stays off until a test passes. */
     @Test fun delayTestAndLiveSwitch() {
-        state.overlay = Overlay.Pedals; settle()
+        state.liveRoom.open("pool"); settle()
         rule.onNodeWithTag("live-panel").assertExists()
         if (state.vocal.liveCan) {
             rule.onNodeWithTag("live-test").assertExists()
