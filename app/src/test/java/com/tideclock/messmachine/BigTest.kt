@@ -3993,6 +3993,50 @@ class BigTest {
         rule.onNodeWithTag("face-key").assertExists()
     }
 
+    /**
+     * MM-P151: the Padiano header at 360 dp with the sidebar open: the name and a slim Notes / In key / Chords strip on one
+     * line, the octopus, Sing and Glide (picture over word), Synth, XY and settings on the next. At least one row (48 dp)
+     * shorter than the three rows it was (about 170 dp), nothing squeezed.
+     */
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    @Test fun dec19PadianoHeaderAt360() {
+        rule.runOnUiThread { state.switchDockOpen(true) }; settle()
+        tab("Pads")
+        val P = state.project
+        val pad = (0 until 16).firstOrNull { com.tideclock.messmachine.engine.Project.isSynth(P.kit[it]) } ?: 0
+        rule.runOnUiThread { state.switchPadianoKeys(false); state.pickChordMode("triad"); if (pad !in state.keyboards) state.toggleKeyboard(pad) }; settle()
+        at("piano-keys-$pad")
+        val d = rule.density.density
+        fun box(t: String) = rule.onNodeWithTag(t).fetchSemanticsNode().boundsInRoot
+        val pr = box("piano-$pad")
+        val header = (box("piano-keys-$pad").top - pr.top) / d
+        println("PADIANO header $header dp, ${pr.width / d} dp wide, synth pad ${pad + 1}")
+        assertTrue("the header is at least one row shorter than its old 170 dp ($header)", header <= 122f)
+        val strip = box("pmode-$pad-chips")
+        assertTrue("Notes / In key / Chords is a slim strip (${strip.height / d} dp)", strip.height / d <= 32f)
+        val keys = listOf("piano-octopus-$pad", "piano-sing-$pad", "glide-$pad", "piano-xy-$pad", "piano-set-$pad") +
+            if (rule.onAllNodesWithTag("piano-synth-$pad").fetchSemanticsNodes().isNotEmpty()) listOf("piano-synth-$pad") else emptyList()
+        for (t in keys) {
+            val b = box(t)
+            assertTrue("$t keeps its room (${b.width / d} dp)", b.width / d >= 43.5f)
+            assertTrue("$t is inside the Padiano", b.left >= pr.left - 1f && b.right <= pr.right + 1f)
+        }
+        val oc = box("piano-octopus-$pad"); val sg = box("piano-sing-$pad"); val gl = box("glide-$pad")
+        assertTrue("Sing sits beside the octopus, Glide beside Sing", sg.left >= oc.right - 1f && gl.left >= sg.right - 1f && abs(sg.center.y - oc.center.y) < 8f)
+        assertTrue("Sing and Glide stack their picture over the word", sg.height >= sg.width * .8f && gl.height >= gl.width * .8f)
+        shot("dec19-padiano-header-360")
+        at("pmode-chords-$pad").performClick(); settle()
+        assertEquals("the slim strip still picks", "chords", state.noteMode)
+        at("pmode-notes-$pad").performClick(); settle()
+        assertEquals("notes", state.noteMode)
+        at("glide-$pad").performClick(); settle()
+        assertTrue("Glide still switches", state.project.opt(pad).glide)
+        at("piano-set-$pad").performClick(); settle()
+        rule.onNodeWithTag("pset-teeth").assertExists()
+        at("piano-set-$pad").performClick(); settle()
+        rule.runOnUiThread { state.setPadOpt(pad) { glide = false }; state.toggleKeyboard(pad); state.pickChordMode("off"); state.switchDockOpen(false) }; settle()
+    }
+
     /** MM-P149: the bank worm at 360 dp with the sidebar open: Click and Count stacked, each bank at least 44 dp wide. */
     @Config(qualifiers = "w360dp-h780dp-xhdpi")
     @Test fun dec19BankWormAt360() {
