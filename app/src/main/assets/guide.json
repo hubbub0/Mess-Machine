@@ -3,11 +3,11 @@
   "thisBuild": [
     "Delay: every bug note and the delay test now show where the sound's delay goes, and the app asks for the phone's quick sound path again after the mic closes. If the top bar number turns red, the phone put the app on its slow path.",
     "Beatbox ignores the app's own sound and no longer trains on itself; training hits are silent.",
-    "The Face: the left cheek is now the hi-hat, the nose tip the snare, the left nostril the kick, and the nostrils are bigger. Tap an upper eyelid for an octave up, the bag under the eye for down. A Face key sits beside Beatbox under the pads.",
+    "The Face: the left cheek is now the hi-hat, the nose tip the snare, the left nostril the kick, and the nostrils are bigger. Tap an upper eyelid for an octave up, the eye bag for down. A Face key sits beside Beatbox under the pads.",
     "Pads: the bank worm is much bigger, with Click and Count stacked beside it.",
     "Padiano and Synth: the key rows are half as tall (Glide under the snail, Sing under the face, a slim Notes / In key / Chords strip), Edit has the screwdriver and hammer, XY has its icon, and chord drips are drawn once.",
     "XY Hold: a small Hold key inside the bottom left of every XY. Only a clean tap switches it; with Hold on, letting go keeps the sound where your finger left it.",
-    "Synth creatures: the FM creature's eyes pick its tone family and a second colour, its jaw drip sets how fast the tone settles; the Wave worm's envelope is a fin on its back; the String creature's belly is its Body and its whiskers are thicker.",
+    "Synth creatures: the FM creature's top eye picks its tone family (piano, bell, metal or growl) and its low eye a second colour, its jaw drip sets how fast the tone settles; the Wave worm's envelope is a fin on its back; the String creature's belly is its Body and its whiskers are thicker.",
     "Snap: pitch can land on the mess's key and LFO speeds on beat lengths (keys by the pitch wheel and under the knobs). New messes start with pitch Snap on.",
     "Live: one Rec strip above Pool, Pedals and Vox, with a new Dry room key that takes out room hum and echo. Hear yourself live folds to one line until wired headphones are in. Every mic take's Sample sheet has Clean (Unplay) and Dry room, and both can be undone."
   ],

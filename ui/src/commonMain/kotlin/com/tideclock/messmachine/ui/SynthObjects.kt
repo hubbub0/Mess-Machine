@@ -184,7 +184,7 @@ private fun ObjReadout(state: AppState, pad: Int, sp: Synth.Patch, held: String,
             // MM-P154: an FM eye or drip says which operator it is, and a ratio its tone family
             val op = sp.kind == Synth.FM && pm.group.startsWith("Operator ")
             T(if (op) pm.name + " " + pm.group.removePrefix("Operator ") else pm.name, size = 14.sp, color = if (on) colorOf(id) else C.Dim, lines = 1)
-            val word = if (op && pm.id.startsWith("r")) " " + fmRatioWord(sp.get(id).toInt()) else ""
+            val word = if (op && pm.id.startsWith("r")) " " + fmRatioWord(sp, pm.id.drop(1).toIntOrNull() ?: 1) else ""
             if (badge.isEmpty()) T(state.synthShown(pm, sp.get(id)) + word, size = 14.sp, color = if (on) C.Cream else C.Dim, lines = 1, family = Mono, weight = FontWeight.Bold)
             else T(badge.uppercase(), size = 12.sp, color = C.Yellow, lines = 1, family = Mono)
             // MM-P157: a pitch or speed part (the kit's belly Tune, the UFO's Rate) has its Snap key by the readout
@@ -627,7 +627,9 @@ private fun lfoWave(p: Float, s: Int): Float {
 fun SynthFullObjects(state: AppState, pad: Int, sp: Synth.Patch) {
     @Suppress("UNUSED_VARIABLE") val v = state.version
     var held by remember { mutableStateOf("") }
-    var last by remember { mutableStateOf("lrate") }
+    // Dec 19 review (CI 403's design check): the readout starts on the cutoff, so the Rate's Snap key shows in it only once
+    // you touch the UFO, folded into the readout like every part's own value
+    var last by remember { mutableStateOf("cut") }
     fun param(id: String): Synth.Param? = sp.kind.params.firstOrNull { it.id == id }
     val ks = FULL_OBJ_IDS.associateWith { id -> (param(id)?.toKnob(sp.get(id)) ?: 0.0).toFloat() }
     val ctl = ObjCtl(
@@ -1132,13 +1134,12 @@ fun fmEyes(algo: Int): Triple<String, String, String> = when (algo) {
     else -> Triple("r2", "r3", "d2")
 }
 
-/** A ratio's tone family, for the readout: growl, piano, bell or metal (Synth.RATIOS index). */
-internal fun fmRatioWord(i: Int): String = when (i) {
-    0 -> "growl"
-    1, 4, 6, 8 -> "piano"
-    2, 3, 5, 7 -> "bell"
-    else -> "metal"
-}
+/**
+ * A ratio's tone family, for the readout: growl, piano, bell or metal. Dec 19 review: from operator [op] (1 to 4) against
+ * the operator it bends under this patch's algorithm, not its own ratio alone (Synth.toneWord).
+ */
+internal fun fmRatioWord(sp: Synth.Patch, op: Int): String =
+    Synth.toneWord(sp.get("algo").toInt(), op - 1) { sp.get("r${it + 1}").toInt() }
 
 // the eyes, in body units: the top head's one big stalk eye, the low head's big eye and its little one
 private val FM_EYE_T = Offset(288f, 17f)

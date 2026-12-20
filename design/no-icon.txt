@@ -102,8 +102,6 @@ strength-#
 swipe-down
 synth-new-empty
 synth-new-here
-synth-oct-down-#
-synth-oct-up-#
 synth-pad
 synth-preset
 type-all

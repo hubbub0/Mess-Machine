@@ -207,7 +207,7 @@ private fun SidePitch(state: AppState) {
         }
         SideWord("±${state.wheelRange}", C.Yellow, "dock-pitch-range") { state.cycleWheelRange() }
         // MM-P157: Snap beside the range: lit, the bend lands on notes of the key while you hold it
-        SideWord("SNAP", if (state.snapOn(1)) C.Yellow else C.Dim, "dock-pitch-snap") { state.switchSnap(1) }
+        SnapKey(state.snapOn(1), "dock-pitch-snap", Modifier.heightIn(min = 34.dp)) { state.switchSnap(1) }
         SideIconWord(if (state.wheelAll) "All pads" else "One pad", if (state.wheelAll) "All" else "Pad", "dock-pitch-what") { state.switchWheelAll() }
         SideIconWord(if (state.wheelStay) "Stay" else "Spring", if (state.wheelStay) "Stay" else "Spring", "dock-pitch-stay") { state.switchWheelStay() }
     }
@@ -481,7 +481,7 @@ private fun PitchWheel(state: AppState) {
             glassTube(v, C.Yellow, centred = true)
         }
         DockWord("±${state.wheelRange}", C.Yellow, "dock-pitch-range") { state.cycleWheelRange() }
-        DockWord("SNAP", if (state.snapOn(1)) C.Yellow else C.Dim, "dock-pitch-snap") { state.switchSnap(1) }
+        SnapKey(state.snapOn(1), "dock-pitch-snap", Modifier.fillMaxWidth().heightIn(min = 32.dp)) { state.switchSnap(1) }
         // MM-P88: one icon key each, the same under the wheel and under the filter
         SideIconKey(if (state.wheelAll) "All pads" else "One pad", if (state.wheelAll) "All" else "Pad", "dock-pitch-what") { state.switchWheelAll() }
         SideIconKey(if (state.wheelStay) "Stay" else "Spring", if (state.wheelStay) "Stay" else "Spring", "dock-pitch-stay") { state.switchWheelStay() }

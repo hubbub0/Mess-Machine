@@ -39,8 +39,11 @@ fun DrawScope.beatRim(state: AppState) {
     drawRoundRect(c.copy(alpha = f * (if (one) 1f else .8f)), cornerRadius = r, style = Stroke((if (one) 6f else 4f).dp.toPx()))
 }
 
-/** The count-in key's words, the same on Play, the top bar and the Live pool. */
-fun countKeyLabel(bars: Int): String = when (bars) { 0 -> "Count off"; 1 -> "Count 1 bar"; else -> "Count 2 bars" }
+/**
+ * The count-in key's words, the same everywhere it shows (Play's bank stack, the top bar, the Live strip). Dec 19 review:
+ * short enough for the smallest of them; the FAQ says Count 1 is one bar of clicks.
+ */
+fun countKeyLabel(bars: Int): String = if (bars <= 0) "Count" else "Count $bars"
 
 /** While a take counts in: the beats left, over every page and sheet. A tap stops the count. */
 @Composable

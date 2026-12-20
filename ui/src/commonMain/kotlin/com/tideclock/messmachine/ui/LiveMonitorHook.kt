@@ -30,11 +30,29 @@ fun LiveMonitorHook(state: AppState) {
     // where the sound goes, asked once a second while the pool shows (plugging headphones in opens the panel)
     val route by androidx.compose.runtime.produceState(v.route()) { while (true) { value = v.route(); if (UiFlags.testing) break; kotlinx.coroutines.delay(1000) } }
     val wired = route == "wired" || route == "usb"
-    if (wired || v.liveOn || v.testing || state.liveRoom.liveFoldOpen) { LivePlayPanel(state); return }
+    val room = state.liveRoom
+    // headphones going in open it again, even after it was folded by hand
+    androidx.compose.runtime.LaunchedEffect(wired) { if (wired) room.liveFoldShut = false }
+    if (!room.liveFoldShut && (wired || v.liveOn || v.testing || room.liveFoldOpen)) {
+        // Dec 19 review: once open it can fold again, with the chevron on its own line at the top
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp).clickable(onClickLabel = "Fold Hear yourself live") { room.liveFoldShut = true; room.liveFoldOpen = false }
+            .tagged("live-fold-close").padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            T("Hear yourself live", size = 12.sp, color = C.Dim, lines = 1, modifier = Modifier.weight(1f))
+            T("▾", size = 16.sp, color = C.Dim)
+        }
+        LivePlayPanel(state)
+        return
+    }
+    val line = when {
+        v.liveOn -> "Hear yourself live is on"
+        wired -> "Hear yourself live"
+        else -> "Plug in wired headphones to play live"
+    }
     Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp).sticker(C.Well, radius = 8.dp, shadow = 0.dp, border = 1.dp, borderColor = C.Dim)
-        .clickable(onClickLabel = "Open Hear yourself live") { state.liveRoom.liveFoldOpen = true }.tagged("live-fold").padding(horizontal = 10.dp, vertical = 9.dp),
+        .clickable(onClickLabel = "Open Hear yourself live") { room.liveFoldOpen = true; room.liveFoldShut = false }.tagged("live-fold").padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        T("Plug in wired headphones to play live", size = 13.sp, color = C.Cream, weight = FontWeight.Medium, lines = 1, modifier = Modifier.weight(1f))
+        T(line, size = 13.sp, color = C.Cream, weight = FontWeight.Medium, lines = 1, modifier = Modifier.weight(1f))
         T("▸", size = 14.sp, color = C.Dim)
     }
 }

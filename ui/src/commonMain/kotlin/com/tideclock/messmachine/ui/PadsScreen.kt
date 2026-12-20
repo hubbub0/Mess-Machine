@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -118,7 +119,7 @@ fun PadsScreen(state: AppState) {
         // MM-P150 (Dec 19, Tyler: "I want face to be able to be accessible from in here ... maybe we put face right there"):
         // the Face key beside Beatbox; the Face's Pads key comes back. Settings, Play tab shows still picks which opens first
         if (!state.stepMode) Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-            Btn("Face", { state.face.pick(true) }, small = true, tight = true, icon = "Face", tag = "face-key", modifier = Modifier.widthIn(min = Floor.KEY.rdp))
+            Btn("Face", { state.face.show(true) }, small = true, tight = true, icon = "Face", tag = "face-key", modifier = Modifier.widthIn(min = Floor.KEY.rdp))
             BeatboxKey(state)
         }
         if (state.vocal.beatCard && !state.stepMode) BeatboxCard(state)
@@ -200,14 +201,16 @@ private fun RowScope.BankButtons(state: AppState) {
         // ... like click does")
         Column(Modifier.width(STACK_W).tagged("bank-stack"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             HalfKey("Click", "Click", state.live.click, { state.switchClick() }, "loop-click")
-            HalfKey(when (state.countInBars) { 0 -> "Count"; 1 -> "1 bar"; else -> "${state.countInBars} bars" }, "Count in", state.countInBars > 0, { state.cycleCountIn() }, "loop-countin")
+            HalfKey(countKeyLabel(state.countInBars), "Count in", state.countInBars > 0, { state.cycleCountIn() }, "loop-countin")
         }
     }
 }
 
 /** MM-P149: how wide the Click and Count pair is, and how tall each of its keys (half a key). */
-private val STACK_W = 54.dp
-internal val HALF_KEY_H = 24.dp
+// Dec 19 review (CI 403's audit at 70 percent view: 38 x 17 real dp): in real dp, so they keep the floor (44 wide, 24 tall)
+// at every view size, like the bar keys
+private val STACK_W: Dp get() = 54f.rdp
+internal val HALF_KEY_H: Dp get() = 24f.rdp
 
 /**
  * MM-P149: a key half as tall as a key: a small icon beside its word, in the key's family colour, lit when on. Used for
@@ -738,7 +741,8 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
                     pressed = false
                     if (deferEmpty) { if (!movedFar) state.padDown(d, emptyTop = top) }
                     else state.padUp(d)
-                    sph?.let { s0 -> state.xyMove(pi, lastXy.first, lastXy.second, false); if (state.sphere == s0) state.sphere = null }
+                    // Dec 19 review: the pad's XY Hold keeps a sphere where the finger left it
+                    sph?.let { s0 -> state.xyHold.lift(pi, lastXy.first, lastXy.second); if (state.sphere == s0) state.sphere = null }
                 }
             }
             .padding(8.dp),

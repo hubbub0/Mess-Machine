@@ -1552,11 +1552,17 @@ class BigTest {
         rule.runOnUiThread { state.setSynth(pad, "semi2", 6.0, true) }; settle()
         val semi = state.synthOn(pad)!!.get("semi2").toInt()
         assertTrue("Semis 6 lands on the key ($semi in ${state.project.scale})", com.tideclock.messmachine.engine.Theory.inScale(state.project.root + semi, state.project.scale, state.project.root))
-        at("snap-semi2").performClick(); settle()
-        assertFalse("the Snap key turns pitch Snap off", state.project.snapPitch)
+        // Dec 19 review: the knob only shows its Snap; hold the knob and its card has the Snap key
+        assertTrue("the knob's Snap mark is not a key", rule.onNodeWithTag("snap-semi2").fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) == null)
+        // (the card is the knob's typing dialog, the app's one AlertDialog, which never settles under Robolectric, so the
+        // test flips the same switch its Snap key calls)
+        rule.runOnUiThread { state.switchSnap(1) }; settle()
+        assertFalse("the Snap switch turns pitch Snap off", state.project.snapPitch)
         rule.runOnUiThread { state.setSynth(pad, "semi2", 6.0, true) }; settle()
         assertEquals("off, it is free", 6.0, state.synthOn(pad)!!.get("semi2"), 0.0)
         // the Analog's Rate is the UFO: its readout carries the Snap key
+        // Dec 19 review: the readout carries the Rate's Snap once the UFO was touched (it starts on the cutoff)
+        at("obj-ufo").performTouchInput { down(center); moveBy(Offset(0f, -30f)); moveBy(Offset(0f, -30f)); up() }; settle()
         at("readout-snap").performScrollTo().performClick(); settle()
         assertTrue("the Rate's Snap key turns speed Snap on", state.project.snapSpeed)
         rule.runOnUiThread { state.setSynth(pad, "lrate", 3.3, true) }; settle()
@@ -3864,6 +3870,20 @@ class BigTest {
         assertEquals("the left cheek is the hi-hat", "samples/pot-lid-hat.wav", state.project.kit[state.face.padOf("cheek-l")])
         assertEquals("the nose tip is the snare", "samples/bw-snare.wav", state.project.kit[state.face.padOf("nose")])
         assertEquals("the left nostril is the kick", "samples/basement-kick.wav", state.project.kit[state.face.padOf("nostril-l")])
+        // Dec 19 review: the nose tip wins where the big nostrils overlap it, all the way to its edge
+        run {
+            val zs = com.tideclock.messmachine.ui.FaceLayout.zones(state.face.teethNotes().size)
+            val nose = com.tideclock.messmachine.ui.FaceLayout.NOSE
+            for (e in 0..1) {
+                val q = com.tideclock.messmachine.ui.FaceLayout.NOSTRIL[e]
+                val dx = q.x - nose.x; val dy = q.y - nose.y; val len = kotlin.math.hypot(dx, dy)
+                val edge = com.tideclock.messmachine.ui.FaceLayout.hit(zs, nose.x + dx / len * 5.6f, nose.y + dy / len * 5.6f)?.id
+                assertEquals("the nose tip's edge toward nostril $e is still the nose tip", "nose", edge)
+                assertEquals("the nostril's middle is the nostril", if (e == 0) "nostril-l" else "nostril-r", com.tideclock.messmachine.ui.FaceLayout.hit(zs, q.x, q.y)?.id)
+            }
+            hushEngine(); faceTap("cheek-l"); loudest(512); shot("dec19-face-hat-shimmer")
+            hushEngine(); faceTap("nose"); loudest(512); shot("dec19-face-snare-rim")
+        }
         // the nostrils have twice the area they had (radius 4.5 before)
         for (z in com.tideclock.messmachine.ui.FaceLayout.zones(state.face.teethNotes().size).filter { it.id.startsWith("nostril-") })
             assertTrue("${z.id} is twice as easy to hit", z.c * z.c >= 2f * 4.5f * 4.5f - .01f)
@@ -3947,13 +3967,23 @@ class BigTest {
         faceTap("gadget-l")
         assertTrue(state.face.eyeHold[0].value)
 
-        // Tyler (Dec 19): octave shifting for the eyes. The upper lid is up, the lower lid (the bag) down, -2 to +2
+        // Tyler (Dec 19): octave shifting for the eyes. The upper eyelid is up, the eye bag down, -2 to +2
         assertEquals(0, state.face.eyeOct[0].intValue)
+        // Dec 19 review: the upper lid is 8 units tall and fires on a clean lift; a finger that slides off it does nothing
+        val lidZ = com.tideclock.messmachine.ui.FaceLayout.zones(state.face.teethNotes().size).first { it.id == "lid-l" }
+        assertTrue("the upper lid is 8 units tall (${lidZ.bounds().height})", lidZ.bounds().height >= 8f - .01f)
+        run {
+            val lp = facePos("lid-l")
+            rule.onNodeWithTag("face").performTouchInput { down(lp) }; settle()
+            assertEquals("nothing on touch-down", 0, state.face.eyeOct[0].intValue)
+            rule.onNodeWithTag("face").performTouchInput { moveBy(Offset(0f, 120f)); up() }; settle()
+            assertEquals("a slide off the lid does not move the octave", 0, state.face.eyeOct[0].intValue)
+        }
         faceTap("lid-l"); faceTap("lid-l"); faceTap("lid-l")
         assertEquals("the upper lid moves the eye up, at most two octaves", 2, state.face.eyeOct[0].intValue)
         assertEquals("only that eye", 0, state.face.eyeOct[1].intValue)
         for (k in 0 until 5) faceTap("bag-l")
-        assertEquals("the lower lid moves it down, at most two", -2, state.face.eyeOct[0].intValue)
+        assertEquals("the eye bag moves it down, at most two", -2, state.face.eyeOct[0].intValue)
         assertNull("a tap on the bag opens no sound picker", state.face.picking)
         faceTap("lid-l")
         val el = rule.onNodeWithTag("face-eye-l").fetchSemanticsNode().boundsInRoot
@@ -4035,6 +4065,7 @@ class BigTest {
         // back to the pads with the Pads key in the corner
         at("face-pads").performClick(); settle()
         assertFalse("the Pads key goes back to the pads", state.face.on)
+        assertTrue("and leaves Settings' pick alone (Dec 19 review)", state.face.saved)
         assertTrue("the pads are back", rule.onAllNodesWithTag("face").fetchSemanticsNodes().isEmpty())
         // MM-P150: the Face key beside Beatbox under the pads opens the Face, and its Pads key comes back
         val fk = rule.onNodeWithTag("face-key").fetchSemanticsNode().boundsInRoot
@@ -4043,6 +4074,8 @@ class BigTest {
         shot("dec19-face-key")
         at("face-key").performClick(); settle()
         assertTrue("the Face key opens the Face", state.face.on)
+        rule.runOnUiThread { state.face.pick(false); state.face.show(true) }; settle()
+        assertFalse("the Face key never changes Settings' pick (Dec 19 review)", state.face.saved)
         rule.onNodeWithTag("face").assertExists()
         at("face-pads").performClick(); settle()
         assertFalse(state.face.on)
@@ -4072,8 +4105,10 @@ class BigTest {
         assertTrue("the header is at least one row shorter than its old 170 dp ($header)", header <= 122f)
         val strip = box("pmode-$pad-chips")
         assertTrue("Notes / In key / Chords is a slim strip (${strip.height / d} dp)", strip.height / d <= 32f)
+        fun shown(t: String) = rule.onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty()
+        // Dec 19 review: the close key too, wherever a Padiano shows one (the grid's, the desk's and the Synth tab's have none)
         val keys = listOf("piano-sing-$pad", "glide-$pad", "piano-xy-$pad", "piano-set-$pad") +
-            if (rule.onAllNodesWithTag("piano-synth-$pad").fetchSemanticsNodes().isNotEmpty()) listOf("piano-synth-$pad") else emptyList()
+            listOf("piano-synth-$pad", "piano-close-$pad").filter { shown(it) }
         for (t in keys) {
             val b = box(t)
             assertTrue("$t keeps its room (${b.width / d} dp)", b.width / d >= 43.5f)
@@ -4093,7 +4128,21 @@ class BigTest {
         at("piano-set-$pad").performClick(); settle()
         rule.onNodeWithTag("pset-teeth").assertExists()
         at("piano-set-$pad").performClick(); settle()
-        rule.runOnUiThread { state.setPadOpt(pad) { glide = false }; state.toggleKeyboard(pad); state.pickChordMode("off"); state.switchDockOpen(false); state.pickLayout("new") }; settle()
+        rule.runOnUiThread { state.setPadOpt(pad) { glide = false }; state.toggleKeyboard(pad) }; settle()
+        // Dec 19 review: a pad that is not a synth keeps a full-size close key too
+        val plain = (0 until 16).firstOrNull { P.kit[it].isNotEmpty() && !com.tideclock.messmachine.engine.Project.isSynth(P.kit[it]) }
+        if (plain != null) {
+            rule.runOnUiThread { if (plain !in state.keyboards) state.toggleKeyboard(plain) }; settle()
+            at("piano-keys-$plain")
+            val pp = box("piano-$plain")
+            for (t in listOf("piano-close-$plain", "piano-set-$plain", "piano-xy-$plain", "piano-sing-$plain", "glide-$plain").filter { shown(it) }) {
+                val b = box(t)
+                assertTrue("$t keeps its room on a plain pad (${b.width / d} dp)", b.width / d >= 43.5f)
+                assertTrue("$t is inside the Padiano", b.left >= pp.left - 1f && b.right <= pp.right + 1f)
+            }
+            rule.runOnUiThread { state.toggleKeyboard(plain) }; settle()
+        }
+        rule.runOnUiThread { state.pickChordMode("off"); state.switchDockOpen(false); state.pickLayout("new") }; settle()
     }
 
     /** MM-P153: the chord drips are one layer, one drip per chord key, on the chord slots, the squares and the teeth. */
@@ -4146,9 +4195,12 @@ class BigTest {
         settle()
         assertFalse("gliding over Hold does not switch it", state.xyHold.isOn(0))
         assertNull("without Hold the XY springs back on the lift", state.xyLive[0])
-        // a slide that starts on the key does nothing either
-        rule.onNodeWithTag("xyhold-xyp-0").performTouchInput { down(center); moveBy(Offset(60f, -60f)); up() }; settle()
+        // a slide that starts on the key does not switch it: past touch slop the XY takes the touch (Dec 19 review)
+        rule.onNodeWithTag("xyhold-xyp-0").performTouchInput { down(center); moveBy(Offset(30f, -30f)); moveBy(Offset(30f, -30f)) }; settle()
+        assertNotNull("a slide that starts on the key plays the XY", state.xyLive[0])
+        rule.onNodeWithTag("xyhold-xyp-0").performTouchInput { up() }; settle()
         assertFalse("a slide off the key does not switch it", state.xyHold.isOn(0))
+        assertNull("and lets go like any XY touch", state.xyLive[0])
         // a clean tap does
         rule.onNodeWithTag("xyhold-xyp-0").performTouchInput { down(center); advanceEventTime(60); up() }; settle()
         assertTrue("a tap switches Hold on", state.xyHold.isOn(0))
@@ -4298,11 +4350,26 @@ class BigTest {
     @Test fun dec19LiveStripAndTakes() {
         tab("Live")
         at("live-view-pool").performClick(); settle()
-        for (t in listOf("live-strip", "live-rec", "live-clean", "live-count", "live-dry", "pool-click", "pool-text")) rule.onNodeWithTag(t).assertExists()
+        for (t in listOf("live-strip", "live-rec", "live-clean", "live-count", "live-dry", "live-next", "pool-click", "pool-text")) rule.onNodeWithTag(t).assertExists()
+        // Dec 19 review: Rec says what it records into; Clean and Dry room sit together over "next takes"
+        assertTrue("Rec names the pool", rule.onAllNodesWithText("Rec pool", substring = true, ignoreCase = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        run {
+            val cl = rule.onNodeWithTag("live-clean").fetchSemanticsNode().boundsInRoot
+            val dr = rule.onNodeWithTag("live-dry").fetchSemanticsNode().boundsInRoot
+            val nx = rule.onNodeWithTag("live-next").fetchSemanticsNode().boundsInRoot
+            assertTrue("Clean and Dry room side by side", dr.left >= cl.right - 1f && abs(dr.center.y - cl.center.y) < 4f)
+            assertTrue("next takes sits under the pair", nx.top >= cl.bottom - 1f && nx.center.x > cl.left && nx.center.x < dr.right)
+        }
         assertTrue("one strip: no Rec inside the pool", rule.onAllNodesWithText("Play along with the loop", substring = true).fetchSemanticsNodes().isEmpty())
         rule.onNodeWithTag("live-fold").assertExists()
         assertTrue("folded: no delay test until headphones are in", rule.onAllNodesWithTag("live-test").fetchSemanticsNodes().isEmpty())
         shot("dec19-01-live-strip-pool")
+        // Dec 19 review: opened, it folds again with its chevron
+        at("live-fold").performClick(); settle()
+        rule.onNodeWithTag("live-panel").assertExists()
+        at("live-fold-close").performClick(); settle()
+        assertTrue("the chevron folds it again", rule.onAllNodesWithTag("live-panel").fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("live-fold").assertExists()
         // Dry room is a switch for the next takes
         val dry0 = state.liveRoom.dryRoom
         at("live-dry").performClick(); settle()
@@ -4312,6 +4379,7 @@ class BigTest {
         // the stations have no Rec of their own now
         at("live-view-pedals").performClick(); settle()
         rule.onNodeWithTag("live-rec").assertExists()
+        assertTrue("Rec names the Pedal Station", rule.onAllNodesWithText("Rec pedals", substring = true, ignoreCase = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         assertTrue("no Rec in the Pedal Station", rule.onAllNodesWithTag(listOf("pedals", "rec").joinToString("-")).fetchSemanticsNodes().isEmpty())
         // a take in a ringing room with a hum, kept in the station: Dry room on the strip makes it again, and back
         val sr = 44100

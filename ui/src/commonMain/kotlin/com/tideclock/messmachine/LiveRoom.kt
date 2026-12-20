@@ -379,6 +379,8 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
 
     /** MM-P160: Hear yourself live was opened by hand while no wired headphones are in (this session). */
     var liveFoldOpen by mutableStateOf(false)
+    /** Dec 19 review: folded again by hand with its chevron, even with headphones in or live play on (this session). */
+    var liveFoldShut by mutableStateOf(false)
 
     /* ---------------- MM-P114: the held tuner ---------------- */
 

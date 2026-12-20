@@ -217,13 +217,15 @@ fun kindShort(k: Synth.Kind): String = when (k.name.lowercase()) { "wavetable" -
 /** Knobs four to a row; choice knobs show as a knob too, stepping through their choices. */
 @Composable
 private fun KnobCell(state: AppState, pad: Int, sp: Synth.Patch, pm: Synth.Param) {
-    // Nov 29: the octave is a step, not a dial: the same Oct− / Oct+ pair as everywhere else
+    // Nov 29: the octave is a step, not a dial. Dec 19 review (CI 403's design check, 14 controls on Synth Full): the
+    // octopus, as on the Padiano (tap or drag its top half for up, bottom half for down), in place of the Oct− / Oct+ pair
     if (pm.id == "oct") {
         val v = sp.get("oct").toInt()
-        Column(Modifier.width(68.dp).height(76.dp).tagged("synth-oct-$pad"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)) {
-            Btn("Oct+", { state.setSynth(pad, "oct", (v + 1).toDouble(), true) }, small = true, tight = true, enabled = v < pm.max.toInt(), tag = "synth-oct-up-$pad")
-            T(if (v > 0) "+$v" else "$v", size = 12.sp, color = C.Cream, family = Mono)
-            Btn("Oct−", { state.setSynth(pad, "oct", (v - 1).toDouble(), true) }, small = true, tight = true, enabled = v > pm.min.toInt(), tag = "synth-oct-down-$pad")
+        Column(Modifier.width(68.dp).height(76.dp).tagged("synth-oct-$pad"), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)) {
+            Octopus("octave ${if (v > 0) "+$v" else "$v"}", v < pm.max.toInt(), v > pm.min.toInt(),
+                { d -> val n = (v + d).coerceIn(pm.min.toInt(), pm.max.toInt()); if (n != v) state.setSynth(pad, "oct", n.toDouble(), true) },
+                Modifier.width(60.dp).height(54.dp), tag = "synth-octopus-$pad")
+            T(if (v > 0) "OCT +$v" else "OCT $v", size = 10.sp, color = C.Cream, family = Mono, lines = 1)
         }
         return
     }
@@ -245,7 +247,10 @@ private fun KnobCell(state: AppState, pad: Int, sp: Synth.Patch, pm: Synth.Param
         snap = if (sk == 0) null else state.snapOn(sk), onSnap = { state.switchSnap(sk) })
 }
 
-/** MM-P157: the small Snap key next to a pitch or speed readout: lit yellow while Snap is on. */
+/**
+ * MM-P157: the small Snap key next to a pitch or speed readout: lit yellow while Snap is on. Dec 19 review: the one Snap
+ * key everywhere (the knobs, the readouts, the dock's pitch wheel, the wheel's settings), always the word "Snap".
+ */
 @Composable
 fun SnapKey(on: Boolean, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
@@ -255,7 +260,7 @@ fun SnapKey(on: Boolean, tag: String, modifier: Modifier = Modifier, onClick: ()
             .border(1.dp, if (on) C.Yellow else C.Card2, shape)
             .clickable { onClick() }.tagged(tag).padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
-    ) { T("SNAP", size = 9.sp, color = if (on) C.Yellow else C.Dim, family = Mono, lines = 1) }
+    ) { T("Snap", size = 10.sp, color = if (on) C.Yellow else C.Dim, family = Mono, lines = 1) }
 }
 
 /**
@@ -318,7 +323,11 @@ fun Knob(pm: Synth.Param, value: Double, set: (Double, Boolean) -> Unit, modifie
         // while the MIDI map is up: the controller knob mapped here, in place of the value
         if (badge.isEmpty()) T(shown, size = 11.sp, color = C.Cream, lines = 1)
         else T(badge.uppercase(), size = 10.sp, color = C.Yellow, lines = 1, family = Mono)
-        if (snap != null) SnapKey(snap, "snap-${pm.id}", Modifier.padding(top = 2.dp), onSnap)
+        // Dec 19 review (CI 403's design check: the Synth screen had 14 controls, and SNAP keys on every pitch or speed
+        // knob): the knob only shows its Snap, lit while on; hold the knob and its card has the Snap key
+        if (snap != null) Box(Modifier.padding(top = 2.dp).heightIn(min = 16.dp).tagged("snap-${pm.id}"), contentAlignment = Alignment.Center) {
+            T("Snap", size = 10.sp, color = if (snap) C.Yellow else C.Dim.copy(alpha = .45f), family = Mono, lines = 1)
+        }
     }
     if (typing) {
         var text by remember { mutableStateOf(if (pm.curve == Synth.CHOICE) "" else fmt(value.toDouble(), 3).trimEnd('0').trimEnd('.')) } // format-ok: number only
@@ -326,9 +335,14 @@ fun Knob(pm: Synth.Param, value: Double, set: (Double, Boolean) -> Unit, modifie
             onDismissRequest = { typing = false },
             title = { Text(pm.name) },
             text = {
-                if (pm.curve == Synth.CHOICE) Column { for ((i, n) in pm.choices.withIndex()) TextButton({ set(pm.min + i, true); typing = false }) { Text(n) } }
-                else OutlinedTextField(text, { text = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    supportingText = { Text("From ${pm.show(pm.min)} to ${pm.show(pm.max)}" + if (pm.unit == "%") ", as 0 to 1" else "") })
+                Column {
+                    if (pm.curve == Synth.CHOICE) for ((i, n) in pm.choices.withIndex()) TextButton({ set(pm.min + i, true); typing = false }) { Text(n) }
+                    else OutlinedTextField(text, { text = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        supportingText = { Text("From ${pm.show(pm.min)} to ${pm.show(pm.max)}" + if (pm.unit == "%") ", as 0 to 1" else "") })
+                    // a pitch or speed knob: its Snap (the mess's pitch or speed Snap) lives here
+                    // (a plain dialog key like the card's others: the fitted SnapKey words never settle in a dialog's measure)
+                    if (snap != null) TextButton(onSnap, Modifier.padding(top = 8.dp).tagged("snap-dlg-${pm.id}")) { Text(if (snap) "Snap: on (tap for off)" else "Snap: off (tap for on)") }
+                }
             },
             confirmButton = { if (pm.curve != Synth.CHOICE) TextButton({ text.toDoubleOrNull()?.let { set(pm.clamp(it), true) }; typing = false }) { Text("Set") } },
             dismissButton = { TextButton({ typing = false }) { Text("Cancel") } },

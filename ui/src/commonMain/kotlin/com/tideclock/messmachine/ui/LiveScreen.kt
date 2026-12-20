@@ -92,13 +92,20 @@ fun RecStrip(state: AppState) {
     val room = state.liveRoom
     val which = room.view
     val recording = if (which == "pool") room.want == "pool" && state.micOn else room.want == which && (state.micOn || state.beat.counting)
-    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp).tagged("live-strip"), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Btn(if (recording) "■ Stop" else "● Rec", { if (which == "pool") room.poolRec() else room.rec(which) }, on = recording, onColor = C.Riot, icon = "Rec",
-            tag = "live-rec", modifier = Modifier.weight(1.25f))
-        Btn("Clean (Unplay)", { room.switchClean() }, on = state.unplay, onColor = C.Teal, icon = "Ghost", tag = "live-clean", small = true, tight = true, modifier = Modifier.weight(1f))
-        Btn(countKeyLabel(state.countInBars), { state.cycleCountIn() }, on = state.countInBars > 0, icon = "Count in", tag = "live-count", small = true, tight = true, modifier = Modifier.weight(1f))
-        Btn("Dry room", { room.switchDry() }, on = room.dryRoom, onColor = C.Teal, icon = "Dry room", tag = "live-dry", small = true, tight = true, modifier = Modifier.weight(1f))
+    // Dec 19 review: at 360 dp each key is about 75 dp, so the words are short ("Clean", "Count 2"); Rec says what it
+    // records into; Clean and Dry room sit together with "next takes" under them (on the Sample sheet they act on that take)
+    Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp).tagged("live-strip")) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Btn(if (recording) "■ Stop" else "● Rec $which", { if (which == "pool") room.poolRec() else room.rec(which) }, on = recording, onColor = C.Riot, icon = "Rec",
+                tag = "live-rec", modifier = Modifier.weight(1.25f))
+            Btn(countKeyLabel(state.countInBars), { state.cycleCountIn() }, on = state.countInBars > 0, icon = "Count in", tag = "live-count", small = true, tight = true, modifier = Modifier.weight(1f))
+            Btn("Clean", { room.switchClean() }, on = state.unplay, onColor = C.Teal, icon = "Ghost", tag = "live-clean", small = true, tight = true, modifier = Modifier.weight(1f))
+            Btn("Dry room", { room.switchDry() }, on = room.dryRoom, onColor = C.Teal, icon = "Dry room", tag = "live-dry", small = true, tight = true, modifier = Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            androidx.compose.foundation.layout.Spacer(Modifier.weight(2.25f))
+            Box(Modifier.weight(2f).tagged("live-next"), contentAlignment = Alignment.Center) { T("next takes", size = 10.sp, color = C.Dim, lines = 1) }
+        }
     }
 }
 
@@ -115,14 +122,14 @@ fun PoolView(state: AppState) {
     ScrollPane(hPad = 14.dp, vPad = 0.dp, tag = "pool") {
         // MM-P160: one line
         T("Rec counts in and records ${room.poolBars} bar${if (room.poolBars > 1) "s" else ""} through your effects onto an empty pad.",
-            size = 13.sp, color = C.Cream, weight = FontWeight.Medium, lines = 1, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp).tagged("pool-text"))
+            size = 13.sp, color = C.Cream, weight = FontWeight.Medium, lines = 2, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp).tagged("pool-text"))
         BigClick(state, Modifier.fillMaxWidth().height(110.dp))
         LiveMonitorHook(state)
         T(when (room.poolPhase) {
             "count" -> "Counting in…"
             "rec" -> "Recording: ${com.tideclock.messmachine.platform.fmt(room.poolDone.toDouble(), 1)} s of ${com.tideclock.messmachine.platform.fmt(room.poolBars * 240.0 / state.project.bpm, 1)} s"
             "save" -> "Lining it up with the beat…"
-            else -> (if (state.unplay) "Clean is on: the loop's own sound comes out of the take." else "Clean is off: the loop's sound stays in the take (use headphones).") +
+            else -> (if (state.unplay) "Clean (Unplay) is on: the loop's own sound comes out of the take." else "Clean (Unplay) is off: the loop's sound stays in the take (use headphones).") +
                 if (room.dryRoom) " Dry room is on." else ""
         }, size = 13.sp, color = if (room.poolPhase.isNotEmpty()) C.Riot else C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp).tagged("pool-status"))
         SetLabel("BARS")
