@@ -28,3 +28,5 @@ label: Reverse | Nov 29: the sound's own Reverse (Sample sheet) and the Reverse 
 label: REVERSE | Nov 29: the sound's own Reverse (Sample sheet) and the Reverse throw are different things
 label: Set up | the notes key setup and the throws' Set up both open a setup panel for what they sit on (MM-P108, Tyler's go Dec 16)
 screen: Synth: full | 13 | The Sing key on the synth's Padiano (MM-P144, Tyler's go 2026-12-18 11:52 PM: "sing in your MIDI notes"), next to Mouth control as the card asked
+label: Fold | The fold tab (MM-P163, MM-P164, Tyler's go 2026-12-20: "Proceed with all proposed"): one look on every sheet that folds (the Padiano, the Synth controls, the Sample sheet, the Edit tray, the Live stations, the FannyPack), so it is on more than one screen by design
+screen: Synth: none | 13 | The fold tab (MM-P163, MM-P164, Tyler's go 2026-12-20): the scratch synth's page keeps its To pad and Over keys beside the pickers, and the fold tab that folds them away is the 13th (folded, the pickers and keys above the Padiano are gone)

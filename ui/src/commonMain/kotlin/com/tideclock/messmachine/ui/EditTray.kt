@@ -43,14 +43,17 @@ fun EditTray(state: AppState, pad: Int) {
         T(who.name.ifEmpty { "Someone" } + " is shaping this too", size = 12.sp, color = personColor(who.colour), weight = androidx.compose.ui.text.font.FontWeight.Medium,
             lines = 1, modifier = Modifier.padding(bottom = 6.dp))
     }
-    Row(Modifier.fillMaxWidth().tagged("edit-tabs"), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+    // MM-P164 (Dec 20): the Edit tray folds to its drawer names; a name opens the tray again at that drawer
+    val folded = state.folds.folded(com.tideclock.messmachine.Folds.EDIT)
+    fun pick(id: String) { state.pickEditTab(id); if (folded) state.folds.switch(com.tideclock.messmachine.Folds.EDIT, false) }
+    Row(Modifier.fillMaxWidth().tagged(if (folded) "folded-edit" else "edit-tabs"), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
         for ((id, name) in EDIT_TABS) {
             if (UiLook.panel) {
                 // the panel Look: five drawer keys, the open drawer's lamp lit in the pad's colour; narrow words, so a Fold's cover fits them
                 val on = state.editTab == id
                 androidx.compose.foundation.layout.Box(
                     Modifier.weight(1f).heightIn(min = (34f / UiLook.scale.coerceIn(.4f, 2f)).coerceAtLeast(32f).dp + UiLook.lip)
-                        .bakelite(on, col, false).clickable { state.pickEditTab(id) }.tagged("edit-tab-$id")
+                        .bakelite(on, col, false).clickable { pick(id) }.tagged("edit-tab-$id")
                         .semantics { selected = on }.padding(start = 2.dp, end = 2.dp, bottom = UiLook.lip),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -61,10 +64,12 @@ fun EditTray(state: AppState, pad: Int) {
                         T(name.uppercase(), size = 11.sp, color = if (on) lerp(Hw.Engrave, col, .35f) else Hw.Engrave, lines = 1, spacing = 0.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal)
                     }
                 }
-            } else Btn(name, { state.pickEditTab(id) }, on = state.editTab == id, onColor = col, small = true, tight = true,
+            } else Btn(name, { pick(id) }, on = state.editTab == id, onColor = col, small = true, tight = true,
                 tag = "edit-tab-$id", modifier = Modifier.weight(1f))
         }
+        FoldTab(state, com.tideclock.messmachine.Folds.EDIT, "fold-edit", accent = col)
     }
+    if (folded) return
     Column(Modifier.fillMaxWidth().padding(top = 10.dp).tagged("edit-${state.editTab}")) {
         when (state.editTab) {
             "sound" -> {

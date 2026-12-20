@@ -369,6 +369,8 @@ class AppState(
     /** MM-P142, MM-P143: the Face surface and the Padiano's Teeth look (Face.kt). */
     val face = FaceState(this, plat.settings, plat.main)
     val xyHold = XyHold(this)
+    /** MM-P163, MM-P164: which sheets are folded (Folds.kt). */
+    val folds = Folds(this, plat.settings)
     private val tabState = mutableStateOf(Tab.Pads)
     var tab: Tab
         get() = tabState.value

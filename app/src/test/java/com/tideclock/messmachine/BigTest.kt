@@ -4662,4 +4662,168 @@ class BigTest {
         assertFalse("set by hand, no longer a guess", state.types.guessed(key))
         assertEquals("the library sound still keeps its own type", "kick", state.types.typeOf("samples/basement-kick.wav"))
     }
+
+    /** MM-P163, MM-P164: the fold pref as the phone keeps it. */
+    private fun foldsKept(): Set<String> =
+        ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("mess", 0).getStringSet("folds", emptySet()).orEmpty()
+
+    /** MM-P163, MM-P164: the fold tab is a real thumb target (at least 32 dp each way, the audit's floor) and says Fold. */
+    private fun checkFoldTab(tag: String) {
+        val d = rule.density.density
+        val n = rule.onNodeWithTag(tag).fetchSemanticsNode()
+        assertTrue("$tag is at least 32 dp wide and tall (${n.size.width / d} x ${n.size.height / d})", n.size.width / d >= 32f && n.size.height / d >= 32f)
+        assertEquals("Fold", n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.firstOrNull())
+    }
+
+    /**
+     * MM-P163 (Dec 20): the Padiano folds. At 360 dp with the sidebar open (as in dec19PadianoHeaderAt360), the tab folds
+     * the header to one line (the name and the tab) and the keys grow at least a quarter; the fold is kept on the phone and
+     * a second tap brings the header back.
+     */
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    @Test fun dec20FoldPadianoAt360() {
+        rule.runOnUiThread { state.pickLayout("side"); state.switchDockOpen(true) }; settle()
+        tab("Pads")
+        val P = state.project
+        val pad = (0 until 16).firstOrNull { com.tideclock.messmachine.engine.Project.isSynth(P.kit[it]) } ?: 0
+        rule.runOnUiThread { state.switchPadianoKeys(false); if (pad !in state.keyboards) state.toggleKeyboard(pad) }; settle()
+        at("piano-keys-$pad")
+        val d = rule.density.density
+        fun box(t: String) = rule.onNodeWithTag(t).fetchSemanticsNode().boundsInRoot
+        val open = box("piano-keys-$pad").height / d
+        val openHeader = (box("piano-keys-$pad").top - box("piano-$pad").top) / d
+        checkFoldTab("fold-padiano-$pad")
+        shot("dec20-padiano-open-360")
+        at("fold-padiano-$pad").performClick(); settle()
+        assertTrue("the Padiano is folded", state.folds.folded(com.tideclock.messmachine.Folds.PADIANO))
+        assertTrue("the fold is kept on the phone", "padiano" in foldsKept())
+        rule.onNodeWithTag("folded-padiano-$pad").assertExists()
+        for (t in listOf("pmode-$pad-chips", "piano-octopus-$pad", "piano-sing-$pad", "glide-$pad", "piano-xy-$pad", "piano-set-$pad"))
+            rule.onNodeWithTag(t).assertDoesNotExist()
+        at("piano-keys-$pad")
+        val folded = box("piano-keys-$pad").height / d
+        val foldedHeader = (box("piano-keys-$pad").top - box("piano-$pad").top) / d
+        println("PADIANO FOLD keys $open dp open, $folded dp folded; header $openHeader dp open, $foldedHeader dp folded")
+        assertTrue("folded, the keys are at least 25% taller ($open to $folded dp)", folded >= open * 1.25f - .5f)
+        assertTrue("folded, the header is one slim line ($foldedHeader dp)", foldedHeader <= 44f)
+        checkFoldTab("fold-padiano-$pad")
+        shot("dec20-padiano-folded-360")
+        // the keys still play folded
+        rule.onNodeWithTag("piano-keys-$pad").performTouchInput { down(Offset(width * .5f, height * .7f)) }; settle()
+        val peak = loudest()
+        assertTrue("a folded Padiano still plays (peak $peak)", peak > .02f)
+        rule.onNodeWithTag("piano-keys-$pad").performTouchInput { up() }; settle()
+        at("fold-padiano-$pad").performClick(); settle()
+        assertFalse(state.folds.folded(com.tideclock.messmachine.Folds.PADIANO))
+        assertFalse("open again, not kept folded", "padiano" in foldsKept())
+        rule.onNodeWithTag("pmode-$pad-chips").assertExists()
+        assertEquals("open, the keys go back to their size", open, box("piano-keys-$pad").height / d, 1f)
+        rule.runOnUiThread { state.toggleKeyboard(pad); state.switchDockOpen(false); state.pickLayout("new") }; settle()
+    }
+
+    /**
+     * MM-P164 (Dec 20): the same tab on the Synth controls, the Sample sheet, the Edit tray, the Pedal Station, Vox and a
+     * FannyPack of two strips. Each folds to one line (its name and its main key), keeps its own fold, and opens again.
+     */
+    @Test fun dec20FoldSheets() {
+        val F = com.tideclock.messmachine.Folds
+        // the Synth tab: folds to the synth's pad and its readout; the Padiano stays
+        tab("Synth")
+        checkFoldTab("fold-synth")
+        shot("dec20-synth-open")
+        at("fold-synth").performClick(); settle()
+        assertTrue(state.folds.folded(F.SYNTH)); assertTrue("synth" in foldsKept())
+        rule.onNodeWithTag("folded-synth").assertExists()
+        rule.onNodeWithTag("synth-tile").assertExists()
+        rule.onNodeWithTag("synthkind-chips").assertDoesNotExist()
+        rule.onNodeWithTag("synthview-chips").assertDoesNotExist()
+        assertFalse("each sheet keeps its own fold", state.folds.folded(F.PADIANO))
+        shot("dec20-synth-folded")
+        at("fold-synth").performClick(); settle()
+        rule.onNodeWithTag("synthkind-chips").assertExists()
+        tab("Pads")
+        // the Sample sheet: folds to its name, Play and the waveform
+        rule.runOnUiThread { state.overlay = Overlay.Doctor(state.project.kit[0]) }; settle()
+        checkFoldTab("fold-sample")
+        shot("dec20-sample-open")
+        at("fold-sample").performClick(); settle()
+        assertTrue(state.folds.folded(F.SAMPLE))
+        rule.onNodeWithTag("folded-sample").assertExists()
+        rule.onNodeWithTag("doc-keys").assertDoesNotExist()
+        rule.onNodeWithTag("dtab-chips").assertDoesNotExist()
+        at("folded-sample-play").performClick(); settle()
+        shot("dec20-sample-folded")
+        at("fold-sample").performClick(); settle()
+        rule.onNodeWithTag("doc-keys").assertExists()
+        rule.runOnUiThread { state.overlay = null }; settle()
+        // the Edit tray: folds to its drawer names; a name opens it at that drawer
+        rule.runOnUiThread { state.pickEditTab("sound"); state.openTray("edit:0") }; settle()
+        checkFoldTab("fold-edit")
+        shot("dec20-edit-open")
+        at("fold-edit").performClick(); settle()
+        assertTrue(state.folds.folded(F.EDIT))
+        rule.onNodeWithTag("folded-edit").assertExists()
+        rule.onNodeWithTag("edit-sound").assertDoesNotExist()
+        shot("dec20-edit-folded")
+        at("edit-tab-fx").performClick(); settle()
+        assertFalse("a drawer name opens the tray again", state.folds.folded(F.EDIT))
+        assertEquals("fx", state.editTab)
+        rule.onNodeWithTag("edit-fx").assertExists()
+        rule.runOnUiThread { state.tray = null; state.pickEditTab("sound") }; settle()
+        // the Live tab: the Pedal Station folds to the tuner, Vox to Shift; the Rec strip stays
+        tab("Live")
+        at("live-view-pedals").performClick(); settle()
+        checkFoldTab("fold-pedals")
+        shot("dec20-pedals-open")
+        at("fold-pedals").performClick(); settle()
+        assertTrue(state.folds.folded(F.PEDALS))
+        rule.onNodeWithTag("folded-pedals").assertExists()
+        rule.onNodeWithTag("pedalboard").assertDoesNotExist()
+        rule.onNodeWithTag("live-strip").assertExists()
+        rule.onNodeWithTag("live-rec").assertExists()
+        at("folded-pedals-tuner").performClick(); settle()
+        assertTrue("the folded line's Tuner stomps the tuner", "tuner" in state.pedalOn)
+        rule.onNodeWithTag("folded-tuner-note").assertExists()
+        shot("dec20-pedals-folded")
+        at("folded-pedals-tuner").performClick(); settle()
+        assertFalse("tuner" in state.pedalOn)
+        at("fold-pedals").performClick(); settle()
+        rule.onNodeWithTag("pedalboard").assertExists()
+        at("live-view-vox").performClick(); settle()
+        checkFoldTab("fold-vox")
+        shot("dec20-vox-open")
+        at("fold-vox").performClick(); settle()
+        assertTrue(state.folds.folded(F.VOX))
+        rule.onNodeWithTag("folded-vox").assertExists()
+        rule.onNodeWithTag("vox-body").assertDoesNotExist()
+        rule.onNodeWithTag("live-rec").assertExists()
+        at("folded-vox-shift").performClick(); settle()
+        assertEquals("Shift steps up an octave", 12, com.tideclock.messmachine.engine.Vox.shiftSemis(state.voxKnob("throat", 2)))
+        assertTrue("and the Throat is on to be heard", "throat" in state.voxOn)
+        at("folded-vox-shift").performClick(); settle()
+        assertEquals("then down", -12, com.tideclock.messmachine.engine.Vox.shiftSemis(state.voxKnob("throat", 2)))
+        shot("dec20-vox-folded")
+        at("folded-vox-shift").performClick(); settle()
+        assertEquals("then off", 0, com.tideclock.messmachine.engine.Vox.shiftSemis(state.voxKnob("throat", 2)))
+        at("fold-vox").performClick(); settle()
+        rule.onNodeWithTag("vox-body").assertExists()
+        // a FannyPack of two strips folds to its names; a pack of the Padiano alone has no pack line
+        tab("Pads")
+        rule.runOnUiThread { state.openPadiano(1) }; settle()
+        rule.onNodeWithTag("fold-pack-1").assertDoesNotExist()
+        rule.runOnUiThread { if ("fx" !in state.packOf(1)) state.togglePackStrip(1, "fx") }; settle()
+        at("pack-head-1")
+        checkFoldTab("fold-pack-1")
+        shot("dec20-pack-open")
+        at("fold-pack-1").performClick(); settle()
+        assertTrue(state.folds.folded(F.PACK))
+        rule.onNodeWithTag("folded-pack-1").assertExists()
+        rule.onNodeWithTag("piano-keys-1").assertDoesNotExist()
+        shot("dec20-pack-folded")
+        at("folded-pack-fx-1").performClick(); settle()
+        assertFalse("a name opens the pack again", state.folds.folded(F.PACK))
+        rule.onNodeWithTag("piano-keys-1").assertExists()
+        assertTrue("every fold opened again", foldsKept().isEmpty())
+        rule.runOnUiThread { state.toggleKeyboard(1) }; settle()
+    }
 }

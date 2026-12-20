@@ -91,8 +91,17 @@ fun DoctorScreen(state: AppState, key: String) {
     }
     val col = Color(state.lib.colorOf(key))
     val inBench = state.bench.item(key) != null
+    // MM-P164 (Dec 20): the Sample sheet folds to its name, Play and the waveform (the trim handles still drag)
+    val folded = state.folds.folded(com.tideclock.messmachine.Folds.SAMPLE)
     ScrollPane(hPad = 14.dp, vPad = 0.dp) {
-        T(state.lib.titleOf(key), size = 18.sp)
+        Row(Modifier.fillMaxWidth().tagged(if (folded) "folded-sample" else "sample-head"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            T(state.lib.titleOf(key), size = 18.sp, lines = if (folded) 1 else Int.MAX_VALUE, modifier = Modifier.weight(1f))
+            if (folded) Btn(if (looping) "■ Stop" else "Play", {
+                if (looping) { looping = false; state.engine.stopPreviews() } else { state.engine.stopPreviews(); state.preview(key) }
+            }, small = true, tight = true, icon = "Play", tag = "folded-sample-play")
+            FoldTab(state, com.tideclock.messmachine.Folds.SAMPLE, "fold-sample", accent = C.Lime)
+        }
+        if (!folded) {
         // a loop also says its tempo, and any sound its key when that could be measured for sure
         val info = state.lib.sound(key)
         val madeAt = state.bench.item(key)?.bpm ?: 0.0
@@ -107,6 +116,7 @@ fun DoctorScreen(state: AppState, key: String) {
         // MM-P122: a mic take says what Unplay did to it
         @Suppress("UNUSED_VARIABLE") val lv = state.liveRoom.linesV
         state.liveRoom.takeLine(key)?.let { T(it, size = 12.sp, color = C.Teal, weight = FontWeight.Medium, modifier = Modifier.padding(bottom = 8.dp).tagged("doc-unplay")) }
+        } else androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
         var dragging by remember { mutableStateOf(0) }
         fun toFrac(x: Float, w: Int) = (v0 + (x / w) * (v1 - v0)).coerceIn(0.0, 1.0)
         Canvas(
@@ -172,6 +182,7 @@ fun DoctorScreen(state: AppState, key: String) {
             drawLine(C.Yellow, Offset(xs, 0f), Offset(xs, size.height), strokeWidth = 6f)
             drawLine(C.Pink, Offset(xe, 0f), Offset(xe, size.height), strokeWidth = 6f)
         }
+        if (folded) { T(" ", size = 30.sp); return@ScrollPane }
         // Nov 29 (Tyler's review): the sheet's own keys under the wave, drawn: hear, loop the trim, zoom, snap, and keeping it
         var sureToss by remember(key) { mutableStateOf(false) }
         var sureReset by remember(key) { mutableStateOf(false) }

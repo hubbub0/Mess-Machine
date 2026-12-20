@@ -71,7 +71,24 @@ fun SynthScreen(state: AppState) {
     val sp = state.synthOn(pad) ?: return
     // a phone held wide or a foldable has room for To pad beside the synth's name; a narrow phone keeps its own row
     val wideSynth = screenWidthDp() >= 560
+    // MM-P164 (Dec 20): the synth's controls fold to one slim line, its pad (the creature, still playable) and its readout
+    // (which pad and preset); the Padiano under it stays and moves up
+    val folded = state.folds.folded(com.tideclock.messmachine.Folds.SYNTH)
     ScrollPane(hPad = 12.dp, vPad = 0.dp) {
+        if (folded) {
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp, end = 4.dp).tagged("folded-synth"), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SynthPadTile(state, pad, sp, small = true)
+                Column(Modifier.weight(1f)) {
+                    T((if (scratch) "Scratch" else "Pad ${pad + 1}") + " · " + kindShort(sp.kind), size = 11.sp, color = C.Dim, spacing = .06.em, lines = 1)
+                    T(sp.name, size = 14.sp, color = C.Yellow, lines = 1, modifier = Modifier.tagged("folded-synth-name"))
+                }
+                FoldTab(state, com.tideclock.messmachine.Folds.SYNTH, "fold-synth")
+            }
+            if (!state.synthKeysHidden) PianoKeyboard(state, pad, close = false)
+            T(" ", size = 30.sp)
+            return@ScrollPane
+        }
         // Nov 22 (second video, Tyler: "a ludicrous amount of space at the top"): the synth's pad plays it, and beside it
         // two short rows: which synth and its preset share one, Simple or Full and the mode slide under them
         Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 8.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -100,6 +117,7 @@ fun SynthScreen(state: AppState) {
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val full = state.synthView == "full"
+                    // (the fold tab ends this row: the top row is full of pickers on a phone)
                     PickSlider(listOf("Simple" to "Simple", "Full" to "Full"), if (full) 1 else 0, { state.synthView = if (it == 1) "full" else "simple" }, Modifier.weight(1f),
                         tags = listOf("synthview-simple", "synthview-full"), tag = "synthview-chips", onColor = C.Yellow)
                     sp.kind.params.firstOrNull { it.id == "mode" }?.let { mp ->
@@ -107,6 +125,7 @@ fun SynthScreen(state: AppState) {
                         PickSlider(mp.choices.map { it to it }, m, { state.setSynth(pad, "mode", it.toDouble(), true) }, Modifier.weight(1.5f),
                             tags = mp.choices.indices.map { "synthmode-$it" }, tag = "synthmode-chips", onColor = C.Yellow)
                     }
+                    FoldTab(state, com.tideclock.messmachine.Folds.SYNTH, "fold-synth")
                 }
             }
         }
@@ -171,7 +190,7 @@ fun SynthScreen(state: AppState) {
  * what HotKeys says, as on the grid (Edit, FX, Mute, Padiano folds the keys away), and the same swipe closes it.
  */
 @Composable
-private fun SynthPadTile(state: AppState, pad: Int, sp: Synth.Patch) {
+private fun SynthPadTile(state: AppState, pad: Int, sp: Synth.Patch, small: Boolean = false) {
     val k = state.project.kit.getOrNull(pad).orEmpty()
     val col = padColor(Color(state.lib.colorOf(k)))
     var down by remember { mutableStateOf(false) }
@@ -179,7 +198,7 @@ private fun SynthPadTile(state: AppState, pad: Int, sp: Synth.Patch) {
     val muted = k in state.project.mutes
     Box(
         Modifier
-            .size((76 * UiLook.big).dp)
+            .size(((if (small) 48 else 76) * UiLook.big).dp)
             .bakelite(on = down, lamp = col, pressed = down, tint = col.copy(alpha = if (down) .9f else .55f))
             .tagged("synth-tile")
             // tap plays the synth's own note; a quick swipe is read by the app's touch watcher (watchTouches), the same
@@ -205,8 +224,8 @@ private fun SynthPadTile(state: AppState, pad: Int, sp: Synth.Patch) {
         // Nov 22 (Tyler: "the scratch vowel pad can definitely come out"): the pickers beside it already say which synth
         // and which preset, so the pad shows its kind's icon, big
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icons.named(sp.kind.name)?.let { InlayIcon(it, 52.rdp, true, sp.kind.name) }
-            if (muted) T("MUTED", size = 9.sp, color = C.Pink, lines = 1, family = Stencil)
+            Icons.named(sp.kind.name)?.let { InlayIcon(it, if (small) 34.rdp else 52.rdp, true, sp.kind.name) }
+            if (muted && !small) T("MUTED", size = 9.sp, color = C.Pink, lines = 1, family = Stencil)
         }
     }
 }

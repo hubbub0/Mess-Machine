@@ -67,6 +67,22 @@ fun FannyPack(state: AppState, pad: Int) {
         // Nov 22 (second video): no zipper bar. Pack on the dock opens and shuts it; swipe up on Pack picks the strips.
         // A pack emptied of every strip shows the strip picker in its place, so it never opens blank.
         if (packed.isEmpty()) PackTray(state, pad)
+        // MM-P164 (Dec 20): a pack with two strips or more folds to its row of names (a name opens it again). A pack of
+        // one strip (the Padiano alone, the FX strip alone) is already one sheet and keeps no pack line; the Padiano has
+        // its own fold
+        val shown = packed.filter { it !in hidden }
+        if (shown.size >= 2) {
+            val names = shown.map { id -> id to (com.tideclock.messmachine.PACK_STRIPS.firstOrNull { it.first == id }?.second ?: id) }
+            if (state.folds.folded(com.tideclock.messmachine.Folds.PACK)) {
+                FoldStrip(state, com.tideclock.messmachine.Folds.PACK, "Pack ${pad + 1}", "fold-pack-$pad", Modifier.padding(end = 6.dp), accent = col, tag = "folded-pack-$pad") {
+                    for ((id, name) in names) Btn(name, { state.folds.switch(com.tideclock.messmachine.Folds.PACK, false) }, small = true, tight = true,
+                        icon = if (id == "xy") "XY square" else name, tag = "folded-pack-$id-$pad", modifier = Modifier.weight(1f))
+                }
+                return@Column
+            }
+            FoldStrip(state, com.tideclock.messmachine.Folds.PACK, "Pack ${pad + 1} · " + names.joinToString(" · ") { it.second }, "fold-pack-$pad",
+                Modifier.padding(end = 6.dp), accent = col, tag = "pack-head-$pad")
+        }
         for (id in packed) if (id !in hidden) when (id) {
             "keys" -> PianoKeyboard(state, pad, close = false, synthBtn = true)
             "fx" -> FxStrip(state, pad, col, underRow = true)
