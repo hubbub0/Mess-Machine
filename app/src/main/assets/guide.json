@@ -1,29 +1,25 @@
 {
-  "title": "The Face, a Live tab, singing and beatbox",
+  "title": "Delay, Beatbox, the Face, Snap and the Live strip",
   "thisBuild": [
-    "The Face (Settings, Play tab shows: Face): teeth play two instruments in key, the mustache shifts octaves and bends, cheeks kick, nostrils snare and clap, the nose tip is a hi-hat, the eyes are held voices (side to side is filter, up and down is pitch in key). The silver filling on each tooth row holds that row; the gadget by each eye holds that eye (on to start). The forehead rig is Rec, the temple valve is Play. Hold any part for a second to give it another sound.",
-    "Teeth: a switch in Padiano settings turns the keys into teeth, on Keys and on Squares.",
-    "Live tab (between Sounds and Bail): the Pool, the Pedal Station and Vox in one place. The Pool has a big beat light, a count-in and a delay test; with wired headphones and a fast enough phone, Hear me live plays your mic through the pedals as you play.",
-    "Pedal Station: six new pedals (Verb, Chorus, Tremolo, Octave, Crush, Synth), ten presets, a settings key on every pedal, darker robot-monster boxes, a tuner that holds its note, and your take stays in the station with Play and Send to pad.",
-    "Vox: every organ is labelled and moves, ten presets, and a Shift knob on the Throat.",
-    "Sing key on every Padiano: sing a tune and it plays in key; with Rec on it writes the notes. Beatbox key under the pads: teach it your kick, snare and hi-hat, then beatbox a beat.",
-    "Kids mode: Music is all melody now, drag a creature onto the keys to play it, ghost recorders, an FX jar, and a four-song game that unlocks it all (grown-ups can open everything).",
-    "Play: Sound Cards hidden for now, new starter pads (shaker, analog bass, Glass Harp, Singing Bowl), Hold is a hand holding a note, sidebar pictures are big again, every part you can grab on a synth glows, the picked pad flashes on the beat, and every mic take can count in.",
-    "Loop key: swipe left for 2x, right to clone into the next loop; big words. New messes start on Wait. Takes show a mic and their number, the length and tone band fills the pad's bottom, and every sound gets a type icon (tap a ? to fix a guess).",
-    "Also new: a second copy made for Google Play is built beside yours. It has no Update button, and its bug button sends notes straight to Hubbub."
+    "Delay: every bug note and the delay test now show where the sound's delay goes, and the app asks for the phone's quick sound path again after the mic closes. If the top bar number turns red, the phone put the app on its slow path.",
+    "Beatbox ignores the app's own sound and no longer trains on itself; training hits are silent.",
+    "The Face: the left cheek is now the hi-hat, the nose tip the snare, the left nostril the kick, and the nostrils are bigger. Tap an upper eyelid for an octave up, the bag under the eye for down. A Face key sits beside Beatbox under the pads.",
+    "Pads: the bank worm is much bigger, with Click and Count stacked beside it.",
+    "Padiano and Synth: the key rows are half as tall (Glide under the snail, Sing under the face, a slim Notes / In key / Chords strip), Edit has the screwdriver and hammer, XY has its icon, and chord drips are drawn once.",
+    "XY Hold: a small Hold key inside the bottom left of every XY. Only a clean tap switches it; with Hold on, letting go keeps the sound where your finger left it.",
+    "Synth creatures: the FM creature's eyes pick its tone family and a second colour, its jaw drip sets how fast the tone settles; the Wave worm's envelope is a fin on its back; the String creature's belly is its Body and its whiskers are thicker.",
+    "Snap: pitch can land on the mess's key and LFO speeds on beat lengths (keys by the pitch wheel and under the knobs). New messes start with pitch Snap on.",
+    "Live: one Rec strip above Pool, Pedals and Vox, with a new Dry room key that takes out room hum and echo. Hear yourself live folds to one line until wired headphones are in. Every mic take's Sample sheet has Clean (Unplay) and Dry room, and both can be undone."
   ],
   "watch": [
-    "Play the Face with both hands: do the drums and teeth feel good together, and is anything hard to hit?",
-    "Run the delay test with wired headphones: what number does it show, and does Hear me live feel live?",
-    "Sing a simple tune into the Padiano and beatbox a beat after training: how often does it get it right?",
-    "Give a kid the four-song game: where do they get stuck?",
-    "Read the six launch pages on GitHub (docs/launch) and say YES or what to change by Dec 30."
+    "Run Sing or Beatbox, then look at the top bar's delay number: does it stay near where it started, or turn red?",
+    "Beatbox on the speaker with the loop playing: does it still fire on the app's own sound?",
+    "Play the Face with the new drum spots and eye octaves: easier to hit?",
+    "Try Dry room on a take recorded in a big room: better, or does it eat the voice?"
   ],
   "limits": [
-    "Nobody has heard singing, beatbox or live play on a phone yet: tests prove the notes and timing in code, not with your voice.",
-    "Live play is Android only, and Vox's Throat still works on takes only.",
-    "The robot monster pedals were drawn without your son's pictures; send them and they get another pass.",
-    "Some new kids game lines have no voice recording yet, so the guide shows them as text.",
-    "Your phone build and a Play install are signed with different keys, so one cannot install over the other."
+    "Nobody has heard the delay fixes, Beatbox's echo guard or Dry room on a phone yet: the tests use made-up sounds.",
+    "Takes recorded before this build have no Clean or Dry room keys in the Sample sheet.",
+    "Every mic take now keeps its untouched copy, so takes use about twice the storage."
   ]
 }
