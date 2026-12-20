@@ -128,6 +128,11 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-12-19 Tyler, 6:26 PM, on the Dec 19 proposals doc: "Approving all" (MM-P147 to MM-P160, as written).
+- 2026-12-19 Tyler, the Face: "swap the hihat to the face's left cheek and the snare to nose tip. Enlarge nostrils for
+  easier striking. Need to add octave shifting for the eyes." Reading taken [Likely]: left cheek is the hi-hat, the
+  nose tip the snare, and the left cheek's kick moves to the left nostril (the snare's old place); right cheek and right
+  nostril stay. Eyes: tap the upper lid for an octave up, the lower lid for down, -2 to +2.
 - 2026-12-18 Tyler, 11:52 PM, on the Dec 18 proposals doc (MM-P113 to P146): "Love literally every other proposal...
   Everything else looks amazing", so all 34 cards are accepted as written, P130's four replacement pads included
   (Analog bass, Glass Harp, a shaker, Singing Bowl) and P143's four ideas (brows, beard, ears, hair). P134 and P136
