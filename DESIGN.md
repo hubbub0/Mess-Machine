@@ -129,6 +129,8 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
 - 2026-12-19 Tyler, 6:26 PM, on the Dec 19 proposals doc: "Approving all" (MM-P147 to MM-P160, as written).
+- 2026-12-19 Tyler, 6:53 PM: "XY needs a hold option. Inside the frame ideally, bottom left, works on click only so gliding over it doesnt trigger." Built with the Dec 19 cards: a Hold key inside every XY frame, bottom left, tap only.
+- 2026-12-19 Tyler, 6:40 PM: asked for proposals on swipe marks (Undo first) and folding sheets: MM-P161 to P164 written, waiting on his answer.
 - 2026-12-19 Tyler, the Face: "swap the hihat to the face's left cheek and the snare to nose tip. Enlarge nostrils for
   easier striking. Need to add octave shifting for the eyes." Reading taken [Likely]: left cheek is the hi-hat, the
   nose tip the snare, and the left cheek's kick moves to the left nostril (the snare's old place); right cheek and right
