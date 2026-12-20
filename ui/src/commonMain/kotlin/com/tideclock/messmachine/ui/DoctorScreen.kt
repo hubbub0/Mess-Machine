@@ -240,6 +240,17 @@ fun DoctorScreen(state: AppState, key: String) {
                 // a note from here carries this line and the sound's name
                 MenuLadybug(state, size = 32.dp, tag = "sample-note", onTap = { state.noteFromSample(key) })
             }
+            // MM-P158, MM-P159 (Dec 19): a mic take switches Clean (Unplay) and Dry room here, made again from the untouched
+            // take kept beside it; the other version takes this one's place on the pads and the sheet follows it
+            @Suppress("UNUSED_VARIABLE") val fv = state.liveRoom.takes.famV
+            state.liveRoom.takes.flags(key)?.let { fl ->
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp).tagged("doc-take"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Btn("Clean (Unplay)", { state.liveRoom.takes.toggle(key, com.tideclock.messmachine.TakeKeep.CLEAN) { nk -> state.overlay = com.tideclock.messmachine.Overlay.Doctor(nk) } },
+                        on = fl and com.tideclock.messmachine.TakeKeep.CLEAN != 0, onColor = C.Teal, small = true, icon = "Ghost", tag = "doc-take-clean", modifier = Modifier.weight(1f))
+                    Btn("Dry room", { state.liveRoom.takes.toggle(key, com.tideclock.messmachine.TakeKeep.DRY) { nk -> state.overlay = com.tideclock.messmachine.Overlay.Doctor(nk) } },
+                        on = fl and com.tideclock.messmachine.TakeKeep.DRY != 0, onColor = C.Teal, small = true, icon = "Dry room", tag = "doc-take-dry", modifier = Modifier.weight(1f))
+                }
+            }
             // SE-1: Stretch or Grain
             val pitches = listOf("auto" to ("Auto" to "Auto"), "stretch" to ("Stretch" to "Taffy"), "grain" to ("Grain" to "Granular"))
             PickSlider(pitches.map { it.second }, pitches.indexOfFirst { it.first == e.pitch }.coerceAtLeast(0), { i -> upd(true) { pitch = pitches[i].first } },
