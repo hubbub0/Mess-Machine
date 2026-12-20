@@ -1539,6 +1539,61 @@ class BigTest {
     }
 
     /**
+     * MM-P157 (Dec 19): Snap keys on pitch and speed controls. A new mess has pitch Snap on: Semis lands on the key and the
+     * wheel lands on key notes while held. The speed Snap puts an LFO's Rate on beat lengths and the knob says which.
+     */
+    @Test fun snapKeys() {
+        assertTrue("a new mess starts with pitch Snap on", state.project.snapPitch && !state.project.snapSpeed)
+        tab("Synth")
+        at("synth-new-empty").performClick(); settle()
+        val pad = state.project.sel
+        at("synthview-full").performClick(); settle()
+        at("snap-semi2").performScrollTo(); settle()
+        rule.runOnUiThread { state.setSynth(pad, "semi2", 6.0, true) }; settle()
+        val semi = state.synthOn(pad)!!.get("semi2").toInt()
+        assertTrue("Semis 6 lands on the key ($semi in ${state.project.scale})", com.tideclock.messmachine.engine.Theory.inScale(state.project.root + semi, state.project.scale, state.project.root))
+        at("snap-semi2").performClick(); settle()
+        assertFalse("the Snap key turns pitch Snap off", state.project.snapPitch)
+        rule.runOnUiThread { state.setSynth(pad, "semi2", 6.0, true) }; settle()
+        assertEquals("off, it is free", 6.0, state.synthOn(pad)!!.get("semi2"), 0.0)
+        // the Analog's Rate is the UFO: its readout carries the Snap key
+        at("readout-snap").performScrollTo().performClick(); settle()
+        assertTrue("the Rate's Snap key turns speed Snap on", state.project.snapSpeed)
+        rule.runOnUiThread { state.setSynth(pad, "lrate", 3.3, true) }; settle()
+        val hz = state.synthOn(pad)!!.get("lrate")
+        assertTrue("Rate lands on a beat length ($hz Hz at ${state.project.bpm})", com.tideclock.messmachine.engine.Snap.BEATS.any { kotlin.math.abs(hz - state.project.bpm / 60.0 / it) < 1e-9 })
+        assertTrue("and the knob says which", rule.onAllNodesWithText(com.tideclock.messmachine.engine.Snap.rateName(hz, state.project.bpm)).fetchSemanticsNodes().isNotEmpty())
+        shot("57-snap-keys")
+        // FM's Rate is a knob: its Snap key is lit (one speed switch for the mess)
+        at("synthkind-fm").performClick(); settle()
+        at("snap-lrate").performScrollTo(); settle()
+        shot("57b-snap-fm-rate")
+        state.synthView = "simple"
+        at("snap-semi2").assertDoesNotExist()
+        // the wheel: Snap lit, a bend held at 60% of a 2 semitone range lands on the key note above (C minor: D)
+        state.switchSnap(1); settle()
+        tab("Pads")
+        state.pickLayout("classic"); settle()
+        state.switchDockOpen(true); settle()
+        if ("pitch" !in state.dockItems) { state.toggleDockItem("pitch"); settle() }
+        at("dock-pitch-snap").assertExists()
+        at("dock-pitch").performTouchInput { down(Offset(width / 2f, height * .2f)) }
+        settle()
+        assertEquals("with Snap the held bend lands on a key note", 1f, state.wheelAt, 1e-4f)
+        rule.onNodeWithTag("dock-pitch").performTouchInput { up() }; settle()
+        at("dock-pitch-snap").performClick(); settle()
+        assertFalse(state.project.snapPitch)
+        at("dock-pitch").performTouchInput { down(Offset(width / 2f, height * .2f)) }
+        settle()
+        assertTrue("without Snap it bends freely (${state.wheelAt})", state.wheelAt > .45f && state.wheelAt < .75f)
+        rule.onNodeWithTag("dock-pitch").performTouchInput { up() }; settle()
+        // a saved mess from before keeps Snap off
+        val old = com.tideclock.messmachine.engine.Project.fromJson("{\"kit\":[],\"pats\":[{\"steps\":{}}]}", state.lib::has).project
+        assertFalse(old.snapPitch || old.snapSpeed)
+        state.switchDockOpen(false); settle()
+    }
+
+    /**
      * Note #11 and what came with it: the Synth tab has Hold's settings (a held note plus single notes on top),
      * a synth's Padiano opens on the pad grid, the Padiano has XL and extra rows, Repeat has patterns, and
      * mouth control moves the picked pad's filter.

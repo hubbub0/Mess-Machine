@@ -50,7 +50,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tideclock.messmachine.AppState
 import com.tideclock.messmachine.MidiTarget
+import com.tideclock.messmachine.engine.Snap
 import com.tideclock.messmachine.engine.Synth
+import com.tideclock.messmachine.snapOn
+import com.tideclock.messmachine.switchSnap
+import com.tideclock.messmachine.synthShown
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -177,9 +181,15 @@ private fun ObjReadout(state: AppState, pad: Int, sp: Synth.Patch, held: String,
             val on = held.isNotEmpty()
             val here = MidiTarget("knob", pad, 0, id)
             val badge = if (!state.midiMapOn) "" else if (state.midiCursor == here) "turn a knob" else state.midiMappedTo(here)
-            T(pm.name, size = 14.sp, color = if (on) colorOf(id) else C.Dim, lines = 1)
-            if (badge.isEmpty()) T(pm.show(sp.get(id)), size = 14.sp, color = if (on) C.Cream else C.Dim, lines = 1, family = Mono, weight = FontWeight.Bold)
+            // MM-P154: an FM eye or drip says which operator it is, and a ratio its tone family
+            val op = sp.kind == Synth.FM && pm.group.startsWith("Operator ")
+            T(if (op) pm.name + " " + pm.group.removePrefix("Operator ") else pm.name, size = 14.sp, color = if (on) colorOf(id) else C.Dim, lines = 1)
+            val word = if (op && pm.id.startsWith("r")) " " + fmRatioWord(sp.get(id).toInt()) else ""
+            if (badge.isEmpty()) T(state.synthShown(pm, sp.get(id)) + word, size = 14.sp, color = if (on) C.Cream else C.Dim, lines = 1, family = Mono, weight = FontWeight.Bold)
             else T(badge.uppercase(), size = 12.sp, color = C.Yellow, lines = 1, family = Mono)
+            // MM-P157: a pitch or speed part (the kit's belly Tune, the UFO's Rate) has its Snap key by the readout
+            val sk = Snap.kindOf(id)
+            if (sk != 0) SnapKey(state.snapOn(sk), "readout-snap") { state.switchSnap(sk) }
         }
     }
 }
@@ -860,10 +870,11 @@ private fun oval(cx: Float, cy: Float, rx: Float, ry: Float): Sk = Sk().m(cx - r
     .c(cx - rx, cy - ry * .55f, cx - rx * .55f, cy - ry, cx, cy - ry).c(cx + rx * .55f, cy - ry, cx + rx, cy - ry * .55f, cx + rx, cy)
     .c(cx + rx, cy + ry * .55f, cx + rx * .55f, cy + ry, cx, cy + ry).c(cx - rx * .55f, cy + ry, cx - rx, cy + ry * .55f, cx - rx, cy).z()
 
-/** The Simple controls a body draws; any other Simple control stays a knob under it (FM's envelope and ratio). */
-fun bodyIds(k: Synth.Kind): Set<String> = when (k) {
+/** The Simple controls a body draws; any other Simple control stays a knob under it (FM's attack and release). */
+fun bodyIds(sp: Synth.Patch): Set<String> = when (sp.kind) {
     Synth.ANALOG -> OBJ_IDS.toSet()
-    Synth.FM -> setOf("fb", "bright", "algo")
+    // MM-P154: the eyes and the drip follow the algorithm (fmEyes)
+    Synth.FM -> fmEyes(sp.get("algo").toInt()).let { (t, l, d) -> setOf("fb", "bright", "algo", t, l, d) }
     Synth.WAVE -> setOf("table", "pos", "penv", "cut", "aa", "ar")
     Synth.DRUM -> setOf("tune", "decay", "tone", "snap")
     Synth.PLUCK -> setOf("decay", "bright", "damp", "body")
@@ -890,7 +901,7 @@ fun SynthBody(state: AppState, pad: Int, sp: Synth.Patch) {
     )
     val lime = C.Lime
     val teal = C.Teal
-    val col = { id: String -> if (id in setOf("w1", "fb", "bright", "pos", "body", "tune")) lime else teal }
+    val col = { id: String -> if (id in setOf("w1", "fb", "bright", "pos", "body", "tune", "r1", "r2", "r3", "r4")) lime else teal }
     val kOf = { id: String -> k(id) }; val rawOf = { id: String -> sp.get(id).toFloat() }
     Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp, end = 4.dp)) {
         when (sp.kind) {
@@ -911,29 +922,46 @@ fun SynthBody(state: AppState, pad: Int, sp: Synth.Patch) {
             Synth.FM -> {
                 // MM-P133: both mouths bigger, the neck (Tyler's "troll tube") thicker, with the clearest glow
                 val iTop = Inset("mouth", 172f, 0f, .8f); val iLow = Inset("mouth", 6f, 86f, .9f)
-                BodyCell("fm", "Two mouths", "one neck", lime, ctl,
-                    hit = { x, y -> when { iTop.has(x, y) -> "fb"; iLow.has(x, y) -> "bright"; else -> "algo" } },
-                    regions = emptyList(), parts = listOf(ObjPart("fb", iTop.box), ObjPart("bright", iLow.box), ObjPart("algo", Rect(138f, 78f, 176f, 118f))),
-                    frame = Rect(2f, 0f, 308f, 222f), held = held, colorOf = col,
-                    glow = listOf(Glow("algo", NECK, w = NECK_W, strong = true), Glow("fb", lipsSk(), at = iTop), Glow("bright", lipsSk(), at = iLow))) {
+                // MM-P154 (Tyler: "the eyes could have some more functions"): the top stalk eye and the low eyes are two
+                // operator ratios, the drip off the low jaw the main modulator's decay; which ones follows the algorithm
+                val (rTop, rLow, dDrip) = fmEyes(sp.get("algo").toInt())
+                val kDrip = k(dDrip)
+                BodyCell("fm", "Two mouths", "one neck, stalk eyes and a drip", lime, ctl,
+                    hit = { x, y -> when {
+                        hypot(x - FM_EYE_T.x, y - FM_EYE_T.y) <= 24f -> rTop
+                        hypot(x - FM_EYE_L.x, y - FM_EYE_L.y) <= 22f || hypot(x - FM_EYE_L2.x, y - FM_EYE_L2.y) <= 16f -> rLow
+                        abs(x - FM_DRIP.x) <= 20f && y >= FM_DRIP.y + 2f -> dDrip
+                        iTop.has(x, y) -> "fb"; iLow.has(x, y) -> "bright"; else -> "algo"
+                    } },
+                    regions = emptyList(), parts = listOf(ObjPart("fb", iTop.box), ObjPart("bright", iLow.box), ObjPart("algo", Rect(138f, 78f, 176f, 118f)),
+                        ObjPart(rTop, Rect(FM_EYE_T.x - 16f, FM_EYE_T.y - 14f, FM_EYE_T.x + 14f, FM_EYE_T.y + 16f)),
+                        ObjPart(rLow, Rect(FM_EYE_L.x - 14f, FM_EYE_L.y - 14f, FM_EYE_L.x + 14f, FM_EYE_L.y + 14f)),
+                        ObjPart(dDrip, Rect(FM_DRIP.x - 14f, FM_DRIP.y + 6f, FM_DRIP.x + 14f, FM_DRIP.y + 44f))),
+                    frame = Rect(2f, 0f, 308f, 254f), held = held, colorOf = col,
+                    glow = listOf(Glow("algo", NECK, w = NECK_W, strong = true), Glow("fb", lipsSk(), at = iTop), Glow("bright", lipsSk(), at = iLow),
+                        Glow(rTop, oval(FM_EYE_T.x, FM_EYE_T.y, FM_EYE_TR, FM_EYE_TR)), Glow(rLow, oval(FM_EYE_L.x, FM_EYE_L.y, FM_EYE_LR, FM_EYE_LR)),
+                        Glow(rLow, oval(FM_EYE_L2.x, FM_EYE_L2.y, FM_EYE_L2R, FM_EYE_L2R)), Glow(dDrip, fmDripSk(kDrip)))) {
                     neck(sp.get("algo").toInt(), k("algo"), teal)
                     inset(iLow) { mouth(sp.get("bright").toFloat().coerceIn(0f, 2f), k("bright"), lime) }
                     inset(iTop) { mouth(sp.get("fb").toFloat() * 2f, k("fb"), lime) }
-                    fmHeads(iLow, iTop, lime)
+                    fmHeads(iLow, iTop, k(rTop), k(rLow), kDrip, lime, teal)
                 }
             }
             Synth.WAVE -> {
                 val iWl = Inset("letter", 240f, 124f, .5f)
+                // MM-P155 (Tyler: "envelope a little bit larger up in here"): the envelope grip is the fin on its back
+                val wPos = sp.get("pos").toFloat().coerceIn(0f, 1f) * 3f
+                val finMid = finBase(105f, wPos)
                 BodyCell("worm", "Wave worm", "its body is the wave", lime, ctl,
                     hit = { x, y -> when {
                         iWl.has(x, y) -> iWl.hit(x, y)
                         hypot(x - WORM_HX, y - WORM_HY) <= 38f -> "table"
                         y < 80f && x in 164f..256f -> "cut"
-                        x < 46f -> "penv"
+                        x in FIN_X0 - 8f..FIN_X1 + 14f && y < finBase(x, wPos) + 2f -> "penv"
                         else -> "pos"
                     } },
                     regions = emptyList(), parts = iWl.parts() + listOf(ObjPart("table", Rect(190f, 96f, 230f, 136f)), ObjPart("cut", Rect(176f, 14f, 244f, 74f)),
-                        ObjPart("penv", Rect(4f, 110f, 44f, 186f)), ObjPart("pos", Rect(80f, 112f, 150f, 176f))),
+                        ObjPart("penv", Rect(80f, finMid - 50f, 130f, finMid - 6f)), ObjPart("pos", Rect(80f, finMid + 12f, 150f, finMid + 56f))),
                     frame = Rect(0f, -4f, 320f, 206f), held = held, colorOf = col,
                     glow = wormGlows(sp.get("pos").toFloat(), sp.get("penv").toFloat(), k("cut")) + objGlows("letter", kOf, rawOf, iWl)) {
                     worm(sp.get("pos").toFloat(), k("pos"), sp.get("penv").toFloat(), k("penv"), k("cut"), sp.get("table").toInt(), lime, teal)
@@ -957,7 +985,7 @@ fun SynthBody(state: AppState, pad: Int, sp: Synth.Patch) {
             else -> BodyCell("pluck", "String creature", "body and whiskers", lime, ctl,
                 hit = { x, y -> if (x > 184f) (if (y < WHISK_Y[0] + 24f) "decay" else if (y < WHISK_Y[1] + 30f) "bright" else "damp") else "body" },
                 regions = emptyList(), parts = listOf(ObjPart("decay", Rect(204f, WHISK_Y[0] - 16f, 304f, WHISK_Y[0] + 16f)), ObjPart("bright", Rect(204f, WHISK_Y[1] - 16f, 304f, WHISK_Y[1] + 16f)),
-                    ObjPart("damp", Rect(204f, WHISK_Y[2] - 16f, 304f, WHISK_Y[2] + 16f)), ObjPart("body", Rect(92f, 120f, 172f, 200f))),
+                    ObjPart("damp", Rect(204f, WHISK_Y[2] - 16f, 304f, WHISK_Y[2] + 16f)), ObjPart("body", Rect(72f, 120f, 172f, 206f))),
                 frame = Rect(34f, -8f, 314f, 228f), held = held, colorOf = col, glow = pluckGlows(k("bright"))) {
                 pluckBody(k("body"), k("decay"), k("bright"), k("damp"), lime, teal)
             }
@@ -1091,19 +1119,61 @@ private fun DrawScope.neck(algo: Int, kAlgo: Float, teal: Color) {
     }
 }
 
-/** MM-P133: more of the FM creature: stalk eyes over each mouth, warts and bristles, a drip off the low jaw. */
-private fun DrawScope.fmHeads(low: Inset, top: Inset, lime: Color) {
-    fun stalk(from: Offset, to: Offset, r: Float) {
+/**
+ * MM-P154 (Dec 19): which operators the FM creature's top eye, low eyes and drip move, for an algorithm: the ratio of the
+ * modulator that bends a carrier the most, a second ratio, and that first modulator's decay. Ratios are the tone family
+ * (whole numbers like a piano, 1.41 and 3.5 a bell, the high ones metal, 0.5 a growl); the decay is how fast the bend dies
+ * away (plucky bell to long pad). Two stacks: each stack's own modulator. One drives three: its one modulator, then the
+ * second carrier's pitch. Organ (all carriers): the second and third drawbars.
+ */
+fun fmEyes(algo: Int): Triple<String, String, String> = when (algo) {
+    3 -> Triple("r2", "r4", "d2")
+    4 -> Triple("r4", "r2", "d4")
+    else -> Triple("r2", "r3", "d2")
+}
+
+/** A ratio's tone family, for the readout: growl, piano, bell or metal (Synth.RATIOS index). */
+internal fun fmRatioWord(i: Int): String = when (i) {
+    0 -> "growl"
+    1, 4, 6, 8 -> "piano"
+    2, 3, 5, 7 -> "bell"
+    else -> "metal"
+}
+
+// the eyes, in body units: the top head's one big stalk eye, the low head's big eye and its little one
+private val FM_EYE_T = Offset(288f, 17f)
+private const val FM_EYE_TR = 13f
+private val FM_EYE_L = Offset(22f, 70f)
+private const val FM_EYE_LR = 12f
+private val FM_EYE_L2 = Offset(48f, 58f)
+private const val FM_EYE_L2R = 8f
+/** Where the drip leaves the low jaw. */
+private val FM_DRIP = Offset(6f + 104f * .9f, 86f + 128f * .9f)
+
+/** The drip: longer the slower the bend dies away (10 to 50 units). */
+private fun fmDripSk(k: Float): Sk {
+    val dx = FM_DRIP.x; val dy = FM_DRIP.y; val l = 10f + 40f * k.coerceIn(0f, 1f)
+    return Sk().m(dx - 5f, dy).c(dx - 5f, dy + l * .5f, dx - 8f, dy + l * .8f, dx - 7f, dy + l)
+        .c(dx - 6f, dy + l + 8f, dx + 6f, dy + l + 8f, dx + 7f, dy + l).c(dx + 8f, dy + l * .8f, dx + 5f, dy + l * .5f, dx + 5f, dy).z()
+}
+
+/** MM-P133, MM-P154: more of the FM creature: stalk eyes that are ratios, warts and bristles, the drip that is decay. */
+private fun DrawScope.fmHeads(low: Inset, top: Inset, kTop: Float, kLow: Float, kDrip: Float, lime: Color, teal: Color) {
+    fun stalk(from: Offset, to: Offset, r: Float, k: Float) {
         val st = Sk().m(from.x, from.y).q((from.x + to.x) / 2 - 6f, (from.y + to.y) / 2, to.x, to.y)
-        ink(st, 6f, PAPER); ink(st, 2.2f)
+        ink(st, 7f, PAPER); ink(st, 2.4f)
         val ball = oval(to.x, to.y, r, r)
-        sticker(ball, 4f); fill(ball, PAPER); ink(ball, 1.8f); ink(spiral(to.x, to.y, r * .7f, 2f), 1.2f)
+        sticker(ball, 4f)
+        // the eye fills with colour as the ratio climbs, the spiral iris drawn over it
+        part(ball, Rect(to.x - r, to.y - r, to.x + r, to.y + r), k, lime, outline = false)
+        ink(ball, 2f); ink(spiral(to.x, to.y, r * .7f, 2f), 1.3f)
+        drawCircle(INK, r * .22f, to)
     }
     // the low mouth's two eyes stand up on its left, out of the neck's way
-    stalk(Offset(low.x + 30f * low.s, low.y + 34f * low.s), Offset(low.x + 6f, low.y - 6f), 8f)
-    stalk(Offset(low.x + 44f * low.s, low.y + 30f * low.s), Offset(low.x + 30f, low.y - 14f), 6.5f)
+    stalk(Offset(low.x + 30f * low.s, low.y + 34f * low.s), FM_EYE_L, FM_EYE_LR, kLow)
+    stalk(Offset(low.x + 44f * low.s, low.y + 30f * low.s), FM_EYE_L2, FM_EYE_L2R, kLow)
     // the top mouth's one big eye leans out to the right
-    stalk(Offset(top.x + 126f * top.s, top.y + 34f * top.s), Offset(top.x + 150f * top.s, top.y + 10f), 9f)
+    stalk(Offset(top.x + 126f * top.s, top.y + 34f * top.s), FM_EYE_T, FM_EYE_TR, kTop)
     // bristles along each top lip
     for (ins in listOf(low, top)) {
         val br = Sk(); val r = Rnd(91)
@@ -1114,11 +1184,12 @@ private fun DrawScope.fmHeads(low: Inset, top: Inset, lime: Color) {
         ink(br, 1.3f)
         stip(ins.x + 30f * ins.s, ins.y + 110f * ins.s, 1.1f, ins.x + 120f * ins.s, ins.y + 112f * ins.s, 1f, ins.x + 140f * ins.s, ins.y + 84f * ins.s, .9f)
     }
-    // a drip of drool hanging off the low jaw
-    val dx = low.x + 104f * low.s; val dy = low.y + 128f * low.s
-    val drip = Sk().m(dx - 4f, dy).c(dx - 4f, dy + 10f, dx + 4f, dy + 10f, dx + 4f, dy).z()
-    fill(drip, DROOL, .85f); ink(drip, 1.4f)
-    drawCircle(lime, 2.2f, Offset(dx, dy + 6f))
+    // the drip of drool off the low jaw: as long as the decay, filled with colour to it, a bead at its tip
+    val drip = fmDripSk(kDrip)
+    val l = 10f + 40f * kDrip.coerceIn(0f, 1f)
+    part(drip, Rect(FM_DRIP.x - 8f, FM_DRIP.y, FM_DRIP.x + 8f, FM_DRIP.y + l + 8f), kDrip, teal, paper = DROOL.copy(alpha = .9f), outline = false)
+    ink(drip, 1.6f)
+    drawCircle(PAPER, 2f, Offset(FM_DRIP.x - 2f, FM_DRIP.y + l - 2f))
 }
 
 /* Wave: the worm; its body follows the wave, Position morphs it */
@@ -1139,12 +1210,35 @@ private fun wormTail(penv: Float): Sk {
     val tc = penv * 30f
     return Sk().m(44f, 138f).c(26f, 140f - tc, 12f, 150f - tc, 8f, 132f - tc * 1.4f).c(18f, 148f - tc * .4f, 30f, 162f, 46f, 160f).z()
 }
+/*
+ * MM-P155 (Dec 19): the envelope grip (Env to pos) is a spiny fin standing on the worm's back, about twice the old tail's
+ * size: it leans forward for plus and back for minus, and fills with colour to its value. The tail is only a tail now.
+ */
+private const val FIN_X0 = 60f
+private const val FIN_X1 = 150f
+/** The top of the worm's back at x, for its shape w (0 sine .. 3 square): where the fin stands. */
+private fun finBase(x: Float, w: Float): Float = wormY(((x - WORM_X0) / (WORM_X1 - WORM_X0)).coerceIn(0f, 1f), w) - WORM_W / 2 + 5f
+private fun finH(t: Float): Float = 26f + 54f * sin(PI.toFloat() * (.12f + .76f * t))
+private fun finSk(pos: Float, penv: Float): Sk {
+    val w = pos.coerceIn(0f, 1f) * 3f
+    val lean = penv.coerceIn(-1f, 1f) * 24f
+    val sk = Sk()
+    for (i in 0..12) { val x = FIN_X0 + (FIN_X1 - FIN_X0) * i / 12f; val y = finBase(x, w); if (i == 0) sk.m(x, y) else sk.l(x, y) }
+    // back along the top: a spine's tip, then the skin sagging to the next one
+    var px = 0f; var py = 0f
+    for (j in 5 downTo 0) {
+        val t = j / 5f; val x = FIN_X0 + (FIN_X1 - FIN_X0) * t; val h = finH(t); val tx = x + lean * h / 80f; val ty = finBase(x, w) - h
+        if (j == 5) sk.l(tx, ty) else sk.q((px + tx) / 2f, (py + ty) / 2f + 9f, tx, ty)
+        px = tx; py = ty
+    }
+    return sk.z()
+}
 private fun feeler(dx: Float, kCut: Float): Sk { val fl = 20f + 54f * kCut
     return Sk().m(WORM_HX + dx, 84f).q(WORM_HX + dx * 2.6f, 82f - fl * .6f, WORM_HX + dx * 2f, 82f - fl) }
 
 /** The worm's glows: its body (the clearest), its tail, its head and both feelers. */
 private fun wormGlows(pos: Float, penv: Float, kCut: Float): List<Glow> = listOf(
-    Glow("pos", wormSpine(pos), w = WORM_W, strong = true), Glow("penv", wormTail(penv)), Glow("table", oval(WORM_HX, WORM_HY, 38f, 35f)),
+    Glow("pos", wormSpine(pos), w = WORM_W, strong = true), Glow("penv", finSk(pos, penv)), Glow("table", oval(WORM_HX, WORM_HY, 38f, 35f)),
     Glow("cut", feeler(-10f, kCut), w = 2.4f), Glow("cut", feeler(10f, kCut), w = 2.4f),
 )
 
@@ -1152,6 +1246,18 @@ private fun DrawScope.worm(pos: Float, kPos: Float, penv: Float, kPenv: Float, k
     val w = pos.coerceIn(0f, 1f) * 3f
     val spine = wormSpine(pos)
     val p = spine.path(.8f)
+    // MM-P155: the fin on its back (Env to pos), drawn first so the body covers its root
+    val fin = finSk(pos, penv)
+    var lo = 999f; var hi = 0f
+    for (i in 0..12) { val b = finBase(FIN_X0 + (FIN_X1 - FIN_X0) * i / 12f, w); lo = minOf(lo, b); hi = maxOf(hi, b) }
+    sticker(fin, 6f)
+    part(fin, Rect(FIN_X0 - 30f, lo - 84f, FIN_X1 + 30f, hi), kPenv, teal)
+    val lean = penv.coerceIn(-1f, 1f) * 24f
+    for (j in 0..5) {
+        val t = j / 5f; val x = FIN_X0 + (FIN_X1 - FIN_X0) * t; val h = finH(t); val b = finBase(x, w)
+        // each spine runs up the fin and pokes out past its skin
+        ink(Sk().m(x, b).q(x + lean * .3f, b - h * .5f, x + lean * (h + 7f) / 80f, b - h - 7f), 1.6f)
+    }
     // little legs under each ring, two to a segment, like a caterpillar's
     for (i in 1 until 14) {
         val t = i / 14f; val x = WORM_X0 + (WORM_X1 - WORM_X0) * t; val y = wormY(t, w)
@@ -1169,9 +1275,9 @@ private fun DrawScope.worm(pos: Float, kPos: Float, penv: Float, kPenv: Float, k
         bristle.m(x + 3f, y - WORM_W / 2 + 3f).lr(-2f + r.next() * 4f, -5f - r.next() * 4f)
     }
     ink(bristle, 1.3f)
-    // the tail: curls up for plus, down for minus, with a slime drip
-    val tail = wormTail(penv)
-    part(tail, Rect(6f, 100f, 50f, 186f), kPenv, teal)
+    // the tail (MM-P155: no longer a grip; the fin on its back is Env to pos), with a slime drip
+    val tail = wormTail(0f)
+    fill(tail, PAPER); ink(tail)
     val drip = Sk().m(14f, 150f).c(12f, 162f, 20f, 166f, 20f, 158f).z(); fill(drip, DROOL, .85f); ink(drip, 1.2f)
     // feelers: as long as the filter is open
     val fl = 20f + 54f * kCut
@@ -1262,10 +1368,15 @@ private fun whisker(i: Int, kBright: Float, upTo: Float = 1f): Sk {
     return str
 }
 private fun pluckHole(): Sk = oval(132f, 160f, 34f, 34f)
+/** The guitar body: its belly's fill is Body (MM-P156). */
+private fun pluckGuitar(): Sk = Sk().m(132f, 34f).c(180f, 34f, 188f, 88f, 166f, 104f).c(214f, 118f, 212f, 214f, 132f, 216f)
+    .c(52f, 214f, 50f, 118f, 98f, 104f).c(76f, 88f, 84f, 34f, 132f, 34f).z()
+/** MM-P156: the whiskers are 1.5 times as thick as MM-P133's (4.4 units, now 6.6). */
+private const val WHISK_W = 6.6f
 
-/** The String creature's glows: its sound hole (Tyler's "stomach", the clearest) and its three whiskers. */
+/** The String creature's glows: its whole belly (Body, the clearest) and its three whiskers. */
 private fun pluckGlows(kBright: Float): List<Glow> =
-    listOf(Glow("body", pluckHole(), strong = true)) + listOf("decay", "bright", "damp").mapIndexed { i, id -> Glow(id, whisker(i, kBright), w = 4.4f) }
+    listOf(Glow("body", pluckGuitar(), strong = true)) + listOf("decay", "bright", "damp").mapIndexed { i, id -> Glow(id, whisker(i, kBright), w = WHISK_W) }
 
 private fun DrawScope.pluckBody(kBody: Float, kDecay: Float, kBright: Float, kDamp: Float, lime: Color, teal: Color) {
     // the neck and its head, with tuning pegs sticking out like horns
@@ -1280,17 +1391,18 @@ private fun DrawScope.pluckBody(kBody: Float, kDecay: Float, kBright: Float, kDa
     }
     // two stubby feet
     for (fx in listOf(104f, 160f)) { val ft = oval(fx, 218f, 15f, 6f); sticker(ft, 4f); fill(ft, PAPER); ink(ft, 1.8f) }
-    val g = Sk().m(132f, 34f).c(180f, 34f, 188f, 88f, 166f, 104f).c(214f, 118f, 212f, 214f, 132f, 216f)
-        .c(52f, 214f, 50f, 118f, 98f, 104f).c(76f, 88f, 84f, 34f, 132f, 34f).z()
+    val g = pluckGuitar()
     sticker(g, 12f)
     fill(g, PAPER)
-    marker(g, Rect(52f, 30f, 212f, 218f), .15f, teal)
+    // MM-P156 (Tyler: "the color in the bottom of him... maybe that is his whole body"): the belly's fill is Body, from
+    // empty to brim full; drag anywhere on him to raise or lower it
+    marker(g, Rect(52f, 30f, 212f, 218f), kBody, lime)
     ink(g, 2.8f)
     // wood grain down the body
     ink(Sk().m(80f, 132f).q(76f, 170f, 92f, 200f), 1.1f); ink(Sk().m(186f, 132f).q(190f, 170f, 174f, 200f), 1.1f)
-    // the sound hole: Body (Tyler's "stomach"), with its rosette
+    // the sound hole, with its rosette (MM-P156: a plain dark hole; the belly's fill shows Body)
     val hole = pluckHole()
-    part(hole, Rect(98f, 126f, 166f, 194f), kBody, lime, paper = GUM)
+    fill(hole, GUM); ink(hole)
     ink(oval(132f, 160f, 41f, 41f), 1.4f, dash = floatArrayOf(2f, 3f))
     ink(oval(132f, 160f, 45f, 45f), 1f, dash = floatArrayOf(1f, 4f))
     // the face on the top bout
@@ -1302,9 +1414,9 @@ private fun DrawScope.pluckBody(kBody: Float, kDecay: Float, kBright: Float, kDa
     val ks = listOf(kDecay, kBright, kDamp)
     for (i in 0 until 3) {
         val str = whisker(i, kBright)
-        ink(str, 10f, PAPER); ink(str, 4.4f)
-        if (ks[i] > 0f) ink(whisker(i, kBright, ks[i]), 3f, if (i == 0) lime else teal)
-        drawCircle(INK, 6f, Offset(306f, WHISK_Y[i])); drawCircle(PAPER, 3.6f, Offset(306f, WHISK_Y[i]))
+        ink(str, WHISK_W + 8.4f, PAPER); ink(str, WHISK_W)
+        if (ks[i] > 0f) ink(whisker(i, kBright, ks[i]), WHISK_W * .68f, if (i == 0) lime else teal)
+        drawCircle(INK, 7.5f, Offset(306f, WHISK_Y[i])); drawCircle(PAPER, 4.5f, Offset(306f, WHISK_Y[i]))
     }
     stip(76f, 196f, 1f, 190f, 200f, 1.1f, 96f, 44f, .9f, 172f, 50f, 1f)
 }

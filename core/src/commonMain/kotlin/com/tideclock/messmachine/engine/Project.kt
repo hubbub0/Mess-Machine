@@ -32,7 +32,7 @@ class Project {
         const val V = 3
         @JvmField val TOP_KEYS: Set<String> = LinkedHashSet(listOf(
             "name", "bpm", "v", "kit", "sel", "steps", "pats", "song", "swing", "squash", "level", "banks", "mutes", "solos", "scale",
-            "root", "fold", "edits", "synths", "padOpts", "at", "app", "mode", "cur", "csets", "shorts", "fxp", "wait"))
+            "root", "fold", "edits", "synths", "padOpts", "at", "app", "mode", "cur", "csets", "shorts", "fxp", "wait", "snapPitch", "snapSpeed"))
         @JvmField val PAT_KEYS: Set<String> = LinkedHashSet(listOf(
             "len", "steps", "notes", "inst", "motion", "offs", "acc", "chance", "locks"))
 
@@ -239,6 +239,9 @@ class Project {
             p.cur = SoundEdit.clamp(Json.num(q["cur"], 0.0), 0.0, (NSLOTS - 1).toDouble()).toInt()
             // MM-P146: a file from before has no say (null: the app's own Wait or Now setting applies, as it did)
             p.wait = q["wait"] as? Boolean
+            // MM-P157: a file from before has Snap off for both (nothing it plays changes)
+            p.snapPitch = q["snapPitch"] == true
+            p.snapSpeed = q["snapSpeed"] == true
             return Loaded(p, missing, newer)
         }
 
@@ -645,6 +648,13 @@ class Project {
      * which keeps the app's own setting.
      */
     @JvmField var wait: Boolean? = true
+    /**
+     * MM-P157 (Tyler's go, Dec 19): Snap. With snapPitch on, pitch controls (the wheel, a synth's Semis and Tune) land
+     * on the mess's key; with snapSpeed on, speeds (every LFO's Rate) land on beat lengths, 1/16 to 4 bars. New messes
+     * start with pitch on; a saved mess that never said has both off. Saved only when on.
+     */
+    @JvmField var snapPitch = true
+    @JvmField var snapSpeed = false
     @JvmField var scale = "Minor" // new messes start in C minor (Tyler, 2026-11-10); files without a scale still load as Chromatic
     @JvmField val mutes: MutableSet<String> = LinkedHashSet()
     @JvmField val solos: MutableSet<String> = LinkedHashSet()
@@ -848,6 +858,8 @@ class Project {
         o["mode"] = if (songMode) "song" else "loop"
         o["cur"] = cur.toDouble()
         wait?.let { o["wait"] = it }
+        if (snapPitch) o["snapPitch"] = true
+        if (snapSpeed) o["snapSpeed"] = true
         val sh = LinkedHashMap<String, Any?>()
         for (e in shorts.entries) if (e.value.isNotEmpty() && slotOf(e.key) >= 0) sh[e.key] = e.value
         if (sh.isNotEmpty()) o["shorts"] = sh

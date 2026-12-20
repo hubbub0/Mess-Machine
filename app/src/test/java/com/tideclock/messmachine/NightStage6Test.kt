@@ -176,9 +176,12 @@ class NightStage6Test {
             // MM-P133: every body wears its glow layer (an outline on each part you can grab)
             rule.onNodeWithTag("glow-$bodyTag").assertExists()
             val k = state.synthOn(state.project.sel)!!.kind
-            val ids = k.params.filter { it.simple && it.id != "mode" && it.id != "model" && it.id in com.tideclock.messmachine.ui.bodyIds(k) }.map { it.id }
+            // MM-P154: which ratios and decay the FM creature draws follows its algorithm, so the body's ids come from the patch
+            val drawn = com.tideclock.messmachine.ui.bodyIds(state.synthOn(state.project.sel)!!)
+            // the neck (Algorithm) last: it changes which eyes FM draws
+            val ids = k.params.filter { it.id != "mode" && it.id != "model" && it.id in drawn }.map { it.id }.sortedBy { if (it == "algo") 1 else 0 }
             // what the body does not draw stays a knob under it
-            for (pm in k.params.filter { it.simple && it.id != "mode" && it.id != "model" && it.id !in com.tideclock.messmachine.ui.bodyIds(k) }) rule.onNodeWithTag("knob-${pm.id}").assertExists()
+            for (pm in k.params.filter { it.simple && it.id != "mode" && it.id != "model" && it.id !in drawn }) rule.onNodeWithTag("knob-${pm.id}").assertExists()
             for (id in ids) {
                 val pm = k.params.first { it.id == id }
                 val before = ids.associateWith { state.synthOn(state.project.sel)!!.get(it) }
@@ -190,6 +193,36 @@ class NightStage6Test {
             }
             shot("n6-10-body-$kind")
         }
+        // MM-P154: on FM's Two stacks the top stalk eye is operator 2's ratio, the low eyes operator 4's, the drip operator 2's
+        // decay; on One drives three the top eye moves to operator 4 (its only modulator)
+        at("synthkind-fm").performClick(); settle()
+        rule.runOnUiThread { state.setSynth(state.project.sel, "algo", 3.0, true) }; settle()
+        for (id in listOf("r2", "r4", "d2")) rule.onNodeWithTag("obj-$id").assertExists()
+        rule.runOnUiThread { state.setSynth(state.project.sel, "algo", 4.0, true) }; settle()
+        assertEquals(com.tideclock.messmachine.ui.fmEyes(4).first, "r4")
+        rule.onNodeWithTag("obj-d4").assertExists()
+        val r4 = state.synthOn(state.project.sel)!!.get("r4")
+        at("obj-r4").performTouchInput { down(center); repeat(12) { moveBy(Offset(0f, if (r4 > 8) 14f else -14f)) }; up() }
+        settle()
+        assertNotEquals("One drives three: the top eye turns operator 4's ratio", r4, state.synthOn(state.project.sel)!!.get("r4"), 1e-9)
+        at("obj-r4").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(300); settle()
+        shot("n6-13-fm-eye-held")
+        rule.onNodeWithTag("obj-r4").performTouchInput { up() }; settle()
+        // MM-P155: the worm's envelope grip is the fin on its back (it was the tail, at the far left)
+        at("synthkind-wave").performClick(); settle()
+        val fin = rule.onNodeWithTag("obj-penv").fetchSemanticsNode().boundsInRoot
+        val worm = rule.onNodeWithTag("body-worm").fetchSemanticsNode().boundsInRoot
+        val body = rule.onNodeWithTag("obj-pos").fetchSemanticsNode().boundsInRoot
+        assertTrue("the fin is on the worm's back, not its tail (${fin.left} in ${worm.left}..${worm.right})", fin.left > worm.left + worm.width * .2f)
+        assertTrue("and above its body (${fin.bottom} over ${body.top})", fin.bottom <= body.top)
+        // MM-P156: the String creature's belly fill is Body: dragging the belly moves it
+        at("synthkind-pluck").performClick(); settle()
+        val b0 = state.synthOn(state.project.sel)!!.get("body")
+        at("obj-body").performTouchInput { down(center); repeat(12) { moveBy(Offset(0f, -14f)) }; up() }
+        settle()
+        assertTrue("dragging the belly up fills it: more Body (${state.synthOn(state.project.sel)!!.get("body")} from $b0)", state.synthOn(state.project.sel)!!.get("body") > b0)
+        shot("n6-14-pluck-belly")
     }
 
     /** MM-P100 (Dec 16): the Pedal Station (in the Live tab since MM-P140), a tap stomps a pedal, a hold opens its knobs. */
