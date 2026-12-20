@@ -337,7 +337,17 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
         // them the octopus, Sing and Glide (each its picture with the word under it), Synth, XY and the settings key.
         // Hold lives on the dock and the keys bar; the pad filter is the dock's (aim it at this pad) or a desk piece.
         val isSynth = synthBtn && com.tideclock.messmachine.engine.Project.isSynth(k)
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // MM-P163 (Dec 20, Tyler: "the padiano menu ... could really use a fold option"): folded, the header is one slim
+        // line, the sound's name and the fold tab; the keys take the space it gave up
+        val folded = state.folds.folded(com.tideclock.messmachine.Folds.PADIANO)
+        val name = if (pad == com.tideclock.messmachine.engine.Project.SCRATCH) " SCRATCH ${state.synthOn(pad)?.name?.uppercase().orEmpty()}" else " ${pad + 1} ${state.shortOf(k).uppercase()}"
+        if (folded) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+            modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp, end = 6.dp).tagged("folded-padiano-$pad")) {
+            Swatch(col)
+            FitT(name, size = 11.sp, color = C.Yellow, lines = 1, spacing = .04.em, modifier = Modifier.weight(1f))
+            FoldTab(state, com.tideclock.messmachine.Folds.PADIANO, "fold-padiano-$pad", width = 40f)
+        }
+        else BoxWithConstraints(Modifier.fillMaxWidth()) {
             // the key row's width: the octopus (a little narrower on a narrow phone), Sing, Glide, Synth, XY, settings and
             // close, 44 dp each
             val octW = if (maxWidth < 300.dp) 58.dp else 66.dp
@@ -352,11 +362,14 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp, end = 6.dp)) {
                     Swatch(col)
                     // MM-P19 (Dec 7): the short name, dropping a size step before it would be cut off
-                    FitT(if (pad == com.tideclock.messmachine.engine.Project.SCRATCH) " SCRATCH ${state.synthOn(pad)?.name?.uppercase().orEmpty()}" else " ${pad + 1} ${state.shortOf(k).uppercase()}", size = 11.sp, color = C.Yellow, lines = 2, spacing = .04.em, modifier = Modifier.weight(1f))
+                    // (a little narrower since the fold tab came, so Notes / In key / Chords keeps its room)
+                    FitT(name, size = 11.sp, color = C.Yellow, lines = 2, spacing = .04.em, modifier = Modifier.weight(.8f))
                     if (synthUp) SynthKey(state, pad)
                     if (closeUp) CloseKey(state, pad)
                     // MM-P25 (Dec 7): Notes / In key / Chords, one setting shared with the Roll and every other Padiano
                     NoteModeSwitch(state, listOf("pmode-notes-$pad", "pmode-inkey-$pad", "pmode-chords-$pad"), Modifier.weight(1.45f), tag = "pmode-$pad-chips", slim = true)
+                    // MM-P163: the fold tab at the header's top right (40 dp: the slim strip beside it needs the room)
+                    FoldTab(state, com.tideclock.messmachine.Folds.PADIANO, "fold-padiano-$pad", width = 40f)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.End), modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp, end = 6.dp).tagged("piano-keyrow-$pad")) {
                     if (squares || slots) {
@@ -381,15 +394,21 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
             }
         }
         GlideRow(state, pad)
-        if (showSet) PadianoSettings(state)
+        if (showSet && !folded) PadianoSettings(state)
         SingLine(state, pad)
-        if (slots) ChordSlots(state, pad, col, base.floorDiv(12))
-        else if (squares) PadianoSquares(state, pad, col, base)
-        else PadianoKeys(state, pad, col, if (keysHeight != 132.dp) keysHeight else listOf(96.dp, 132.dp, 176.dp, 236.dp, 300.dp)[state.padianoSize])
-        if (showXy) PadXy(state, pad, Modifier.padding(top = 8.dp))
+        if (slots) ChordSlots(state, pad, col, base.floorDiv(12), folded)
+        else if (squares) PadianoSquares(state, pad, col, base, folded)
+        else PadianoKeys(state, pad, col, (if (keysHeight != 132.dp) keysHeight else listOf(96.dp, 132.dp, 176.dp, 236.dp, 300.dp)[state.padianoSize]).let { if (folded) foldedKeys(it) else it })
+        if (showXy && !folded) PadXy(state, pad, Modifier.padding(top = 8.dp))
         if (filter) PadFilterStrip(state, pad, Modifier.padding(top = 8.dp))
     }
 }
+
+/**
+ * MM-P163: how tall the keys are with the header folded. The header gives up about 56 dp (two rows down to one slim
+ * line) and the keys take it, and never less than a quarter more than they were (the card's "done when").
+ */
+fun foldedKeys(h: Dp): Dp = maxOf(h + 56.dp, h * 1.25f)
 
 /** Glide on the Padiano header: tap to switch it on; its time and Legato show underneath. MM-P151: the snail with "Glide" under it. */
 @Composable
@@ -460,7 +479,7 @@ fun PadianoSettings(state: AppState) {
  * MM-P102, MM-P106: with Pick on, a tap picks or drops a box (a lime corner) and plays nothing; Smash shows only the picks.
  */
 @Composable
-fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
+fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int, folded: Boolean = false) {
     val P = state.project
     val n = Theory.setSize(state.chordMode)
     if (n == 0) return
@@ -486,7 +505,7 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
             Modifier
                 .fillMaxWidth()
                 .padding(end = 6.dp, bottom = 6.dp)
-                .height(rowH * rows)
+                .height((rowH * rows).let { if (folded) foldedKeys(it) else it })
                 .sticker(C.Ink, shadow = 5.dp, shadowColor = col)
                 .tagged("chord-slots-$pad")
                 .pointerInput(pad, n, oct, perRow, shown) {
@@ -574,7 +593,7 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
 
 /** Squares: one row of small squares; light for white-key notes, dark for black-key ones. */
 @Composable
-fun PadianoSquares(state: AppState, pad: Int, col: Color, base: Int) {
+fun PadianoSquares(state: AppState, pad: Int, col: Color, base: Int, folded: Boolean = false) {
     val P = state.project
     var fingers by remember(pad) { mutableStateOf(setOf<Int>()) }
     val origin = remember { Origin() }
@@ -616,7 +635,7 @@ fun PadianoSquares(state: AppState, pad: Int, col: Color, base: Int) {
             Modifier
                 .fillMaxWidth()
                 .padding(end = 6.dp, bottom = 6.dp)
-                .height(rowH * rows)
+                .height((rowH * rows).let { if (folded) foldedKeys(it) else it })
                 .sticker(C.Ink, shadow = 5.dp, shadowColor = col)
                 .tagged("piano-keys-$pad")
                 .trackOrigin(origin)

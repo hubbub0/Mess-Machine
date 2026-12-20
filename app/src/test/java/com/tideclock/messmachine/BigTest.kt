@@ -4527,4 +4527,62 @@ class BigTest {
         assertFalse("set by hand, no longer a guess", state.types.guessed(key))
         assertEquals("the library sound still keeps its own type", "kick", state.types.typeOf("samples/basement-kick.wav"))
     }
+
+    /** MM-P163, MM-P164: the fold pref as the phone keeps it. */
+    private fun foldsKept(): Set<String> =
+        ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("mess", 0).getStringSet("folds", emptySet()).orEmpty()
+
+    /** MM-P163, MM-P164: the fold tab is a real thumb target (at least 32 dp each way, the audit's floor) and says Fold. */
+    private fun checkFoldTab(tag: String) {
+        val d = rule.density.density
+        val n = rule.onNodeWithTag(tag).fetchSemanticsNode()
+        assertTrue("$tag is at least 32 dp wide and tall (${n.size.width / d} x ${n.size.height / d})", n.size.width / d >= 32f && n.size.height / d >= 32f)
+        assertEquals("Fold", n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription)?.firstOrNull())
+    }
+
+    /**
+     * MM-P163 (Dec 20): the Padiano folds. At 360 dp with the sidebar open (as in dec19PadianoHeaderAt360), the tab folds
+     * the header to one line (the name and the tab) and the keys grow at least a quarter; the fold is kept on the phone and
+     * a second tap brings the header back.
+     */
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    @Test fun dec20FoldPadianoAt360() {
+        rule.runOnUiThread { state.pickLayout("side"); state.switchDockOpen(true) }; settle()
+        tab("Pads")
+        val P = state.project
+        val pad = (0 until 16).firstOrNull { com.tideclock.messmachine.engine.Project.isSynth(P.kit[it]) } ?: 0
+        rule.runOnUiThread { state.switchPadianoKeys(false); if (pad !in state.keyboards) state.toggleKeyboard(pad) }; settle()
+        at("piano-keys-$pad")
+        val d = rule.density.density
+        fun box(t: String) = rule.onNodeWithTag(t).fetchSemanticsNode().boundsInRoot
+        val open = box("piano-keys-$pad").height / d
+        val openHeader = (box("piano-keys-$pad").top - box("piano-$pad").top) / d
+        checkFoldTab("fold-padiano-$pad")
+        shot("dec20-padiano-open-360")
+        at("fold-padiano-$pad").performClick(); settle()
+        assertTrue("the Padiano is folded", state.folds.folded(com.tideclock.messmachine.Folds.PADIANO))
+        assertTrue("the fold is kept on the phone", "padiano" in foldsKept())
+        rule.onNodeWithTag("folded-padiano-$pad").assertExists()
+        for (t in listOf("pmode-$pad-chips", "piano-octopus-$pad", "piano-sing-$pad", "glide-$pad", "piano-xy-$pad", "piano-set-$pad"))
+            rule.onNodeWithTag(t).assertDoesNotExist()
+        at("piano-keys-$pad")
+        val folded = box("piano-keys-$pad").height / d
+        val foldedHeader = (box("piano-keys-$pad").top - box("piano-$pad").top) / d
+        println("PADIANO FOLD keys $open dp open, $folded dp folded; header $openHeader dp open, $foldedHeader dp folded")
+        assertTrue("folded, the keys are at least 25% taller ($open to $folded dp)", folded >= open * 1.25f - .5f)
+        assertTrue("folded, the header is one slim line ($foldedHeader dp)", foldedHeader <= 44f)
+        checkFoldTab("fold-padiano-$pad")
+        shot("dec20-padiano-folded-360")
+        // the keys still play folded
+        rule.onNodeWithTag("piano-keys-$pad").performTouchInput { down(Offset(width * .5f, height * .7f)) }; settle()
+        val peak = loudest()
+        assertTrue("a folded Padiano still plays (peak $peak)", peak > .02f)
+        rule.onNodeWithTag("piano-keys-$pad").performTouchInput { up() }; settle()
+        at("fold-padiano-$pad").performClick(); settle()
+        assertFalse(state.folds.folded(com.tideclock.messmachine.Folds.PADIANO))
+        assertFalse("open again, not kept folded", "padiano" in foldsKept())
+        rule.onNodeWithTag("pmode-$pad-chips").assertExists()
+        assertEquals("open, the keys go back to their size", open, box("piano-keys-$pad").height / d, 1f)
+        rule.runOnUiThread { state.toggleKeyboard(pad); state.switchDockOpen(false); state.pickLayout("new") }; settle()
+    }
 }
