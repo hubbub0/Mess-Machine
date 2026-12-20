@@ -69,13 +69,16 @@ object SwipeWash {
         if (e.isEmpty() || size.width < 12f || size.height < 12f) return
         val l = live?.takeIf { it.tag == tag }
         val dl = if (l != null) dirOf(l) else null
+        // MM-P161: a key's marks are dim until a finger is on it (pads keep their full glow)
+        val rest = if (l == null && SwipeMarks.quiet(tag)) SwipeMarks.REST else 1f
         clipRect {
             for ((dir, fam) in e) {
                 val mine = dl != null && dir == dl.first
-                val fade = if (dl == null || mine) 1f else (1f - dl.second).coerceIn(0f, 1f)
+                val fade = rest * if (dl == null || mine) 1f else (1f - dl.second).coerceIn(0f, 1f)
                 if (fade <= .01f) continue
-                val k = lens(if (mine) dl!!.second else 0f)
-                drawLens(dir, fam.color, k[0], k[1], k[2], fade)
+                // MM-P161: a key wears a thin bar on the edge (Tyler: "colors or the one like bar"); a pad its lens
+                if (SwipeMarks.quiet(tag)) with(SwipeMarks) { drawBar(dir, fam.color, if (mine) dl!!.second else 0f, fade) }
+                else { val k = lens(if (mine) dl!!.second else 0f); drawLens(dir, fam.color, k[0], k[1], k[2], fade) }
             }
         }
     }
