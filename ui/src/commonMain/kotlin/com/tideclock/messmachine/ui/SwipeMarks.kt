@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tideclock.messmachine.AppState
+import com.tideclock.messmachine.DOCK_FLICK
 import kotlinx.coroutines.delay
 
 /**
@@ -57,6 +58,10 @@ object SwipeMarks {
     fun quiet(tag: String): Boolean = !(tag.startsWith("pad-") || tag == "synth-tile")
 
     private val UNDO = linkedMapOf("left" to Family.Transport, "up" to Family.Transport, "right" to Family.Transport)
+    private val MENU = mapOf("down" to Family.Tools)
+    private val TEMPO = linkedMapOf("left" to Family.Transport, "right" to Family.Transport)
+    private val BARS_UP = mapOf("up" to Family.Places)
+    private val BAIL = mapOf("down" to Family.Places)
 
     /**
      * The marks MM-P161 and MM-P162 added, by tag, or null for a tag that has none. Undo, Tempo and Bail have none while
@@ -64,6 +69,10 @@ object SwipeMarks {
      */
     fun keyMarks(tag: String, locked: Boolean): Map<String, Family>? = when (tag) {
         "undo" -> if (locked) null else UNDO
+        "menu" -> MENU
+        "bpm" -> if (locked) null else TEMPO
+        "clean-strip" -> BARS_UP
+        "home-play" -> if (locked) null else BAIL
         else -> null
     }
 
@@ -73,9 +82,17 @@ object SwipeMarks {
      */
     fun words(tag: String): Map<String, String>? = when {
         tag == "undo" -> UNDO_WORDS
+        tag == "rec" -> mapOf("down" to "AUTOMATION")
+        tag == "menu" -> mapOf("down" to "QUICK NOTE")
+        tag == "bpm" -> mapOf("left" to "SLOWER", "right" to "FASTER")
+        tag == "clean-strip" -> mapOf("up" to "BARS BACK")
+        tag == "home-play" -> mapOf("down" to "HIDE THE BARS")
+        tag == "loop-open" -> LOOP_WORDS
+        tag in DOCK_FLICK -> mapOf("up" to "SETTINGS")
         else -> null
     }
     private val UNDO_WORDS = linkedMapOf("left" to "A BAR", "up" to "REDO", "right" to "A LOOP PASS")
+    private val LOOP_WORDS = linkedMapOf("left" to "2×", "up" to "+ BAR", "down" to "− BAR", "right" to "CLONE")
     private val ARROW = mapOf("left" to "◀", "up" to "▲", "down" to "▼", "right" to "▶")
 
     /** One word with its arrow on the side it points to. */
