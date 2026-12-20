@@ -3982,6 +3982,34 @@ class BigTest {
         assertTrue("the pads are back", rule.onAllNodesWithTag("face").fetchSemanticsNodes().isEmpty())
     }
 
+    /** MM-P149: the bank worm at 360 dp with the sidebar open: Click and Count stacked, each bank at least 44 dp wide. */
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    @Test fun dec19BankWormAt360() {
+        rule.runOnUiThread { state.switchDockOpen(true) }; settle()
+        tab("Pads")
+        val d = rule.density.density
+        for (b in 0 until 4) {
+            val w = rule.onNodeWithTag("bank-$b").fetchSemanticsNode().size.width / d
+            println("BANK ${b + 1} is $w dp wide")
+            assertTrue("bank ${b + 1} is at least 44 dp wide at 360 dp with the sidebar open ($w)", w >= 44f)
+        }
+        val c = rule.onNodeWithTag("loop-click").fetchSemanticsNode().boundsInRoot
+        val n = rule.onNodeWithTag("loop-countin").fetchSemanticsNode().boundsInRoot
+        assertTrue("Count sits under Click", n.top >= c.bottom - 1f && abs(n.left - c.left) < 2f)
+        assertTrue("each is half a key tall (${c.height / d} dp)", c.height / d in 20f..30f && n.height / d in 20f..30f)
+        assertTrue("each is at least 44 dp wide", c.width / d >= 44f)
+        shot("dec19-bank-worm-360")
+        val was = state.live.click
+        at("loop-click").performClick(); settle()
+        assertEquals("Click still switches the click", !was, state.live.click)
+        at("loop-countin").performClick(); settle()
+        assertEquals("Count still steps the count-in", 1, state.countInBars)
+        at("bank-2").performClick(); settle()
+        assertEquals("the worm still picks a bank", 2, state.bank)
+        shot("dec19-bank-worm-360-on")
+        rule.runOnUiThread { state.bank = 0; state.switchDockOpen(false) }; settle()
+    }
+
     /**
      * MM-P113 to P118, P120 to P122, P140 (Dec 18): the Live tab between Sounds and Bail. The Pedal Station keeps a take
      * with Play and Send to pad, a screw opens a pedal's knobs, the twelve pedals stomp, presets set the board; Vox shows

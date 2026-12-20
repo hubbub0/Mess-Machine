@@ -4,6 +4,10 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -169,7 +173,7 @@ fun StepPad(state: AppState, d: Int, modifier: Modifier) {
     }
 }
 
-/** BANK and the four bank numbers, sharing whatever width the row has left. */
+/** The bank worm, taking whatever width the row has left, and the Click and Count pair stacked beside it. */
 @Composable
 private fun RowScope.BankButtons(state: AppState) {
     // Nov 23 (Tyler: "tapping Click isn't working most of the time"): the live settings are not Compose state; reading
@@ -178,15 +182,60 @@ private fun RowScope.BankButtons(state: AppState) {
     // MM-P64: banks 2 to 4 open at Inchworm; before that the worm stays away and bank 1 is all there is
     if (!state.opens(com.tideclock.messmachine.Feat.BANKS)) androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
     else {
-    T("BANK", size = 11.sp, color = C.Dim, spacing = .1.em)
+    // MM-P149 (Dec 19, Tyler: "the worm should be ... a minimum of probably two or three times as big"): the BANK word went
+    // and Click and Count stack in one narrow column, so the worm takes the row (each bank at least 44 dp wide at 360 dp
+    // with the sidebar open)
     // MM-P23 (Dec 7): the four banks as Tyler's earthworm (Creatures.kt). Tap a ring picks, hold mutes (Nov 21), as the chips did
     Earthworm(state, "banks", { "bank-$it" }, if (state.keysMode) -1 else state.bank, !state.keysMode && !LocalLocked.current, Modifier.weight(1f).levelGlow(state, com.tideclock.messmachine.Feat.BANKS))
     }
     // Nov 22 (Tyler: "click and count should be just on the main screen"): in the room the Sample key left
     // Nov 24: on a wide screen they moved up to the top bar, on every page
     if (!topClick()) {
-        Btn("Click", { state.switchClick() }, small = true, tight = true, on = state.live.click, onColor = C.Yellow, tag = "loop-click", modifier = Modifier.widthIn(min = Floor.KEY.rdp), icon = "Click")
-        Btn(countKeyLabel(state.countInBars), { state.cycleCountIn() }, small = true, tight = true, on = state.countInBars > 0, onColor = C.Yellow, tag = "loop-countin", modifier = Modifier.widthIn(min = Floor.KEY.rdp), icon = "Count in")
+        // MM-P149: Click on top, Count under it, each half a key tall (Tyler: "the count can just have count in underneath
+        // ... like click does")
+        Column(Modifier.width(STACK_W).tagged("bank-stack"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            HalfKey("Click", "Click", state.live.click, { state.switchClick() }, "loop-click")
+            HalfKey(countKeyLabel(state.countInBars), "Count in", state.countInBars > 0, { state.cycleCountIn() }, "loop-countin")
+        }
+    }
+}
+
+/** MM-P149: how wide the Click and Count pair is, and how tall each of its keys (half a key). */
+private val STACK_W = 72.dp
+internal val HALF_KEY_H = 24.dp
+
+/**
+ * MM-P149: a key half as tall as a key: a small icon beside its word, in the key's family colour, lit when on. Used for
+ * the Click and Count pair stacked by the bank worm.
+ */
+@Composable
+fun HalfKey(text: String, icon: String, on: Boolean, onClick: () -> Unit, tag: String, modifier: Modifier = Modifier) {
+    val src = remember { MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val fam = keyFamily(null, tag, icon, text)
+    val res = Icons.named(icon)
+    if (UiFlags.testing && res == null) UiFlags.noIcon.add(tag)
+    val tile = fam?.color
+    val panel = UiLook.panel
+    val bg = if (on) C.Yellow else C.Ink
+    val look = if (panel) Modifier.bakelite(on, lampFor(tag, C.Yellow, false), pressed, tint = tile, fill = tile != null, lamped = false)
+        else Modifier.sticker(bg, shadow = 2.dp, border = 2.dp, borderColor = C.Cream, shadowColor = C.Black)
+    val wordColor = if (panel) (if (tile != null) capInk(tile) else if (on) lerp(Hw.Engrave, C.Yellow, .35f) else Hw.Engrave) else ink(bg)
+    Row(
+        modifier.fillMaxWidth().height(HALF_KEY_H)
+            .offset(0.dp, if (pressed) 1.dp else 0.dp)
+            .then(look)
+            // lit: a thin bright edge, since a key this short has no room for a lamp under it
+            .then(if (on) Modifier.drawBehind { drawRoundRect(C.Yellow, cornerRadius = CornerRadius(6.dp.toPx()), style = Stroke(2.dp.toPx())) } else Modifier)
+            .clickable(src, indication = null) { onClick() }
+            .tagged(tag)
+            .semantics { selected = on }
+            .padding(start = 4.dp, end = 4.dp, bottom = if (panel) 3.dp else 0.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+    ) {
+        if (res != null) InlayIcon(res, 16.dp, true, text)
+        T(text.uppercase(), size = 10.sp, color = wordColor, lines = 1, spacing = 0.em, family = Block, weight = FontWeight.Black)
     }
 }
 
