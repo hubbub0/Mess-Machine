@@ -90,7 +90,7 @@ fun PadsScreen(state: AppState) {
         PlayViews(state)
         // the bank numbers and the picked pad's sound. Its menu, Hold and chords are on the bottom dock, which stays on
         // screen however far down the page you are (build 84, Tyler's Nov 17 note)
-        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(if (state.stepMode) 6.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp, end = if (state.stepMode) 4.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(if (state.stepMode) 6.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
             if (state.stepMode) BarButtons(state) else BankButtons(state)
         }
         if (state.levelsPad >= 0) Box(Modifier.fillMaxWidth().clickable { state.switchLevels() }.tagged("levels-banner")) {
@@ -200,13 +200,13 @@ private fun RowScope.BankButtons(state: AppState) {
         // ... like click does")
         Column(Modifier.width(STACK_W).tagged("bank-stack"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             HalfKey("Click", "Click", state.live.click, { state.switchClick() }, "loop-click")
-            HalfKey(if (state.countInBars > 0) "Count ${state.countInBars}" else "Count", "Count in", state.countInBars > 0, { state.cycleCountIn() }, "loop-countin")
+            HalfKey(when (state.countInBars) { 0 -> "Count"; 1 -> "1 bar"; else -> "${state.countInBars} bars" }, "Count in", state.countInBars > 0, { state.cycleCountIn() }, "loop-countin")
         }
     }
 }
 
 /** MM-P149: how wide the Click and Count pair is, and how tall each of its keys (half a key). */
-private val STACK_W = 60.dp
+private val STACK_W = 54.dp
 internal val HALF_KEY_H = 24.dp
 
 /**
@@ -235,11 +235,11 @@ fun HalfKey(text: String, icon: String, on: Boolean, onClick: () -> Unit, tag: S
             .clickable(src, indication = null) { onClick() }
             .tagged(tag)
             .semantics { selected = on }
-            .padding(start = 4.dp, end = 4.dp, bottom = if (panel) 3.dp else 0.dp),
+            .padding(start = 3.dp, end = 3.dp, bottom = if (panel) 3.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
     ) {
-        if (res != null) InlayIcon(res, 16.dp, true, text)
+        if (res != null) InlayIcon(res, 15.dp, true, text)
         T(text.uppercase(), size = 9.5.sp, color = wordColor, lines = 1, spacing = 0.em, family = Block, weight = FontWeight.Black)
     }
 }
