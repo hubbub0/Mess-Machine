@@ -2837,7 +2837,7 @@ class AppState(
         val (wDp, hDp) = device.screenDp()
         val shape = "$wDp x $hDp dp, view size ${(uiScale * 100).toInt()}%, dock ${if (dockOpen) "open" else "folded"}"
         return "**Device:** ${device.describe()}, screen $shape\n" +
-            "**Audio:** ${rate} Hz, buffer ${audio.bufferFrames} frames, burst ${burst}, underruns ${audio.underruns}, engine load ${audio.loadText()}\n" +
+            "**Audio:** ${rate} Hz, buffer ${audio.bufferFrames} frames, burst ${burst}, underruns ${audio.underruns}, engine load ${audio.loadText()}" + ((audio as? com.tideclock.messmachine.platform.AudioChain)?.let { "; delay chain: ${it.chainText()}" } ?: "") + "\n" +
             "**Lag:** ${lagText()}\n" +
             "**Long audio blocks:** ${audio.longBlocksText()}\n" +
             "**Screen:** $uiPerf\n" +

@@ -179,6 +179,8 @@ class VoiceTest {
             rule.onNodeWithTag("live-result").assertExists()
         }
         shot("voice-03-live-panel")
+        // MM-P147: every bug note's Audio line says where the output delay goes
+        assertTrue("the notes carry the delay chain", state.noteDetails().contains("delay chain: out"))
         state.vocal.switchLive(true); settle()
         assertFalse("no live play before a passing delay test", state.vocal.liveOn)
         // the live rig itself plays the mic through the engine's output

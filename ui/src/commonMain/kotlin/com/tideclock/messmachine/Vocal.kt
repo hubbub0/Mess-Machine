@@ -467,6 +467,12 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         private set
     var testParts by mutableStateOf(prefs.getString("liveTestParts", "") ?: "")
         private set
+    /**
+     * MM-P147: where the output delay went during the last test (the phone's own part, the app's ring and device buffer,
+     * growth, sharing and performance mode of the output and the mic, reopens), "" where the platform cannot say.
+     */
+    var testChain by mutableStateOf(prefs.getString("liveTestChain", "") ?: "")
+        private set
     /** Where the sound came out during the last test: "wired", "usb", "bluetooth", "speaker" or "". */
     var testRoute by mutableStateOf(prefs.getString("liveTestRoute", "") ?: "")
         private set
@@ -551,8 +557,10 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
                     else -> "Over ${LIVE_LIMIT_MS.toInt()} ms: you would hear yourself late. Record, then hear, stays the way."
                 }
             }
-            prefs.edit().putFloat("liveTestMs", testMs).putString("liveTestParts", testParts).putString("liveTestRoute", testRoute).putString("liveTestVerdict", testVerdict).apply()
-            s.notes.trail("delay test ${testMs.toInt()} ms ($testParts) on $route, ${lm.mode}")
+            // MM-P147: the whole chain, read while the mic is still open (the moment the out part was measured)
+            testChain = (s.audio as? com.tideclock.messmachine.platform.AudioChain)?.chainText() ?: ""
+            prefs.edit().putFloat("liveTestMs", testMs).putString("liveTestParts", testParts).putString("liveTestRoute", testRoute).putString("liveTestVerdict", testVerdict).putString("liveTestChain", testChain).apply()
+            s.notes.trail("delay test ${testMs.toInt()} ms ($testParts) on $route, ${lm.mode}" + if (testChain.isNotEmpty()) "; $testChain" else "")
         }
         if (!liveOn) closeLive()
     }

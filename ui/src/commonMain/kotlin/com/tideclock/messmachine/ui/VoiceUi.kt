@@ -189,6 +189,8 @@ fun LivePlayPanel(state: AppState) {
             T(if (v.testing) "Listening for two seconds..." else if (ms < 0 && v.testVerdict.isEmpty()) "Plug in wired headphones, then run the delay test."
                 else if (ms < 0) v.testVerdict else "${ms.toInt()} ms round trip (${v.testParts}) on ${routeName(v.testRoute)}. ${v.testVerdict}",
                 size = 12.sp, color = if (v.testPassed) C.Teal else C.Cream, weight = FontWeight.Medium, modifier = Modifier.tagged("live-result"))
+            // MM-P147: where the out part goes, so a 100 ms reading says which part grew
+            if (!v.testing && v.testChain.isNotEmpty()) Note("Where the delay goes: " + v.testChain, modifier = Modifier.tagged("live-chain"))
             if (v.liveOn) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Canvas(Modifier.weight(1f).height(10.dp).tagged("live-meter")) {

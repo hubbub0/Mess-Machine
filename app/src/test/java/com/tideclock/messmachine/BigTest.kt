@@ -2592,6 +2592,7 @@ class BigTest {
         loudest(2048)
         assertTrue("the tap played a click and timed its wait for a block", state.engine.hits > 0)
         assertTrue("the notes carry the lag line", state.noteDetails().contains("**Lag:**"))
+        assertTrue("MM-P147: and the delay chain on the Audio line", state.noteDetails().contains("delay chain:"))
         shot("50-audio-check")
         val before = state.notes.notes.size
         rule.onNodeWithTag("check-save").performScrollTo().performClick()

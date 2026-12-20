@@ -39,6 +39,8 @@ class MouthMic : com.tideclock.messmachine.platform.MouthIn {
         val aec = try { if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(rec.audioSessionId)?.also { it.enabled = true } else null } catch (_: Exception) { null }
         tracker.reset()
         tracker.inputMs = -1f
+        // MM-P147: the output checks its fast path once this lets go; the notes say how the mic ran
+        MicWatch.opened("AudioRecord ${rate / 1000} kHz " + (if (rec.audioSource == MediaRecorder.AudioSource.VOICE_RECOGNITION) "voice recognition" else "plain mic") + ", echo canceller " + (if (aec != null) "on" else "off"))
         running = true
         // Dec 19: each opening has its own number, so a thread still closing from the last one (Sing handing the mic to
         // Mouth control, say) never keeps reading or switches the new one off
@@ -78,6 +80,7 @@ class MouthMic : com.tideclock.messmachine.platform.MouthIn {
             } catch (_: Exception) {}
             try { aec?.release() } catch (_: Exception) {}
             rec.release()
+            MicWatch.closed()
             if (session == me) running = false
         }, "mess-mouth").also { it.priority = Thread.MAX_PRIORITY; it.start() }
         return true

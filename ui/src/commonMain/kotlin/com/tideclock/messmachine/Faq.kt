@@ -96,7 +96,7 @@ object Faq {
         Line("loopstrip-bars", "Bars", "The inchworm: every bar of this loop. Tap a segment to see that bar on Steps and the Roll."),
         Line("loopstrip", "Loops", "The one place for loops: A to H, click, count-in, bars, the loop tools and the song."),
         Line("look-*", "Look", "Classic, or the Pro looks: icon tiles on printed rails, dark or light."),
-        Line("lag", "Lag", "How long a tap takes to be heard, by Android's clock. If it creeps up while you play, send a quick note."),
+        Line("lag", "Lag", "How long the app's sound takes to leave the phone, by Android's clock. Red means Android put the sound on its slower path; the app opens it again to get back on the fast one. If it creeps up while you play, send a quick note: it carries where the delay goes."),
         // MM-P143 (Dec 19): the Face, and its parts (each part has its own clear box over the drawing)
         Line("layout-face", "Face", "The Play tab shows the Face: a face you play with your fingers. Its sounds go on free pads in bank 4 the first time it opens."),
         Line("face-rec", "Rec (the rig on the forehead)", "The app's own Rec: with it on, what you play on the face lands in the loop while it plays. Its light pulses red while Rec is on.", "record"),
@@ -578,6 +578,7 @@ object Faq {
         Line("live-panel", "Hear yourself live", "The mic through the pedals and Vox as you play, once the delay test says your phone is fast enough."),
         Line("live-test", "Delay test", "Times how long sound takes to go in the mic and back out, from the phone's own audio clocks, in two seconds. Under 30 ms on wired headphones, live play can switch on."),
         Line("live-switch", "Hear me live", "Plays the mic through every pedal and Vox organ that is on, live (presets too). Rec in the pool records what you hear. Only after the delay test passed on these headphones. Rec in Pedals or Vox keeps what you hear."),
+        Line("live-chain", "Where the delay goes", "The way out in parts: the phone's own part (from its clocks), the app's cushion (its ring and the device buffer), how often the cushion grew, whether the sound got the fast path, and how the mic ran."),
         Line("live-result", "Delay", "The last delay test: the round trip, and its parts (the mic, the wait for the next block, the way out)."),
         Line("live-meter", "Live level", "How loud the live mic is. Red is near the top."),
         Line("live-none", "No live play", "This phone has no fast audio input, so you hear the pedals on the take."),
