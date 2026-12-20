@@ -90,7 +90,7 @@ fun PadsScreen(state: AppState) {
         PlayViews(state)
         // the bank numbers and the picked pad's sound. Its menu, Hold and chords are on the bottom dock, which stays on
         // screen however far down the page you are (build 84, Tyler's Nov 17 note)
-        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(if (state.stepMode) 6.dp else 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (state.stepMode) BarButtons(state) else BankButtons(state)
         }
         if (state.levelsPad >= 0) Box(Modifier.fillMaxWidth().clickable { state.switchLevels() }.tagged("levels-banner")) {
@@ -200,13 +200,13 @@ private fun RowScope.BankButtons(state: AppState) {
         // ... like click does")
         Column(Modifier.width(STACK_W).tagged("bank-stack"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             HalfKey("Click", "Click", state.live.click, { state.switchClick() }, "loop-click")
-            HalfKey(countKeyLabel(state.countInBars), "Count in", state.countInBars > 0, { state.cycleCountIn() }, "loop-countin")
+            HalfKey(if (state.countInBars > 0) "Count ${state.countInBars}" else "Count", "Count in", state.countInBars > 0, { state.cycleCountIn() }, "loop-countin")
         }
     }
 }
 
 /** MM-P149: how wide the Click and Count pair is, and how tall each of its keys (half a key). */
-private val STACK_W = 72.dp
+private val STACK_W = 60.dp
 internal val HALF_KEY_H = 24.dp
 
 /**
@@ -240,7 +240,7 @@ fun HalfKey(text: String, icon: String, on: Boolean, onClick: () -> Unit, tag: S
         horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
     ) {
         if (res != null) InlayIcon(res, 16.dp, true, text)
-        T(text.uppercase(), size = 10.sp, color = wordColor, lines = 1, spacing = 0.em, family = Block, weight = FontWeight.Black)
+        T(text.uppercase(), size = 9.5.sp, color = wordColor, lines = 1, spacing = 0.em, family = Block, weight = FontWeight.Black)
     }
 }
 

@@ -4000,7 +4000,9 @@ class BigTest {
      */
     @Config(qualifiers = "w360dp-h780dp-xhdpi")
     @Test fun dec19PadianoHeaderAt360() {
-        rule.runOnUiThread { state.switchDockOpen(true) }; settle()
+        rule.runOnUiThread { state.pickLayout("side"); state.switchDockOpen(true) }; settle()
+        // the sidebar Tyler plays with (the side dock open on the left), as in his Dec 19 video
+        println("SIDEBAR ${rule.onAllNodesWithTag("screen-Pads").fetchSemanticsNodes().firstOrNull()?.boundsInRoot}")
         tab("Pads")
         val P = state.project
         val pad = (0 until 16).firstOrNull { com.tideclock.messmachine.engine.Project.isSynth(P.kit[it]) } ?: 0
@@ -4034,7 +4036,7 @@ class BigTest {
         at("piano-set-$pad").performClick(); settle()
         rule.onNodeWithTag("pset-teeth").assertExists()
         at("piano-set-$pad").performClick(); settle()
-        rule.runOnUiThread { state.setPadOpt(pad) { glide = false }; state.toggleKeyboard(pad); state.pickChordMode("off"); state.switchDockOpen(false) }; settle()
+        rule.runOnUiThread { state.setPadOpt(pad) { glide = false }; state.toggleKeyboard(pad); state.pickChordMode("off"); state.switchDockOpen(false); state.pickLayout("new") }; settle()
     }
 
     /** MM-P153: the chord drips are one layer, one drip per chord key, on the chord slots, the squares and the teeth. */
@@ -4105,7 +4107,9 @@ class BigTest {
     /** MM-P149: the bank worm at 360 dp with the sidebar open: Click and Count stacked, each bank at least 44 dp wide. */
     @Config(qualifiers = "w360dp-h780dp-xhdpi")
     @Test fun dec19BankWormAt360() {
-        rule.runOnUiThread { state.switchDockOpen(true) }; settle()
+        rule.runOnUiThread { state.pickLayout("side"); state.switchDockOpen(true) }; settle()
+        // the sidebar Tyler plays with (the side dock open on the left), as in his Dec 19 video
+        println("SIDEBAR ${rule.onAllNodesWithTag("screen-Pads").fetchSemanticsNodes().firstOrNull()?.boundsInRoot}")
         tab("Pads")
         val d = rule.density.density
         for (b in 0 until 4) {
@@ -4127,7 +4131,7 @@ class BigTest {
         at("bank-2").performClick(); settle()
         assertEquals("the worm still picks a bank", 2, state.bank)
         shot("dec19-bank-worm-360-on")
-        rule.runOnUiThread { state.bank = 0; state.switchDockOpen(false) }; settle()
+        rule.runOnUiThread { state.bank = 0; state.switchDockOpen(false); state.pickLayout("new") }; settle()
     }
 
     /**
