@@ -147,7 +147,7 @@ fun SynthScreen(state: AppState) {
             // one body (Grain keeps its knobs)
             SynthBody(state, pad, sp)
             // the Simple controls the body does not draw stay knobs under it (FM: Ratio, Attack, Decay, Release)
-            val rest = sp.kind.params.filter { it.simple && it.id != "mode" && it.id != "model" && it.id !in bodyIds(sp.kind) }
+            val rest = sp.kind.params.filter { it.simple && it.id != "mode" && it.id != "model" && it.id !in bodyIds(sp) }
             if (rest.isNotEmpty()) Wrap(Modifier.fillMaxWidth().tagged("knobs-simple-chips"), gap = 4.dp) { for (pm in rest) KnobCell(state, pad, sp, pm) }
         } else Wrap(Modifier.fillMaxWidth().tagged("knobs-simple-chips"), gap = 4.dp) {
             for (pm in sp.kind.params.filter { it.simple && it.id != "mode" && it.id != "model" }) KnobCell(state, pad, sp, pm)
