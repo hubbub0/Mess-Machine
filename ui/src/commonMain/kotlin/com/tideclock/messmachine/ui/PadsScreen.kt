@@ -569,6 +569,8 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
                 // MM-P141: the visual click. The picked pad's rim (and a pad counting in a take) flashes on every beat,
                 // brighter on a bar's first; the flash is read only here, so only that pad redraws
                 if ((sel && state.beat.visual) || state.beat.takePad == i) beatRim(state)
+                // MM-P148: Beatbox lights the pad a training noise (silent) or a hit went to
+                beatboxLit(state, i)
                 // MM-P17: in Keys mode with chords on, each pad wears its chord's slime along its top
                 if (keyFam != 0) with(Slime) { slimeRun(listOf(Slime.Cell(size.width * .1f, size.width * .9f, keyFam, pressed)), 0f, Slime.unitFor(size.height, size.width * .8f), seed = 7 + d) }
             }

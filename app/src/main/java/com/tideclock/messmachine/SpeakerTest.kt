@@ -38,6 +38,7 @@ object SpeakerTest {
         val ts = AudioTimestamp()
         var tsFrame = -1L
         var tsNanos = 0L
+        MicWatch.opened("speaker test AudioRecord ${rate / 1000} kHz")
         try {
             rec.startRecording()
             var got = 0
@@ -57,6 +58,7 @@ object SpeakerTest {
         } finally {
             try { rec.stop() } catch (_: Exception) {}
             rec.release()
+            MicWatch.closed()
         }
         if (tsFrame < 0) return -1.0 to "This phone's mic gives no timestamps, so the test cannot time the clicks."
         // the room's own noise, before the first click

@@ -17,7 +17,7 @@ import com.tideclock.messmachine.engine.Library
  * quiet minute (MM-2). It also measures itself for the Audio check (MM-1, MM-3) and asks Android to
  * keep the audio thread's CPU fast enough for each block (MM-6).
  */
-class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesPerBurst: Int, private val ctx: Context? = null) : com.tideclock.messmachine.platform.AudioOut {
+class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesPerBurst: Int, private val ctx: Context? = null) : com.tideclock.messmachine.platform.AudioOut, com.tideclock.messmachine.platform.AudioChain {
     private val burst = framesPerBurst.coerceIn(64, 1024)
     @Volatile private var running = false
     private var thread: Thread? = null
@@ -101,7 +101,8 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
     override fun start() {
         if (running) return
         running = true
-        slowReopens = 0
+        slowTries = 0
+        sessionNanos = System.nanoTime()
         thread = Thread({ loop() }, "mess-audio").also { it.start() }
     }
 
@@ -125,26 +126,84 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
         // AAudio first; a stream that dies (headphones in or out, a call) is opened again, a few times at most
         var tries = 0
         while (running && useAAudio && NativeOut.ok && tries < 5) {
-            when (loopAAudio()) {
+            val why = loopAAudio()
+            // MM-P147: five deaths in a row send it to the old path; a stream that ran a while starts the count again
+            // (before, every Sing, Beatbox or delay test that cost a stream counted for the whole session)
+            if (lastLifeNanos > 10_000_000_000L) tries = 0
+            when (why) {
                 0 -> return
                 1 -> break
                 // Dec 9 (MM-P55): Android gave the slow path; open again, which is not a dying stream
-                3 -> { slowReopens++; try { Thread.sleep(250) } catch (_: InterruptedException) {} }
-                else -> tries++
+                3 -> { slowTries++; noteReopen("slow path"); try { Thread.sleep(if (quickReopen) 20 else 250) } catch (_: InterruptedException) {} }
+                // MM-P147: fast, but slower than this phone did before, after a mic closed: open again once
+                4 -> { noteReopen("slower after the mic"); try { Thread.sleep(20) } catch (_: InterruptedException) {} }
+                else -> { tries++; noteReopen("stream ended") }
             }
         }
         if (running) loopTrack()
     }
 
-    /** Dec 9 (MM-P55): times the stream was opened again because Android chose the slow path. */
-    @Volatile private var slowReopens = 0
+    /**
+     * Dec 9 (MM-P55): times the stream was opened again because Android chose the slow path. MM-P147: counted per spell
+     * (start, a mic closing, or ten good seconds on the fast path start a new one), not for the whole session, so a stream
+     * that falls off the fast path late (the mic took it) still gets its tries.
+     */
+    @Volatile private var slowTries = 0
     private val SLOW_TRIES_AT_OPEN = 4
     private val SLOW_TRIES_TOTAL = 8
+    @Volatile private var quickReopen = false
+    private var lastLifeNanos = 0L
+    private var sessionNanos = 0L
 
-    /** 0: stopped as asked; 1: AAudio would not open here; 2: the stream died (open it again); 3: slow path (open again). */
+    /* ---- MM-P147: the delay chain, measured on the audio thread every 64 blocks ---- */
+    private val partsBuf = LongArray(10)
+    @Volatile private var ringMs = -1.0
+    @Volatile private var devBufMs = -1.0
+    @Volatile private var halMs = -1.0
+    @Volatile private var devBufFrames = 0
+    @Volatile private var devCapFrames = 0
+    @Volatile private var devBurst = 0
+    @Volatile private var exclusive = false
+    @Volatile private var lowLatency = false
+    @Volatile private var extraFrames = 0
+    /** The lowest output delay any fast stream settled at this session (ms), -1 before one has. */
+    @Volatile private var bestOutMs = -1.0
+    @Volatile private var opens = 0
+    @Volatile private var driftReopens = 0
+    private val reopenLog = ArrayDeque<String>()
+
+    private fun noteReopen(why: String) {
+        val at = (System.nanoTime() - sessionNanos) / 1_000_000_000L
+        synchronized(reopenLog) { reopenLog.addLast("$why at ${at}s"); while (reopenLog.size > 6) reopenLog.removeFirst() }
+    }
+
+    @Volatile private var slowNow = false
+    override val slowPath: Boolean get() = slowNow
+
+    override fun chainText(): String {
+        val f = { v: Double -> if (v < 0) "?" else "%.0f".format(v) }
+        val out = f(outputMs)
+        val reopened = synchronized(reopenLog) { if (reopenLog.isEmpty()) "never reopened" else "reopened: " + reopenLog.joinToString(", ") }
+        val mic = MicWatch.text()
+        if (path == "AudioTrack") return "out $out ms on AudioTrack (fast path $fastPath), buffer ${"%.1f".format(ms(bufferFrames))} ms, grown $grown given back $shrunk, $reopened; mic: $mic"
+        return "out $out ms = app ring ${f(ringMs)} + device buffer ${f(devBufMs)} + phone ${f(halMs)} ms (timestamps); " +
+            "device buffer $devBufFrames of $devCapFrames frames, its burst $devBurst; ring ${if (extraFrames > 0) "+$extraFrames frames over its start" else "at its start"}, grown $grown given back $shrunk; " +
+            "${if (exclusive) "exclusive (MMAP)" else "shared"}, ${if (lowLatency) "low latency" else "slower path"}; opened $opens times, $reopened; " +
+            "best this session ${f(bestOutMs)} ms; mic: $mic"
+    }
+
+    /**
+     * 0: stopped as asked; 1: AAudio would not open here; 2: the stream died (open it again); 3: slow path (open again);
+     * 4: slower than this phone does after a mic closed (open again).
+     */
     private fun loopAAudio(): Int {
         val dev = try { NativeOut.open(rate, burst * 3) } catch (_: Throwable) { -1 }
         if (dev <= 0) return 1
+        opens++
+        quickReopen = false
+        lastLifeNanos = 0L
+        // MM-P147: a new stream starts its own reading, so the top bar never shows the last stream's number
+        outputMs = -1.0
         // the ring holds one engine block plus two of the device's bursts to start, like the old path's three bursts
         val startFill = burst + dev * 2
         var fill = startFill
@@ -156,9 +215,11 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
         path = "AAudio ($mode)"
         fastPath = if (mode.contains("low latency")) "yes (AAudio, $mode)" else "no (AAudio, $mode)"
         val slow = !mode.contains("low latency")
+        slowNow = slow
         // Dec 9 (MM-P55): a cold start can land on Android's slow path (84 ms buffer, 103 ms out on Tyler's Fold, 15 ms
         // after a restart). Open again right away a few times (about a second of silence at launch, before anyone plays).
-        if (slow && slowReopens < SLOW_TRIES_AT_OPEN) { try { NativeOut.close() } catch (_: Throwable) {}; Log.i("MessAudio", "slow path at open, trying again"); return 3 }
+        // MM-P147: the tries are per spell, and a mic closing starts a new spell (the mic may be what pushed it off)
+        if (slow && slowTries < SLOW_TRIES_AT_OPEN) { try { NativeOut.close() } catch (_: Throwable) {}; Log.i("MessAudio", "slow path at open, trying again"); return 3 }
         val buf = FloatArray(burst * 2)
         var seen = 0
         var lastClick = System.nanoTime()
@@ -167,6 +228,9 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
         val hint = hintSession(budget.toLong())
         startedNanos = System.nanoTime()
         var why = 0
+        var micSeen = MicWatch.changes
+        var micCheckAt = 0L
+        var settledBest = -1.0
         try {
             var peak = 0.0
             while (running) {
@@ -189,16 +253,49 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
                     if (u > seen) lastClick = now
                     else if (fill > startFill && now - lastClick > 10_000_000_000L) { fill -= burst; shrunk++; NativeOut.setFill(fill); latency(); lastClick = now }
                     seen = u
-                    // Dec 9 (MM-P55): still slow after the quick tries: try again while nothing is sounding, a few more times
-                    if (slow && slowReopens < SLOW_TRIES_TOTAL && now - startedNanos > 3_000_000_000L && engine.activeVoices() == 0) {
-                        Log.i("MessAudio", "slow path while quiet, trying again"); why = 3; break
+                    extraFrames = fill - startFill
+                    val life = now - startedNanos
+                    lastLifeNanos = life
+                    // Dec 9 (MM-P55): still slow after the quick tries: try again while nothing is sounding, a few more times.
+                    // MM-P147: or after ten seconds even while playing (a short gap beats staying 60 ms late); a
+                    // mic opening or closing starts its tries over
+                    if (slow && slowTries < SLOW_TRIES_TOTAL && life > 3_000_000_000L && (engine.activeVoices() == 0 || life > 10_000_000_000L)) {
+                        Log.i("MessAudio", "slow path, trying again"); quickReopen = engine.activeVoices() > 0; why = 3; break
                     }
+                    // ten good seconds on the fast path: the next fall gets all its tries
+                    if (!slow && life > 10_000_000_000L) slowTries = 0
                     val behind = NativeOut.behind(now, rate)
                     if (behind >= 0) { val m = behind * 1000.0 / rate; if (m in 0.0..2000.0) outputMs = if (outputMs < 0) m else outputMs + (m - outputMs) * .2 }
+                    // MM-P147: where that delay goes, from AAudio's own counters
+                    if (NativeOut.parts(now, rate, partsBuf) == 0) {
+                        val k = 1000.0 / rate
+                        ringMs = partsBuf[0] * k
+                        devBufMs = partsBuf[1] * k
+                        val h = partsBuf[2]
+                        if (h >= 0) { val hm = h * k; halMs = if (halMs < 0) hm else halMs + (hm - halMs) * .2 }
+                        devBufFrames = partsBuf[3].toInt(); devCapFrames = partsBuf[4].toInt(); devBurst = partsBuf[5].toInt()
+                        exclusive = partsBuf[7] == 1L; lowLatency = partsBuf[8] == 1L
+                    }
+                    // the best this phone settles at on the fast path, with the ring at its start (2 to 8 s into a stream)
+                    if (!slow && fill == startFill && life in 2_000_000_000L..8_000_000_000L && outputMs > 0) {
+                        settledBest = if (settledBest < 0) outputMs else minOf(settledBest, outputMs)
+                        if (bestOutMs < 0 || settledBest < bestOutMs) bestOutMs = settledBest
+                    }
+                    // MM-P147: a mic opened or closed (Sing, Beatbox, the delay test, Mouth control, a take). Once it has closed
+                    // and a second and a half has passed, the output must be back on the fast path and near its best
+                    if (MicWatch.changes != micSeen) { micSeen = MicWatch.changes; micCheckAt = now + 1_500_000_000L; slowTries = 0 }
+                    if (micCheckAt != 0L && now >= micCheckAt && MicWatch.open == 0) {
+                        micCheckAt = 0L
+                        if (slow) { Log.i("MessAudio", "slow path after the mic closed, opening again"); quickReopen = true; why = 3; break }
+                        if (bestOutMs > 0 && outputMs > bestOutMs + 15 && fill == startFill && driftReopens < 6) {
+                            Log.i("MessAudio", "out ${"%.0f".format(outputMs)} ms after the mic closed, best ${"%.0f".format(bestOutMs)}: opening again")
+                            driftReopens++; why = 4; break
+                        }
+                    }
                     if (n % 1024 == 0) {
                         loadPeak = peak; peak = 0.0
-                        // read by the phone test (tools/phone-test.sh): keep the same words as the old path's line
-                        Log.i("MessAudio", "underruns=$u buffer=$bufferFrames burst=$burst ${loadText()} out=${"%.1f".format(outputMs)}ms long=$lbCount cpu=$cpuHint path=aaudio")
+                        // read by the phone test (tools/phone-test.sh): keep the same words as the old path's line (new ones go after)
+                        Log.i("MessAudio", "underruns=$u buffer=$bufferFrames burst=$burst ${loadText()} out=${"%.1f".format(outputMs)}ms long=$lbCount cpu=$cpuHint path=aaudio ring=${"%.1f".format(ringMs)}ms devbuf=${"%.1f".format(devBufMs)}ms phone=${"%.1f".format(halMs)}ms mode=${if (exclusive) "excl" else "shared"}${if (lowLatency) "-fast" else "-slow"} opens=$opens")
                     }
                 }
             }
@@ -212,6 +309,7 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
 
     private fun loopTrack() {
         path = "AudioTrack"
+        outputMs = -1.0
         val minBuf = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
         val track = try {
             AudioTrack.Builder()
@@ -237,6 +335,7 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
             return
         }
         fastPath = if (Build.VERSION.SDK_INT >= 26) (if (track.performanceMode == AudioTrack.PERFORMANCE_MODE_LOW_LATENCY) "yes" else "no, Android chose the slower path") else "not on this phone"
+        slowNow = Build.VERSION.SDK_INT >= 26 && track.performanceMode != AudioTrack.PERFORMANCE_MODE_LOW_LATENCY
         var size = track.setBufferSizeInFrames(burst * 3)
         if (size <= 0) size = track.bufferSizeInFrames
         val startSize = size
@@ -346,7 +445,29 @@ object NativeOut {
     external fun deviceBuffer(): Int
     /** MM-P119: the output's device id (0 when closed), to tell headphones from the speaker. */
     external fun deviceId(): Int
+    /** MM-P147: the delay's parts in frames (see mmaudio.c); 0 when filled, -1 when closed. */
+    external fun parts(now: Long, rate: Int, out: LongArray): Int
     external fun close()
+}
+
+/**
+ * MM-P147: every mic opening and closing in the app (Mouth control, Sing and Beatbox on AudioRecord; the delay test and
+ * live play on AAudio), so the output can check it is still on the fast path once the mic lets go, and the notes can say
+ * which mic ran how.
+ */
+object MicWatch {
+    /** Mics open right now. */
+    @Volatile var open = 0
+        private set
+    /** Openings plus closings so far. */
+    @Volatile var changes = 0
+        private set
+    @Volatile private var last = "none opened yet"
+    @Volatile private var count = 0
+
+    fun opened(how: String) { open++; changes++; count++; last = how }
+    fun closed() { if (open > 0) open--; changes++ }
+    fun text(): String = "$last, opened $count times, ${if (open > 0) "open now" else "closed now"}"
 }
 
 /** PerformanceHintManager lives on Android 12 and up; kept in its own object so older phones never load it. */

@@ -500,6 +500,10 @@ class Engine(private val rate: Int) {
 
     /** MM-P119: the live mic through the pedals and Vox, mixed in after everything else (null when off). */
     @Volatile @JvmField var live: LiveRig? = null
+    /** MM-P148: the app's own sound by loudness, for Beatbox to tell it from a mouth noise (written only while it is on). */
+    @JvmField val echo = EchoGuard(rate)
+    /** Tests only: the clock the echo copy is stamped with (-1 uses the real one). */
+    @Volatile @JvmField var echoClock = -1L
 
     fun unlatch(id: Int) { send(arrayOf<Any?>("unlatch", id)) }
     fun up(id: Int) { send(arrayOf<Any?>("up", id, nanoTime())) }
@@ -617,6 +621,8 @@ class Engine(private val rate: Int) {
         // MM-P105: a mono copy of what was played, for Unplay (the buffer is made off the audio thread)
         val tb = tapBuf
         if (tb != null) { var n = tapN; for (k in 0 until frames) { if (n >= tb.size) break; tb[n++] = (out[k * 2] + out[k * 2 + 1]) * .5f }; tapN = n }
+        // MM-P148: and its loudness for Beatbox, so the mic can tell the app's sound from yours (before the live mic, like the copy)
+        if (echo.on) echo.write(out, frames, if (echoClock >= 0) echoClock else nanos)
         // MM-P119: the live mic goes in after the copy, so Unplay never takes your own voice out of a take
         val lr = live
         if (lr != null) {

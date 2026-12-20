@@ -142,6 +142,39 @@ JNIEXPORT jlong JNICALL Java_com_tideclock_messmachine_NativeOut_behind(JNIEnv *
     return atomic_load(&wpos) - played;
 }
 
+/*
+ * MM-P147: where the output delay goes, all in frames, from AAudio's own counters and timestamp. out gets:
+ *  0 the app's ring (written by the engine, not yet taken by the callback)
+ *  1 AAudio's buffer (taken by the callback, not yet read by the device)
+ *  2 the phone's own part (read by the device, not yet out of the speaker, from the timestamp; -1 with no timestamp)
+ *  3 AAudio's buffer size, 4 its capacity, 5 its burst, 6 underruns (xruns), 7 1 when exclusive (MMAP),
+ *  8 1 when low latency, 9 the device id.
+ * Returns 0, or -1 when closed. now is System.nanoTime() (the same clock as the timestamp).
+ */
+JNIEXPORT jint JNICALL Java_com_tideclock_messmachine_NativeOut_parts(JNIEnv *env, jobject thiz, jlong now, jint rate, jlongArray arr) {
+    (void) thiz;
+    if (!stream) return -1;
+    jlong o[10];
+    int64_t w = atomic_load(&wpos), r = atomic_load(&rpos);
+    int64_t written = AAudioStream_getFramesWritten(stream), read = AAudioStream_getFramesRead(stream);
+    o[0] = w - r;
+    o[1] = written - read;
+    int64_t pos = 0, t = 0;
+    if (AAudioStream_getTimestamp(stream, CLOCK_MONOTONIC, &pos, &t) == AAUDIO_OK && pos > 0) {
+        int64_t played = pos + (now - t) * (int64_t) rate / 1000000000LL;
+        o[2] = read - played;
+    } else o[2] = -1;
+    o[3] = AAudioStream_getBufferSizeInFrames(stream);
+    o[4] = AAudioStream_getBufferCapacityInFrames(stream);
+    o[5] = AAudioStream_getFramesPerBurst(stream);
+    o[6] = AAudioStream_getXRunCount(stream);
+    o[7] = AAudioStream_getSharingMode(stream) == AAUDIO_SHARING_MODE_EXCLUSIVE;
+    o[8] = AAudioStream_getPerformanceMode(stream) == AAUDIO_PERFORMANCE_MODE_LOW_LATENCY;
+    o[9] = AAudioStream_getDeviceId(stream);
+    (*env)->SetLongArrayRegion(env, arr, 0, 10, o);
+    return 0;
+}
+
 /* "exclusive" (MMAP, the fastest), "shared", or "" when closed. */
 JNIEXPORT jstring JNICALL Java_com_tideclock_messmachine_NativeOut_mode(JNIEnv *env, jobject thiz) {
     (void) thiz;

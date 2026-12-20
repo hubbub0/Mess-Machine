@@ -104,7 +104,8 @@ fun BeatboxCard(state: AppState) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Btn(if (v.beatOn) "Listening" else "Listen", { v.switchBeat() }, on = v.beatOn, onColor = C.Pink, enabled = v.trained, small = true, icon = "Mouth", tag = "beatbox-listen")
-                Note("Headphones help. Not sure plays nothing (its guess flashes on the Beatbox key). Rec writes hits where you made them; training noises are never written.", modifier = Modifier.weight(1f))
+                // MM-P148: plain about the speaker
+                Note("Works on the speaker, but headphones are best. It ignores the app's own sound. Training is silent: the pad lights. Not sure plays nothing (its guess flashes on the Beatbox key).", modifier = Modifier.weight(1f).tagged("beatbox-note"))
             }
             for (d in v.drumNames.indices) DrumRow(state, d)
         }
@@ -134,6 +135,14 @@ private fun DrumRow(state: AppState, d: Int) {
         Btn(if (now) "Stop" else if (n > 0) "Retrain" else "Train", { v.train(d) }, on = now, onColor = C.Riot, small = true, tight = true, icon = "Rec", tag = "beatbox-train-$d")
         Btn("Pad ${pad + 1}", { v.nextPad(d) }, small = true, tight = true, icon = "Pads", tag = "beatbox-pad-$d")
     }
+}
+
+/** MM-P148: a pad Beatbox lit (a silent training noise, or a hit it played): a pink rim for a moment. Drawn by the pad tile. */
+fun DrawScope.beatboxLit(state: AppState, pad: Int) {
+    if (state.vocal.litPad != pad) return
+    val w = 5.dp.toPx()
+    drawRoundRect(C.Pink, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
 }
 
 /** A mouth in Tyler's pen: it snaps open, teeth and all, on every hit, red-streaked for a drum and grey for "not sure". */
@@ -180,6 +189,8 @@ fun LivePlayPanel(state: AppState) {
             T(if (v.testing) "Listening for two seconds..." else if (ms < 0 && v.testVerdict.isEmpty()) "Plug in wired headphones, then run the delay test."
                 else if (ms < 0) v.testVerdict else "${ms.toInt()} ms round trip (${v.testParts}) on ${routeName(v.testRoute)}. ${v.testVerdict}",
                 size = 12.sp, color = if (v.testPassed) C.Teal else C.Cream, weight = FontWeight.Medium, modifier = Modifier.tagged("live-result"))
+            // MM-P147: where the out part goes, so a 100 ms reading says which part grew
+            if (!v.testing && v.testChain.isNotEmpty()) Note("Where the delay goes: " + v.testChain, modifier = Modifier.tagged("live-chain"))
             if (v.liveOn) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Canvas(Modifier.weight(1f).height(10.dp).tagged("live-meter")) {

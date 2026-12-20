@@ -22,6 +22,8 @@ class LiveMic(private val app: Context, private val rate: Int) : LiveMicIn {
         if (b <= 0) return false
         isOpen = true
         mode = try { NativeIn.mode() } catch (_: Throwable) { "" }
+        // MM-P147: the output checks its fast path once this closes; the notes say how the mic ran
+        MicWatch.opened("AAudio input ${rate / 1000} kHz, $mode, burst $b")
         return true
     }
 
@@ -29,6 +31,7 @@ class LiveMic(private val app: Context, private val rate: Int) : LiveMicIn {
         if (!isOpen) return
         isOpen = false
         try { NativeIn.close() } catch (_: Throwable) {}
+        MicWatch.closed()
     }
 
     override fun read(buf: FloatArray, frames: Int): Int = if (!isOpen) 0 else maxOf(0, NativeIn.read(buf, frames))

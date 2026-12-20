@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.core.view.drawToBitmap
@@ -136,6 +137,38 @@ class VoiceTest {
         assertFalse(state.vocal.beatCard)
     }
 
+    /**
+     * MM-P148: a training noise lights its pad and plays nothing; the card says the speaker works but headphones are best;
+     * while Beatbox listens the engine keeps the app's own sound for the echo guard (the guard itself: tools/EngineTest.java).
+     */
+    @Test fun beatboxTrainingIsSilentAndKeepsTheAppsSound() {
+        rule.onNodeWithTag("beatbox-key").performClick(); settle()
+        rule.onNodeWithTag("beatbox-note").assertExists()
+        rule.onNodeWithText("headphones are best", substring = true).assertExists()
+        val b = FloatArray(1024)
+        repeat(8) { state.engine.render(b, 512) }
+        assertEquals("nothing sounding before", 0, state.engine.activeVoices())
+        val pad = state.vocal.padOf(0)
+        state.vocal.trainingNoise(0, FloatArray(5) { .3f })
+        settle()
+        assertEquals("the training noise lights its pad", pad, state.vocal.litPad)
+        var loud = 0f
+        repeat(8) { state.engine.render(b, 512); for (v in b) loud = maxOf(loud, kotlin.math.abs(v)) }
+        assertEquals("and plays no sound", 0f, loud, 1e-6f)
+        shot("voice-04-beatbox-lit")
+        // the engine's copy of what it plays, by loudness, while the guard is on
+        val g = state.engine.echo
+        g.on = true
+        state.engine.down(77, pad, intArrayOf(0), false)
+        repeat(20) { state.engine.render(b, 512) }
+        state.engine.up(77)
+        val lv = FloatArray(3)
+        val now = com.tideclock.messmachine.engine.nanoTime()
+        assertTrue("the guard knows the last half second", g.level(now - 500_000_000L, now, lv))
+        g.on = false
+        assertTrue("and heard the pad in it (${lv.toList()})", lv.sum() > 1e-6f)
+    }
+
     /** MM-P119: the Live tab's pool has the delay test and Hear me live; live play stays off until a test passes. */
     @Test fun delayTestAndLiveSwitch() {
         state.liveRoom.open("pool"); settle()
@@ -146,6 +179,8 @@ class VoiceTest {
             rule.onNodeWithTag("live-result").assertExists()
         }
         shot("voice-03-live-panel")
+        // MM-P147: every bug note's Audio line says where the output delay goes
+        assertTrue("the notes carry the delay chain", state.noteDetails().contains("delay chain: out"))
         state.vocal.switchLive(true); settle()
         assertFalse("no live play before a passing delay test", state.vocal.liveOn)
         // the live rig itself plays the mic through the engine's output

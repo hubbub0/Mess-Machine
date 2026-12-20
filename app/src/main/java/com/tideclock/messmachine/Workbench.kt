@@ -234,6 +234,8 @@ class Workbench(app: Context, private val lib: Library) : Bench {
         val aec = if (echoCancel && android.media.audiofx.AcousticEchoCanceler.isAvailable())
             try { android.media.audiofx.AcousticEchoCanceler.create(rec.audioSessionId)?.also { it.enabled = true } } catch (_: Exception) { null } else null
         recording = true
+        // MM-P147: the output checks its fast path once the take's mic lets go (a voice-call mic can move the output)
+        MicWatch.opened("take AudioRecord 44 kHz " + (if (rec.audioSource == MediaRecorder.AudioSource.VOICE_COMMUNICATION) "voice call (Ignore the speaker)" else if (rec.audioSource == MediaRecorder.AudioSource.UNPROCESSED) "unprocessed" else "plain mic"))
         recThread = Thread({
             val out = FloatList()
             val buf = ShortArray(2048)
@@ -264,6 +266,7 @@ class Workbench(app: Context, private val lib: Library) : Bench {
             } catch (_: Exception) {}
             try { aec?.release() } catch (_: Exception) {}
             rec.release()
+            MicWatch.closed()
             recording = false
             val raw = Sample("mic", out.toArray(), rate)
             done(if (trim) trimSilence(raw) else raw.takeIf { it.data.isNotEmpty() })

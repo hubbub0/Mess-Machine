@@ -30,3 +30,18 @@ interface AudioOut {
     fun ms(frames: Int): Double
     fun longBlocksText(max: Int = 6): String
 }
+
+/**
+ * MM-P147: an output that can say where its delay goes. Kept apart from [AudioOut] so the iPhone and web outputs need
+ * nothing new; Android's AndroidAudioOut has it. Read it with `(audio as? AudioChain)`.
+ */
+interface AudioChain {
+    /**
+     * One line for the notes and the delay test: the phone's own part (from its timestamps), the app's cushion (ring and
+     * device buffer, in ms), how often the cushion grew, the stream's sharing and performance mode, the mic's, and why the
+     * stream was opened again.
+     */
+    fun chainText(): String
+    /** The output is on Android's slower path right now (the top bar shows its number in red). */
+    val slowPath: Boolean
+}
