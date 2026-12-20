@@ -121,24 +121,41 @@ class EchoGuard(@JvmField val rate: Int) {
     private var fireE = 0f
     private val a = FloatArray(3)
     private val mx = FloatArray(3)
+    /** Dec 19 review: the mic's noise floor per band (mean square), a slow follower of the quietest frames. */
+    private val floor = floatArrayOf(-1f, -1f, -1f)
+    /** Dec 19 review: the output delay the learned lag belongs to; a jump past [ROUTE_NS] (reopen, new route) clears it. */
+    private var lagOut = -1L
 
     /** The delay used now: the learned one, else the output's clock, else a guess. */
     fun delay(): Long { val l = lagNanos; if (l >= 0) return l; val o = outDelayNanos; return if (o >= 0) o else GUESS_NS }
 
-    /** Start the counts over (each time listening starts). The learned coupling and delay stay. */
-    fun resetCounts() { echoes = 0; passed = 0; fireFrom = Long.MIN_VALUE; fireUntil = Long.MIN_VALUE }
+    /**
+     * Start the counts over (each time listening starts). The learned coupling stays; the delay is learned again (Dec 19
+     * review: the stream may have been opened again or moved to headphones since, so an old delay can be wrong).
+     */
+    fun resetCounts() { echoes = 0; passed = 0; fireFrom = Long.MIN_VALUE; fireUntil = Long.MIN_VALUE; clearLag(); lagOut = -1L; floor.fill(-1f) }
 
     /** Forget what was learned (a new phone position, headphones in or out). */
-    fun forget() { coupling.fill(0f); learned = 0; lagNanos = -1L; acc.fill(0f); accN = 0; lastMicDb = -120f }
+    fun forget() { coupling.fill(0f); learned = 0; clearLag(); lastMicDb = -120f; floor.fill(-1f) }
 
-    /** The coupling as text for the phone to keep ("c0,c1,c2"). */
-    fun save(): String = "${fixed(coupling[0].toDouble(), 1)},${fixed(coupling[1].toDouble(), 1)},${fixed(coupling[2].toDouble(), 1)}"
+    private fun clearLag() { lagNanos = -1L; acc.fill(0f); accN = 0 }
+
+    /** Dec 19 review: the output's delay moved more than [ROUTE_NS] (a reopened stream, a new route): learn the lag again. */
+    private fun checkRoute() {
+        val o = outDelayNanos
+        if (o < 0) return
+        if (lagOut < 0) { lagOut = o; return }
+        if (abs(o - lagOut) > ROUTE_NS) { clearLag(); lagOut = o }
+    }
+
+    /** The coupling as text for the phone to keep ("c0,c1,c2"), never over [SAVE_MAX_C]. */
+    fun save(): String = (0 until 3).joinToString(",") { fixed(coupling[it].coerceAtMost(SAVE_MAX_C).toDouble(), 1) }
 
     /** Read what [save] wrote; anything broken leaves the careful start. */
     fun restore(s: String?) {
         val p = s?.split(',')?.mapNotNull { it.toFloatOrNull() } ?: return
         if (p.size != 3) return
-        for (b in 0 until 3) coupling[b] = p[b].coerceIn(MIN_C, MAX_C)
+        for (b in 0 until 3) coupling[b] = p[b].coerceIn(MIN_C, SAVE_MAX_C)
         learned = LEARNED
     }
 
@@ -154,6 +171,9 @@ class EchoGuard(@JvmField val rate: Int) {
      * (where the mic's onsets line up with the app's).
      */
     fun micFrame(tEnd: Long, frameNs: Long, e: FloatArray) {
+        checkRoute()
+        // the mic's noise floor: drops at once to a quieter frame, creeps up about half a dB a second
+        for (b in 0 until 3) { val f = floor[b]; floor[b] = if (f < 0f || e[b] < f) e[b] else f * 1.0005f }
         val tot = e[0] + e[1] + e[2]
         val db = (10 * log10(maxOf(1e-12, tot.toDouble()))).toFloat()
         // the delay: an onset on the mic adds itself to every lag where the app had an onset that much earlier
@@ -182,6 +202,9 @@ class EchoGuard(@JvmField val rate: Int) {
         if (at < 1e-7f) return
         for (b in 0 until 3) {
             if (a[b] < 1e-6f) continue
+            // Dec 19 review: only while the app is well over the mic's noise floor in this band; under that, room hiss
+            // reads as the app reaching the mic and walked the coupling up to its cap. Now hiss can lift it to -30 dB at most
+            if (floor[b] >= 0f && a[b] < floor[b] * OVER_FLOOR) continue
             val r = (10 * log10(maxOf(1e-12, e[b].toDouble()) / a[b])).toFloat()
             // a quarter of the frames sit under it: the app's own sound, with your noises on top pushing it up a little
             coupling[b] = (coupling[b] + if (r < coupling[b]) -.4f else .13f).coerceIn(MIN_C, MAX_C)
@@ -255,6 +278,12 @@ class EchoGuard(@JvmField val rate: Int) {
         const val GUESS_NS = 60_000_000L
         private const val MIN_C = -60f
         private const val MAX_C = 12f
+        /** Dec 19 review: the most the phone keeps between sessions, so one noisy session cannot leave it deaf. */
+        const val SAVE_MAX_C = 6f
+        /** The app must be 30 dB over the mic's noise floor in a band for that band to learn the coupling. */
+        private const val OVER_FLOOR = 1000f
+        /** An output delay jump that means a new stream or route (15 ms). */
+        const val ROUTE_NS = 15_000_000L
         private const val LEARNED = 200
         private fun cellOf(t: Long): Long = t.floorDiv(CELL_NS)
         private fun coef(hz: Double, rate: Int): Float = (1 - exp(-2 * PI * hz / rate)).toFloat()

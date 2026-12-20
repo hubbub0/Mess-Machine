@@ -2592,6 +2592,34 @@ public class EngineTest {
         int[] off2 = run.apply(true);
         check(off2[1] == 0 && off2[2] == 3, "Beatbox echo: with the delay told 35 ms short it still fires nothing of the app's (" + off2[1] + ") and plays the three noises (" + off2[2] + ")");
       }
+      // ---- Dec 19 review: an FM ratio's tone word is from the modulator against the carrier it bends
+      check(Synth.toneWord(3, 1, i -> i == 1 ? 6 : 4).equals("bell") && Synth.toneWord(3, 1, i -> i == 1 ? 6 : 1).equals("piano")
+          && Synth.toneWord(3, 3, i -> i == 3 ? 15 : 1).equals("metal") && Synth.toneWord(3, 1, i -> i == 1 ? 0 : 1).equals("growl")
+          && Synth.toneWord(7, 2, i -> i == 2 ? 4 : 1).equals("piano"),
+        "FM tone words: ratio 3 over a carrier at 2 is a bell (" + Synth.toneWord(3, 1, i -> i == 1 ? 6 : 4) + "), over 1 a piano, 14 metal, 0.5 a growl, an organ drawbar against operator 1");
+      // ---- Dec 19 review: room hiss over a quiet app never walks the coupling up; the saved value is capped; the learned
+      // delay is dropped when listening starts again and when the output's delay jumps (a reopened stream, a new route)
+      {
+        EchoGuard g = new EchoGuard(48000); g.on = true; g.outDelayNanos = 20_000_000L;
+        float[] ob = new float[480]; float[] hiss = {1e-4f, 1e-4f, 1e-4f};
+        double ph = 0;
+        for (int k = 0; k < 2000; k++) {
+          for (int j = 0; j < 240; j++) { ph += 2 * Math.PI * 1000 / 48000.0; ob[j * 2] = ob[j * 2 + 1] = (float) (.002 * Math.sin(ph)); }
+          long now = k * 5_000_000L;
+          g.write(ob, 240, now);
+          if (k > 10) g.micFrame(now, 4_000_000L, hiss);
+        }
+        check(g.coupling[1] <= 0.01f && g.learned > 1000, "Echo guard: steady room hiss 17 dB over a quiet app does not walk the coupling up (" + g.coupling[1] + " dB after " + g.learned + " frames)");
+        g.coupling[0] = 11f;
+        check(g.save().startsWith("6.0,"), "Echo guard: a coupling over 6 dB is kept as 6 (" + g.save() + ")");
+        g.lagNanos = 50_000_000L; g.resetCounts();
+        check(g.lagNanos == -1L, "Echo guard: starting to listen again learns the delay again (" + g.lagNanos + ")");
+        g.micFrame(10_000_000_000L, 4_000_000L, hiss);
+        g.lagNanos = 50_000_000L; g.outDelayNanos = 22_000_000L; g.micFrame(10_004_000_000L, 4_000_000L, hiss);
+        boolean kept = g.lagNanos == 50_000_000L;
+        g.outDelayNanos = 60_000_000L; g.micFrame(10_008_000_000L, 4_000_000L, hiss);
+        check(kept && g.lagNanos == -1L, "Echo guard: a 2 ms drift keeps the learned delay (" + kept + "), a 40 ms jump drops it (" + g.lagNanos + ")");
+      }
     }
     // ---- MM-P119: the live rig plays the mic through, adds the Delay's echo, and a minute of steady blocks has no gaps
     {

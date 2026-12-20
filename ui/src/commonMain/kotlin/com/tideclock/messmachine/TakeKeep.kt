@@ -72,6 +72,8 @@ class TakeKeep(private val s: AppState, plat: com.tideclock.messmachine.platform
 
     /** One take and its versions: [variants] maps the version's switches ([CLEAN], [DRY]) to its Workbench key. */
     class Fam(val id: String, val title: String, val bpm: Double, val beats: Int, val recipe: Recipe, val variants: MutableMap<Int, String>) {
+        /** Dec 19 review: set by [sweep] when the family's files are going, so a redo in flight never brings it back. */
+        @kotlin.concurrent.Volatile var gone = false
         fun flagsOf(key: String): Int? = variants.entries.firstOrNull { it.value == key }?.key
         fun text(): String = "title=$title\nbpm=$bpm\nbeats=$beats\nrecipe=${recipe.line()}\n" + variants.entries.joinToString("") { "v${it.key}=${it.value}\n" }
     }
@@ -97,6 +99,8 @@ class TakeKeep(private val s: AppState, plat: com.tideclock.messmachine.platform
     private fun readAll(): List<Fam> {
         val ids = dir.listFiles()?.filter { it.isDirectory } ?: return emptyList()
         return ids.mapNotNull { d ->
+            // Dec 19 review: a folder with no meta.txt is a keep that failed half way: it can never be used, so it goes
+            if (!MFile(d, "meta.txt").exists()) { try { d.listFiles()?.forEach { it.delete() }; d.delete() } catch (_: Throwable) {}; return@mapNotNull null }
             try {
                 val m = MFile(d, "meta.txt").readText().lines().filter { "=" in it }.associate { it.substringBefore("=") to it.substringAfter("=") }
                 val v = HashMap<Int, String>()
@@ -118,14 +122,18 @@ class TakeKeep(private val s: AppState, plat: com.tideclock.messmachine.platform
      */
     fun adopt(key: String, raw: Sample, played: FloatArray, playedRate: Int, flags: Int, recipe: Recipe, title: String, bpm: Double, beats: Int) {
         val id = "t" + s.nanoTime().toString(36) + (key.hashCode() and 0xffff).toString(36)
+        val d = famDir(id)
         try {
-            val d = famDir(id); d.mkdirs()
+            d.mkdirs()
             MFile(d, "raw.wav").writeBytes(Wav.writeMono16(raw.data, raw.rate))
             if (played.isNotEmpty()) MFile(d, "played.mmu").writeBytes(packPlayed(played, playedRate))
             val f = Fam(id, title, bpm, beats, recipe, hashMapOf(flags to key))
             MFile(d, "meta.txt").writeText(f.text())
             main.post { fams[key] = f; famV++ }
-        } catch (_: Throwable) {}
+        } catch (_: Throwable) {
+            // Dec 19 review: a keep that failed part way leaves no folder behind (nothing would ever sweep it)
+            try { d.listFiles()?.forEach { it.delete() }; d.delete() } catch (_: Throwable) {}
+        }
     }
 
     /**
@@ -153,12 +161,15 @@ class TakeKeep(private val s: AppState, plat: com.tideclock.messmachine.platform
             val made = try { render(raw, played?.first ?: FloatArray(0), played?.second ?: raw.rate, want, r) } catch (_: Throwable) { null }
             if (made == null) { main.post { s.busy = null; s.say("That take was too long to redo on this phone.") }; return@execute }
             if (made.flags != want) { main.post { s.busy = null; s.say(made.line) }; return@execute }
+            // Dec 19 review: the take was tossed while this ran: its family is gone, so no new version is kept
+            if (f.gone) { main.post { s.busy = null; s.say("That take was thrown away, so the new version was not kept.") }; return@execute }
             val nk = try { s.bench.addSample("mic", title, made.take, bpm, beats) } catch (_: Throwable) { "" }
             if (nk.isNotEmpty()) try { s.lib.load(nk) } catch (_: Throwable) {}
             s.liveRoom.rememberLine(nk, made.line)
             main.post {
                 s.busy = null
                 if (nk.isEmpty()) { s.say("The new version could not be saved."); return@post }
+                if (f.gone) { s.bench.remove(nk); s.say("That take was thrown away, so the new version was not kept."); return@post }
                 f.variants[want] = nk; fams[nk] = f; famV++
                 writeMeta(f)
                 s.notes.trail("take ${if (bit == CLEAN) "clean" else "dry room"} ${if (turningOn) "on" else "off"}")
@@ -197,7 +208,7 @@ class TakeKeep(private val s: AppState, plat: com.tideclock.messmachine.platform
     fun sweep() {
         val gone = fams.values.distinct().filter { f -> f.variants.values.none { s.bench.item(it) != null } }
         if (gone.isEmpty()) return
-        for (f in gone) for (k in f.variants.values) fams.remove(k)
+        for (f in gone) { f.gone = true; for (k in f.variants.values) fams.remove(k) }
         famV++
         val ids = gone.map { it.id }
         worker.execute { for (id in ids) try { val d = famDir(id); d.listFiles()?.forEach { it.delete() }; d.delete() } catch (_: Throwable) {} }

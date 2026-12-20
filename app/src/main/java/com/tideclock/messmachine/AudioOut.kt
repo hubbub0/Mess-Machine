@@ -102,6 +102,8 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
         if (running) return
         running = true
         slowTries = 0
+        openRetries = 0
+        quickReopen = false
         sessionNanos = System.nanoTime()
         thread = Thread({ loop() }, "mess-audio").also { it.start() }
     }
@@ -151,7 +153,14 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
     @Volatile private var slowTries = 0
     private val SLOW_TRIES_AT_OPEN = 4
     private val SLOW_TRIES_TOTAL = 8
+    /**
+     * Dec 19 review: once a reopen happens while something is playing, every reopen in that spell sleeps 20 ms, not 250
+     * (it was reset at each open, so the at-open tries after a mid-play reopen cost up to a second of silence).
+     * Cleared when a stream lands on the fast path or the output starts.
+     */
     @Volatile private var quickReopen = false
+    /** Dec 19 review: at-open tries in this spell; only one is allowed while voices are sounding. */
+    @Volatile private var openRetries = 0
     private var lastLifeNanos = 0L
     private var sessionNanos = 0L
 
@@ -200,7 +209,6 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
         val dev = try { NativeOut.open(rate, burst * 3) } catch (_: Throwable) { -1 }
         if (dev <= 0) return 1
         opens++
-        quickReopen = false
         lastLifeNanos = 0L
         // MM-P147: a new stream starts its own reading, so the top bar never shows the last stream's number
         outputMs = -1.0
@@ -219,7 +227,14 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
         // Dec 9 (MM-P55): a cold start can land on Android's slow path (84 ms buffer, 103 ms out on Tyler's Fold, 15 ms
         // after a restart). Open again right away a few times (about a second of silence at launch, before anyone plays).
         // MM-P147: the tries are per spell, and a mic closing starts a new spell (the mic may be what pushed it off)
-        if (slow && slowTries < SLOW_TRIES_AT_OPEN) { try { NativeOut.close() } catch (_: Throwable) {}; Log.i("MessAudio", "slow path at open, trying again"); return 3 }
+        // Dec 19 review: never while a mic is open (the mic is what holds it on the slow path; the check after it closes
+        // reopens), and at most one try while voices are sounding, so a reopen mid-play is one short gap at most
+        val openCap = if (engine.activeVoices() > 0) minOf(SLOW_TRIES_AT_OPEN, 1) else SLOW_TRIES_AT_OPEN
+        if (slow && slowTries < SLOW_TRIES_AT_OPEN && openRetries < openCap && MicWatch.open == 0) {
+            openRetries++
+            try { NativeOut.close() } catch (_: Throwable) {}; Log.i("MessAudio", "slow path at open, trying again"); return 3
+        }
+        if (!slow) quickReopen = false
         val buf = FloatArray(burst * 2)
         var seen = 0
         var lastClick = System.nanoTime()
@@ -259,11 +274,12 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
                     // Dec 9 (MM-P55): still slow after the quick tries: try again while nothing is sounding, a few more times.
                     // MM-P147: or after ten seconds even while playing (a short gap beats staying 60 ms late); a
                     // mic opening or closing starts its tries over
-                    if (slow && slowTries < SLOW_TRIES_TOTAL && life > 3_000_000_000L && (engine.activeVoices() == 0 || life > 10_000_000_000L)) {
-                        Log.i("MessAudio", "slow path, trying again"); quickReopen = engine.activeVoices() > 0; why = 3; break
+                    // Dec 19 review: not while a mic is open (it holds the slow path; reopening would only make gaps)
+                    if (slow && slowTries < SLOW_TRIES_TOTAL && MicWatch.open == 0 && life > 3_000_000_000L && (engine.activeVoices() == 0 || life > 10_000_000_000L)) {
+                        Log.i("MessAudio", "slow path, trying again"); if (engine.activeVoices() > 0) quickReopen = true; openRetries = 0; why = 3; break
                     }
                     // ten good seconds on the fast path: the next fall gets all its tries
-                    if (!slow && life > 10_000_000_000L) slowTries = 0
+                    if (!slow && life > 10_000_000_000L) { slowTries = 0; openRetries = 0 }
                     val behind = NativeOut.behind(now, rate)
                     if (behind >= 0) { val m = behind * 1000.0 / rate; if (m in 0.0..2000.0) outputMs = if (outputMs < 0) m else outputMs + (m - outputMs) * .2 }
                     // MM-P147: where that delay goes, from AAudio's own counters
@@ -283,10 +299,10 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
                     }
                     // MM-P147: a mic opened or closed (Sing, Beatbox, the delay test, Mouth control, a take). Once it has closed
                     // and a second and a half has passed, the output must be back on the fast path and near its best
-                    if (MicWatch.changes != micSeen) { micSeen = MicWatch.changes; micCheckAt = now + 1_500_000_000L; slowTries = 0 }
+                    if (MicWatch.changes != micSeen) { micSeen = MicWatch.changes; micCheckAt = now + 1_500_000_000L; slowTries = 0; openRetries = 0 }
                     if (micCheckAt != 0L && now >= micCheckAt && MicWatch.open == 0) {
                         micCheckAt = 0L
-                        if (slow) { Log.i("MessAudio", "slow path after the mic closed, opening again"); quickReopen = true; why = 3; break }
+                        if (slow) { Log.i("MessAudio", "slow path after the mic closed, opening again"); quickReopen = true; openRetries = 0; why = 3; break }
                         if (bestOutMs > 0 && outputMs > bestOutMs + 15 && fill == startFill && driftReopens < 6) {
                             Log.i("MessAudio", "out ${"%.0f".format(outputMs)} ms after the mic closed, best ${"%.0f".format(bestOutMs)}: opening again")
                             driftReopens++; why = 4; break
@@ -456,17 +472,19 @@ object NativeOut {
  * which mic ran how.
  */
 object MicWatch {
+    // Dec 19 review: atomic, since mics open and close on several threads at once (++ on a volatile can lose one)
+    private val openN = java.util.concurrent.atomic.AtomicInteger(0)
+    private val changesN = java.util.concurrent.atomic.AtomicInteger(0)
+    private val countN = java.util.concurrent.atomic.AtomicInteger(0)
     /** Mics open right now. */
-    @Volatile var open = 0
-        private set
+    val open: Int get() = openN.get()
     /** Openings plus closings so far. */
-    @Volatile var changes = 0
-        private set
+    val changes: Int get() = changesN.get()
     @Volatile private var last = "none opened yet"
-    @Volatile private var count = 0
+    private val count: Int get() = countN.get()
 
-    fun opened(how: String) { open++; changes++; count++; last = how }
-    fun closed() { if (open > 0) open--; changes++ }
+    fun opened(how: String) { openN.incrementAndGet(); changesN.incrementAndGet(); countN.incrementAndGet(); last = how }
+    fun closed() { openN.updateAndGet { if (it > 0) it - 1 else 0 }; changesN.incrementAndGet() }
     fun text(): String = "$last, opened $count times, ${if (open > 0) "open now" else "closed now"}"
 }
 

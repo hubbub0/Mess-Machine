@@ -169,6 +169,94 @@ class VoiceTest {
         assertTrue("and heard the pad in it (${lv.toList()})", lv.sum() > 1e-6f)
     }
 
+    /**
+     * Dec 19 review: the real hit path (the mic tracker, the drum ear, the echo guard and [Vocal.takeHits], what each frame
+     * runs while Beatbox listens). The app's own kick coming back through the speaker is dropped; a mouth snare with the app
+     * quiet plays its pad; a training noise is kept and plays nothing.
+     */
+    @Test fun beatboxHitPathDropsEchoesPlaysHitsTrainsSilently() {
+        val mr = 16000
+        val er = state.rate
+        val rd = java.util.Random(219)
+        // one mouth drum, as tools/EngineTest.java makes them: 0 kick, 1 snare, 2 hat
+        fun hit(kind: Int, sr: Int, gain: Double = 1.0): FloatArray {
+            val o = FloatArray((sr * .2).toInt())
+            var ph = 0.0; var lp = 0.0; var lp2 = 0.0; var hp = 0.0; var prev = 0.0
+            for (i in o.indices) {
+                val t = i / sr.toDouble(); val nz = rd.nextGaussian()
+                val v = when (kind) {
+                    0 -> { val f = 60 + 110 * Math.exp(-t / .03); ph += 2 * Math.PI * f / sr; lp += (nz - lp) * .1; Math.sin(ph) * Math.exp(-t / .07) + .15 * lp * Math.exp(-t / .006) }
+                    1 -> { lp += (nz - lp) * .55; lp2 += (lp - lp2) * .12; ph += 2 * Math.PI * 190 / sr; (1.6 * (lp - lp2) + .25 * Math.sin(ph)) * Math.exp(-t / .05) }
+                    else -> { hp = .92 * (hp + nz - prev); prev = nz; .9 * hp * Math.exp(-t / .025) }
+                }
+                o[i] = (.25 * gain * v * minOf(1.0, t / .002)).toFloat()
+            }
+            return o
+        }
+        fun measure(seg: FloatArray): List<FloatArray> {
+            val t = com.tideclock.messmachine.engine.MouthTracker(mr); val de = com.tideclock.messmachine.engine.DrumEar(mr); t.drumEar = de
+            var i = 0; while (i < seg.size) { t.feedAt(seg, i, minOf(128, seg.size - i), 0L); i += 128 }
+            val out = ArrayList<FloatArray>(); while (de.next()) out.add(de.outFeat.copyOf()); return out
+        }
+        fun quiet(n: Int) = FloatArray(n) { (.0008 * rd.nextGaussian()).toFloat() }
+        // the mic's 1.8 s: the app's kick back through the speaker at 0.36 s, a mouth snare at 0.9 s, a hat at 1.4 s
+        val mic = quiet((mr * 1.8).toInt())
+        val appKickAt = .3; val lag = .06
+        val kMic = hit(0, mr, .5); val kAt = ((appKickAt + lag) * mr).toInt(); for (i in kMic.indices) mic[kAt + i] += kMic[i]
+        val sn = hit(1, mr); val sAt = (.9 * mr).toInt(); for (i in sn.indices) mic[sAt + i] += sn[i]
+        val hh = hit(2, mr); val hAt = (1.4 * mr).toInt(); for (i in hh.indices) mic[hAt + i] += hh[i]
+        // trained: the snare from this very noise plus four more of each drum
+        fun takes(kind: Int, n: Int): List<FloatArray> { val g = mr / 4; val seg = quiet(g * (n + 1)); repeat(n) { k -> val h = hit(kind, mr); for (i in h.indices) seg[g / 2 + k * g + i] += h[i] }; return measure(seg) }
+        val snareOwn = measure(mic.copyOfRange(sAt - mr / 10, sAt + mr / 4))
+        assertEquals("the snare alone is one hit", 1, snareOwn.size)
+        state.vocal.trainWith(0, takes(0, 5))
+        state.vocal.trainWith(1, snareOwn + takes(1, 4))
+        state.vocal.trainWith(2, takes(2, 5))
+        settle()
+        // listening, the ear wired as for the mic
+        state.vocal.listenForTest()
+        val g = state.engine.echo
+        g.outDelayNanos = (lag * 1e9).toLong()
+        // three seconds back, so every hit is in the past on the engine's clock (as a real one is when it is heard)
+        val t0 = com.tideclock.messmachine.engine.nanoTime() - 3_000_000_000L
+        // what the app played: its kick at 0.3 s, silence around it, on the engine's clock
+        val app = FloatArray((er * 1.8).toInt()); val kApp = hit(0, er); val ka = (appKickAt * er).toInt(); for (i in kApp.indices) app[ka + i] = kApp[i]
+        val blk = 240; val st = FloatArray(blk * 2)
+        var w = 0
+        while (w + blk <= app.size) { for (j in 0 until blk) { st[j * 2] = app[w + j]; st[j * 2 + 1] = app[w + j] }; g.write(st, blk, t0 + (w * 1e9 / er).toLong()); w += blk }
+        val tr = state.mouthMic.tracker
+        var fed = 0
+        fun feedTo(sec: Double) { val end = minOf(mic.size, (sec * mr).toInt()); while (fed < end) { val n = minOf(128, end - fed); tr.feedAt(mic, fed, n, t0 + (fed * 1e9 / mr).toLong()); fed += n } }
+        val b = FloatArray(1024)
+        // 1: the app's own kick at the mic plays nothing
+        feedTo(.75)
+        state.vocal.takeHits()
+        repeat(4) { state.engine.render(b, 512) }
+        assertTrue("the guard called the app's kick its own (${g.echoes} echoes, ${g.passed} passed)", g.echoes >= 1)
+        assertEquals("the app's kick played nothing", 0, state.engine.activeVoices())
+        assertEquals("and lit no pad", -1, state.vocal.litPad)
+        // 2: a mouth snare while the app is quiet plays the snare's pad
+        feedTo(1.2)
+        state.vocal.takeHits()
+        repeat(2) { state.engine.render(b, 512) }
+        assertTrue("the snare got through (${g.passed} passed)", g.passed >= 1)
+        assertEquals("it was named the snare (${state.vocal.lastHit})", state.vocal.drumNames[1], state.vocal.lastHit)
+        assertTrue("and it played (${state.engine.activeVoices()} voices)", state.engine.activeVoices() > 0)
+        assertEquals(state.vocal.padOf(1), state.vocal.litPad)
+        state.engine.panic(); repeat(40) { state.engine.render(b, 512) }
+        // 3: training the hat: the noise is kept as a take, lights its pad, and plays no sound
+        state.vocal.listenForTest(train = 2)
+        g.outDelayNanos = (lag * 1e9).toLong()
+        feedTo(1.8)
+        state.vocal.takeHits()
+        assertEquals("the training noise was kept", 1, state.vocal.trainCount)
+        assertEquals("and lit the hat's pad", state.vocal.padOf(2), state.vocal.litPad)
+        var loud = 0f
+        repeat(8) { state.engine.render(b, 512); for (v in b) loud = maxOf(loud, kotlin.math.abs(v)) }
+        assertEquals("training plays no sound", 0f, loud, 1e-6f)
+        state.vocal.switchBeat(false); settle()
+    }
+
     /** MM-P119: the Live tab's pool has the delay test and Hear me live; live play stays off until a test passes. */
     @Test fun delayTestAndLiveSwitch() {
         state.liveRoom.open("pool"); settle()

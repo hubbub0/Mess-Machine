@@ -190,6 +190,31 @@ class Synth private constructor() {
         )
         @JvmField internal val CARRIERS = intArrayOf(0b0001, 0b0001, 0b0001, 0b0101, 0b0111, 0b1001, 0b1101, 0b1111)
 
+        /** Dec 19 review: the operator (0 to 3) that operator [op] bends under algorithm [algo], or -1 when it bends none. */
+        @JvmStatic fun bends(algo: Int, op: Int): Int {
+            val m = MODS[algo.coerceIn(0, MODS.size - 1)]
+            for (c in 0 until 4) if (((m[c] shr op) and 1) != 0) return c
+            return -1
+        }
+
+        /**
+         * Dec 19 review: the tone family operator [op] (0 to 3) gives, from its ratio against the operator it bends (an
+         * operator that bends none, like the organ's drawbars, against operator 1): whole steps sound like a piano,
+         * in-between ones (1.41, 1.5, 3.5) a bell, 5 and up metal, under 1 a growl. [ratioIx] gives each operator's
+         * [RATIOS] index.
+         */
+        @JvmStatic fun toneWord(algo: Int, op: Int, ratioIx: (Int) -> Int): String {
+            val t = bends(algo, op).let { if (it < 0) (if (op == 0) -1 else 0) else it }
+            val mine = RATIOS[ratioIx(op).coerceIn(0, RATIOS.size - 1)]
+            val q = if (t < 0) mine else mine / RATIOS[ratioIx(t).coerceIn(0, RATIOS.size - 1)]
+            return when {
+                q < .75 -> "growl"
+                q >= 4.75 -> "metal"
+                abs(q - kotlin.math.round(q)) < .04 -> "piano"
+                else -> "bell"
+            }
+        }
+
         private fun fmParams(): Array<Param> {
             val l: MutableList<Param> = ArrayList()
             l.add(p("mode", "Mode", "Voice", CHOICE, 0.0, 1.0, 0.0, "", true, "Poly", "Mono"))

@@ -308,6 +308,14 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         if (liveOn) switchLive(false)
         if (s.mouthOn) s.switchMouth(false)
         s.stopTunerNow()
+        val g = wireEar()
+        if (!mic.start()) { tr.drumEar = null; drumEar.echo = null; g.on = false; s.say("The mic would not open. Another app may be using it."); return false }
+        drumEar.clear()
+        return true
+    }
+
+    /** The ear wired to the mic tracker and the engine's echo guard (the mic itself is opened by the caller). */
+    private fun wireEar(): com.tideclock.messmachine.engine.EchoGuard {
         drumEar.gateDb = s.mouthGate
         drumEar.model = if (training >= 0) null else model
         // MM-P148: the engine keeps the app's own sound while Beatbox listens, so the speaker playing back never counts
@@ -318,9 +326,18 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         g.on = true
         drumEar.echo = g
         tr.drumEar = drumEar
-        if (!mic.start()) { tr.drumEar = null; drumEar.echo = null; g.on = false; s.say("The mic would not open. Another app may be using it."); return false }
+        return g
+    }
+
+    /**
+     * Tests (the test phone has no mic): Beatbox listening, or training drum [train], with the ear wired exactly as for the
+     * mic. The test feeds the mic tracker itself and calls [takeHits], as each frame does.
+     */
+    fun listenForTest(train: Int = -1) {
+        training = train; trainCount = 0; newTakes.clear()
+        if (train < 0) beatOn = true
+        wireEar()
         drumEar.clear()
-        return true
     }
 
     private fun stopBeatMic() {
@@ -380,6 +397,14 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
     private fun beatTick() {
         if (!mic.running) { stopBeat(); s.say("The mic stopped."); return }
         s.engine.echo.outDelayNanos = outDelayNanos()
+        takeHits()
+    }
+
+    /**
+     * The hits the ear heard since the last frame: the app's own sound is dropped, a training noise is kept silently, a
+     * named drum plays its pad. Each frame while Beatbox listens (tests call it after feeding the tracker).
+     */
+    fun takeHits() {
         while (drumEar.next()) {
             // MM-P148: only the app's own sound coming back through the speaker: never a take, never a hit
             if (drumEar.outEcho) continue
