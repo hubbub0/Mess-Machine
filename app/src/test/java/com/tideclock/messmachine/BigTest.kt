@@ -4023,9 +4023,11 @@ class BigTest {
         // MM-P140: the pool, its click, its bars and what it records through
         at("live-view-pool").performClick(); settle()
         rule.onNodeWithTag("pool-click").assertExists()
-        rule.onNodeWithTag("pool-rec").assertExists()
-        rule.onNodeWithTag("pool-clean").assertExists()
-        // MM-P119 through LiveMonitorHook: the delay test and Hear me live sit in the pool
+        rule.onNodeWithTag("live-rec").assertExists()
+        rule.onNodeWithTag("live-clean").assertExists()
+        // MM-P119 through LiveMonitorHook: the delay test and Hear me live sit in the pool (MM-P160: folded until wired
+        // headphones are in; a tap opens it)
+        if (rule.onAllNodesWithTag("live-fold").fetchSemanticsNodes().isNotEmpty()) { at("live-fold").performClick(); settle() }
         rule.onNodeWithTag("live-panel").assertExists()
         at("pool-bars-2").performClick(); settle()
         assertEquals(2, state.liveRoom.poolBars)
@@ -4037,12 +4039,108 @@ class BigTest {
         // MM-P122: the Clean switch is Unplay, and says so
         assertTrue("Clean says it is Unplay", rule.onAllNodesWithText("Clean (Unplay)", substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty())
         val was = state.unplay
-        at("pool-clean").performClick(); settle()
+        at("live-clean").performClick(); settle()
         assertEquals("Clean flips Unplay", !was, state.unplay)
-        at("pool-clean").performClick(); settle()
+        at("live-clean").performClick(); settle()
         // the top menu no longer has the Pedal Station or Vox
         rule.onNodeWithTag("menu").performClick(); settle()
         assertTrue("Pedal Station left the menu", rule.onAllNodesWithTag("pedals-open").fetchSemanticsNodes().isEmpty())
+    }
+
+    /**
+     * MM-P158, P159, P160 (Dec 19): the Live tab's one Rec strip (Rec, Clean, Count, Dry room) above Pool, Pedals and
+     * Vox; Hear yourself live folded to one line without wired headphones; the pool's full-width beat lights and one
+     * line of text. Dry room on the strip makes the station's kept take again and back. A mic take's Sample sheet has
+     * Clean (Unplay) and Dry room: each makes the other version from the untouched take and puts it on the pad, a second
+     * tap goes back to the first one (not a new copy), and the kept files go with the last version.
+     */
+    @Test fun dec19LiveStripAndTakes() {
+        tab("Live")
+        at("live-view-pool").performClick(); settle()
+        for (t in listOf("live-strip", "live-rec", "live-clean", "live-count", "live-dry", "pool-click", "pool-text")) rule.onNodeWithTag(t).assertExists()
+        assertTrue("one strip: no Rec inside the pool", rule.onAllNodesWithText("Play along with the loop", substring = true).fetchSemanticsNodes().isEmpty())
+        rule.onNodeWithTag("live-fold").assertExists()
+        assertTrue("folded: no delay test until headphones are in", rule.onAllNodesWithTag("live-test").fetchSemanticsNodes().isEmpty())
+        shot("dec19-01-live-strip-pool")
+        // Dry room is a switch for the next takes
+        val dry0 = state.liveRoom.dryRoom
+        at("live-dry").performClick(); settle()
+        assertEquals("Dry room switches", !dry0, state.liveRoom.dryRoom)
+        if (state.liveRoom.dryRoom) { at("live-dry").performClick(); settle() }
+        assertFalse(state.liveRoom.dryRoom)
+        // the stations have no Rec of their own now
+        at("live-view-pedals").performClick(); settle()
+        rule.onNodeWithTag("live-rec").assertExists()
+        assertTrue("no Rec in the Pedal Station", rule.onAllNodesWithTag(listOf("pedals", "rec").joinToString("-")).fetchSemanticsNodes().isEmpty())
+        // a take in a ringing room with a hum, kept in the station: Dry room on the strip makes it again, and back
+        val sr = 44100
+        val roomy = FloatArray(sr * 3) { i ->
+            val hum = .03 * Math.sin(2 * Math.PI * 60 * i / sr)
+            val t = i.toDouble() / sr - 1.0
+            val note = if (t >= 0 && t < 1.2) .25 * Math.sin(2 * Math.PI * 220 * i / sr) * Math.exp(-t * 2) else 0.0
+            (hum + note).toFloat()
+        }
+        rule.runOnUiThread { state.liveRoom.keep("pedals", com.tideclock.messmachine.engine.Sample("t", roomy, sr), "Unplay: the app was quiet, so there was nothing to take out.") }
+        settle()
+        at("live-dry").performClick()
+        waitFor("the take made again with Dry room") { state.liveRoom.pedalTake?.flags == TakeKeep.DRY && state.busy == null }
+        assertTrue("and the switch is on for the next takes", state.liveRoom.dryRoom)
+        assertTrue("its line says so", state.liveRoom.pedalTake!!.line.startsWith("Dry room"))
+        shot("dec19-02-pedals-dry-room")
+        at("live-dry").performClick()
+        waitFor("the room put back") { state.liveRoom.pedalTake?.flags == 0 && state.busy == null }
+        assertFalse(state.liveRoom.dryRoom)
+        rule.runOnUiThread { state.liveRoom.dropTake("pedals") }; settle()
+
+        // a mic take recorded while the loop played: it comes in clean, and keeps what it needs beside it
+        tab("Pads")
+        val rate = state.engine.rate()
+        state.togglePlay(); settle()
+        state.engine.tapStart(31)
+        val buf = FloatArray(512)
+        val played = FloatArray(rate * 3 / 256 * 256)
+        for (b in 0 until played.size / 256) { state.engine.render(buf, 256); for (k in 0 until 256) played[b * 256 + k] = (buf[k * 2] + buf[k * 2 + 1]) * .5f }
+        state.togglePlay(); settle()
+        val lag = rate / 25
+        val mic = FloatArray(played.size - lag) { i -> .6f * played[i + lag] + (if (i > rate / 2 && i < rate * 2) (.1 * Math.sin(2 * Math.PI * 300 * i / rate)).toFloat() else 0f) }
+        val pad = 40
+        val takesDir = File(ApplicationProvider.getApplicationContext<Context>().filesDir, "takes")
+        fun fams() = takesDir.listFiles()?.count { it.isDirectory } ?: 0
+        val f0 = fams()
+        rule.runOnUiThread { state.takeArrived(com.tideclock.messmachine.engine.Sample("mic", mic, rate), pad) }
+        waitFor("the take to land") { state.project.kit[pad].isNotEmpty() && state.busy == null }
+        waitFor("its untouched copy kept") { state.liveRoom.takes.flags(state.project.kit[pad]) != null }
+        val k0 = state.project.kit[pad]
+        assertEquals("it came in clean", TakeKeep.CLEAN, state.liveRoom.takes.flags(k0))
+        assertEquals("its untouched take and the app's copy sit in one folder", f0 + 1, fams())
+        assertTrue("the copy of what the app played is small (16 kHz, a byte a sample)", (takesDir.listFiles()!!.flatMap { it.listFiles().orEmpty().toList() }.filter { it.name == "played.mmu" }.maxOf { it.length() }) < played.size / 2)
+        rule.runOnUiThread { state.overlay = Overlay.Doctor(k0) }; settle()
+        rule.onNodeWithTag("doc-take-clean").assertExists()
+        rule.onNodeWithTag("doc-take-dry").assertExists()
+        shot("dec19-03-sample-sheet-take")
+        // Clean off: the version with the loop in it takes the pad, and the sheet follows it
+        at("doc-take-clean").performClick()
+        waitFor("the take with the app's sound back") { state.project.kit[pad] != k0 && state.busy == null }
+        val k1 = state.project.kit[pad]
+        assertEquals("the sheet shows the new version", Overlay.Doctor(k1), state.overlay)
+        assertEquals(0, state.liveRoom.takes.flags(k1))
+        fun loud(k: String): Double { val d = state.lib.load(k)!!.data; var e = 0.0; for (i in rate * 2 + rate / 10 until d.size) e += d[i] * d[i]; return e }
+        assertTrue("the loop is back in it", loud(k1) > loud(k0) * 4)
+        // and on again: the first version comes back, no new copy
+        val count = state.bench.items.size
+        at("doc-take-clean").performClick(); settle()
+        assertEquals("the first version is back on the pad", k0, state.project.kit[pad])
+        assertEquals("no new copy", count, state.bench.items.size)
+        // Dry room on: clean and dry
+        at("doc-take-dry").performClick()
+        waitFor("the dry version") { state.project.kit[pad] != k0 && state.busy == null }
+        val k2 = state.project.kit[pad]
+        assertEquals(TakeKeep.CLEAN or TakeKeep.DRY, state.liveRoom.takes.flags(k2))
+        shot("dec19-04-sample-sheet-dry")
+        // every version tossed: the kept files go
+        rule.runOnUiThread { state.overlay = null; for (k in listOf(k0, k1, k2)) state.removeFromBench(k) }; settle()
+        waitFor("the family to go") { state.liveRoom.takes.flags(k0) == null && state.liveRoom.takes.flags(k2) == null }
+        waitFor("its folder to be deleted") { fams() == f0 }
     }
 
     @Test fun everyTabAndPanelOpens() {
