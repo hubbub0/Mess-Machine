@@ -20,7 +20,6 @@ feel-long
 feel-punchy
 feel-tonal
 fx-auto-#
-fx-edit
 glide-always-#
 glide-legato-#
 hold-down
@@ -51,7 +50,6 @@ menu-record
 menu-route
 menu-share
 menu-swap
-menu-xy
 mess-save
 midi-loop
 midi-song
@@ -80,9 +78,7 @@ notecat-wishlist
 notekey-open
 open-packs
 packs-refresh
-packtray-xy
 perform-edit
-piano-xy-#
 pick-chord
 pick-scale
 pset-keys

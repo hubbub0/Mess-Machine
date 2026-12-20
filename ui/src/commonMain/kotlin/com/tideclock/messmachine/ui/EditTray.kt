@@ -101,7 +101,8 @@ fun EditTray(state: AppState, pad: Int) {
             "mod" -> {
                 // the XY square first: one tap, where the thumb lands; the LFO below it fills the drawer
                 Wrap(Modifier.padding(bottom = 8.dp), gap = 6.dp) {
-                    Btn("XY square: ${state.xyOf(pad).name}", { state.closeEdit(); state.overlay = Overlay.Xy(pad) }, tag = "menu-xy")
+                    // MM-P152 (Dec 19): the XY pad icon on every XY key
+                    Btn("XY square: ${state.xyOf(pad).name}", { state.closeEdit(); state.overlay = Overlay.Xy(pad) }, icon = "XY square", tag = "menu-xy")
                 }
                 LfoStrip(state, pad, col)
                 LfoTray(state, pad)

@@ -3859,18 +3859,28 @@ class BigTest {
             println("FACE $z peak $pk")
             assertTrue("$z plays its sound", pk > .0005f)
         }
-        assertTrue("the cheek blushes on its kick", state.face.hitAt.containsKey("cheek-l"))
+        assertTrue("the cheek blushes on its hat", state.face.hitAt.containsKey("cheek-l"))
+        // Tyler (Dec 19): the hat on the left cheek, the snare on the nose tip, the kick on the left nostril
+        assertEquals("the left cheek is the hi-hat", "samples/pot-lid-hat.wav", state.project.kit[state.face.padOf("cheek-l")])
+        assertEquals("the nose tip is the snare", "samples/bw-snare.wav", state.project.kit[state.face.padOf("nose")])
+        assertEquals("the left nostril is the kick", "samples/basement-kick.wav", state.project.kit[state.face.padOf("nostril-l")])
+        // the nostrils have twice the area they had (radius 4.5 before)
+        for (z in com.tideclock.messmachine.ui.FaceLayout.zones(state.face.teethNotes().size).filter { it.id.startsWith("nostril-") })
+            assertTrue("${z.id} is twice as easy to hit", z.c * z.c >= 2f * 4.5f * 4.5f - .01f)
+        // picks made before the swap move with their drum
+        assertEquals(mapOf("nostril-l" to "k", "nose" to "s", "cheek-l" to "h", "hair-0" to "x"),
+            com.tideclock.messmachine.FaceState.swapPicks(mapOf("cheek-l" to "k", "nostril-l" to "s", "nose" to "h", "hair-0" to "x")))
 
         // review fix (Dec 19): the loop's own hits move the face as it plays back
-        val kickKey = state.project.kit[state.face.padOf("cheek-l")]
+        val kickKey = state.project.kit[state.face.padOf("nostril-l")]
         val upKey = state.project.kit[state.face.padOf("teeth-up")]
         rule.runOnUiThread {
             state.edit { pat().setStep(kickKey, 0, true); pat().notes(upKey).add(com.tideclock.messmachine.engine.Project.Note(0, state.face.teethNotes()[2], 1)) }
-            state.face.hitAt.remove("cheek-l")
+            state.face.hitAt.remove("nostril-l")
             state.face.onStep(state.project.cur, 0)
         }
         settle()
-        assertTrue("a recorded kick blushes the cheek", state.face.hitAt.containsKey("cheek-l"))
+        assertTrue("a recorded kick flares the nostril", state.face.hitAt.containsKey("nostril-l"))
         assertTrue("a recorded note sinks its tooth", state.face.hitAt.containsKey("ptooth2"))
         shot("dec19-face-playback-reacts")
         rule.runOnUiThread { state.undo() }; settle()
@@ -3937,6 +3947,28 @@ class BigTest {
         faceTap("gadget-l")
         assertTrue(state.face.eyeHold[0].value)
 
+        // Tyler (Dec 19): octave shifting for the eyes. The upper lid is up, the lower lid (the bag) down, -2 to +2
+        assertEquals(0, state.face.eyeOct[0].intValue)
+        faceTap("lid-l"); faceTap("lid-l"); faceTap("lid-l")
+        assertEquals("the upper lid moves the eye up, at most two octaves", 2, state.face.eyeOct[0].intValue)
+        assertEquals("only that eye", 0, state.face.eyeOct[1].intValue)
+        for (k in 0 until 5) faceTap("bag-l")
+        assertEquals("the lower lid moves it down, at most two", -2, state.face.eyeOct[0].intValue)
+        assertNull("a tap on the bag opens no sound picker", state.face.picking)
+        faceTap("lid-l")
+        val el = rule.onNodeWithTag("face-eye-l").fetchSemanticsNode().boundsInRoot
+        rule.onNodeWithTag("face").performTouchInput { down(Offset(el.center.x - fb.left, el.top - fb.top + 2f)) }; settle()
+        assertEquals("the eye plays an octave down", state.face.eyePitch(0f) - 12, state.face.eyeNote[0])
+        shot("dec19-face-eye-octave")
+        rule.onNodeWithTag("face").performTouchInput { up() }; settle()
+        faceTap("eye-l")
+        faceTap("lid-l")
+        assertEquals(0, state.face.eyeOct[0].intValue)
+        faceTap("lid-r")
+        assertEquals("the right eye has its own lids", 1, state.face.eyeOct[1].intValue)
+        faceTap("bag-r")
+        assertEquals(0, state.face.eyeOct[1].intValue)
+
         // the mustache bends and springs back; its halves move the teeth an octave
         val m = facePos("stache-m")
         rule.onNodeWithTag("face").performTouchInput { down(m); moveBy(Offset(60f, 0f)) }; settle()
@@ -3988,7 +4020,7 @@ class BigTest {
         assertEquals("the left cheek plays the nose's pad now", np, state.face.padOf("cheek-l"))
         rule.runOnUiThread { state.face.picking = "cheek-l" }; settle()
         at("face-pick-reset").performClick(); settle()
-        assertEquals("and back to its own kick", state.project.kit.indexOf("samples/basement-kick.wav"), state.face.padOf("cheek-l"))
+        assertEquals("and back to its own hat", state.project.kit.indexOf("samples/pot-lid-hat.wav"), state.face.padOf("cheek-l"))
 
         // the right ear with nothing recorded says so and plays nothing
         faceTap("ear-r")
@@ -4004,6 +4036,159 @@ class BigTest {
         at("face-pads").performClick(); settle()
         assertFalse("the Pads key goes back to the pads", state.face.on)
         assertTrue("the pads are back", rule.onAllNodesWithTag("face").fetchSemanticsNodes().isEmpty())
+        // MM-P150: the Face key beside Beatbox under the pads opens the Face, and its Pads key comes back
+        val fk = rule.onNodeWithTag("face-key").fetchSemanticsNode().boundsInRoot
+        val bk = rule.onNodeWithTag("beatbox-key").fetchSemanticsNode().boundsInRoot
+        assertTrue("the Face key sits beside Beatbox", fk.right <= bk.left + 1f && abs(fk.center.y - bk.center.y) < 4f)
+        shot("dec19-face-key")
+        at("face-key").performClick(); settle()
+        assertTrue("the Face key opens the Face", state.face.on)
+        rule.onNodeWithTag("face").assertExists()
+        at("face-pads").performClick(); settle()
+        assertFalse(state.face.on)
+        rule.onNodeWithTag("face-key").assertExists()
+    }
+
+    /**
+     * MM-P151: the Padiano header at 360 dp with the sidebar open: the name and a slim Notes / In key / Chords strip on one
+     * line, the octopus, Sing and Glide (picture over word), Synth, XY and settings on the next. At least one row (48 dp)
+     * shorter than the three rows it was (about 170 dp), nothing squeezed.
+     */
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    @Test fun dec19PadianoHeaderAt360() {
+        rule.runOnUiThread { state.pickLayout("side"); state.switchDockOpen(true) }; settle()
+        // the sidebar Tyler plays with (the side dock open on the left), as in his Dec 19 video
+        println("SIDEBAR ${rule.onAllNodesWithTag("screen-Pads").fetchSemanticsNodes().firstOrNull()?.boundsInRoot}")
+        tab("Pads")
+        val P = state.project
+        val pad = (0 until 16).firstOrNull { com.tideclock.messmachine.engine.Project.isSynth(P.kit[it]) } ?: 0
+        rule.runOnUiThread { state.switchPadianoKeys(false); state.pickChordMode("triad"); if (pad !in state.keyboards) state.toggleKeyboard(pad) }; settle()
+        at("piano-keys-$pad")
+        val d = rule.density.density
+        fun box(t: String) = rule.onNodeWithTag(t).fetchSemanticsNode().boundsInRoot
+        val pr = box("piano-$pad")
+        val header = (box("piano-keys-$pad").top - pr.top) / d
+        println("PADIANO header $header dp, ${pr.width / d} dp wide, synth pad ${pad + 1}")
+        assertTrue("the header is at least one row shorter than its old 170 dp ($header)", header <= 122f)
+        val strip = box("pmode-$pad-chips")
+        assertTrue("Notes / In key / Chords is a slim strip (${strip.height / d} dp)", strip.height / d <= 32f)
+        val keys = listOf("piano-sing-$pad", "glide-$pad", "piano-xy-$pad", "piano-set-$pad") +
+            if (rule.onAllNodesWithTag("piano-synth-$pad").fetchSemanticsNodes().isNotEmpty()) listOf("piano-synth-$pad") else emptyList()
+        for (t in keys) {
+            val b = box(t)
+            assertTrue("$t keeps its room (${b.width / d} dp)", b.width / d >= 43.5f)
+            assertTrue("$t is inside the Padiano", b.left >= pr.left - 1f && b.right <= pr.right + 1f)
+        }
+        val oc = box("piano-octopus-$pad"); val sg = box("piano-sing-$pad"); val gl = box("glide-$pad")
+        assertTrue("the octopus keeps its room (${oc.width / d} dp)", oc.width / d >= 57f)
+        assertTrue("Sing sits beside the octopus, Glide beside Sing", sg.left >= oc.right - 1f && gl.left >= sg.right - 1f && abs(sg.center.y - oc.center.y) < 8f)
+        assertTrue("Sing and Glide stack their picture over the word", sg.height >= sg.width * .8f && gl.height >= gl.width * .8f)
+        shot("dec19-padiano-header-360")
+        at("pmode-chords-$pad").performClick(); settle()
+        assertEquals("the slim strip still picks", "chords", state.noteMode)
+        at("pmode-notes-$pad").performClick(); settle()
+        assertEquals("notes", state.noteMode)
+        at("glide-$pad").performClick(); settle()
+        assertTrue("Glide still switches", state.project.opt(pad).glide)
+        at("piano-set-$pad").performClick(); settle()
+        rule.onNodeWithTag("pset-teeth").assertExists()
+        at("piano-set-$pad").performClick(); settle()
+        rule.runOnUiThread { state.setPadOpt(pad) { glide = false }; state.toggleKeyboard(pad); state.pickChordMode("off"); state.switchDockOpen(false); state.pickLayout("new") }; settle()
+    }
+
+    /** MM-P153: the chord drips are one layer, one drip per chord key, on the chord slots, the squares and the teeth. */
+    @Test fun dec19ChordDripsOnce() {
+        rule.runOnUiThread {
+            state.setRoot(0); state.setScale("Major"); state.switchPadianoKeys(false)
+            state.pickChordMode("set:Plain Major"); if (0 !in state.keyboards) state.toggleKeyboard(0)
+        }
+        settle()
+        at("chord-slots-0")
+        com.tideclock.messmachine.ui.Slime.drawn.clear()
+        shot("dec19-drips-chord-slots")
+        val n = com.tideclock.messmachine.engine.Theory.setSize(state.chordMode)
+        assertEquals("one drip per chord slot", n, com.tideclock.messmachine.ui.Slime.drawn["chord-slots-0"])
+        rule.runOnUiThread { state.pickChordMode("triad") }; settle()
+        at("piano-keys-0")
+        com.tideclock.messmachine.ui.Slime.drawn.clear()
+        shot("dec19-drips-squares")
+        val sq = com.tideclock.messmachine.ui.Slime.drawn["piano-keys-0"] ?: 0
+        println("DRIPS squares $sq for ${state.padianoN} squares")
+        assertTrue("the squares carry slime", sq > 0)
+        assertTrue("never more than one drip a square ($sq for ${state.padianoN})", sq <= state.padianoN)
+        rule.runOnUiThread { state.face.switchTeeth(true) }; settle()
+        com.tideclock.messmachine.ui.Teeth.drawn.clear()
+        shot("dec19-drips-teeth")
+        val tq = com.tideclock.messmachine.ui.Teeth.drawn["piano-keys-0"] ?: 0
+        assertTrue("the teeth drool once a chord key ($tq for ${state.padianoN})", tq in 1..state.padianoN)
+        rule.runOnUiThread { state.face.switchTeeth(false); state.toggleKeyboard(0); state.pickChordMode("off") }; settle()
+    }
+
+    /**
+     * XY hold (Tyler, Dec 19): a Hold key inside the XY's frame, bottom left. A finger gliding over it from the XY, or a
+     * slide that starts on it, never switches it; a clean tap does. Held, a lift leaves the sound and the dot in place.
+     */
+    @Test fun dec19XyHold() {
+        tab("Pads")
+        rule.runOnUiThread { if (0 !in state.keyboards) state.toggleKeyboard(0); state.setXy(0, state.xyOf(0).copy(spring = true)) }; settle()
+        at("piano-xy-0").performClick(); settle()
+        at("xyp-0")
+        rule.onNodeWithTag("xyhold-xyp-0").assertExists()
+        val xyB = rule.onNodeWithTag("xyp-0").fetchSemanticsNode().boundsInRoot
+        val hk = rule.onNodeWithTag("xyhold-xyp-0").fetchSemanticsNode().boundsInRoot
+        assertTrue("the Hold key sits inside the XY's frame, bottom left", hk.left >= xyB.left - 1f && hk.left < xyB.center.x && hk.bottom <= xyB.bottom + 1f && hk.top > xyB.center.y)
+        // a glide from the XY across the key: the XY's touch, no switch
+        rule.onNodeWithTag("xyp-0").performTouchInput {
+            down(Offset(width * .8f, height * .3f))
+            for (k in 1..10) moveTo(Offset(width * (.8f - .075f * k), height * (.3f + .065f * k)))
+            moveTo(hk.center - xyB.topLeft); up()
+        }
+        settle()
+        assertFalse("gliding over Hold does not switch it", state.xyHold.isOn(0))
+        assertNull("without Hold the XY springs back on the lift", state.xyLive[0])
+        // a slide that starts on the key does nothing either
+        rule.onNodeWithTag("xyhold-xyp-0").performTouchInput { down(center); moveBy(Offset(60f, -60f)); up() }; settle()
+        assertFalse("a slide off the key does not switch it", state.xyHold.isOn(0))
+        // a clean tap does
+        rule.onNodeWithTag("xyhold-xyp-0").performTouchInput { down(center); advanceEventTime(60); up() }; settle()
+        assertTrue("a tap switches Hold on", state.xyHold.isOn(0))
+        rule.onNodeWithTag("xyp-0").performTouchInput { down(Offset(width * .7f, height * .3f)); moveBy(Offset(-20f, 10f)); up() }; settle()
+        assertNotNull("held, the lift leaves the XY where the finger was", state.xyLive[0])
+        shot("dec19-xy-hold")
+        rule.onNodeWithTag("xyhold-xyp-0").performTouchInput { down(center); advanceEventTime(60); up() }; settle()
+        assertFalse(state.xyHold.isOn(0))
+        assertNull("Hold off lets it spring back", state.xyLive[0])
+        rule.runOnUiThread { state.toggleKeyboard(0) }; settle()
+    }
+
+    /** MM-P149: the bank worm at 360 dp with the sidebar open: Click and Count stacked, each bank at least 44 dp wide. */
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    @Test fun dec19BankWormAt360() {
+        rule.runOnUiThread { state.pickLayout("side"); state.switchDockOpen(true) }; settle()
+        // the sidebar Tyler plays with (the side dock open on the left), as in his Dec 19 video
+        println("SIDEBAR ${rule.onAllNodesWithTag("screen-Pads").fetchSemanticsNodes().firstOrNull()?.boundsInRoot}")
+        tab("Pads")
+        val d = rule.density.density
+        for (b in 0 until 4) {
+            val w = rule.onNodeWithTag("bank-$b").fetchSemanticsNode().size.width / d
+            println("BANK ${b + 1} is $w dp wide")
+            assertTrue("bank ${b + 1} is at least 44 dp wide at 360 dp with the sidebar open ($w)", w >= 44f)
+        }
+        val c = rule.onNodeWithTag("loop-click").fetchSemanticsNode().boundsInRoot
+        val n = rule.onNodeWithTag("loop-countin").fetchSemanticsNode().boundsInRoot
+        assertTrue("Count sits under Click", n.top >= c.bottom - 1f && abs(n.left - c.left) < 2f)
+        assertTrue("each is half a key tall (${c.height / d} dp)", c.height / d in 20f..30f && n.height / d in 20f..30f)
+        assertTrue("each is at least 44 dp wide", c.width / d >= 44f)
+        shot("dec19-bank-worm-360")
+        val was = state.live.click
+        at("loop-click").performClick(); settle()
+        assertEquals("Click still switches the click", !was, state.live.click)
+        at("loop-countin").performClick(); settle()
+        assertEquals("Count still steps the count-in", 1, state.countInBars)
+        at("bank-2").performClick(); settle()
+        assertEquals("the worm still picks a bank", 2, state.bank)
+        shot("dec19-bank-worm-360-on")
+        rule.runOnUiThread { state.bank = 0; state.switchDockOpen(false); state.pickLayout("new") }; settle()
     }
 
     /**

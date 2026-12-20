@@ -918,6 +918,8 @@ fun PickSlider(
     stops: List<Pair<String, String?>>, picked: Int, onPick: (Int) -> Unit, modifier: Modifier = Modifier,
     tags: List<String?> = List(stops.size) { null }, tag: String? = null, onColor: Color = C.Yellow, enabled: Boolean = true,
     icons: Boolean = true,
+    /** MM-P151 (Dec 19): half as tall, each stop's small icon beside its word (the word alone when a stop is narrow). */
+    slim: Boolean = false,
 ) {
     val n = stops.size.coerceAtLeast(1)
     var drag by remember { mutableStateOf(-1) }
@@ -928,9 +930,9 @@ fun PickSlider(
     // MM-P74 F1: room for the icon as it really draws (bigger than asked on a 1x screen), so the picked stop's label
     // clears its block's lip instead of being cut off
     val drawn = maxOf(iconDp, inlaySide(iconDp, androidx.compose.ui.platform.LocalDensity.current))
-    val h = if (hasIcon) drawn + 26.dp else (40f * UiLook.big).rdp
+    val h = if (slim) 24.dp else if (hasIcon) drawn + 26.dp else (40f * UiLook.big).rdp
     androidx.compose.foundation.layout.BoxWithConstraints(
-        modifier.fillMaxWidth().height(h + 6.dp).alpha(if (enabled) 1f else .45f)
+        modifier.fillMaxWidth().height(h + if (slim) 4.dp else 6.dp).alpha(if (enabled) 1f else .45f)
             .drawBehind {
                 val r = CornerRadius(7.dp.toPx())
                 // the track: milled into the plate like the tab slot, dark under its top edge
@@ -948,9 +950,11 @@ fun PickSlider(
                 ) { ch, _ -> drag = (ch.position.x / size.width * n).toInt().coerceIn(0, n - 1) }
             } else Modifier)
             .then(if (tag != null) Modifier.tagged(tag) else Modifier)
-            .padding(3.dp),
+            .padding(if (slim) 2.dp else 3.dp),
     ) {
         val w = maxWidth / n
+        // slim: the icons only when each stop has room for one beside its word
+        val slimIcons = slim && w >= 64.dp
         val x by androidx.compose.animation.core.animateDpAsState(w * shown.coerceIn(0, n - 1), androidx.compose.animation.core.tween(140), label = "pick")
         // the raised block that slides to the pick
         if (shown in 0 until n) Box(
@@ -963,7 +967,23 @@ fun PickSlider(
         Row(Modifier.fillMaxWidth().height(h)) {
             for ((i, st) in stops.withIndex()) {
                 val on = i == shown
-                val res = if (icons) st.second?.let { Icons.named(it) } else null
+                val res = if (icons && (!slim || slimIcons)) st.second?.let { Icons.named(it) } else null
+                if (slim) {
+                    val g = if (on) ((if (icons) st.second?.let { n -> Icons.groupOf(n) }?.let { tileFill(it) } else null) ?: pickHue(onColor)) else null
+                    val wc = if (UiLook.panel) (if (g != null) capInk(g) else if (on) lerp(Hw.Engrave, onColor, .35f) else Hw.Engrave.copy(alpha = .75f)) else if (on) ink(onColor) else C.Cream
+                    Row(
+                        Modifier.weight(1f).fillMaxHeight()
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled) { if (i != picked) pick(i) }
+                            .then(tags.getOrNull(i)?.let { Modifier.tagged(it) } ?: Modifier)
+                            .semantics { selected = i == picked },
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
+                    ) {
+                        if (res != null) Box(Modifier.alpha(if (on) 1f else .8f)) { InlayIcon(res, 16.dp, true, st.first) }
+                        T(st.first.uppercase(), size = (10f * UiLook.big).sp, color = wc, lines = 1, spacing = 0.em,
+                            family = if (UiLook.panel) Block else Archivo, weight = if (UiLook.panel) FontWeight.Black else FontWeight.ExtraBold)
+                    }
+                    continue
+                }
                 Column(
                     Modifier.weight(1f).fillMaxHeight()
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled) { if (i != picked) pick(i) }

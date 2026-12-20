@@ -9,11 +9,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -164,10 +167,12 @@ fun HoldButton(label: String, modifier: Modifier, color: Color, height: androidx
 @Composable
 fun XyPad(state: AppState, height: androidx.compose.ui.unit.Dp = 180.dp) {
     var dot by remember { mutableStateOf<Offset?>(null) }
+    // XY hold (Dec 19): switching the master's Hold off lets a held dot go
+    androidx.compose.runtime.LaunchedEffect(state.xyHold.masterLetGo) { if (!state.xyHold.master) dot = null }
+    Box(Modifier.fillMaxWidth().height(height)) {
     Canvas(
         Modifier
-            .fillMaxWidth()
-            .height(height)
+            .fillMaxSize()
             .padding(end = if (UiLook.panel) 0.dp else 6.dp, bottom = if (UiLook.panel) 0.dp else 6.dp)
             .then(if (UiLook.panel) Modifier.lcd() else Modifier.sticker(C.Paper, shadow = 6.dp, shadowColor = C.Teal))
             .tagged("xy")
@@ -188,7 +193,8 @@ fun XyPad(state: AppState, height: androidx.compose.ui.unit.Dp = 180.dp) {
                         if (c.positionChange() != Offset.Zero) send(c.position, true)
                         c.consume()
                     }
-                    send(Offset.Zero, false)
+                    // held: the sound and the dot stay where the finger left them
+                    if (!state.xyHold.master) send(Offset.Zero, false)
                 }
             },
     ) {
@@ -203,6 +209,9 @@ fun XyPad(state: AppState, height: androidx.compose.ui.unit.Dp = 180.dp) {
             drawCircle(C.Pink, radius = 24f, center = c)
             drawCircle(C.Cream, radius = 24f, center = c, style = Stroke(width = 5f))
         }
+    }
+    // XY hold (Tyler, Dec 19): inside the frame, bottom left, a clean tap only
+    XyHoldKey(state.xyHold.master, { state.xyHold.switchMaster() }, "xyhold-xy", Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = if (UiLook.panel) 6.dp else 12.dp))
     }
 }
 
@@ -315,35 +324,52 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
     val slots = state.chordMode.startsWith("set:")
     val base = state.padianoBase[pad] ?: 0
     Column(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp).tagged("piano-$pad")) {
-        // one thin header so the keys get the room: name, octave, Glide, XY, settings, close.
-        // Hold lives on the dock and the keys bar now; the pad filter is the dock's (aim it at this pad) or a desk piece.
-        // MM-P19 (Dec 7): the name gets its own line over the keys, so the buttons never squeeze it to nothing; the short
-        // name, dropping a size step before it would be cut off
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(bottom = 2.dp)) {
-            Swatch(col)
-            FitT(if (pad == com.tideclock.messmachine.engine.Project.SCRATCH) " SCRATCH ${state.synthOn(pad)?.name?.uppercase().orEmpty()}" else " ${pad + 1} ${state.shortOf(k).uppercase()}", size = 11.sp, color = C.Yellow, lines = 2, spacing = .04.em, modifier = Modifier.weight(1f))
-            // MM-P144: sing into this Padiano. Review fix (Dec 19): on the name's line, where it has room; in the row of keys
-            // under it the gear and the close key were squeezed at 360 dp
-            SingKey(state, pad)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End), modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-            if (squares || slots) {
-                // MM-P24 (Dec 7): the octopus took over from the Oct− / Oct+ pair: drag or tap its top or bottom half
-                val span = state.padianoSpan(pad)
-                Octopus("${Theory.noteName(span.first)} to ${Theory.noteName(span.second)}", (base < 24), (base > -36), { state.padianoOctave(pad, it) },
-                    Modifier.width(66.dp).height(46.dp), tag = "piano-octopus-$pad")
+        // MM-P151 (Dec 19, Tyler: "have notes, in key and chords be a lot denser ... sing should probably always be able to
+        // fit down by the octopus ... put glide underneath the snail and sing underneath the singing guy"): two rows where
+        // there were three. The name shares its line with Notes / In key / Chords, now one slim strip half as tall; under
+        // them the octopus, Sing and Glide (each its picture with the word under it), Synth, XY and the settings key.
+        // Hold lives on the dock and the keys bar; the pad filter is the dock's (aim it at this pad) or a desk piece.
+        val isSynth = synthBtn && com.tideclock.messmachine.engine.Project.isSynth(k)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // the key row's width: the octopus (a little narrower on a narrow phone), Sing, Glide, Synth, XY, settings and
+            // close, 44 dp each
+            val octW = if (maxWidth < 300.dp) 58.dp else 66.dp
+            val nKeys = 4 + (if (isSynth) 1 else 0) + (if (close) 1 else 0)
+            val keyRowW = (if (squares || slots) octW + 3.dp else 0.dp) + (44.dp + 3.dp) * nKeys + 6.dp
+            // on a narrow phone a synth's key goes up beside its name instead of squeezing the row
+            val synthUp = isSynth && keyRowW > maxWidth
+            Column(Modifier.fillMaxWidth()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp, end = 6.dp)) {
+                    Swatch(col)
+                    // MM-P19 (Dec 7): the short name, dropping a size step before it would be cut off
+                    FitT(if (pad == com.tideclock.messmachine.engine.Project.SCRATCH) " SCRATCH ${state.synthOn(pad)?.name?.uppercase().orEmpty()}" else " ${pad + 1} ${state.shortOf(k).uppercase()}", size = 11.sp, color = C.Yellow, lines = 2, spacing = .04.em, modifier = Modifier.weight(1f))
+                    if (synthUp) SynthKey(state, pad)
+                    // MM-P25 (Dec 7): Notes / In key / Chords, one setting shared with the Roll and every other Padiano
+                    NoteModeSwitch(state, listOf("pmode-notes-$pad", "pmode-inkey-$pad", "pmode-chords-$pad"), Modifier.weight(1.45f), tag = "pmode-$pad-chips", slim = true)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.End), modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp, end = 6.dp).tagged("piano-keyrow-$pad")) {
+                    if (squares || slots) {
+                        // MM-P24 (Dec 7): the octopus took over from the Oct− / Oct+ pair: drag or tap its top or bottom half
+                        val span = state.padianoSpan(pad)
+                        Octopus("${Theory.noteName(span.first)} to ${Theory.noteName(span.second)}", (base < 24), (base > -36), { state.padianoOctave(pad, it) },
+                            Modifier.width(octW).height(46.dp), tag = "piano-octopus-$pad")
+                    }
+                    // MM-P144: sing into this Padiano, beside the octopus (MM-P151)
+                    SingKey(state, pad)
+                    PadianoExtras(state, pad)
+                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                    // a synth's Padiano on the grid: one tap to its knobs
+                    if (isSynth && !synthUp) SynthKey(state, pad)
+                    // MM-P152 (Dec 19): XY wears the XY pad icon
+                    Btn("XY", { showXy = !showXy }, on = showXy, onColor = C.Pink, small = true, tight = true, icon = "XY square", tag = "piano-xy-$pad")
+                    // MM-P152: the settings key wears the screwdriver and hammer of the Dec 15 icon pass
+                    if (UiLook.panel) Btn("", { showSet = !showSet }, Modifier.semantics { contentDescription = "Padiano settings" }, small = true, tight = true, icon = "Settings", on = showSet, tier = Tier.Quiet, tag = "piano-set-$pad")
+                    else Btn("⚙", { showSet = !showSet }, small = true, tight = true, on = showSet, tier = Tier.Quiet, tag = "piano-set-$pad")
+                    if (close) Btn("✕", { state.toggleKeyboard(pad) }, small = true, tight = true, tag = "piano-close-$pad", tier = Tier.Quiet)
+                }
             }
-            PadianoExtras(state, pad)
-            // a synth's Padiano on the grid: one tap to its knobs
-            // MM-P28 (Dec 7): the Synth and settings keys wear the drawn Synth and gear icons
-            if (synthBtn && com.tideclock.messmachine.engine.Project.isSynth(k)) StripIconKey("◎", "Synth", { state.selectPad(pad, false); state.tab = com.tideclock.messmachine.Tab.Synth }, tag = "piano-synth-$pad")
-            Btn("XY", { showXy = !showXy }, on = showXy, onColor = C.Pink, small = true, tag = "piano-xy-$pad")
-            StripIconKey("⚙", "Screwdriver", { showSet = !showSet }, on = showSet, tag = "piano-set-$pad", tier = Tier.Quiet)
-            if (close) Btn("✕", { state.toggleKeyboard(pad) }, small = true, tag = "piano-close-$pad", tier = Tier.Quiet)
         }
         GlideRow(state, pad)
-        // MM-P25 (Dec 7): Notes / In key / Chords, one setting shared with the Roll and every other Padiano
-        NoteModeSwitch(state, listOf("pmode-notes-$pad", "pmode-inkey-$pad", "pmode-chords-$pad"), Modifier.padding(bottom = 6.dp, end = 6.dp), tag = "pmode-$pad-chips")
         if (showSet) PadianoSettings(state)
         SingLine(state, pad)
         if (slots) ChordSlots(state, pad, col, base.floorDiv(12))
@@ -354,11 +380,18 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
     }
 }
 
-/** Glide on the Padiano header: tap to switch it on; its time and Legato show underneath. */
+/** Glide on the Padiano header: tap to switch it on; its time and Legato show underneath. MM-P151: the snail with "Glide" under it. */
 @Composable
 fun PadianoExtras(state: AppState, pad: Int) {
     val o = state.project.opt(pad)
-    Btn("Glide", { state.setPadOpt(pad) { glide = !glide } }, on = o.glide, onColor = C.Teal, small = true, icon = "Glide", tag = "glide-$pad")
+    Btn("Glide", { state.setPadOpt(pad) { glide = !glide } }, on = o.glide, onColor = C.Teal, small = true, tight = true, icon = "Glide", tag = "glide-$pad")
+}
+
+/** The Padiano's key to its synth's knobs (MM-P28: the drawn Synth icon). */
+@Composable
+private fun SynthKey(state: AppState, pad: Int) {
+    if (UiLook.panel) Btn("", { state.selectPad(pad, false); state.tab = com.tideclock.messmachine.Tab.Synth }, Modifier.semantics { contentDescription = "Synth" }, small = true, tight = true, icon = "Synth", tag = "piano-synth-$pad")
+    else Btn("◎", { state.selectPad(pad, false); state.tab = com.tideclock.messmachine.Tab.Synth }, small = true, tight = true, tag = "piano-synth-$pad")
 }
 
 /** Nov 18: Glide's tap only switches it; its time and Legato live in the settings tray (Menu, then tap Glide). */
@@ -506,7 +539,8 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
                     val x = (d % perRow) * w
                     Slime.Cell(x + 3f, x + w - 3f, Theory.families(0, j, state.chordMode, P.scale, P.root), j in fingers || j in held)
                 }
-                drips += with(Slime) { slimeRun(cells, r * h + 3f, u, seed = 7 + r, sway = sway.value) }
+                // MM-P153: one drip per chord, one layer
+                drips += with(Slime) { slimeRun(cells, r * h + 3f, u, seed = 7 + r, sway = sway.value, one = true) }
             }
             Slime.drawn["chord-slots-$pad"] = drips
         }
@@ -619,7 +653,8 @@ fun PadianoSquares(state: AppState, pad: Int, col: Color, base: Int) {
                     val fam = Theory.families(p, Theory.setIndexOfKey(p, state.chordMode, P.scale, P.root), state.chordMode, P.scale, P.root)
                     cells.add(Slime.Cell(c * w + 2f, (c + 1) * w - 2f, fam, p in L.down))
                 }
-                if (cells.isNotEmpty()) with(Slime) { slimeRun(cells, r * h + 2f, u, seed = 7 + r, sway = sway.value, name = if (r == rows - 1) "piano-keys-$pad" else null) }
+                // MM-P153: one drip per chord key, one layer
+                if (cells.isNotEmpty()) with(Slime) { slimeRun(cells, r * h + 2f, u, seed = 7 + r, sway = sway.value, name = if (r == rows - 1) "piano-keys-$pad" else null, one = true) }
             }
         }
     }

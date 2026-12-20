@@ -197,14 +197,15 @@ class NightStage2Test {
         }
         settle()
         val mode = state.chordMode
-        val want = (0 until Theory.setSize(mode)).sumOf { Integer.bitCount(Theory.families(0, it, mode, "Major", 0)) }
+        // MM-P153 (Dec 19): one drip per chord (it was one per family, two or three coloured layers on a key)
+        val want = (0 until Theory.setSize(mode)).count { Theory.families(0, it, mode, "Major", 0) != 0 }
         val seven = (0 until 7).sumOf { Integer.bitCount(Theory.families(0, it, mode, "Major", 0)) }
         assertEquals("Plain Major in C: C, Dm, Em, F, G, Am, B dim have 11 families between them", 11, seven)
         for (j in 0 until Theory.setSize(mode)) assertTrue("one to three drips a chord", Integer.bitCount(Theory.families(0, j, mode, "Major", 0)) in 1..3)
         at("chord-slots-0")
         // the slime is counted while it draws: the screenshot draws the screen
         shot("n2-04-chord-slots-slime")
-        assertEquals("one drip per family on the chord slots", want, Slime.drawn["chord-slots-0"])
+        assertEquals("one drip per chord on the chord slots", want, Slime.drawn["chord-slots-0"])
         val plan = Slime.plan((0 until Theory.setSize(mode)).map { Slime.Cell(it * 10f, it * 10f + 10f, Theory.families(0, it, mode, "Major", 0)) })
         for (i in 1 until plan.size) if (plan[i].fam == plan[i - 1].fam) assertNotEquals("neighbours of a colour differ in shape", plan[i].shape, plan[i - 1].shape)
         assertEquals("the plan is the same every time (seeded)", plan.map { it.shape }, Slime.plan((0 until Theory.setSize(mode)).map { Slime.Cell(it * 10f, it * 10f + 10f, Theory.families(0, it, mode, "Major", 0)) }).map { it.shape })
@@ -263,24 +264,25 @@ class NightStage2Test {
 
         // ---- MM-P27: keys lay out by their shape ----
         assertTrue(keyShapeSide(120f, 54f, false)); assertFalse(keyShapeSide(60f, 54f, true))
+        // MM-P151 (Dec 19): Glide is now a square key, the snail over its word (it was the long-key example)
         at("glide-0")
         val gl = rule.onNodeWithTag("glide-0").fetchSemanticsNode()
-        assertTrue("Glide is a long key (${gl.size})", gl.size.width >= gl.size.height * 1.9f)
+        assertTrue("Glide is a square key (${gl.size})", gl.size.width < gl.size.height * 1.9f)
         val gIcon = rule.onNode(hasContentDescription("Glide") and hasAnyAncestor(hasTestTag("glide-0")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val gWord = rule.onNode(hasText("GLIDE") and hasAnyAncestor(hasTestTag("glide-0")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertTrue("a long key: the icon left of the word", gIcon.right <= gWord.left + 2f)
-        assertTrue("side by side, not stacked", kotlin.math.abs(gIcon.center.y - gWord.center.y) < gIcon.height / 2)
+        assertTrue("a square key: the snail on top of the word", gIcon.bottom <= gWord.top + 2f)
         val dens = rule.density.density
-        assertTrue("the icon grew (${gIcon.height / dens} dp)", gIcon.height / dens >= 30f)
+        assertTrue("the icon shows (${gIcon.height / dens} dp)", gIcon.height / dens >= 19f)
         shot("n2-07-long-key")
         rule.runOnUiThread { if (0 in state.keyboards) state.toggleKeyboard(0) }; settle()
+        // MM-P149 (Dec 19): Click is a half key by the bank worm, its icon beside the word
         at("loop-click")
         val ck = rule.onNodeWithTag("loop-click").fetchSemanticsNode()
-        assertTrue("Click is a square key (${ck.size})", ck.size.width < ck.size.height * 1.9f)
+        assertTrue("Click is a half key, wider than tall (${ck.size})", ck.size.width >= ck.size.height * 1.9f)
         val cIcon = rule.onNode(hasContentDescription("Click") and hasAnyAncestor(hasTestTag("loop-click")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val cWord = rule.onNode(hasText("CLICK") and hasAnyAncestor(hasTestTag("loop-click")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertTrue("a square key: the icon on top of the word", cIcon.bottom <= cWord.top + 2f)
-        assertTrue("the icon shows (${cIcon.height / dens} dp)", cIcon.height / dens >= 19f)
+        assertTrue("a half key: the icon left of the word", cIcon.right <= cWord.left + 2f)
+        assertTrue("the icon shows (${cIcon.height / dens} dp)", cIcon.height / dens >= 14f)
         shot("n2-08-square-key")
 
         // the other kept skins

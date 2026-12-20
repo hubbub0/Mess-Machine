@@ -123,7 +123,9 @@ class AuditTest {
             val own = node.config.getOrNull(SemanticsProperties.TestTag)
             // (the bottom bar's keys may go down to 38 wide on a narrow screen, Tyler's call; tall stays 44)
             val minW = if (own != null && own.startsWith("loop-")) 43.5f else 37.5f
-            if (own != null && own in barKeys && (w < minW || h < 43.5f)) barProblems.add("$page: $own is ${"%.1f".format(w)} x ${"%.1f".format(h)} real dp")
+            // MM-P149 (Dec 19, Tyler's call): Click and Count stack by the bank worm, each half a key tall (24 dp)
+            val minH = if (own == "loop-click" || own == "loop-countin") 23.5f else 43.5f
+            if (own != null && own in barKeys && (w < minW || h < minH)) barProblems.add("$page: $own is ${"%.1f".format(w)} x ${"%.1f".format(h)} real dp")
             val right = node.positionInRoot.x + node.size.width
             if (right > screenW + 2f && b.width > 0f) add("off the right edge", "$name (by ${((right - screenW) / d).toInt()} dp)")
         }

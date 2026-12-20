@@ -36,7 +36,8 @@ import com.tideclock.messmachine.Vocal
 @Composable
 fun SingKey(state: AppState, pad: Int) {
     val on = state.vocal.singPad == pad
-    Btn(if (on) "Singing" else "Sing", { state.vocal.switchSing(pad) }, on = on, onColor = C.Pink, small = true, icon = "Type voice", tag = "piano-sing-$pad")
+    // MM-P151 (Dec 19): beside the octopus, the singing face with "Sing" under it
+    Btn(if (on) "Singing" else "Sing", { state.vocal.switchSing(pad) }, on = on, onColor = C.Pink, small = true, tight = true, icon = "Type voice", tag = "piano-sing-$pad")
 }
 
 /** MM-P144: over the keys while singing: the note it hears and the note it plays, so a wrong guess shows from a wrong note. */

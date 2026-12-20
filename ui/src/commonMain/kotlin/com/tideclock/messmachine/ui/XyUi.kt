@@ -4,7 +4,11 @@ import com.tideclock.messmachine.platform.fmt
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -258,7 +262,8 @@ fun PadXy(state: AppState, pad: Int, modifier: Modifier = Modifier, tag: String 
                             state.xyMove(pad, last.first, last.second, true)
                             c.consume()
                         }
-                        state.xyMove(pad, last.first, last.second, false)
+                        // XY hold (Dec 19): held, the lift leaves the sound and the dot where they are
+                        state.xyHold.lift(pad, last.first, last.second)
                     }
                 },
         ) {
@@ -288,6 +293,8 @@ fun PadXy(state: AppState, pad: Int, modifier: Modifier = Modifier, tag: String 
             xyTargetIcon(x.dirs[0].target)?.let { InlayIcon(it, 26.dp, true, xyTarget(x.dirs[0].target).name, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 12.dp)) }
             xyTargetIcon(x.dirs[1].target)?.let { InlayIcon(it, 26.dp, true, xyTarget(x.dirs[1].target).name, Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 6.dp)) }
         }
+        // XY hold (Tyler, Dec 19): inside the frame, bottom left, a clean tap only
+        XyHoldKey(state.xyHold.isOn(pad), { state.xyHold.switchPad(pad) }, "xyhold-$tag", Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 12.dp))
         }
         // Dec 16 (MM-P92, Tyler: "a box that represents what's on the x-axis... if you click that box, it allows you to
         // select what you're modifying"): two-way XYs get a box per axis; four-way keep the arrows line
@@ -295,6 +302,46 @@ fun PadXy(state: AppState, pad: Int, modifier: Modifier = Modifier, tag: String 
         else Row(Modifier.fillMaxWidth().padding(top = 2.dp, end = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (axis in 0..1) XyAxisBox(state, pad, x, axis, Modifier.weight(1f))
         }
+    }
+}
+
+/**
+ * XY hold (Tyler, Dec 19: "inside the frame ideally, bottom left, works on click only so gliding over it doesn't
+ * trigger"): the small Hold key in an XY's corner. It switches only on a clean tap that starts and ends on it: a slide
+ * that starts on it does nothing, and a finger gliding over it from the XY stays the XY's (the XY owns that touch).
+ */
+@Composable
+fun XyHoldKey(on: Boolean, onToggle: () -> Unit, tag: String, modifier: Modifier = Modifier) {
+    val toggle by androidx.compose.runtime.rememberUpdatedState(onToggle)
+    Row(
+        modifier
+            .height(30.dp)
+            .background(if (on) C.Yellow else C.Ink.copy(alpha = .78f), androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+            .border(2.dp, if (on) C.Cream else C.Yellow.copy(alpha = .7f), androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val d = awaitFirstDown(requireUnconsumed = false)
+                    d.consume()
+                    var moved = false
+                    var inside = true
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        val c = e.changes.firstOrNull { it.id == d.id } ?: break
+                        if ((c.position - d.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                        inside = c.position.x in 0f..size.width.toFloat() && c.position.y in 0f..size.height.toFloat()
+                        c.consume()
+                        if (!c.pressed) { if (!moved && inside) toggle(); break }
+                    }
+                }
+            }
+            .tagged(tag)
+            .semantics { selected = on; contentDescription = "XY hold" }
+            .padding(horizontal = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Icons.named("Hold")?.let { InlayIcon(it, 20.dp, true, "Hold") }
+        T("HOLD", size = 9.sp, color = if (on) C.Ink else C.Cream, lines = 1, spacing = 0.em)
     }
 }
 

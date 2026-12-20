@@ -368,6 +368,7 @@ class AppState(
         private set
     /** MM-P142, MM-P143: the Face surface and the Padiano's Teeth look (Face.kt). */
     val face = FaceState(this, plat.settings, plat.main)
+    val xyHold = XyHold(this)
     private val tabState = mutableStateOf(Tab.Pads)
     var tab: Tab
         get() = tabState.value
