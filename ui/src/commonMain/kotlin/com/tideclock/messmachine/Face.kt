@@ -34,11 +34,14 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
         val SOUNDS = listOf(
             Sound("teeth-up", "Upper teeth", "E Piano", synth = preset(Synth.FM, "E piano", "E Piano")),
             Sound("teeth-low", "Lower teeth", "Analog bass", synth = preset(Synth.ANALOG, "Mono bass", "Analog bass")),
-            Sound("cheek-l", "Left cheek", "Basement Kick", "samples/basement-kick.wav"),
+            // Tyler (Dec 19): "Swap the hihat to the face's left cheek and the snare to nose tip". The kick that was on the
+            // left cheek moved to the left nostril, the snare's old place. A mess that already set the face up keeps
+            // working: each part finds its sound by the sample, so the pads it placed are found again under the new parts
+            Sound("cheek-l", "Left cheek", "Lid Hat", "samples/pot-lid-hat.wav"),
             Sound("cheek-r", "Right cheek", "Sub Drop", "samples/sub-drop.wav"),
-            Sound("nostril-l", "Left nostril", "Garage Snare", "samples/bw-snare.wav"),
+            Sound("nostril-l", "Left nostril", "Basement Kick", "samples/basement-kick.wav"),
             Sound("nostril-r", "Right nostril", "Wet Clap", "samples/wet-clap.wav"),
-            Sound("nose", "Nose tip", "Lid Hat", "samples/pot-lid-hat.wav"),
+            Sound("nose", "Nose tip", "Garage Snare", "samples/bw-snare.wav"),
             Sound("eye-l", "Left eye", "Vowel Pad", synth = preset(Synth.WAVE, "Vowel pad", "Vowel Pad")),
             Sound("eye-r", "Right eye", "FM lead", synth = preset(Synth.FM, "Brass", "FM lead") { set("mode", 1.0); set("glide", .05); set("lpitch", .04); set("lrate", 5.5) }),
             Sound("hair-0", "Hair strand 1", "Crash", "samples/trash-can-crash.wav"),
@@ -58,6 +61,20 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
         const val HIT_ID = 60000
         /** A one-second hold on a sound feature opens its sound picker (Tyler's card: "holding any feature for a second"). */
         const val HOLD_MS = 1000L
+        /** How far each eye's octave goes, down and up (Tyler, Dec 19: "octave shifting for the eyes"). */
+        const val EYE_OCT_MAX = 2
+
+        /**
+         * Tyler's Dec 19 swap, for sounds picked by a hold before it: a pick follows its drum to the drum's new part.
+         * What the left cheek played (the kick) goes to the left nostril, the left nostril's (the snare) to the nose tip,
+         * and the nose tip's (the hat) to the left cheek. Every other part keeps its pick.
+         */
+        fun swapPicks(old: Map<String, String>): Map<String, String> {
+            val moved = mapOf("cheek-l" to "nostril-l", "nostril-l" to "nose", "nose" to "cheek-l")
+            val out = LinkedHashMap<String, String>()
+            for ((k, v) in old) out[moved[k] ?: k] = v
+            return out
+        }
     }
 
     /* ---------- which surface the Play tab shows, and the Padiano's Teeth look ---------- */
@@ -112,6 +129,15 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
         for (part in (prefs.getString("facePicks", "") ?: "").split("\u0001")) { val i = part.indexOf('='); if (i > 0) m[part.substring(0, i)] = part.substring(i + 1) }
     }
     private fun savePicks() { prefs.edit().putString("facePicks", picks.entries.joinToString("\u0001") { "${it.key}=${it.value}" }).apply() }
+
+    init {
+        // Tyler's Dec 19 swap (hat to the left cheek, snare to the nose tip, kick to the left nostril): picks made before
+        // it move with their drum, once
+        if (!prefs.getBoolean("faceSwap1219", false)) {
+            if (picks.isNotEmpty()) { val m = swapPicks(picks.toMap()); picks.clear(); picks.putAll(m); savePicks() }
+            prefs.edit().putBoolean("faceSwap1219", true).apply()
+        }
+    }
 
     /** The feature whose sound picker is open (a one-second hold on it), or null. */
     var picking by mutableStateOf<String?>(null)
@@ -268,6 +294,26 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
         wake()
     }
 
+    /** Each eye's octave, -2 to +2: tap its upper lid for up, its lower lid (the bag) for down. Kept on the phone. */
+    val eyeOct = arrayOf(mutableIntStateOf(prefs.getInt("faceEyeOctL", 0)), mutableIntStateOf(prefs.getInt("faceEyeOctR", 0)))
+
+    /** Moves an eye an octave up (d = 1) or down (-1), at most two each way; a sounding eye moves at once. */
+    fun eyeOctave(e: Int, d: Int) {
+        val was = eyeOct[e].intValue
+        val v = (was + d).coerceIn(-EYE_OCT_MAX, EYE_OCT_MAX)
+        hitAt[if (d > 0) "lidUp$e" else "lidLow$e"] = app.nanoTime()
+        wake()
+        if (v == was) return
+        eyeOct[e].intValue = v
+        prefs.edit().putInt(if (e == 0) "faceEyeOctL" else "faceEyeOctR", v).apply()
+        if (eyeSounding[e] && eyeNote[e] != Int.MIN_VALUE) {
+            val p = eyeNote[e] + 12 * (v - was)
+            app.engine.noteMod(EYE_ID + e, (p - eyeBase[e]).toFloat(), 1f)
+            eyeNote[e] = p
+        }
+        app.notes.trail("face eye ${if (e == 0) "left" else "right"} octave ${if (v > 0) "+" else ""}$v")
+    }
+
     /** The notes an eye can land on: every note of the key over one octave, root to root (review fix: two octaves was about 3.7 dp a note). */
     fun eyeNotes(): List<Int> {
         val P = app.project
@@ -285,7 +331,7 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
         val pad = padOf(if (e == 0) "eye-l" else "eye-r")
         if (pad < 0) { if (down) ensure(); return }
         pupil[e].value = (x * 2f - 1f).coerceIn(-1f, 1f) to (y * 2f - 1f).coerceIn(-1f, 1f)
-        val p = eyePitch(y)
+        val p = eyePitch(y) + 12 * eyeOct[e].intValue
         val id = EYE_ID + e
         eyeTouched[e] = true
         if (!eyeSounding[e]) {
@@ -377,8 +423,9 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
     /* ---------- the loop playing back: recorded hits move the face too (review fix, Dec 19) ---------- */
 
     /**
-     * Called on each new step while the loop plays: a recorded kick blushes its cheek, a snare or clap flares a nostril,
-     * a hat squashes the nose, a strand sways, and a recorded note on a tooth row sinks that tooth.
+     * Called on each new step while the loop plays: each recorded drum moves its own part (the hat blushes the left
+     * cheek, the kicks flare the left nostril and blush the right cheek, the clap flares the right nostril, the snare
+     * squashes the nose), a strand sways, and a recorded note on a tooth row sinks that tooth.
      */
     fun onStep(pat: Int, st: Int) {
         if (st < 0) return

@@ -3803,18 +3803,28 @@ class BigTest {
             println("FACE $z peak $pk")
             assertTrue("$z plays its sound", pk > .0005f)
         }
-        assertTrue("the cheek blushes on its kick", state.face.hitAt.containsKey("cheek-l"))
+        assertTrue("the cheek blushes on its hat", state.face.hitAt.containsKey("cheek-l"))
+        // Tyler (Dec 19): the hat on the left cheek, the snare on the nose tip, the kick on the left nostril
+        assertEquals("the left cheek is the hi-hat", "samples/pot-lid-hat.wav", state.project.kit[state.face.padOf("cheek-l")])
+        assertEquals("the nose tip is the snare", "samples/bw-snare.wav", state.project.kit[state.face.padOf("nose")])
+        assertEquals("the left nostril is the kick", "samples/basement-kick.wav", state.project.kit[state.face.padOf("nostril-l")])
+        // the nostrils have twice the area they had (radius 4.5 before)
+        for (z in com.tideclock.messmachine.ui.FaceLayout.zones(state.face.teethNotes().size).filter { it.id.startsWith("nostril-") })
+            assertTrue("${z.id} is twice as easy to hit", z.c * z.c >= 2f * 4.5f * 4.5f - .01f)
+        // picks made before the swap move with their drum
+        assertEquals(mapOf("nostril-l" to "k", "nose" to "s", "cheek-l" to "h", "hair-0" to "x"),
+            com.tideclock.messmachine.FaceState.swapPicks(mapOf("cheek-l" to "k", "nostril-l" to "s", "nose" to "h", "hair-0" to "x")))
 
         // review fix (Dec 19): the loop's own hits move the face as it plays back
-        val kickKey = state.project.kit[state.face.padOf("cheek-l")]
+        val kickKey = state.project.kit[state.face.padOf("nostril-l")]
         val upKey = state.project.kit[state.face.padOf("teeth-up")]
         rule.runOnUiThread {
             state.edit { pat().setStep(kickKey, 0, true); pat().notes(upKey).add(com.tideclock.messmachine.engine.Project.Note(0, state.face.teethNotes()[2], 1)) }
-            state.face.hitAt.remove("cheek-l")
+            state.face.hitAt.remove("nostril-l")
             state.face.onStep(state.project.cur, 0)
         }
         settle()
-        assertTrue("a recorded kick blushes the cheek", state.face.hitAt.containsKey("cheek-l"))
+        assertTrue("a recorded kick flares the nostril", state.face.hitAt.containsKey("nostril-l"))
         assertTrue("a recorded note sinks its tooth", state.face.hitAt.containsKey("ptooth2"))
         shot("dec19-face-playback-reacts")
         rule.runOnUiThread { state.undo() }; settle()
@@ -3881,6 +3891,28 @@ class BigTest {
         faceTap("gadget-l")
         assertTrue(state.face.eyeHold[0].value)
 
+        // Tyler (Dec 19): octave shifting for the eyes. The upper lid is up, the lower lid (the bag) down, -2 to +2
+        assertEquals(0, state.face.eyeOct[0].intValue)
+        faceTap("lid-l"); faceTap("lid-l"); faceTap("lid-l")
+        assertEquals("the upper lid moves the eye up, at most two octaves", 2, state.face.eyeOct[0].intValue)
+        assertEquals("only that eye", 0, state.face.eyeOct[1].intValue)
+        for (k in 0 until 5) faceTap("bag-l")
+        assertEquals("the lower lid moves it down, at most two", -2, state.face.eyeOct[0].intValue)
+        assertNull("a tap on the bag opens no sound picker", state.face.picking)
+        faceTap("lid-l")
+        val el = rule.onNodeWithTag("face-eye-l").fetchSemanticsNode().boundsInRoot
+        rule.onNodeWithTag("face").performTouchInput { down(Offset(el.center.x - fb.left, el.top - fb.top + 2f)) }; settle()
+        assertEquals("the eye plays an octave down", state.face.eyePitch(0f) - 12, state.face.eyeNote[0])
+        shot("dec19-face-eye-octave")
+        rule.onNodeWithTag("face").performTouchInput { up() }; settle()
+        faceTap("eye-l")
+        faceTap("lid-l")
+        assertEquals(0, state.face.eyeOct[0].intValue)
+        faceTap("lid-r")
+        assertEquals("the right eye has its own lids", 1, state.face.eyeOct[1].intValue)
+        faceTap("bag-r")
+        assertEquals(0, state.face.eyeOct[1].intValue)
+
         // the mustache bends and springs back; its halves move the teeth an octave
         val m = facePos("stache-m")
         rule.onNodeWithTag("face").performTouchInput { down(m); moveBy(Offset(60f, 0f)) }; settle()
@@ -3932,7 +3964,7 @@ class BigTest {
         assertEquals("the left cheek plays the nose's pad now", np, state.face.padOf("cheek-l"))
         rule.runOnUiThread { state.face.picking = "cheek-l" }; settle()
         at("face-pick-reset").performClick(); settle()
-        assertEquals("and back to its own kick", state.project.kit.indexOf("samples/basement-kick.wav"), state.face.padOf("cheek-l"))
+        assertEquals("and back to its own hat", state.project.kit.indexOf("samples/pot-lid-hat.wav"), state.face.padOf("cheek-l"))
 
         // the right ear with nothing recorded says so and plays nothing
         faceTap("ear-r")

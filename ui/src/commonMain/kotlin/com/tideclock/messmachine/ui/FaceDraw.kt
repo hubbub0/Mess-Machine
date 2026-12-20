@@ -13,6 +13,10 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import com.tideclock.messmachine.AppState
 import com.tideclock.messmachine.FaceState
 import com.tideclock.messmachine.engine.Theory
@@ -32,7 +36,7 @@ import kotlin.math.sin
  */
 private fun O(x: Float, y: Float) = Offset(x, y)
 
-internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.Fit, n: Int, tick: Long, held: List<String>, @Suppress("UNUSED_PARAMETER") tm: TextMeasurer) {
+internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.Fit, n: Int, tick: Long, held: List<String>, tm: TextMeasurer, numFont: FontFamily? = null) {
     @Suppress("UNUSED_VARIABLE") val frame = tick  // read so the face redraws on each frame of a reaction
     val now = state.nanoTime()
     val sec = (now % 600_000_000_000L) / 1e9f
@@ -45,8 +49,9 @@ internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.F
     val skin = lerp(PenPaper, C.Card2, .2f)
     val skinShade = lerp(skin, PenInk, .55f)
     val hairInk = lerp(PenInk, C.Card2, .3f)
-    // review fix (Dec 19): a kick on either cheek (played or from the loop) dips the whole head 1 unit, springing back
-    val kick = maxOf(decay("cheek-l", .22f), decay("cheek-r", .22f))
+    // review fix (Dec 19): a kick (played or from the loop) dips the whole head 1 unit, springing back. Since Tyler's swap the
+    // kicks are the left nostril and the right cheek
+    val kick = maxOf(decay("nostril-l", .22f), decay("cheek-r", .22f))
     val dip = sin(kick * PI.toFloat()) * 1f * s
 
     translate(top = dip) {
@@ -228,6 +233,14 @@ internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.F
             }
             drawPath(sp, PenInk, style = Stroke(pen * .7f, cap = StrokeCap.Round))
             drawCircle(Color.White.copy(alpha = .8f), radius = .8f * s, center = p(ic.x - 1.4f, ic.y - 1.4f))
+            // Tyler (Dec 19): the eye's octave, a small number scratched on the iris (nothing at 0)
+            val oc = f.eyeOct[e].intValue
+            if (oc != 0) {
+                val lab = tm.measure((if (oc > 0) "+" else "") + oc, TextStyle(color = C.Cream, fontSize = (4.6f * s).toSp(), fontWeight = FontWeight.Bold, fontFamily = numFont))
+                val tl = Offset(fit.x(ic.x) - lab.size.width / 2f, fit.y(ic.y) - lab.size.height / 2f)
+                drawCircle(PenInk.copy(alpha = .7f), radius = 3.1f * s, center = p(ic.x, ic.y))
+                drawText(lab, topLeft = tl)
+            }
         }
         penInk(eye, pen)
         // a blink (now and then, or the quick tap that stops a held eye): the lid shut over it for 0.15 s
@@ -237,15 +250,18 @@ internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.F
             penInk(shaky(shut, 190 + e, false, .4f), pen * 1.4f)
             for (k in 1..4) { val q = shut[k * 2]; drawLine(PenInk, p(q.x, q.y), p(q.x + (q.x - c.x) * .1f, q.y + 2f), strokeWidth = pen * .55f, cap = StrokeCap.Round) }
         }
-        // the heavy upper lid and its lashes
+        // the heavy upper lid and its lashes; a tap on it (octave up) flicks it purple for a moment
         val lid = quadPts(O(c.x - rx - 1.5f, c.y + .5f), O(c.x, c.y - ry * 2.05f), O(c.x + rx + 1.5f, c.y + .5f), 12)
+        val lidUp = decay("lidUp$e", .3f)
+        if (lidUp > 0f) penInk(shaky(lid, 165 + e, false, .4f), pen * 4.5f, C.Purple.copy(alpha = .8f * lidUp))
         penInk(shaky(lid, 160 + e, false, .4f), pen * 1.8f)
         for (k in 1..5) { val q = lid[k * 2]; drawLine(PenInk, p(q.x, q.y), p(q.x + (q.x - c.x) * .12f, q.y - 2.2f), strokeWidth = pen * .55f, cap = StrokeCap.Round) }
-        // the bags under it (hold one for a second to pick the eye's sound)
+        // the bags under it, the lower lid (tap for an octave down, hold one for a second to pick the eye's sound)
+        val lidLow = decay("lidLow$e", .3f)
         for (j in 0..1) {
             val y = c.y + ry + 1.6f + j * 2.2f
             val bag = quadPts(O(c.x - 8f + j, y - 1f), O(c.x, y + 2.2f), O(c.x + 8f - j, y - 1f), 8)
-            drawPath(shaky(bag, 170 + e * 2 + j, false), C.Purple.copy(alpha = .28f), style = Stroke(pen * 1.6f, cap = StrokeCap.Round))
+            drawPath(shaky(bag, 170 + e * 2 + j, false), C.Purple.copy(alpha = .28f + .6f * lidLow), style = Stroke(pen * (1.6f + 2f * lidLow), cap = StrokeCap.Round))
             penInk(shaky(bag, 172 + e * 2 + j, false), pen * .45f, PenInk.copy(alpha = .7f))
         }
         // the gadget: a brass loupe on the left, a servo box on the right; lit while that eye holds
@@ -290,11 +306,16 @@ internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.F
         penInk(bulb, pen)
         drawCircle(lerp(PenInk, C.Card2, .3f), radius = .9f * s, center = p(c.x + 3.4f, c.y - 2.6f))
         if (d > 0f) drawCircle(Color.White.copy(alpha = .6f * d), radius = 1.4f * s, center = p(c.x - 2f, c.y - 2f))
+        // Tyler (Dec 19): bigger nostrils, drawn about 1.4 times wider and taller to match their doubled touch area
+        val nb = 1.42f
         for (e in 0..1) {
             val q = FaceLayout.NOSTRIL[e]
             val fl = decay(if (e == 0) "nostril-l" else "nostril-r", .35f)
-            drawOval(PenMouth, topLeft = p(q.x - 3.3f * (1f + .5f * fl), q.y - 2.2f * (1f + .5f * fl)), size = Size(6.6f * (1f + .5f * fl) * s, 4.4f * (1f + .5f * fl) * s))
-            penInk(shaky(quadPts(O(q.x + (if (e == 0) -4.5f else 4.5f) * (1f + .3f * fl), q.y - 3f), O(q.x + (if (e == 0) -6f else 6f) * (1f + .3f * fl), q.y + 1f), O(q.x, q.y + 3f), 8), 230 + e, false), pen * .8f)
+            val g = nb * (1f + .5f * fl)
+            drawOval(PenMouth, topLeft = p(q.x - 3.3f * g, q.y - 2.2f * g), size = Size(6.6f * g * s, 4.4f * g * s))
+            drawOval(Color.Black.copy(alpha = .45f), topLeft = p(q.x - 2f * g, q.y - 1f * g), size = Size(4f * g * s, 2.4f * g * s))
+            val wx = if (e == 0) -1f else 1f
+            penInk(shaky(quadPts(O(q.x + wx * 4.5f * nb * (1f + .3f * fl), q.y - 3f * nb), O(q.x + wx * 6f * nb * (1f + .3f * fl), q.y + 1f), O(q.x, q.y + 3f * nb), 8), 230 + e, false), pen * .9f)
         }
     }
 
@@ -397,14 +418,14 @@ internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.F
     val pulsing = now < f.awakeUntil && held.isEmpty()
     val base = if (pulsing) .38f + .28f * sin(sec * 4.5f) else .42f
     for (z in FaceLayout.zones(n)) {
-        if (z.id.startsWith("lip-") || z.id.startsWith("bag-")) continue
+        if (z.id.startsWith("lip-")) continue
         val isHeld = z.id in held
         val (col, a) = when {
             z.id == "rec" -> C.Riot to (if (state.live.rec) 1f else base)
             z.id == "play" -> C.Lime to (if (state.playing) 1f else base)
             z.id.startsWith("gadget-") -> C.Yellow to (if (f.eyeHold[if (z.id == "gadget-l") 0 else 1].value) .95f else base)
             z.id.startsWith("fill-") -> C.Yellow to (if (f.rowHold[if (z.id == "fill-up") 0 else 1].value) .95f else base)
-            z.id.startsWith("stache") || z.id.startsWith("brow") || z.id == "beard" || z.id.startsWith("ear") -> C.Purple to base
+            z.id.startsWith("stache") || z.id.startsWith("brow") || z.id == "beard" || z.id.startsWith("ear") || z.id.startsWith("lid-") || z.id.startsWith("bag-") -> C.Purple to base
             else -> C.Teal to base
         }
         val aa = if (isHeld) 1f else a

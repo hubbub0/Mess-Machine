@@ -94,7 +94,10 @@ object FaceLayout {
     val REC = Offset(50f, 27f)
     val PLAY = Offset(13f, 43f)
     val CHEEK = listOf(Offset(19f, 80f), Offset(81f, 80f))
-    val NOSTRIL = listOf(Offset(43f, 85f), Offset(57f, 85f))
+    // Tyler (Dec 19): "Enlarge nostrils for easier striking": twice the area they had (radius 4.5 to 6.4), moved 1.5 out
+    // and 0.5 up so the mustache's middle keeps its room
+    val NOSTRIL = listOf(Offset(41.5f, 84.5f), Offset(58.5f, 84.5f))
+    const val NOSTRIL_R = 6.4f
     val NOSE = Offset(50f, 77f)
     val EAR = listOf(Offset(4.5f, 72f), Offset(95.5f, 72f))
 
@@ -123,18 +126,22 @@ object FaceLayout {
             Zone("lip-low-m", BOX, 24f, LOW_B, 76f, BEARD_T),
             Zone("bag-l", BOX, 23f, 64.5f, 41f, 74.5f),
             Zone("bag-r", BOX, 59f, 64.5f, 77f, 74.5f),
-            Zone("eye-l", BOX, 21f, 49.5f, 43f, 64.5f),
-            Zone("eye-r", BOX, 57f, 49.5f, 79f, 64.5f),
-            Zone("nostril-l", CIRCLE, NOSTRIL[0].x, NOSTRIL[0].y, 4.5f),
-            Zone("nostril-r", CIRCLE, NOSTRIL[1].x, NOSTRIL[1].y, 4.5f),
+            // Tyler (Dec 19): octave shifting for the eyes. The heavy upper lid (between the brow and the eye) is a tap for an
+            // octave up; the bag under the eye (the lower lid) a tap for an octave down, and still a one-second hold for its sound
+            Zone("lid-l", BOX, 21f, 45f, 43f, 51f),
+            Zone("lid-r", BOX, 57f, 45f, 79f, 51f),
+            Zone("eye-l", BOX, 21f, 51f, 43f, 64.5f),
+            Zone("eye-r", BOX, 57f, 51f, 79f, 64.5f),
+            Zone("nostril-l", CIRCLE, NOSTRIL[0].x, NOSTRIL[0].y, NOSTRIL_R),
+            Zone("nostril-r", CIRCLE, NOSTRIL[1].x, NOSTRIL[1].y, NOSTRIL_R),
             Zone("nose", CIRCLE, NOSE.x, NOSE.y, 6f),
             Zone("cheek-l", CIRCLE, CHEEK[0].x, CHEEK[0].y, 8.5f),
             Zone("cheek-r", CIRCLE, CHEEK[1].x, CHEEK[1].y, 8.5f),
             Zone("stache-l", BOX, 25f, 87f, 46f, 97f),
             Zone("stache-m", BOX, 46f, 87f, 54f, 97f),
             Zone("stache-r", BOX, 54f, 87f, 75f, 97f),
-            Zone("brow-l", BOX, 19f, 36f, 43f, 49.5f),
-            Zone("brow-r", BOX, 57f, 36f, 81f, 49.5f),
+            Zone("brow-l", BOX, 19f, 36f, 43f, 45f),
+            Zone("brow-r", BOX, 57f, 36f, 81f, 45f),
             Zone("beard", BOX, 28f, BEARD_T, 72f, 152f),
             Zone("ear-l", BOX, 0f, 59f, 9.5f, 86f),
             Zone("ear-r", BOX, 90.5f, 59f, 100f, 86f),
@@ -184,6 +191,8 @@ private class FaceTouch(val zone: String, val su: Float, val sv: Float, val t0: 
     /** On an eye that was already holding a note: the touch waits to see if it is a quick tap (which stops the eye). */
     var wasHeld = false
     var applied = false
+    /** The one-second hold fired (its sound picker opened), so the lift is not a tap. */
+    var holdFired = false
     val longOk = FaceLayout.soundFor(zone) != null
 }
 
@@ -212,6 +221,7 @@ fun FaceScreen(state: AppState) {
     LaunchedEffect(Unit) { if (!UiFlags.testing) while (true) { delay(Random.nextLong(3000L, 6000L)); f.blink() } }
     val held = remember { mutableStateListOf<String>() }
     val tm = rememberTextMeasurer()
+    val monoFace = Mono  // read here: a resource font can only be loaded while composing
     @Suppress("UNUSED_VARIABLE") val v = state.version
     BoxWithConstraints(Modifier.fillMaxSize().background(C.Paper).tagged("face-page")) {
         val dens = LocalDensity.current
@@ -247,6 +257,9 @@ fun FaceScreen(state: AppState) {
                             "beard" -> f.strumLetGo()
                             "ear-l" -> f.earUp()
                             "ear-r" -> f.earLift()
+                            // a quick tap on the bag (the lower lid) is an octave down; a one-second hold picks its sound
+                            "bag-l" -> if (!t.moved && !t.holdFired) f.eyeOctave(0, -1)
+                            "bag-r" -> if (!t.moved && !t.holdFired) f.eyeOctave(1, -1)
                             else -> f.lift(t.eid)
                         }
                     }
@@ -270,6 +283,8 @@ fun FaceScreen(state: AppState) {
                             "gadget-r" -> { f.toggleEyeHold(1); ft.dead = true }
                             "fill-up" -> { f.toggleRowHold(0); ft.dead = true }
                             "fill-low" -> { f.toggleRowHold(1); ft.dead = true }
+                            "lid-l" -> { f.eyeOctave(0, 1); ft.dead = true }
+                            "lid-r" -> { f.eyeOctave(1, 1); ft.dead = true }
                             "teeth-up", "teeth-low" -> { val k = toothAt(u, vv); ft.tooth = k; if (k >= 0) f.toothDown(k / 100, k % 100) }
                             "eye-l", "eye-r" -> {
                                 val e = if (z.id == "eye-l") 0 else 1
@@ -328,6 +343,7 @@ fun FaceScreen(state: AppState) {
                     }
                     fun fireHold(ft: FaceTouch) {
                         val s = FaceLayout.soundFor(ft.zone) ?: return
+                        ft.holdFired = true
                         up(ft, lastT); ft.dead = true
                         f.picking = s
                     }
@@ -353,14 +369,15 @@ fun FaceScreen(state: AppState) {
                             if (ev.changes.none { it.pressed }) break
                         }
                     } finally {
-                        for (t in ts.values) up(t, lastT)
+                        // a touch cut off (not lifted) is never a tap
+                        for (t in ts.values) { t.moved = true; up(t, lastT) }
                         ts.clear()
                         f.wake(4000)
                     }
                 }
             },
         ) {
-            drawFace(state, f, fit, n, tick, held, tm)
+            drawFace(state, f, fit, n, tick, held, tm, monoFace)
         }
         // the tagged parts, for What the FAQ and the big test (they take no touches)
         for (z in zones) {
