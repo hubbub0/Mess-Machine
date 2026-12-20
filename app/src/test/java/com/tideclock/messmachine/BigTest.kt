@@ -4065,6 +4065,43 @@ class BigTest {
         rule.runOnUiThread { state.face.switchTeeth(false); state.toggleKeyboard(0); state.pickChordMode("off") }; settle()
     }
 
+    /**
+     * XY hold (Tyler, Dec 19): a Hold key inside the XY's frame, bottom left. A finger gliding over it from the XY, or a
+     * slide that starts on it, never switches it; a clean tap does. Held, a lift leaves the sound and the dot in place.
+     */
+    @Test fun dec19XyHold() {
+        tab("Pads")
+        rule.runOnUiThread { if (0 !in state.keyboards) state.toggleKeyboard(0); state.setXy(0, state.xyOf(0).copy(spring = true)) }; settle()
+        at("piano-xy-0").performClick(); settle()
+        at("xyp-0")
+        rule.onNodeWithTag("xyhold-xyp-0").assertExists()
+        val xyB = rule.onNodeWithTag("xyp-0").fetchSemanticsNode().boundsInRoot
+        val hk = rule.onNodeWithTag("xyhold-xyp-0").fetchSemanticsNode().boundsInRoot
+        assertTrue("the Hold key sits inside the XY's frame, bottom left", hk.left >= xyB.left - 1f && hk.left < xyB.center.x && hk.bottom <= xyB.bottom + 1f && hk.top > xyB.center.y)
+        // a glide from the XY across the key: the XY's touch, no switch
+        rule.onNodeWithTag("xyp-0").performTouchInput {
+            down(Offset(width * .8f, height * .3f))
+            for (k in 1..10) moveTo(Offset(width * (.8f - .075f * k), height * (.3f + .065f * k)))
+            moveTo(hk.center - xyB.topLeft); up()
+        }
+        settle()
+        assertFalse("gliding over Hold does not switch it", state.xyHold.isOn(0))
+        assertNull("without Hold the XY springs back on the lift", state.xyLive[0])
+        // a slide that starts on the key does nothing either
+        rule.onNodeWithTag("xyhold-xyp-0").performTouchInput { down(center); moveBy(Offset(60f, -60f)); up() }; settle()
+        assertFalse("a slide off the key does not switch it", state.xyHold.isOn(0))
+        // a clean tap does
+        rule.onNodeWithTag("xyhold-xyp-0").performTouchInput { down(center); advanceEventTime(60); up() }; settle()
+        assertTrue("a tap switches Hold on", state.xyHold.isOn(0))
+        rule.onNodeWithTag("xyp-0").performTouchInput { down(Offset(width * .7f, height * .3f)); moveBy(Offset(-20f, 10f)); up() }; settle()
+        assertNotNull("held, the lift leaves the XY where the finger was", state.xyLive[0])
+        shot("dec19-xy-hold")
+        rule.onNodeWithTag("xyhold-xyp-0").performTouchInput { down(center); advanceEventTime(60); up() }; settle()
+        assertFalse(state.xyHold.isOn(0))
+        assertNull("Hold off lets it spring back", state.xyLive[0])
+        rule.runOnUiThread { state.toggleKeyboard(0) }; settle()
+    }
+
     /** MM-P149: the bank worm at 360 dp with the sidebar open: Click and Count stacked, each bank at least 44 dp wide. */
     @Config(qualifiers = "w360dp-h780dp-xhdpi")
     @Test fun dec19BankWormAt360() {

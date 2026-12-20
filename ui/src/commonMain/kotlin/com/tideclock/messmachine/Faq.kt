@@ -685,6 +685,7 @@ object Faq {
         Line("fx-editor*", "Effect settings", "How much this effect does."),
         Line("held-*", "When it is held", "What the sound does while a pad is held: plays once, sustains, on the beat, or gates."),
         // MM-P145 (Dec 19): Beatbox
+        Line("xyhold-*", "XY hold", "Tap it to keep the XY where your finger leaves it: the sound and the dot stay put when you let go, even on a setup that springs back. Tap again to let go. Only a clean tap on it counts: sliding over it while you play the XY never switches it."),
         Line("face-key", "Face", "Opens the Face: a face you play with your fingers. Its Pads key in the corner comes back here. Settings, Play tab shows picks which one the Play tab opens on."),
         Line("bank-stack", "Click and Count", "Click on top, Count-in under it, half a key each, so the bank worm gets the room."),
         Line("beatbox-key", "Beatbox", "Opens the Beatbox card: teach it your kick, snare and hi-hat noises, then beatbox the pads. A noise it is not sure of flashes its guess here, like kick?, and plays nothing."),

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -166,10 +167,12 @@ fun HoldButton(label: String, modifier: Modifier, color: Color, height: androidx
 @Composable
 fun XyPad(state: AppState, height: androidx.compose.ui.unit.Dp = 180.dp) {
     var dot by remember { mutableStateOf<Offset?>(null) }
+    // XY hold (Dec 19): switching the master's Hold off lets a held dot go
+    androidx.compose.runtime.LaunchedEffect(state.xyHold.masterLetGo) { if (!state.xyHold.master) dot = null }
+    Box(Modifier.fillMaxWidth().height(height)) {
     Canvas(
         Modifier
-            .fillMaxWidth()
-            .height(height)
+            .fillMaxSize()
             .padding(end = if (UiLook.panel) 0.dp else 6.dp, bottom = if (UiLook.panel) 0.dp else 6.dp)
             .then(if (UiLook.panel) Modifier.lcd() else Modifier.sticker(C.Paper, shadow = 6.dp, shadowColor = C.Teal))
             .tagged("xy")
@@ -190,7 +193,8 @@ fun XyPad(state: AppState, height: androidx.compose.ui.unit.Dp = 180.dp) {
                         if (c.positionChange() != Offset.Zero) send(c.position, true)
                         c.consume()
                     }
-                    send(Offset.Zero, false)
+                    // held: the sound and the dot stay where the finger left them
+                    if (!state.xyHold.master) send(Offset.Zero, false)
                 }
             },
     ) {
@@ -205,6 +209,9 @@ fun XyPad(state: AppState, height: androidx.compose.ui.unit.Dp = 180.dp) {
             drawCircle(C.Pink, radius = 24f, center = c)
             drawCircle(C.Cream, radius = 24f, center = c, style = Stroke(width = 5f))
         }
+    }
+    // XY hold (Tyler, Dec 19): inside the frame, bottom left, a clean tap only
+    XyHoldKey(state.xyHold.master, { state.xyHold.switchMaster() }, "xyhold-xy", Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = if (UiLook.panel) 6.dp else 12.dp))
     }
 }
 
