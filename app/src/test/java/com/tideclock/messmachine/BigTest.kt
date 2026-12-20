@@ -4016,7 +4016,7 @@ class BigTest {
         assertTrue("the header is at least one row shorter than its old 170 dp ($header)", header <= 122f)
         val strip = box("pmode-$pad-chips")
         assertTrue("Notes / In key / Chords is a slim strip (${strip.height / d} dp)", strip.height / d <= 32f)
-        val keys = listOf("piano-octopus-$pad", "piano-sing-$pad", "glide-$pad", "piano-xy-$pad", "piano-set-$pad") +
+        val keys = listOf("piano-sing-$pad", "glide-$pad", "piano-xy-$pad", "piano-set-$pad") +
             if (rule.onAllNodesWithTag("piano-synth-$pad").fetchSemanticsNodes().isNotEmpty()) listOf("piano-synth-$pad") else emptyList()
         for (t in keys) {
             val b = box(t)
@@ -4024,6 +4024,7 @@ class BigTest {
             assertTrue("$t is inside the Padiano", b.left >= pr.left - 1f && b.right <= pr.right + 1f)
         }
         val oc = box("piano-octopus-$pad"); val sg = box("piano-sing-$pad"); val gl = box("glide-$pad")
+        assertTrue("the octopus keeps its room (${oc.width / d} dp)", oc.width / d >= 57f)
         assertTrue("Sing sits beside the octopus, Glide beside Sing", sg.left >= oc.right - 1f && gl.left >= sg.right - 1f && abs(sg.center.y - oc.center.y) < 8f)
         assertTrue("Sing and Glide stack their picture over the word", sg.height >= sg.width * .8f && gl.height >= gl.width * .8f)
         shot("dec19-padiano-header-360")

@@ -331,8 +331,11 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
         // Hold lives on the dock and the keys bar; the pad filter is the dock's (aim it at this pad) or a desk piece.
         val isSynth = synthBtn && com.tideclock.messmachine.engine.Project.isSynth(k)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            // the key row's width: the octopus, Sing, Glide, Synth, XY, settings and close, 44 dp each but the octopus
-            val keyRowW = (if (squares || slots) 66.dp else 0.dp) + 44.dp * (3 + (if (isSynth) 1 else 0) + (if (close) 1 else 0)) + 44.dp + 4.dp * 6 + 6.dp
+            // the key row's width: the octopus (a little narrower on a narrow phone), Sing, Glide, Synth, XY, settings and
+            // close, 44 dp each
+            val octW = if (maxWidth < 300.dp) 58.dp else 66.dp
+            val nKeys = 4 + (if (isSynth) 1 else 0) + (if (close) 1 else 0)
+            val keyRowW = (if (squares || slots) octW + 3.dp else 0.dp) + (44.dp + 3.dp) * nKeys + 6.dp
             // on a narrow phone a synth's key goes up beside its name instead of squeezing the row
             val synthUp = isSynth && keyRowW > maxWidth
             Column(Modifier.fillMaxWidth()) {
@@ -344,12 +347,12 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
                     // MM-P25 (Dec 7): Notes / In key / Chords, one setting shared with the Roll and every other Padiano
                     NoteModeSwitch(state, listOf("pmode-notes-$pad", "pmode-inkey-$pad", "pmode-chords-$pad"), Modifier.weight(1.45f), tag = "pmode-$pad-chips", slim = true)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End), modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp, end = 6.dp).tagged("piano-keyrow-$pad")) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.End), modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp, end = 6.dp).tagged("piano-keyrow-$pad")) {
                     if (squares || slots) {
                         // MM-P24 (Dec 7): the octopus took over from the Oct− / Oct+ pair: drag or tap its top or bottom half
                         val span = state.padianoSpan(pad)
                         Octopus("${Theory.noteName(span.first)} to ${Theory.noteName(span.second)}", (base < 24), (base > -36), { state.padianoOctave(pad, it) },
-                            Modifier.width(66.dp).height(46.dp), tag = "piano-octopus-$pad")
+                            Modifier.width(octW).height(46.dp), tag = "piano-octopus-$pad")
                     }
                     // MM-P144: sing into this Padiano, beside the octopus (MM-P151)
                     SingKey(state, pad)
