@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -229,6 +230,7 @@ fun PadXy(state: AppState, pad: Int, modifier: Modifier = Modifier, tag: String 
     val k = state.project.kit.getOrElse(pad) { "" }
     val col = if (k.isEmpty()) C.Teal else padColor(Color(state.lib.colorOf(k)))
     val side = edge ?: xyDp(x.size)
+    val zone = remember { HoldZone() }
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
             T("XY ${pad + 1} · ${x.name.uppercase()}", size = 12.sp, color = C.Yellow, spacing = .1.em, lines = 1, modifier = Modifier.weight(1f))
@@ -242,9 +244,12 @@ fun PadXy(state: AppState, pad: Int, modifier: Modifier = Modifier, tag: String 
                 .padding(end = 6.dp, bottom = 6.dp)
                 .then(if (x.ring) Modifier else Modifier.sticker(C.Paper, shadow = 5.dp, shadowColor = col))
                 .tagged(tag)
+                .onGloballyPositioned { zone.origin = it.positionInRoot() }
                 .pointerInput(pad, x) {
                     awaitEachGesture {
-                        val d = awaitFirstDown(requireUnconsumed = false)
+                        val d0 = awaitFirstDown(requireUnconsumed = false)
+                        // Dec 19 review: a touch on the Hold key: a clean tap switches Hold, a slide plays the XY from there
+                        val d = holdOrXy(d0, zone, viewConfiguration.touchSlop) { state.xyHold.switchPad(pad) } ?: return@awaitEachGesture
                         if (state.midiMapOn) state.midiAim(com.tideclock.messmachine.MidiTarget("xy", pad, 0, "x"))
                         fun map(p: Offset): Pair<Float, Float> {
                             val w = size.width.toFloat(); val h = size.height.toFloat()
@@ -294,7 +299,7 @@ fun PadXy(state: AppState, pad: Int, modifier: Modifier = Modifier, tag: String 
             xyTargetIcon(x.dirs[1].target)?.let { InlayIcon(it, 26.dp, true, xyTarget(x.dirs[1].target).name, Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 6.dp)) }
         }
         // XY hold (Tyler, Dec 19): inside the frame, bottom left, a clean tap only
-        XyHoldKey(state.xyHold.isOn(pad), { state.xyHold.switchPad(pad) }, "xyhold-$tag", Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 12.dp))
+        XyHoldKey(state.xyHold.isOn(pad), zone, "xyhold-$tag", Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 12.dp))
         }
         // Dec 16 (MM-P92, Tyler: "a box that represents what's on the x-axis... if you click that box, it allows you to
         // select what you're modifying"): two-way XYs get a box per axis; four-way keep the arrows line
@@ -306,34 +311,46 @@ fun PadXy(state: AppState, pad: Int, modifier: Modifier = Modifier, tag: String 
 }
 
 /**
+ * Dec 19 review: where an XY's Hold key sits and where the XY itself starts, both in root coordinates. The key has no
+ * touch handling of its own: the XY under it owns every touch, so one that starts on the key can still become a slide.
+ */
+class HoldZone {
+    var rect = androidx.compose.ui.geometry.Rect.Zero
+    var origin = Offset.Zero
+}
+
+/**
+ * A touch [d] went down on an XY. Not on the Hold key: returns [d], play the XY as before. On the key: a clean tap (it
+ * lifts without passing touch slop) calls [toggle] and returns null; a slide past touch slop returns that move, and the
+ * XY plays from there (Dec 19 review: before, the key took the whole touch, so a drag could not start in that corner).
+ */
+suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.holdOrXy(
+    d: androidx.compose.ui.input.pointer.PointerInputChange, zone: HoldZone, slop: Float, toggle: () -> Unit,
+): androidx.compose.ui.input.pointer.PointerInputChange? {
+    if (!zone.rect.contains(zone.origin + d.position)) return d
+    d.consume()
+    while (true) {
+        val e = awaitPointerEvent()
+        val c = e.changes.firstOrNull { it.id == d.id } ?: return null
+        if (!c.pressed) { c.consume(); toggle(); return null }
+        if ((c.position - d.position).getDistance() > slop) return c
+        c.consume()
+    }
+}
+
+/**
  * XY hold (Tyler, Dec 19: "inside the frame ideally, bottom left, works on click only so gliding over it doesn't
- * trigger"): the small Hold key in an XY's corner. It switches only on a clean tap that starts and ends on it: a slide
- * that starts on it does nothing, and a finger gliding over it from the XY stays the XY's (the XY owns that touch).
+ * trigger"): the small Hold key in an XY's corner. Only a clean tap on it switches it ([holdOrXy], run by the XY under
+ * it): a slide that starts on it plays the XY, and a finger gliding over it from the XY stays the XY's.
  */
 @Composable
-fun XyHoldKey(on: Boolean, onToggle: () -> Unit, tag: String, modifier: Modifier = Modifier) {
-    val toggle by androidx.compose.runtime.rememberUpdatedState(onToggle)
+fun XyHoldKey(on: Boolean, zone: HoldZone, tag: String, modifier: Modifier = Modifier) {
     Row(
         modifier
             .height(30.dp)
             .background(if (on) C.Yellow else C.Ink.copy(alpha = .78f), androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
             .border(2.dp, if (on) C.Cream else C.Yellow.copy(alpha = .7f), androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val d = awaitFirstDown(requireUnconsumed = false)
-                    d.consume()
-                    var moved = false
-                    var inside = true
-                    while (true) {
-                        val e = awaitPointerEvent()
-                        val c = e.changes.firstOrNull { it.id == d.id } ?: break
-                        if ((c.position - d.position).getDistance() > viewConfiguration.touchSlop) moved = true
-                        inside = c.position.x in 0f..size.width.toFloat() && c.position.y in 0f..size.height.toFloat()
-                        c.consume()
-                        if (!c.pressed) { if (!moved && inside) toggle(); break }
-                    }
-                }
-            }
+            .onGloballyPositioned { zone.rect = it.boundsInRoot() }
             .tagged(tag)
             .semantics { selected = on; contentDescription = "XY hold" }
             .padding(horizontal = 5.dp),

@@ -33,10 +33,13 @@ class XyHold(private val app: AppState) {
         app.notes.trail("xy hold pad ${pad + 1} ${if (v) "on" else "off"}")
     }
 
-    /** A finger left a pad's XY at fx, fy: held, it stays put; otherwise the setup decides, as before. */
-    fun lift(pad: Int, fx: Float, fy: Float) {
-        if (isOn(pad)) app.xyMove(pad, fx, fy, false, setup = app.xyOf(pad).copy(spring = false))
-        else app.xyMove(pad, fx, fy, false)
+    /**
+     * A finger left a pad's XY at fx, fy: held, it stays put; otherwise the setup decides, as before. [note]: a Padiano
+     * sphere's note (Dec 19 review: spheres from the circle gesture keep Hold too).
+     */
+    fun lift(pad: Int, fx: Float, fy: Float, note: Int = Int.MIN_VALUE) {
+        if (isOn(pad)) app.xyMove(pad, fx, fy, false, note = note, setup = app.xyOf(pad).copy(spring = false))
+        else app.xyMove(pad, fx, fy, false, note = note)
     }
 
     fun switchMaster() {

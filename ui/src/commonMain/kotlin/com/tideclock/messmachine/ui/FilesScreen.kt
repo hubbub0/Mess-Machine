@@ -284,7 +284,7 @@ fun LookSettings(state: AppState) {
         Wrap(Modifier.tagged("playlayout-chips"), gap = 6.dp) {
             val desk = state.playView == com.tideclock.messmachine.Tab.Console
             // MM-P143: the Face is a third surface for the Play tab
-            val face = !desk && state.face.on
+            val face = !desk && state.face.saved
             Btn("Pads", { state.face.pick(false); state.pickPlayLayout(false) }, on = !desk && !face, small = true, tight = true, tag = "layout-pads")
             Btn("My Desk", { state.face.pick(false); state.pickPlayLayout(true) }, on = desk, onColor = C.Teal, small = true, tight = true, tag = "layout-desk")
             Btn("Face", { state.face.pick(true); state.pickPlayLayout(false) }, on = face, onColor = C.Pink, small = true, tight = true, tag = "layout-face")

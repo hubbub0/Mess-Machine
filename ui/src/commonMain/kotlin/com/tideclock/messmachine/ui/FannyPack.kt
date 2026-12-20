@@ -171,7 +171,7 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
             Btn("Bypass", { state.toggleBypass(pad) }, on = pad in state.padBypass, onColor = Hw.Oxblood, small = true, tight = true, icon = "Bypass", tag = "fxstrip-off-$pad", modifier = Modifier.weight(1f))
             // Dec 9: with swipe up now muting a pad, the pad's Edit tray (Sample, XY, Star) is one tap on from here
             // MM-P152 (Dec 19): Edit wears the screwdriver and hammer of the Dec 15 icon pass
-            Btn("Edit", { state.openEditTray(pad) }, small = true, tight = true, icon = "Settings", tag = "fx-edit", modifier = Modifier.weight(1f))
+            Btn("Edit", { state.openEditTray(pad) }, small = true, tight = true, icon = "Screwdriver", tag = "fx-edit", modifier = Modifier.weight(1f))
         }
         // Nov 21 (second video): Auto lanes in place, over the vials, not off on the Seq tab
         if (state.laneHere == pad) MovesPanel(state, onClose = { state.laneHere = -1 })

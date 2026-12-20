@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -169,6 +171,7 @@ fun XyPad(state: AppState, height: androidx.compose.ui.unit.Dp = 180.dp) {
     var dot by remember { mutableStateOf<Offset?>(null) }
     // XY hold (Dec 19): switching the master's Hold off lets a held dot go
     androidx.compose.runtime.LaunchedEffect(state.xyHold.masterLetGo) { if (!state.xyHold.master) dot = null }
+    val zone = remember { HoldZone() }
     Box(Modifier.fillMaxWidth().height(height)) {
     Canvas(
         Modifier
@@ -176,9 +179,12 @@ fun XyPad(state: AppState, height: androidx.compose.ui.unit.Dp = 180.dp) {
             .padding(end = if (UiLook.panel) 0.dp else 6.dp, bottom = if (UiLook.panel) 0.dp else 6.dp)
             .then(if (UiLook.panel) Modifier.lcd() else Modifier.sticker(C.Paper, shadow = 6.dp, shadowColor = C.Teal))
             .tagged("xy")
+            .onGloballyPositioned { zone.origin = it.positionInRoot() }
             .pointerInput(Unit) {
                 awaitEachGesture {
-                    val d = awaitFirstDown(requireUnconsumed = false)
+                    val d0 = awaitFirstDown(requireUnconsumed = false)
+                    // Dec 19 review: a clean tap on the Hold key switches it; a slide that starts there plays the XY
+                    val d = holdOrXy(d0, zone, viewConfiguration.touchSlop) { state.xyHold.switchMaster() } ?: return@awaitEachGesture
                     fun send(p: Offset, on: Boolean) {
                         val x = (p.x / size.width).coerceIn(0f, 1f)
                         val y = (p.y / size.height).coerceIn(0f, 1f)
@@ -211,7 +217,7 @@ fun XyPad(state: AppState, height: androidx.compose.ui.unit.Dp = 180.dp) {
         }
     }
     // XY hold (Tyler, Dec 19): inside the frame, bottom left, a clean tap only
-    XyHoldKey(state.xyHold.master, { state.xyHold.switchMaster() }, "xyhold-xy", Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = if (UiLook.panel) 6.dp else 12.dp))
+    XyHoldKey(state.xyHold.master, zone, "xyhold-xy", Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = if (UiLook.panel) 6.dp else 12.dp))
     }
 }
 
@@ -290,7 +296,8 @@ private fun Modifier.playNotes(state: AppState, pad: Int, key: Any, origin: Orig
                     } else {
                         spheres.remove(c.id)?.let { s0 ->
                             val v = lastXy[c.id] ?: (0f to 0f)
-                            state.xyMove(pad, v.first, v.second, false, note = s0.note)
+                            // Dec 19 review: the pad's XY Hold keeps a sphere's sound where the finger left it too
+                            state.xyHold.lift(pad, v.first, v.second, s0.note)
                             if (state.sphere == s0) state.sphere = null
                         }
                         if (cur != null) { state.pianoUp(pad, cur); active.remove(c.id) }
@@ -299,7 +306,7 @@ private fun Modifier.playNotes(state: AppState, pad: Int, key: Any, origin: Orig
                 }
                 onFingers(active.values.toSet())
             } while (ev.changes.any { it.pressed })
-            for ((id, s0) in spheres) { val v = lastXy[id] ?: (0f to 0f); state.xyMove(pad, v.first, v.second, false, note = s0.note) }
+            for ((id, s0) in spheres) { val v = lastXy[id] ?: (0f to 0f); state.xyHold.lift(pad, v.first, v.second, s0.note) }
             if (spheres.isNotEmpty()) state.sphere = null
             for (p in active.values) state.pianoUp(pad, p)
             onFingers(emptySet())
@@ -338,12 +345,16 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
             val keyRowW = (if (squares || slots) octW + 3.dp else 0.dp) + (44.dp + 3.dp) * nKeys + 6.dp
             // on a narrow phone a synth's key goes up beside its name instead of squeezing the row
             val synthUp = isSynth && keyRowW > maxWidth
+            // Dec 19 review: still too wide (any pad at 360 dp with the side dock open): the close key goes up too, so it
+            // keeps its 44 dp instead of being squeezed at the row's end
+            val closeUp = close && (keyRowW - (if (synthUp) 47.dp else 0.dp)) > maxWidth
             Column(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp, end = 6.dp)) {
                     Swatch(col)
                     // MM-P19 (Dec 7): the short name, dropping a size step before it would be cut off
                     FitT(if (pad == com.tideclock.messmachine.engine.Project.SCRATCH) " SCRATCH ${state.synthOn(pad)?.name?.uppercase().orEmpty()}" else " ${pad + 1} ${state.shortOf(k).uppercase()}", size = 11.sp, color = C.Yellow, lines = 2, spacing = .04.em, modifier = Modifier.weight(1f))
                     if (synthUp) SynthKey(state, pad)
+                    if (closeUp) CloseKey(state, pad)
                     // MM-P25 (Dec 7): Notes / In key / Chords, one setting shared with the Roll and every other Padiano
                     NoteModeSwitch(state, listOf("pmode-notes-$pad", "pmode-inkey-$pad", "pmode-chords-$pad"), Modifier.weight(1.45f), tag = "pmode-$pad-chips", slim = true)
                 }
@@ -363,9 +374,9 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
                     // MM-P152 (Dec 19): XY wears the XY pad icon
                     Btn("XY", { showXy = !showXy }, on = showXy, onColor = C.Pink, small = true, tight = true, icon = "XY square", tag = "piano-xy-$pad")
                     // MM-P152: the settings key wears the screwdriver and hammer of the Dec 15 icon pass
-                    if (UiLook.panel) Btn("", { showSet = !showSet }, Modifier.semantics { contentDescription = "Padiano settings" }, small = true, tight = true, icon = "Settings", on = showSet, tier = Tier.Quiet, tag = "piano-set-$pad")
+                    if (UiLook.panel) Btn("", { showSet = !showSet }, Modifier.semantics { contentDescription = "Padiano settings" }, small = true, tight = true, icon = "Screwdriver", on = showSet, tier = Tier.Quiet, tag = "piano-set-$pad")
                     else Btn("⚙", { showSet = !showSet }, small = true, tight = true, on = showSet, tier = Tier.Quiet, tag = "piano-set-$pad")
-                    if (close) Btn("✕", { state.toggleKeyboard(pad) }, small = true, tight = true, tag = "piano-close-$pad", tier = Tier.Quiet)
+                    if (close && !closeUp) CloseKey(state, pad)
                 }
             }
         }
@@ -385,6 +396,12 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
 fun PadianoExtras(state: AppState, pad: Int) {
     val o = state.project.opt(pad)
     Btn("Glide", { state.setPadOpt(pad) { glide = !glide } }, on = o.glide, onColor = C.Teal, small = true, tight = true, icon = "Glide", tag = "glide-$pad")
+}
+
+/** The Padiano's close key. */
+@Composable
+private fun CloseKey(state: AppState, pad: Int) {
+    Btn("✕", { state.toggleKeyboard(pad) }, small = true, tight = true, tag = "piano-close-$pad", tier = Tier.Quiet)
 }
 
 /** The Padiano's key to its synth's knobs (MM-P28: the drawn Synth icon). */

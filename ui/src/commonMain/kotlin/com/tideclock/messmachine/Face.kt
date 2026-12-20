@@ -82,8 +82,20 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
     /** The Play tab shows the Face (instead of the pads). Picked in Settings beside Pads and My Desk. */
     var on by mutableStateOf(prefs.getBoolean("playFace", false))
         private set
+    /** Settings' pick: the Play tab starts on the Face. [on] can differ for now (the Face key, the Face's Pads key). */
+    var saved by mutableStateOf(on)
+        private set
+    /** Settings, Play tab shows: picks the Face (or not) and keeps it on the phone. */
     fun pick(v: Boolean) {
-        on = v; prefs.edit().putBoolean("playFace", v).apply()
+        saved = v; prefs.edit().putBoolean("playFace", v).apply()
+        show(v)
+    }
+    /**
+     * Dec 19 review: the Face key under the pads and the Face's Pads key switch for now, leaving Settings' pick alone
+     * (the Face key had changed what the Play tab starts on).
+     */
+    fun show(v: Boolean) {
+        on = v
         if (!v) letGoAll()
         app.notes.trail("play face ${if (v) "on" else "off"}")
     }
@@ -294,7 +306,7 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
         wake()
     }
 
-    /** Each eye's octave, -2 to +2: tap its upper lid for up, its lower lid (the bag) for down. Kept on the phone. */
+    /** Each eye's octave, -2 to +2: tap its upper eyelid for up, its eye bag for down. Kept on the phone. */
     val eyeOct = arrayOf(mutableIntStateOf(prefs.getInt("faceEyeOctL", 0)), mutableIntStateOf(prefs.getInt("faceEyeOctR", 0)))
 
     /** Moves an eye an octave up (d = 1) or down (-1), at most two each way; a sounding eye moves at once. */

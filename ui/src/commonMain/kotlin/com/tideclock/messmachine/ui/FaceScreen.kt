@@ -127,21 +127,23 @@ object FaceLayout {
             Zone("bag-l", BOX, 23f, 64.5f, 41f, 74.5f),
             Zone("bag-r", BOX, 59f, 64.5f, 77f, 74.5f),
             // Tyler (Dec 19): octave shifting for the eyes. The heavy upper lid (between the brow and the eye) is a tap for an
-            // octave up; the bag under the eye (the lower lid) a tap for an octave down, and still a one-second hold for its sound
-            Zone("lid-l", BOX, 21f, 45f, 43f, 51f),
-            Zone("lid-r", BOX, 57f, 45f, 79f, 51f),
+            // octave up; the eye bag under it a tap for an octave down, and still a one-second hold for its sound
+            // Dec 19 review: 8 units tall (it was 6, about 20 dp), the room taken from the brow above
+            Zone("lid-l", BOX, 21f, 43f, 43f, 51f),
+            Zone("lid-r", BOX, 57f, 43f, 79f, 51f),
             Zone("eye-l", BOX, 21f, 51f, 43f, 64.5f),
             Zone("eye-r", BOX, 57f, 51f, 79f, 64.5f),
+            // Dec 19 review: the nose tip is tried before the nostrils, so their big circles (which overlap it) never cover it
+            Zone("nose", CIRCLE, NOSE.x, NOSE.y, 6f),
             Zone("nostril-l", CIRCLE, NOSTRIL[0].x, NOSTRIL[0].y, NOSTRIL_R),
             Zone("nostril-r", CIRCLE, NOSTRIL[1].x, NOSTRIL[1].y, NOSTRIL_R),
-            Zone("nose", CIRCLE, NOSE.x, NOSE.y, 6f),
             Zone("cheek-l", CIRCLE, CHEEK[0].x, CHEEK[0].y, 8.5f),
             Zone("cheek-r", CIRCLE, CHEEK[1].x, CHEEK[1].y, 8.5f),
             Zone("stache-l", BOX, 25f, 87f, 46f, 97f),
             Zone("stache-m", BOX, 46f, 87f, 54f, 97f),
             Zone("stache-r", BOX, 54f, 87f, 75f, 97f),
-            Zone("brow-l", BOX, 19f, 36f, 43f, 45f),
-            Zone("brow-r", BOX, 57f, 36f, 81f, 45f),
+            Zone("brow-l", BOX, 19f, 36f, 43f, 43f),
+            Zone("brow-r", BOX, 57f, 36f, 81f, 43f),
             Zone("beard", BOX, 28f, BEARD_T, 72f, 152f),
             Zone("ear-l", BOX, 0f, 59f, 9.5f, 86f),
             Zone("ear-r", BOX, 90.5f, 59f, 100f, 86f),
@@ -257,9 +259,12 @@ fun FaceScreen(state: AppState) {
                             "beard" -> f.strumLetGo()
                             "ear-l" -> f.earUp()
                             "ear-r" -> f.earLift()
-                            // a quick tap on the bag (the lower lid) is an octave down; a one-second hold picks its sound
+                            // a quick tap on the eye bag is an octave down; a one-second hold picks its sound
                             "bag-l" -> if (!t.moved && !t.holdFired) f.eyeOctave(0, -1)
                             "bag-r" -> if (!t.moved && !t.holdFired) f.eyeOctave(1, -1)
+                            // Dec 19 review: the upper lid too, on a clean lift (a finger sliding off it does nothing)
+                            "lid-l" -> if (!t.moved) f.eyeOctave(0, 1)
+                            "lid-r" -> if (!t.moved) f.eyeOctave(1, 1)
                             else -> f.lift(t.eid)
                         }
                     }
@@ -283,8 +288,7 @@ fun FaceScreen(state: AppState) {
                             "gadget-r" -> { f.toggleEyeHold(1); ft.dead = true }
                             "fill-up" -> { f.toggleRowHold(0); ft.dead = true }
                             "fill-low" -> { f.toggleRowHold(1); ft.dead = true }
-                            "lid-l" -> { f.eyeOctave(0, 1); ft.dead = true }
-                            "lid-r" -> { f.eyeOctave(1, 1); ft.dead = true }
+                            "lid-l", "lid-r" -> { f.wake() }
                             "teeth-up", "teeth-low" -> { val k = toothAt(u, vv); ft.tooth = k; if (k >= 0) f.toothDown(k / 100, k % 100) }
                             "eye-l", "eye-r" -> {
                                 val e = if (z.id == "eye-l") 0 else 1
@@ -385,7 +389,7 @@ fun FaceScreen(state: AppState) {
             Box(Modifier.offset(with(dens) { r.left.toDp() }, with(dens) { r.top.toDp() }).size(with(dens) { r.width.toDp() }, with(dens) { r.height.toDp() }).tagged("face-${z.id}"))
         }
         // review fix (Dec 19): a small key back to the pads (it was only in Settings), in the empty corner beside the beard
-        Btn("Pads", { f.pick(false) }, small = true, tight = true, icon = "Pads", tag = "face-pads", modifier = Modifier.align(Alignment.BottomStart).padding(6.dp))
+        Btn("Pads", { f.show(false) }, small = true, tight = true, icon = "Pads", tag = "face-pads", modifier = Modifier.align(Alignment.BottomStart).padding(6.dp))
         f.picking?.let { FacePicker(state, it) }
     }
 }

@@ -256,7 +256,7 @@ internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.F
         if (lidUp > 0f) penInk(shaky(lid, 165 + e, false, .4f), pen * 4.5f, C.Purple.copy(alpha = .8f * lidUp))
         penInk(shaky(lid, 160 + e, false, .4f), pen * 1.8f)
         for (k in 1..5) { val q = lid[k * 2]; drawLine(PenInk, p(q.x, q.y), p(q.x + (q.x - c.x) * .12f, q.y - 2.2f), strokeWidth = pen * .55f, cap = StrokeCap.Round) }
-        // the bags under it, the lower lid (tap for an octave down, hold one for a second to pick the eye's sound)
+        // the eye bags under it (tap for an octave down, hold one for a second to pick the eye's sound)
         val lidLow = decay("lidLow$e", .3f)
         for (j in 0..1) {
             val y = c.y + ry + 1.6f + j * 2.2f
@@ -297,6 +297,23 @@ internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.F
         val r = (8.5f + 4f * d) * s
         drawCircle(Brush.radialGradient(listOf(C.Pink.copy(alpha = .3f + .6f * d), Color.Transparent), center = p(c.x, c.y), radius = r), radius = r, center = p(c.x, c.y))
         for (k in 0..2) penInk(shaky(listOf(O(c.x - 3f + k * 2.4f, c.y - 1f), O(c.x - 2f + k * 2.4f, c.y + .5f), O(c.x - 3f + k * 2.4f, c.y + 2f)), 210 + k + e * 5, false, .4f), pen * .35f, C.Riot.copy(alpha = .3f + .4f * d))
+        // Dec 19 review: the left cheek is the hi-hat, so it wears a little inked hat (two cymbals on a stand) over the
+        // blush; on a hit the top cymbal lifts and a quick shimmer of strokes flies off it. The right cheek stays a kick
+        if (e == 0) {
+            val hx = c.x - 1f; val hy = c.y - 5.5f
+            val lift = 1.2f * d
+            penInk(shaky(listOf(O(hx, hy + 1.4f), O(hx, hy + 6f)), 214, false, .3f), pen * .45f)
+            penInk(shaky(listOf(O(hx - 1.6f, hy + 6.4f), O(hx, hy + 5.6f), O(hx + 1.6f, hy + 6.4f)), 215, false, .3f), pen * .4f)
+            val low = shaky(ellipsePts(hx, hy + 1.4f, 3.4f, .8f, 16), 216)
+            drawPath(low, Hw.Brass.copy(alpha = .55f)); penInk(low, pen * .55f)
+            val top = shaky(ellipsePts(hx, hy - lift, 3.4f, .8f + .3f * d, 16), 217)
+            drawPath(top, lerp(Hw.Brass, C.Yellow, d).copy(alpha = .6f + .3f * d)); penInk(top, pen * .55f)
+            if (d > 0f) for (k in 0..4) {
+                val a = (-160f + k * 35f) * PI.toFloat() / 180f
+                val r0 = 4f; val r1 = 4f + 3.5f * d
+                drawLine(C.Yellow.copy(alpha = .85f * d), p(hx + cos(a) * r0, hy - lift + sin(a) * r0 * .6f), p(hx + cos(a) * r1, hy - lift + sin(a) * r1 * .6f), strokeWidth = pen * .5f, cap = StrokeCap.Round)
+            }
+        }
     }
     run {
         val d = decay("nose", .3f)
@@ -304,6 +321,17 @@ internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.F
         val bulb = shaky(ellipsePts(c.x, c.y, 6.5f + d, 5.5f - d * .8f, 24), 220)
         drawPath(bulb, Brush.radialGradient(listOf(lerp(skin, C.Pink, .25f + .3f * d), lerp(skin, PenInk, .3f)), center = p(c.x - 1.5f, c.y - 1.5f), radius = 8f * s))
         penInk(bulb, pen)
+        // Dec 19 review: the nose tip is the snare, so it carries a drum's rim: a brass hoop with tension lugs round the
+        // bulb, struck yellow for a moment on each hit
+        val rim = shaky(ellipsePts(c.x, c.y, 7.4f + d * .6f, 6.4f + d * .4f, 28), 224, true, .3f)
+        penInk(rim, pen * (1.1f + 1.4f * d), lerp(Hw.Brass, C.Yellow, d))
+        penInk(shaky(ellipsePts(c.x, c.y, 8.1f, 7.1f, 28), 225, true, .3f), pen * .45f)
+        for (k in 0..5) {
+            val a = (k * 60f + 30f) * PI.toFloat() / 180f
+            val lx = c.x + cos(a) * 7.8f; val ly = c.y + sin(a) * 6.8f
+            drawRect(Hw.Metal, topLeft = p(lx - .55f, ly - .55f), size = Size(1.1f * s, 1.1f * s))
+            drawRect(PenInk, topLeft = p(lx - .55f, ly - .55f), size = Size(1.1f * s, 1.1f * s), style = Stroke(pen * .35f))
+        }
         drawCircle(lerp(PenInk, C.Card2, .3f), radius = .9f * s, center = p(c.x + 3.4f, c.y - 2.6f))
         if (d > 0f) drawCircle(Color.White.copy(alpha = .6f * d), radius = 1.4f * s, center = p(c.x - 2f, c.y - 2f))
         // Tyler (Dec 19): bigger nostrils, drawn about 1.4 times wider and taller to match their doubled touch area
