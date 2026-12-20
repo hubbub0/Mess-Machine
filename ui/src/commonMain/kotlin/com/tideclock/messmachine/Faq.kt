@@ -607,7 +607,7 @@ object Faq {
         Line("obj-algo", "Neck: Algorithm", "FM's neck. Each ring is a step through the ways the four operators are wired."),
         Line("obj-table", "Worm's head: Table", "Which table of shapes the wave worm sweeps through: one spot on its head for each."),
         Line("obj-pos", "Worm's body: Position", "Drag up and the worm's body morphs through the table; its body is the wave you hear."),
-        Line("obj-penv", "Worm's tail: Env to pos", "Curls up for plus, down for minus: how far each note's envelope moves the Position."),
+        Line("obj-penv", "Worm's fin: Env to pos", "The spiny fin on its back. Leans forward for plus, back for minus: how far each note's envelope moves the Position."),
         Line("obj-r2", "Stalk eye: Ratio 2", "FM's eyes pick the tone: drag through 16 ratios. Whole numbers sound like a piano, 1.41 and 3.5 like a bell, the high ones like metal, 0.5 growls."),
         Line("obj-r3", "Low eyes: Ratio 3", "A second operator's ratio, same 16 steps: another layer of the tone."),
         Line("obj-r4", "Eye: Ratio 4", "Operator 4's ratio, same 16 steps. Which eye it is follows the neck's wiring."),

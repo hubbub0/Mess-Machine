@@ -209,6 +209,13 @@ class NightStage6Test {
         rule.mainClock.advanceTimeBy(300); settle()
         shot("n6-13-fm-eye-held")
         rule.onNodeWithTag("obj-r4").performTouchInput { up() }; settle()
+        // MM-P155: the worm's envelope grip is the fin on its back (it was the tail, at the far left)
+        at("synthkind-wave").performClick(); settle()
+        val fin = rule.onNodeWithTag("obj-penv").fetchSemanticsNode().boundsInRoot
+        val worm = rule.onNodeWithTag("body-worm").fetchSemanticsNode().boundsInRoot
+        val body = rule.onNodeWithTag("obj-pos").fetchSemanticsNode().boundsInRoot
+        assertTrue("the fin is on the worm's back, not its tail (${fin.left} in ${worm.left}..${worm.right})", fin.left > worm.left + worm.width * .2f)
+        assertTrue("and above its body (${fin.bottom} over ${body.top})", fin.bottom <= body.top)
     }
 
     /** MM-P100 (Dec 16): the Pedal Station (in the Live tab since MM-P140), a tap stomps a pedal, a hold opens its knobs. */

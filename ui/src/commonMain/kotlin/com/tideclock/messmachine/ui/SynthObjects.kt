@@ -949,11 +949,11 @@ fun SynthBody(state: AppState, pad: Int, sp: Synth.Patch) {
                         iWl.has(x, y) -> iWl.hit(x, y)
                         hypot(x - WORM_HX, y - WORM_HY) <= 38f -> "table"
                         y < 80f && x in 164f..256f -> "cut"
-                        x < 46f -> "penv"
+                        x in FIN_X0 - 8f..FIN_X1 + 14f && y < finBase(x, wPos) + 2f -> "penv"
                         else -> "pos"
                     } },
                     regions = emptyList(), parts = iWl.parts() + listOf(ObjPart("table", Rect(190f, 96f, 230f, 136f)), ObjPart("cut", Rect(176f, 14f, 244f, 74f)),
-                        ObjPart("penv", Rect(4f, 110f, 44f, 186f)), ObjPart("pos", Rect(80f, 112f, 150f, 176f))),
+                        ObjPart("penv", Rect(80f, finMid - 50f, 130f, finMid - 6f)), ObjPart("pos", Rect(80f, finMid + 12f, 150f, finMid + 56f))),
                     frame = Rect(0f, -4f, 320f, 206f), held = held, colorOf = col,
                     glow = wormGlows(sp.get("pos").toFloat(), sp.get("penv").toFloat(), k("cut")) + objGlows("letter", kOf, rawOf, iWl)) {
                     worm(sp.get("pos").toFloat(), k("pos"), sp.get("penv").toFloat(), k("penv"), k("cut"), sp.get("table").toInt(), lime, teal)
@@ -1202,12 +1202,35 @@ private fun wormTail(penv: Float): Sk {
     val tc = penv * 30f
     return Sk().m(44f, 138f).c(26f, 140f - tc, 12f, 150f - tc, 8f, 132f - tc * 1.4f).c(18f, 148f - tc * .4f, 30f, 162f, 46f, 160f).z()
 }
+/*
+ * MM-P155 (Dec 19): the envelope grip (Env to pos) is a spiny fin standing on the worm's back, about twice the old tail's
+ * size: it leans forward for plus and back for minus, and fills with colour to its value. The tail is only a tail now.
+ */
+private const val FIN_X0 = 60f
+private const val FIN_X1 = 150f
+/** The top of the worm's back at x, for its shape w (0 sine .. 3 square): where the fin stands. */
+private fun finBase(x: Float, w: Float): Float = wormY(((x - WORM_X0) / (WORM_X1 - WORM_X0)).coerceIn(0f, 1f), w) - WORM_W / 2 + 5f
+private fun finH(t: Float): Float = 26f + 54f * sin(PI.toFloat() * (.12f + .76f * t))
+private fun finSk(pos: Float, penv: Float): Sk {
+    val w = pos.coerceIn(0f, 1f) * 3f
+    val lean = penv.coerceIn(-1f, 1f) * 24f
+    val sk = Sk()
+    for (i in 0..12) { val x = FIN_X0 + (FIN_X1 - FIN_X0) * i / 12f; val y = finBase(x, w); if (i == 0) sk.m(x, y) else sk.l(x, y) }
+    // back along the top: a spine's tip, then the skin sagging to the next one
+    var px = 0f; var py = 0f
+    for (j in 5 downTo 0) {
+        val t = j / 5f; val x = FIN_X0 + (FIN_X1 - FIN_X0) * t; val h = finH(t); val tx = x + lean * h / 80f; val ty = finBase(x, w) - h
+        if (j == 5) sk.l(tx, ty) else sk.q((px + tx) / 2f, (py + ty) / 2f + 9f, tx, ty)
+        px = tx; py = ty
+    }
+    return sk.z()
+}
 private fun feeler(dx: Float, kCut: Float): Sk { val fl = 20f + 54f * kCut
     return Sk().m(WORM_HX + dx, 84f).q(WORM_HX + dx * 2.6f, 82f - fl * .6f, WORM_HX + dx * 2f, 82f - fl) }
 
 /** The worm's glows: its body (the clearest), its tail, its head and both feelers. */
 private fun wormGlows(pos: Float, penv: Float, kCut: Float): List<Glow> = listOf(
-    Glow("pos", wormSpine(pos), w = WORM_W, strong = true), Glow("penv", wormTail(penv)), Glow("table", oval(WORM_HX, WORM_HY, 38f, 35f)),
+    Glow("pos", wormSpine(pos), w = WORM_W, strong = true), Glow("penv", finSk(pos, penv)), Glow("table", oval(WORM_HX, WORM_HY, 38f, 35f)),
     Glow("cut", feeler(-10f, kCut), w = 2.4f), Glow("cut", feeler(10f, kCut), w = 2.4f),
 )
 
@@ -1215,6 +1238,18 @@ private fun DrawScope.worm(pos: Float, kPos: Float, penv: Float, kPenv: Float, k
     val w = pos.coerceIn(0f, 1f) * 3f
     val spine = wormSpine(pos)
     val p = spine.path(.8f)
+    // MM-P155: the fin on its back (Env to pos), drawn first so the body covers its root
+    val fin = finSk(pos, penv)
+    var lo = 999f; var hi = 0f
+    for (i in 0..12) { val b = finBase(FIN_X0 + (FIN_X1 - FIN_X0) * i / 12f, w); lo = minOf(lo, b); hi = maxOf(hi, b) }
+    sticker(fin, 6f)
+    part(fin, Rect(FIN_X0 - 30f, lo - 84f, FIN_X1 + 30f, hi), kPenv, teal)
+    val lean = penv.coerceIn(-1f, 1f) * 24f
+    for (j in 0..5) {
+        val t = j / 5f; val x = FIN_X0 + (FIN_X1 - FIN_X0) * t; val h = finH(t); val b = finBase(x, w)
+        // each spine runs up the fin and pokes out past its skin
+        ink(Sk().m(x, b).q(x + lean * .3f, b - h * .5f, x + lean * (h + 7f) / 80f, b - h - 7f), 1.6f)
+    }
     // little legs under each ring, two to a segment, like a caterpillar's
     for (i in 1 until 14) {
         val t = i / 14f; val x = WORM_X0 + (WORM_X1 - WORM_X0) * t; val y = wormY(t, w)
@@ -1232,9 +1267,9 @@ private fun DrawScope.worm(pos: Float, kPos: Float, penv: Float, kPenv: Float, k
         bristle.m(x + 3f, y - WORM_W / 2 + 3f).lr(-2f + r.next() * 4f, -5f - r.next() * 4f)
     }
     ink(bristle, 1.3f)
-    // the tail: curls up for plus, down for minus, with a slime drip
-    val tail = wormTail(penv)
-    part(tail, Rect(6f, 100f, 50f, 186f), kPenv, teal)
+    // the tail (MM-P155: no longer a grip; the fin on its back is Env to pos), with a slime drip
+    val tail = wormTail(0f)
+    fill(tail, PAPER); ink(tail)
     val drip = Sk().m(14f, 150f).c(12f, 162f, 20f, 166f, 20f, 158f).z(); fill(drip, DROOL, .85f); ink(drip, 1.2f)
     // feelers: as long as the filter is open
     val fl = 20f + 54f * kCut
