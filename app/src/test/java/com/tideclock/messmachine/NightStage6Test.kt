@@ -216,6 +216,13 @@ class NightStage6Test {
         val body = rule.onNodeWithTag("obj-pos").fetchSemanticsNode().boundsInRoot
         assertTrue("the fin is on the worm's back, not its tail (${fin.left} in ${worm.left}..${worm.right})", fin.left > worm.left + worm.width * .2f)
         assertTrue("and above its body (${fin.bottom} over ${body.top})", fin.bottom <= body.top)
+        // MM-P156: the String creature's belly fill is Body: dragging the belly moves it
+        at("synthkind-pluck").performClick(); settle()
+        val b0 = state.synthOn(state.project.sel)!!.get("body")
+        at("obj-body").performTouchInput { down(center); repeat(12) { moveBy(Offset(0f, -14f)) }; up() }
+        settle()
+        assertTrue("dragging the belly up fills it: more Body (${state.synthOn(state.project.sel)!!.get("body")} from $b0)", state.synthOn(state.project.sel)!!.get("body") > b0)
+        shot("n6-14-pluck-belly")
     }
 
     /** MM-P100 (Dec 16): the Pedal Station (in the Live tab since MM-P140), a tap stomps a pedal, a hold opens its knobs. */

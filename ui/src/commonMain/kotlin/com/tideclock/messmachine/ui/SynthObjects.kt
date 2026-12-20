@@ -977,7 +977,7 @@ fun SynthBody(state: AppState, pad: Int, sp: Synth.Patch) {
             else -> BodyCell("pluck", "String creature", "body and whiskers", lime, ctl,
                 hit = { x, y -> if (x > 184f) (if (y < WHISK_Y[0] + 24f) "decay" else if (y < WHISK_Y[1] + 30f) "bright" else "damp") else "body" },
                 regions = emptyList(), parts = listOf(ObjPart("decay", Rect(204f, WHISK_Y[0] - 16f, 304f, WHISK_Y[0] + 16f)), ObjPart("bright", Rect(204f, WHISK_Y[1] - 16f, 304f, WHISK_Y[1] + 16f)),
-                    ObjPart("damp", Rect(204f, WHISK_Y[2] - 16f, 304f, WHISK_Y[2] + 16f)), ObjPart("body", Rect(92f, 120f, 172f, 200f))),
+                    ObjPart("damp", Rect(204f, WHISK_Y[2] - 16f, 304f, WHISK_Y[2] + 16f)), ObjPart("body", Rect(72f, 120f, 172f, 206f))),
                 frame = Rect(34f, -8f, 314f, 228f), held = held, colorOf = col, glow = pluckGlows(k("bright"))) {
                 pluckBody(k("body"), k("decay"), k("bright"), k("damp"), lime, teal)
             }
@@ -1360,10 +1360,15 @@ private fun whisker(i: Int, kBright: Float, upTo: Float = 1f): Sk {
     return str
 }
 private fun pluckHole(): Sk = oval(132f, 160f, 34f, 34f)
+/** The guitar body: its belly's fill is Body (MM-P156). */
+private fun pluckGuitar(): Sk = Sk().m(132f, 34f).c(180f, 34f, 188f, 88f, 166f, 104f).c(214f, 118f, 212f, 214f, 132f, 216f)
+    .c(52f, 214f, 50f, 118f, 98f, 104f).c(76f, 88f, 84f, 34f, 132f, 34f).z()
+/** MM-P156: the whiskers are 1.5 times as thick as MM-P133's (4.4 units, now 6.6). */
+private const val WHISK_W = 6.6f
 
-/** The String creature's glows: its sound hole (Tyler's "stomach", the clearest) and its three whiskers. */
+/** The String creature's glows: its whole belly (Body, the clearest) and its three whiskers. */
 private fun pluckGlows(kBright: Float): List<Glow> =
-    listOf(Glow("body", pluckHole(), strong = true)) + listOf("decay", "bright", "damp").mapIndexed { i, id -> Glow(id, whisker(i, kBright), w = 4.4f) }
+    listOf(Glow("body", pluckGuitar(), strong = true)) + listOf("decay", "bright", "damp").mapIndexed { i, id -> Glow(id, whisker(i, kBright), w = WHISK_W) }
 
 private fun DrawScope.pluckBody(kBody: Float, kDecay: Float, kBright: Float, kDamp: Float, lime: Color, teal: Color) {
     // the neck and its head, with tuning pegs sticking out like horns
@@ -1378,17 +1383,18 @@ private fun DrawScope.pluckBody(kBody: Float, kDecay: Float, kBright: Float, kDa
     }
     // two stubby feet
     for (fx in listOf(104f, 160f)) { val ft = oval(fx, 218f, 15f, 6f); sticker(ft, 4f); fill(ft, PAPER); ink(ft, 1.8f) }
-    val g = Sk().m(132f, 34f).c(180f, 34f, 188f, 88f, 166f, 104f).c(214f, 118f, 212f, 214f, 132f, 216f)
-        .c(52f, 214f, 50f, 118f, 98f, 104f).c(76f, 88f, 84f, 34f, 132f, 34f).z()
+    val g = pluckGuitar()
     sticker(g, 12f)
     fill(g, PAPER)
-    marker(g, Rect(52f, 30f, 212f, 218f), .15f, teal)
+    // MM-P156 (Tyler: "the color in the bottom of him... maybe that is his whole body"): the belly's fill is Body, from
+    // empty to brim full; drag anywhere on him to raise or lower it
+    marker(g, Rect(52f, 30f, 212f, 218f), kBody, lime)
     ink(g, 2.8f)
     // wood grain down the body
     ink(Sk().m(80f, 132f).q(76f, 170f, 92f, 200f), 1.1f); ink(Sk().m(186f, 132f).q(190f, 170f, 174f, 200f), 1.1f)
-    // the sound hole: Body (Tyler's "stomach"), with its rosette
+    // the sound hole, with its rosette (MM-P156: a plain dark hole; the belly's fill shows Body)
     val hole = pluckHole()
-    part(hole, Rect(98f, 126f, 166f, 194f), kBody, lime, paper = GUM)
+    fill(hole, GUM); ink(hole)
     ink(oval(132f, 160f, 41f, 41f), 1.4f, dash = floatArrayOf(2f, 3f))
     ink(oval(132f, 160f, 45f, 45f), 1f, dash = floatArrayOf(1f, 4f))
     // the face on the top bout
@@ -1400,9 +1406,9 @@ private fun DrawScope.pluckBody(kBody: Float, kDecay: Float, kBright: Float, kDa
     val ks = listOf(kDecay, kBright, kDamp)
     for (i in 0 until 3) {
         val str = whisker(i, kBright)
-        ink(str, 10f, PAPER); ink(str, 4.4f)
-        if (ks[i] > 0f) ink(whisker(i, kBright, ks[i]), 3f, if (i == 0) lime else teal)
-        drawCircle(INK, 6f, Offset(306f, WHISK_Y[i])); drawCircle(PAPER, 3.6f, Offset(306f, WHISK_Y[i]))
+        ink(str, WHISK_W + 8.4f, PAPER); ink(str, WHISK_W)
+        if (ks[i] > 0f) ink(whisker(i, kBright, ks[i]), WHISK_W * .68f, if (i == 0) lime else teal)
+        drawCircle(INK, 7.5f, Offset(306f, WHISK_Y[i])); drawCircle(PAPER, 4.5f, Offset(306f, WHISK_Y[i]))
     }
     stip(76f, 196f, 1f, 190f, 200f, 1.1f, 96f, 44f, .9f, 172f, 50f, 1f)
 }

@@ -618,7 +618,7 @@ object Faq {
         Line("obj-tune", "Kick belly: Tune", "The kit creature's belly. Drag up to tune the drum up."),
         Line("obj-decay", "Sticks or top whisker: Decay", "On the kit, longer sticks ring longer. On Pluck, the top whisker: how long the string rings."),
         Line("obj-damp", "Bottom whisker: Damp", "Pluck's bottom whisker: a hand on the string, the note dies quicker and duller."),
-        Line("obj-body", "Sound hole: Body", "Pluck's sound hole: more wood around the string."),
+        Line("obj-body", "Belly: Body", "The String creature's belly: drag up or down and its colour fills or drains. More is more wood around the string."),
         Line("obj-readout", "Readout", "The part you are holding, by name, with its value. In the MIDI map it says which controller knob turns it."),
         // MM-P21 (Dec 8): the Analog synth's Full view
         Line("obj-ufo", "UFO", "The LFO. Its lights are Rate: drag the saucer up or down. Tap the saucer for the next Shape; the beams take that wave. Each beam wobbles what it points at: the Mouth's pitch, the Eye's filter, the Letter's volume, the Mouth's corner for width. Pull a beam down to make it thicker and the wobble deeper. No beam, no wobble."),
