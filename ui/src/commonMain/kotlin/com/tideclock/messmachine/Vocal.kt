@@ -78,6 +78,7 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
     fun tick() {
         if (singPad >= 0) singTick()
         if (beatListening) beatTick()
+        if (litPad >= 0 && nanoTime() > litUntil) litPad = -1
         if (testing) testTick()
         if (liveOn) liveTick()
         if (pendingUps.isNotEmpty()) {
@@ -280,7 +281,7 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         if (!startBeatMic()) { if (!hasMic()) askedDrum = -1; return }
         beatOn = true
         s.notes.trail("beatbox on")
-        if (!headphones()) s.say("Beatbox is listening. Headphones help: then it never hears the pads it plays.")
+        if (!headphones()) s.say("Beatbox is listening. It works on the speaker and ignores the app's own sound, but headphones are best.")
     }
 
     fun stopBeat() {
@@ -309,16 +310,39 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         s.stopTunerNow()
         drumEar.gateDb = s.mouthGate
         drumEar.model = if (training >= 0) null else model
+        // MM-P148: the engine keeps the app's own sound while Beatbox listens, so the speaker playing back never counts
+        val g = s.engine.echo
+        g.restore(prefs.getString("beatEcho", null))
+        g.resetCounts()
+        g.outDelayNanos = outDelayNanos()
+        g.on = true
+        drumEar.echo = g
         tr.drumEar = drumEar
-        if (!mic.start()) { tr.drumEar = null; s.say("The mic would not open. Another app may be using it."); return false }
+        if (!mic.start()) { tr.drumEar = null; drumEar.echo = null; g.on = false; s.say("The mic would not open. Another app may be using it."); return false }
         drumEar.clear()
         return true
     }
 
     private fun stopBeatMic() {
         tr.drumEar = null
+        val g = s.engine.echo
+        if (g.on) {
+            g.on = false
+            if (g.learned > 50) prefs.edit().putString("beatEcho", g.save()).apply()
+            s.notes.trail("beatbox ignored ${g.echoes} of the app's own sounds, let ${g.passed} through")
+        }
+        drumEar.echo = null
         if (!s.mouthOn && singPad < 0) mic.stop()
     }
+
+    /** MM-P148: the output's delay from its own clock, for the echo guard (-1 when not known yet). */
+    private fun outDelayNanos(): Long = s.audio.outputMs.let { if (it >= 0) (it * 1e6).toLong() else -1L }
+
+    /** MM-P148: the pad a training noise (or a hit) lights for a moment; -1 when none. Training plays no sound. */
+    var litPad by mutableIntStateOf(-1)
+        private set
+    private var litUntil = 0L
+    private fun lightPad(pad: Int) { litPad = pad; litUntil = nanoTime() + 180_000_000L }
 
     /** The new takes of the drum being trained; they replace its old ones only when all five are in. */
     private val newTakes = ArrayList<FloatArray>()
@@ -355,25 +379,13 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
 
     private fun beatTick() {
         if (!mic.running) { stopBeat(); s.say("The mic stopped."); return }
+        s.engine.echo.outDelayNanos = outDelayNanos()
         while (drumEar.next()) {
+            // MM-P148: only the app's own sound coming back through the speaker: never a take, never a hit
+            if (drumEar.outEcho) continue
             val t = training
             if (t >= 0) {
-                newTakes.add(drumEar.outFeat.copyOf())
-                trainCount++
-                // a training noise is a preview: you hear the pad, but it is never written into the loop, Rec on or not
-                previewPad(padOf(t))
-                lastHit = drumNames[t]; lastHitAt = nanoTime()
-                if (trainCount >= TAKES) {
-                    training = -1
-                    takes.removeAll { it.first == t }
-                    for (f in newTakes) takes.add(t to f)
-                    newTakes.clear()
-                    save(); rebuild()
-                    drumEar.model = model
-                    val a = drumAccuracy.getOrNull(t)
-                    s.say("${drumNames[t]} trained." + (if (a != null && !a.isNaN()) " It knew it ${(a * 100).toInt()}% of the time." else ""))
-                    if (!beatOn) { stopBeatMic(); return }
-                }
+                if (trainingNoise(t, drumEar.outFeat)) return
                 continue
             }
             if (!beatOn) continue
@@ -382,17 +394,49 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
             // not sure: it plays nothing (the card's rule), but its best guess flashes by the Beatbox key ("kick?")
             if (d < 0) { val b = drumEar.outBest; lastHit = if (b in drumNames.indices) drumNames[b].lowercase() + "?" else "?"; continue }
             lastHit = drumNames.getOrElse(d) { "?" }
-            hitPad(padOf(d), drumEar.outVel, drumEar.outNanos, true)
+            val pad = padOf(d)
+            hitPad(pad, drumEar.outVel, drumEar.outNanos, true)
+            // MM-P148: until that sound has played out, a mic hit must be clearly louder than it to count (no echo chains)
+            s.engine.echo.fired(nanoTime() + s.engine.echo.delay(), soundNanos(pad), drumEar.outEnergy)
         }
     }
 
-    /** A training noise: the pad's sound on its own, never recorded. */
-    private fun previewPad(pad: Int) { val k = s.project.kit.getOrElse(pad) { "" }; if (k.isNotEmpty()) s.preview(k) }
+    /**
+     * MM-P148: a training noise for drum t. Silent (Tyler: "it should trigger but not make a sound"): its pad lights and
+     * the mouth snaps, nothing plays, nothing is written. True when that was the fifth and listening stopped with it.
+     * Tests call it directly.
+     */
+    fun trainingNoise(t: Int, feat: FloatArray): Boolean {
+        newTakes.add(feat.copyOf())
+        trainCount++
+        lightPad(padOf(t))
+        lastHit = drumNames[t]; lastHitAt = nanoTime()
+        if (trainCount >= TAKES) {
+            training = -1
+            takes.removeAll { it.first == t }
+            for (f in newTakes) takes.add(t to f)
+            newTakes.clear()
+            save(); rebuild()
+            drumEar.model = model
+            val a = drumAccuracy.getOrNull(t)
+            s.say("${drumNames[t]} trained." + (if (a != null && !a.isNaN()) " It knew it ${(a * 100).toInt()}% of the time." else ""))
+            if (!beatOn) { stopBeatMic(); return true }
+        }
+        return false
+    }
+
+    /** How long a pad's sound lasts, for the echo rule (a synth or a sound not loaded yet: half a second; at most 2 s). */
+    private fun soundNanos(pad: Int): Long {
+        val smp = s.lib.get(s.project.kit.getOrElse(pad) { "" })
+        val sec = smp?.seconds() ?: .5
+        return (sec.coerceIn(.05, 2.0) * 1e9).toLong()
+    }
 
     /** A drum heard on the mic plays its pad now; with Rec on, it is written where you made the noise. */
     fun hitPad(pad: Int, vel: Float, atNanos: Long, rec: Boolean) {
         if (pad < 0 || pad >= s.project.kit.size || s.project.kit[pad].isEmpty()) return
         val id = newId(DRUM_ID)
+        lightPad(pad)
         s.engine.downAt(id, pad, intArrayOf(0), false, vel, if (rec) atNanos else nanoTime())
         pendingUps.add(id); pendingAt.add(nanoTime() + 150_000_000L)
     }

@@ -25,6 +25,20 @@ class DrumEar(@JvmField val rate: Int) {
     @JvmField var gateDb = -46f
     /** The trained drums, or null while training (hits are measured but not named). */
     @Volatile @JvmField var model: DrumModel? = null
+    /**
+     * MM-P148: the app's own sound (the engine's [EchoGuard]); when set, a hit that is only the app heard through the
+     * speaker is marked [outEcho], and Beatbox ignores it. Every 4 ms slice also teaches it how the app reaches the mic.
+     */
+    @Volatile @JvmField var echo: EchoGuard? = null
+    // three bands, like the guard's: under 200 Hz, the middle, over 3 kHz (one-pole splits)
+    private val aLo = (1 - exp(-2 * kotlin.math.PI * 200.0 / rate)).toFloat()
+    private val aHi = (1 - exp(-2 * kotlin.math.PI * minOf(3000.0, rate * .4) / rate)).toFloat()
+    private var lpLo = 0f; private var lpHi = 0f
+    private val fb = FloatArray(3)
+    private val fe = FloatArray(3)
+    private val hb = FloatArray(3)
+    private val he = FloatArray(3)
+    private var hbN = 0
 
     private val frame = maxOf(32, (rate * .004).toInt())
     private val pre = frame
@@ -56,6 +70,7 @@ class DrumEar(@JvmField val rate: Int) {
     private val n = 64
     private val evDrum = IntArray(n); private val evBest = IntArray(n); private val evConf = FloatArray(n); private val evVel = FloatArray(n)
     private val evNanos = LongArray(n); private val evSample = LongArray(n); private val evFeat = FloatArray(n * NF)
+    private val evEcho = BooleanArray(n); private val evE = FloatArray(n)
     @Volatile private var written = 0
     private var read = 0
     /** The hit [next] last took: the drum (index in the model, -1 unsure or no model), how sure (0..1), velocity, when. */
@@ -66,6 +81,10 @@ class DrumEar(@JvmField val rate: Int) {
     @JvmField var outVel = 0f
     @JvmField var outNanos = 0L
     @JvmField var outSample = 0L
+    /** MM-P148: the hit was only the app's own sound coming back through the speaker (ignore it). */
+    @JvmField var outEcho = false
+    /** MM-P148: how loud the hit was (mean square over its 54 ms, all bands). */
+    @JvmField var outEnergy = 0f
     /** Its measures (copy them to keep them). */
     @JvmField val outFeat = FloatArray(NF)
 
@@ -75,6 +94,7 @@ class DrumEar(@JvmField val rate: Int) {
         if (wr - read > n) read = wr - n
         val i = read % n
         outDrum = evDrum[i]; outBest = evBest[i]; outConf = evConf[i]; outVel = evVel[i]; outNanos = evNanos[i]; outSample = evSample[i]
+        outEcho = evEcho[i]; outEnergy = evE[i]
         for (k in 0 until NF) outFeat[k] = evFeat[i * NF + k]
         read++
         return true
@@ -83,7 +103,7 @@ class DrumEar(@JvmField val rate: Int) {
     /** Throw away hits not collected yet (training starts a new drum). */
     fun clear() { read = written }
 
-    fun reset() { capturing = false; acc = 0.0; fc = 0; prevDb.fill(-120f); clear() }
+    fun reset() { capturing = false; acc = 0.0; fc = 0; prevDb.fill(-120f); fb.fill(0f); hbN = 0; clear() }
 
     /**
      * One sample. [nanos] is when the current feed's first sample reached the mic and [first] its sample number, so a hit
@@ -92,15 +112,28 @@ class DrumEar(@JvmField val rate: Int) {
     fun push(v: Float, sample: Long, nanos: Long, first: Long) {
         ring[(w and (ringN - 1).toLong()).toInt()] = v
         w++
+        lpLo += (v - lpLo) * aLo
+        lpHi += (v - lpHi) * aHi
+        val lo = lpLo; val mid = lpHi - lpLo; val hi = v - lpHi
+        fb[0] += lo * lo; fb[1] += mid * mid; fb[2] += hi * hi
         if (capturing) {
             val a = if (v < 0) -v else v
             if (a > capPeak) capPeak = a
+            hb[0] += lo * lo; hb[1] += mid * mid; hb[2] += hi * hi; hbN++
             if (--capLeft <= 0) { capturing = false; analyse() }
         }
         acc += v * v
         if (++fc < frame) return
         val db = (10 * log10(maxOf(1e-12, acc / frame))).toFloat()
         acc = 0.0; fc = 0
+        val g = echo
+        if (g != null) {
+            for (b in 0 until 3) fe[b] = fb[b] / frame
+            val tEnd = nanos + ((sample - first) * 1e9 / rate).toLong()
+            g.micFrame(tEnd, (frame * 1e9 / rate).toLong(), fe)
+        }
+        val fb0 = fb[0]; val fb1 = fb[1]; val fb2 = fb[2]
+        fb[0] = 0f; fb[1] = 0f; fb[2] = 0f
         val before = maxOf(prevDb[0], maxOf(prevDb[1], prevDb[2]))
         prevDb[0] = prevDb[1]; prevDb[1] = prevDb[2]; prevDb[2] = db
         if (!capturing && db > gateDb && db > before + 9f && sample - lastHit >= refractory) {
@@ -109,6 +142,8 @@ class DrumEar(@JvmField val rate: Int) {
             capStart = w - frame - pre
             capLeft = capLen - frame
             capPeak = 0f
+            // the hit's bands start with this slice (the one that crossed the gate)
+            hb[0] = fb0; hb[1] = fb1; hb[2] = fb2; hbN = frame
             val s0 = sample + 1 - frame
             capNanos = nanos + ((s0 - first) * 1e9 / rate).toLong()
         }
@@ -157,6 +192,11 @@ class DrumEar(@JvmField val rate: Int) {
         val i = written % n
         evDrum[i] = res[0].toInt(); evConf[i] = res[1]; evBest[i] = res[2].toInt(); evVel[i] = ((vdb + 40f) / 34f).coerceIn(.2f, 1f)
         evNanos[i] = capNanos; evSample[i] = capStart + pre
+        val hn = maxOf(1, hbN)
+        for (b in 0 until 3) he[b] = hb[b] / hn
+        evE[i] = he[0] + he[1] + he[2]
+        val g = echo
+        evEcho[i] = g != null && g.isEcho(capNanos, capNanos + (hn * 1e9 / rate).toLong(), he)
         for (k in 0 until NF) evFeat[i * NF + k] = feat[k]
         written++
     }

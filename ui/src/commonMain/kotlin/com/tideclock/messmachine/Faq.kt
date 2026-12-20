@@ -686,10 +686,11 @@ object Faq {
         // MM-P145 (Dec 19): Beatbox
         Line("beatbox-key", "Beatbox", "Opens the Beatbox card: teach it your kick, snare and hi-hat noises, then beatbox the pads. A noise it is not sure of flashes its guess here, like kick?, and plays nothing."),
         Line("beatbox-card", "Beatbox", "Train each mouth drum with five noises, then Listen. Each noise plays its pad; one it is not sure about plays nothing."),
-        Line("beatbox-listen", "Listen", "Your mouth noises play the trained pads. With Rec on while playing, the hits land where you made them."),
+        Line("beatbox-listen", "Listen", "Your mouth noises play the trained pads. With Rec on while playing, the hits land where you made them. It ignores the app's own sound coming back through the speaker."),
+        Line("beatbox-note", "Speaker or headphones", "Beatbox works on the speaker: it learns how loud the app sounds at the mic and only counts noises clearly louder. Headphones are best, since then the mic never hears the app. Training is silent: the pad lights."),
         Line("beatbox-mouth", "The mouth", "Snaps open on every hit: red for a drum it knew, grey for not sure."),
         Line("beatbox-score", "Training score", "How often it named your own noises right in training. Under 80%, train the weak drum again."),
-        Line("beatbox-train-*", "Train", "Make this drum's noise five times. Training again replaces only this drum's noises; the others stay."),
+        Line("beatbox-train-*", "Train", "Make this drum's noise five times. Each one lights its pad without a sound. Training again replaces only this drum's noises; the others stay."),
         Line("beatbox-pad-*", "Pad", "The pad this drum plays. Tap for the next pad with a sound."),
         Line("beatbox-drum-*", "A mouth drum", "Its five noises, how often it knew them, and the pad it plays."),
         Line("beat-*", "Beats", "How often On the beat starts the sound again."),

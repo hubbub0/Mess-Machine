@@ -2398,6 +2398,81 @@ public class EngineTest {
       String saved = DrumModel.Companion.save(names, takes);
       kotlin.Pair<java.util.List<String>, java.util.List<kotlin.Pair<Integer, float[]>>> back = DrumModel.Companion.load(saved);
       check(back != null && back.getFirst().equals(names) && back.getSecond().size() == takes.size(), "Beatbox: training is saved and read back (" + saved.length() + " characters)");
+      // ---- MM-P148: Beatbox stops hearing the app. The app plays its kick every half second through a phone speaker (no
+      // bass, a 60 ms delay) into the mic; Beatbox fires the pad of every drum it names, and that sound comes back too.
+      // Three real mouth noises sit between the kicks. With the echo guard (the engine's own copy) the app's kick fires
+      // nothing, no fired pad sets off another, and the three noises still play; without it the mic hears the app.
+      {
+        final int er = 48000, blk = 240;
+        final long D = 60_000_000L;
+        float[] kd = new float[er / 3]; double kph = 0;
+        for (int i = 0; i < kd.length; i++) { double t = i / (double) er; kph += 2 * Math.PI * (50 + 120 * Math.exp(-t / .04)) / er; kd[i] = (float) (.8 * Math.sin(kph) * Math.exp(-t / .12) + .25 * Math.exp(-t / .004) * rd.nextGaussian()); }
+        float[] sd = new float[er / 4]; double slp = 0;
+        for (int i = 0; i < sd.length; i++) { double t = i / (double) er; slp += (rd.nextGaussian() - slp) * .5; sd[i] = (float) ((.5 * slp + .3 * Math.sin(2 * Math.PI * 190 * t)) * Math.exp(-t / .07)); }
+        final Sample kS = new Sample("kick", kd, er), sS = new Sample("snare", sd, er);
+        final double[] userAt = {1.15, 2.15, 3.65};
+        final int[] userKind = {1, 2, 0};
+        final float[][] userHits = new float[3][];
+        for (int u = 0; u < 3; u++) userHits[u] = hit.apply(userKind[u]);
+        final float[] room = new float[sr * 6];
+        for (int i = 0; i < room.length; i++) room[i] = (float) (.0008 * rd.nextGaussian());
+        // returns {app-time hits heard (not called the app), fires at app times, user noises named right and played, echoes called}
+        final long[] told = {D};
+        java.util.function.Function<Boolean, int[]> run = guard -> {
+          Project p = new Project(); p.kit[0] = "kick"; p.kit[1] = "snare";
+          Engine e = new Engine(er);
+          e.setSnapshot(Engine.Snapshot.build(p, k -> k.equals("kick") ? kS : k.equals("snare") ? sS : null, new Engine.Live()));
+          e.echo.on = guard; e.echo.outDelayNanos = told[0];
+          float[] mic = room.clone();
+          for (int u = 0; u < 3; u++) { int at = (int) (userAt[u] * sr); for (int i = 0; i < userHits[u].length && at + i < mic.length; i++) mic[at + i] += userHits[u][i]; }
+          MouthTracker t = new MouthTracker(sr); DrumEar de = new DrumEar(sr); de.model = dm; t.drumEar = de;
+          if (guard) de.echo = e.echo;
+          float[] out = new float[blk * 2];
+          double hpX = 0, hpY = 0; int dS = (int) (D * er / 1_000_000_000L);
+          int fed = 0, id = 1, heardApp = 0, firedApp = 0, userOk = 0, echoes = 0;
+          java.util.List<int[]> ups = new java.util.ArrayList<>();
+          int steps = (int) (4.6 * er / blk);
+          for (int k = 0; k < steps; k++) {
+            long now = (long) (k * (double) blk / er * 1e9);
+            // the loop's kick on every half second from 0.3 s
+            double ts = now / 1e9, te = (now + blk * 1e9 / er) / 1e9;
+            for (double kt = .3; kt < 4.4; kt += .5) if (kt >= ts && kt < te) { e.down(id, 0, new int[]{0}, false); ups.add(new int[]{id++, k + 30}); }
+            for (int q = ups.size() - 1; q >= 0; q--) if (ups.get(q)[1] <= k) { e.up(ups.get(q)[0]); ups.remove(q); }
+            e.echoClock = now;
+            e.render(out, blk);
+            // the phone speaker: no bass (a 250 Hz high pass), a third as loud, D late; the mic runs at 16 kHz
+            for (int j = 0; j < blk; j++) {
+              double x = (out[j * 2] + out[j * 2 + 1]) * .5;
+              hpY = .968 * (hpY + x - hpX); hpX = x;
+              int mi = (k * blk + j + dS) / 3;
+              if (mi < mic.length) mic[mi] += (float) (hpY * .35 / 3);
+            }
+            int avail = Math.min(mic.length, (int) ((now + blk * 1e9 / er) / 1e9 * sr));
+            while (fed < avail) { int n = Math.min(128, avail - fed); t.feedAt(mic, fed, n, (long) (fed * 1e9 / sr)); fed += n; }
+            while (de.next()) {
+              double at = de.outNanos / 1e9;
+              int user = -1; for (int u = 0; u < 3; u++) if (at > userAt[u] - .03 && at < userAt[u] + .06) user = u;
+              if (de.outEcho) { echoes++; continue; }
+              if (user < 0) heardApp++;
+              if (de.outDrum < 0) continue;
+              if (user < 0) firedApp++;
+              else if (de.outDrum == userKind[user]) userOk++;
+              int pad = de.outDrum == 0 ? 0 : 1;
+              e.down(id, pad, new int[]{0}, false); ups.add(new int[]{id++, k + 30});
+              if (guard) e.echo.fired(now + D, (long) ((pad == 0 ? kS : sS).seconds() * 1e9), de.outEnergy);
+            }
+          }
+          return new int[]{heardApp, firedApp, userOk, echoes};
+        };
+        int[] off = run.apply(false), on = run.apply(true);
+        check(off[0] >= 4, "Beatbox echo: without the guard the mic hears the app's own kick (" + off[0] + " hits heard at the app's times)");
+        check(on[0] == 0 && on[1] == 0, "Beatbox echo: with the guard the app's kick through the speaker fires nothing (" + on[1] + " fires, " + on[0] + " heard, " + on[3] + " called the app's own)");
+        check(on[2] == 3, "Beatbox echo: the three real mouth noises between the kicks still play the right drum (" + on[2] + " of 3)");
+        // the output's clock 35 ms off (a mic clock that is late): it learns the real delay from the app's own hits
+        told[0] = 25_000_000L;
+        int[] off2 = run.apply(true);
+        check(off2[1] == 0 && off2[2] == 3, "Beatbox echo: with the delay told 35 ms short it still fires nothing of the app's (" + off2[1] + ") and plays the three noises (" + off2[2] + ")");
+      }
     }
     // ---- MM-P119: the live rig plays the mic through, adds the Delay's echo, and a minute of steady blocks has no gaps
     {
