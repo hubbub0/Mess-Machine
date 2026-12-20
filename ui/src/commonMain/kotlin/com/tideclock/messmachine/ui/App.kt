@@ -249,6 +249,8 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             FaqOverlay(state)
             // MM-P65: a level that just opened, over everything
             LevelUpCard(state)
+            // MM-P161, MM-P162: the words of a key's swipes, by the finger while it is on the key
+            SwipeWordChip(state)
             if (state.quickText != null) QuickNoteBar(state, Modifier.align(Alignment.BottomStart))
             // over every sheet too (the Messes sheet is where a clash is most often seen)
             state.twoPhones?.let { TwoPhonesBanner(state, it, Modifier.align(Alignment.TopCenter).padding(top = 56.dp, start = 8.dp, end = 8.dp)) }
@@ -626,7 +628,9 @@ fun RecBtn(state: AppState, modifier: Modifier = Modifier) {
 fun Modifier.undoGestures(state: AppState, free: Boolean): Modifier = composed {
     val dens = LocalDensity.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    this.pointerInput(free) {
+    // MM-P161: the hold ring fills over the 0.55 s that makes a press a hold
+    val ring = remember { Animatable(0f) }
+    this.undoRing(ring).pointerInput(free) {
         if (!free) return@pointerInput
         awaitPointerEventScope {
             var start: Offset? = null; var t0 = 0L; var id: androidx.compose.ui.input.pointer.PointerId? = null
@@ -638,14 +642,16 @@ fun Modifier.undoGestures(state: AppState, free: Boolean): Modifier = composed {
                     if (c.pressed && !c.previousPressed && id == null) {
                         start = c.position; t0 = c.uptimeMillis; id = c.id; held = false; moved = false
                         holdJob?.cancel()
+                        scope.launch { fillRing(ring) }
                         holdJob = scope.launch { kotlinx.coroutines.delay(550); if (!moved) { held = true; state.undoPadUsed = false; state.undoHeld = true; state.notes.trail("undo hold") } }
                     } else if (c.id == id && c.pressed) {
                         val s0 = start ?: continue
-                        if ((c.position - s0).getDistance() > with(dens) { 12.dp.toPx() }) moved = true
+                        if (!moved && (c.position - s0).getDistance() > with(dens) { 12.dp.toPx() }) { moved = true; if (!held) scope.launch { ring.snapTo(0f) } }
                         if (held) c.consume()
                     } else if (!c.pressed && c.previousPressed && c.id == id) {
                         val s0 = start!!; id = null
                         holdJob?.cancel(); holdJob = null
+                        scope.launch { ring.snapTo(0f) }
                         // a hold is read from the touch's own times too (the timer only lights it while held)
                         if (!held && !moved && c.uptimeMillis - t0 >= 550) held = true
                         if (held) {
@@ -667,7 +673,7 @@ fun Modifier.undoGestures(state: AppState, free: Boolean): Modifier = composed {
                         }
                     }
                 }
-                if (e.changes.none { it.pressed || it.previousPressed }) { id = null; if (state.undoHeld && !held) state.undoHeld = false }
+                if (e.changes.none { it.pressed || it.previousPressed }) { id = null; if (state.undoHeld && !held) state.undoHeld = false; if (ring.value > 0f && !held) scope.launch { ring.snapTo(0f) } }
             }
         }
     }
@@ -954,7 +960,10 @@ fun Modifier.watchTouches(state: AppState): Modifier = composed {
                         val at = c.position + origin
                         val covered = state.overlay != null || state.dockMoreOpen || (state.tray != null && TutHi.rects["tray"]?.contains(at) == true)
                         val tag = if (covered) null else settingsTagAt(at, state)
-                        touches[c.id] = Touch(c.position, c.uptimeMillis, tag, if (covered) null else washTagAt(at))
+                        val wash = if (covered) null else washTagAt(at)
+                        touches[c.id] = Touch(c.position, c.uptimeMillis, tag, wash)
+                        // MM-P161: a key's swipe marks light the moment a finger is on it
+                        if (wash != null && UiFlags.s2Wash && SwipeMarks.quiet(wash)) SwipeWash.live = SwipeWash.Live(wash, 0f, 0f, far)
                         state.noteTouch(tag)
                         continue
                     }

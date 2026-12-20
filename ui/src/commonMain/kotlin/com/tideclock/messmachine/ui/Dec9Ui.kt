@@ -140,7 +140,8 @@ fun LoopKey(state: AppState, modifier: Modifier, wide: Boolean, free: Boolean = 
         // the strip's key names its swipes on its edges (Tyler: "as long as there's good clarity given to the users")
         // MM-P135 (Tyler: "it's impossible to tell what it says"): big, bright words, each with an arrow toward its swipe
         if (wide) {
-            val word = amber
+            // MM-P162: the words take the swipe marks' colour (the Transport family's), so the loop key reads as one of them
+            val word = Family.Transport.color
             T("▲ + BAR", size = 13.sp, color = word, lines = 1, family = Mono, weight = FontWeight.Black, modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp).tagged("loop-word-up"))
             T("▼ − BAR", size = 13.sp, color = word, lines = 1, family = Mono, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp).tagged("loop-word-down"))
             Column(Modifier.align(Alignment.CenterStart).padding(start = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {

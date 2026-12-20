@@ -3670,6 +3670,141 @@ class BigTest {
         }
     }
 
+    /**
+     * MM-P161, MM-P162 (Dec 20): swipe marks on Undo and every key that swipes. Dim at rest, lit while a finger is on the
+     * key with the swipes' words beside it; a held Undo fills its ring. The marks never change a gesture.
+     */
+    @Test fun swipeMarksOnKeys() {
+
+        val W = com.tideclock.messmachine.ui.SwipeWash
+        fun screenPx(x: Float, y: Float): Int {
+            val content = rule.activity.findViewById<android.view.View>(android.R.id.content)
+            val loc = IntArray(2); content.getLocationInWindow(loc)
+            val bmp = rule.activity.window.decorView.rootView.drawToBitmap(Bitmap.Config.ARGB_8888)
+            return bmp.getPixel((loc[0] + x).toInt(), (loc[1] + y).toInt())
+        }
+        fun bright(px: Int) = android.graphics.Color.red(px) + android.graphics.Color.green(px) + android.graphics.Color.blue(px)
+        // lifts slowly off the key (no swipe, no tap); Tempo is lifted straight down, so it rolls no BPM (it opens its sheet)
+        fun letGo(tag: String) {
+            rule.onNodeWithTag(tag).performTouchInput { moveBy(Offset(if (tag == "bpm") 0f else 40.dp.toPx(), 40.dp.toPx())); advanceEventTime(600); up() }
+            settle()
+            rule.runOnUiThread { state.overlay = null; state.loopStripOpen = false }; settle()
+        }
+        tab("Pads")
+        rule.runOnUiThread { state.overlay = null; state.tray = null }; settle()
+        // which edges, in which family
+        assertEquals("Undo: left a bar, up Redo, right a loop pass", mapOf("left" to com.tideclock.messmachine.ui.Family.Transport, "up" to com.tideclock.messmachine.ui.Family.Transport, "right" to com.tideclock.messmachine.ui.Family.Transport), state.swipeWashFor("undo"))
+        assertEquals("Menu: down for a quick note", mapOf("down" to com.tideclock.messmachine.ui.Family.Tools), state.swipeWashFor("menu"))
+        assertEquals("Tempo: both sides", setOf("left", "right"), state.swipeWashFor("bpm").keys)
+        assertEquals("Bail: down cleans the screen", mapOf("down" to com.tideclock.messmachine.ui.Family.Places), state.swipeWashFor("home-play"))
+        assertEquals("Rec keeps its mark", mapOf("down" to com.tideclock.messmachine.ui.Family.Record), state.swipeWashFor("rec"))
+        assertTrue("keys are quiet, pads are not", com.tideclock.messmachine.ui.SwipeMarks.quiet("undo") && !com.tideclock.messmachine.ui.SwipeMarks.quiet("pad-0"))
+        for (t in listOf("undo", "menu", "bpm", "rec", "home-play")) rule.onNodeWithTag(t).assertExists()
+        shot("dec20-marks-rest")
+
+        // Undo at rest: its left mark is dim; a finger on it lights all three edges
+        val ub = rule.onNodeWithTag("undo").fetchSemanticsNode().boundsInRoot
+        // the middle of the left bar: 2 dp in, 3 dp thick
+        val lx = ub.left + 3.5f * rule.density.density * state.uiScale; val ly = ub.center.y
+        val restPx = screenPx(lx, ly)
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("undo").performTouchInput { down(center) }; settle()
+        assertEquals("a finger on Undo lights its marks", "undo", W.live?.tag)
+        val litPx = screenPx(lx, ly)
+        assertTrue("lit is brighter than at rest (${bright(restPx)} -> ${bright(litPx)})", bright(litPx) > bright(restPx))
+        // held still past 0.55 s: the hold, the full ring, the words of letting go
+        rule.mainClock.advanceTimeBy(700); settle()
+        assertTrue("Undo is held", state.undoHeld)
+        rule.onNodeWithTag("swipe-words").assertExists()
+        assertEquals("LET GO: ALL SINCE PLAY", com.tideclock.messmachine.ui.SwipeMarks.chipFor(W.live, state.undoHeld)?.text)
+        shot("dec20-undo-held-three-edges")
+        rule.onNodeWithTag("undo").performTouchInput { up() }; settle()
+        rule.mainClock.autoAdvance = true
+        assertFalse("letting go ends the hold", state.undoHeld)
+        assertNull("and the marks settle", W.live)
+
+        // a slow drag left on Undo names the swipe it is heading for, and the drag (too slow for a swipe) takes nothing back
+        val stamp = Regex("\\d{4}-\\d\\d-\\d\\dT[0-9:.]+Z")
+        val before = state.project.toJson().replace(stamp, "")
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("undo").performTouchInput { down(center); moveBy(Offset(-60.dp.toPx(), 0f)) }; settle()
+        assertEquals("the chip names the left swipe", "◀ A BAR", com.tideclock.messmachine.ui.SwipeMarks.chipFor(W.live, state.undoHeld)?.text)
+        rule.onNodeWithTag("swipe-words").assertExists()
+        shot("dec20-undo-heading-left")
+        rule.onNodeWithTag("undo").performTouchInput { advanceEventTime(600); up() }; settle()
+        rule.mainClock.autoAdvance = true
+        assertEquals("a slow drag changed nothing", before, state.project.toJson().replace(stamp, ""))
+        assertNull(W.live)
+
+        // the other keys: held a moment, each shows its words
+        val bpm0 = state.project.bpm
+        for ((tag, word) in listOf("menu" to "▼ QUICK NOTE", "bpm" to "◀ SLOWER   FASTER ▶", "rec" to "▼ AUTOMATION", "loop-open" to "◀ 2×   ▲ + BAR   ▼ − BAR   CLONE ▶")) {
+            rule.mainClock.autoAdvance = false
+            rule.onNodeWithTag(tag).performTouchInput { down(center) }
+            rule.mainClock.advanceTimeBy(300); settle(); rule.mainClock.advanceTimeBy(100); settle()
+            assertEquals("$tag is lit", tag, W.live?.tag)
+            assertEquals(word, com.tideclock.messmachine.ui.SwipeMarks.chipFor(W.live, state.undoHeld)?.text)
+            rule.onNodeWithTag("swipe-words").assertExists()
+            shot("dec20-marks-$tag-held")
+            letGo(tag)
+            rule.mainClock.autoAdvance = true
+        }
+        assertNull("the marks settle after each", W.live)
+        assertFalse("holding Rec did not arm it", state.live.rec)
+        assertFalse("nor flip Automation", state.autoRec)
+        assertEquals("nor roll the tempo", bpm0, state.project.bpm)
+        // a plain quick tap shows no words (they wait a quarter second)
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("menu").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(60); settle()
+        assertTrue("no words on a quick tap", rule.onAllNodesWithTag("swipe-words").fetchSemanticsNodes().isEmpty())
+        letGo("menu")
+        rule.mainClock.autoAdvance = true
+
+        // Bail and the Bars strip of a cleaned screen
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("home-play").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(300); settle(); rule.mainClock.advanceTimeBy(100); settle()
+        assertEquals("▼ HIDE THE BARS", com.tideclock.messmachine.ui.SwipeMarks.chipFor(W.live, state.undoHeld)?.text)
+        shot("dec20-marks-bail-held")
+        letGo("home-play")
+        rule.mainClock.autoAdvance = true
+        rule.runOnUiThread { state.setClean(true) }; settle()
+        assertEquals("the Bars strip swipes up", mapOf("up" to com.tideclock.messmachine.ui.Family.Places), state.swipeWashFor("clean-strip"))
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("clean-strip").performTouchInput { down(center) }
+        // the finger's mark reaches the screen on the next frame, so move the clock twice
+        rule.mainClock.advanceTimeBy(300); settle(); rule.mainClock.advanceTimeBy(300); settle()
+        val chip = rule.onNodeWithTag("swipe-words").fetchSemanticsNode().boundsInRoot
+        val strip = rule.onNodeWithTag("clean-strip").fetchSemanticsNode().boundsInRoot
+        assertTrue("the words sit above a key at the bottom", chip.bottom <= strip.top)
+        shot("dec20-marks-bars-strip-held")
+        letGo("clean-strip")
+        rule.mainClock.autoAdvance = true
+        rule.runOnUiThread { state.setClean(false) }; settle()
+
+        // locked: Undo, Tempo and Bail lose their marks (their swipes do nothing then)
+        rule.runOnUiThread { state.lock() }; settle()
+        assertTrue(state.swipeWashFor("undo").isEmpty() && state.swipeWashFor("bpm").isEmpty() && state.swipeWashFor("home-play").isEmpty())
+        rule.runOnUiThread { state.unlock() }; settle()
+
+        // the strip's wide loop key: its words in the marks' colour
+        strip()
+        rule.onNodeWithTag("loop-word-up").assertExists()
+        shot("dec20-marks-loop-key")
+        rule.runOnUiThread { state.loopStripOpen = false }; settle()
+
+        // the synth's own pad wears the picked pad's edges
+        tab("Synth")
+        if (rule.onAllNodesWithTag("synth-new-empty").fetchSemanticsNodes().isNotEmpty()) { at("synth-new-empty").performClick(); settle() }
+        if (rule.onAllNodesWithTag("synth-tile").fetchSemanticsNodes().isNotEmpty()) {
+            val dirs = listOf("up", "down", "left", "right").filter { state.swipeDoes(it) }.toSet()
+            assertEquals("the synth's pad shows the HotKeys edges", dirs, state.swipeWashFor("synth-tile").keys)
+            shot("dec20-marks-synth-tile")
+        }
+        tab("Pads")
+    }
+
     /** Dec 4 notes (MM-P8 to MM-P14): 4-bar loops, Automation, Rec's swipe, swipe marks, chord stripes, your own sets. */
     @Test fun dec4NotesBatch() {
         // MM-P8: a new mess starts with 4-bar loops

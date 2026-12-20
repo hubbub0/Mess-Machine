@@ -6442,7 +6442,7 @@ class AppState(
                 padWash(pad, washAll || pad == project.sel)
             }
         }
-        else -> emptyMap()
+        else -> com.tideclock.messmachine.ui.keyMarks(this, tag)
     }
 
     private fun padWash(pad: Int, show: Boolean): Map<String, com.tideclock.messmachine.ui.Family> {
