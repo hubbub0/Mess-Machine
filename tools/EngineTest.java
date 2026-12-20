@@ -1606,6 +1606,74 @@ public class EngineTest {
       check(kept.length == 20 * 256 && (tbuf[510] + tbuf[511]) * .5f == kept[kept.length - 1] && te.tapStop().length == 0,
         "the engine keeps a mono copy of what it played, block by block, and lets go after: " + kept.length);
     }
+    // Dec 19 (MM-P159, Tyler: "remove room sound"): Dry room on a voice recorded in a ringing room with a mains hum.
+    // One second of the room before singing, six sung syllables, then the room dies away.
+    {
+      int dr = 44100, dn = (int) (5.5 * dr);
+      float[] dv = new float[dn];
+      for (int i = 0; i < dn; i++) {
+        double t = (double) i / dr - 1.0; if (t < 0 || t >= 3.0) continue;
+        double ph = t % .5; if (ph >= .25) continue;
+        double env = Math.min(1, ph / .01) * Math.min(1, (.25 - ph) / .03);
+        double s9 = 0; for (int h = 1; h <= 12; h++) s9 += .25 / h * Math.sin(2 * Math.PI * 220 * h * i / dr);
+        dv[i] = (float) (env * s9);
+      }
+      // the room: four combs and two allpasses ringing for 0.8 s (to -60 dB)
+      double rt = .8; int[] cd = {(int) (.0297 * dr), (int) (.0371 * dr), (int) (.0411 * dr), (int) (.0437 * dr)};
+      double[][] cb = new double[4][]; int[] cp = new int[4]; double[] cg = new double[4];
+      for (int c = 0; c < 4; c++) { cb[c] = new double[cd[c]]; cg[c] = Math.pow(10, -3.0 * cd[c] / dr / rt); }
+      int[] ad = {(int) (.005 * dr), (int) (.0017 * dr)}; double[][] ab = {new double[ad[0]], new double[ad[1]]}; int[] ap = new int[2];
+      float[] wet = new float[dn];
+      for (int i = 0; i < dn; i++) {
+        double sum = 0;
+        for (int c = 0; c < 4; c++) { double y = cb[c][cp[c]]; cb[c][cp[c]] = dv[i] + cg[c] * y; cp[c] = (cp[c] + 1) % cd[c]; sum += y; }
+        double v9 = sum / 4;
+        for (int a2 = 0; a2 < 2; a2++) { double bo = ab[a2][ap[a2]]; double y = -.7 * v9 + bo; ab[a2][ap[a2]] = v9 + .7 * y; ap[a2] = (ap[a2] + 1) % ad[a2]; v9 = y; }
+        wet[i] = (float) (v9 * 1.2);
+      }
+      java.util.Random drn = new java.util.Random(19);
+      float[] room = new float[dn], hum = new float[dn];
+      for (int i = 0; i < dn; i++) {
+        hum[i] = (float) (.03 * Math.sin(2 * Math.PI * 60 * i / dr) + .015 * Math.sin(2 * Math.PI * 180 * i / dr));
+        room[i] = dv[i] + wet[i] + hum[i] + (float) (.0015 * (drn.nextDouble() * 2 - 1));
+      }
+      DryRoom.Result dres = DryRoom.INSTANCE.run(new Sample("room", room, dr), 1.0);
+      float[] dy = dres.out.data;
+      // the hum: its two lines, over the whole take, before and after
+      java.util.function.BiFunction<float[], Double, Double> tone = (sig, hz) -> {
+        double cr = 0, ci = 0; for (int i = 0; i < sig.length; i++) { double an = 2 * Math.PI * hz * i / dr; cr += sig[i] * Math.cos(an); ci += sig[i] * Math.sin(an); } return cr * cr + ci * ci; };
+      double humDown = 10 * Math.log10((tone.apply(room, 60.0) + tone.apply(room, 180.0)) / Math.max(1e-12, tone.apply(dy, 60.0) + tone.apply(dy, 180.0)));
+      // the echo tail: the level from 400 Hz to 4 kHz in 20 ms steps after the last syllable, against that syllable's
+      java.util.function.BiFunction<float[], Integer, Double> band = (sig, at) -> {
+        int w9 = dr / 50; double e9 = 0;
+        for (int f = 400; f <= 4000; f += 50) { double cr = 0, ci = 0; for (int i = 0; i < w9; i++) { double an = 2 * Math.PI * f * i / dr, wv = .5 - .5 * Math.cos(2 * Math.PI * i / w9); cr += sig[at + i] * wv * Math.cos(an); ci += sig[at + i] * wv * Math.sin(an); } e9 += cr * cr + ci * ci; }
+        return e9; };
+      int endAt = (int) (3.75 * dr);
+      double[] tails = new double[2], body = new double[2];
+      float[][] both = {room, dy};
+      for (int s9 = 0; s9 < 2; s9++) {
+        double b9 = 0; for (int at = (int) (3.55 * dr); at < (int) (3.70 * dr); at += dr / 100) b9 += band.apply(both[s9], at);
+        b9 /= 15; body[s9] = b9;
+        double tt = 1.5;
+        for (int at = endAt; at + dr / 50 < dn; at += dr / 200) if (band.apply(both[s9], at) < b9 * 1e-3) { tt = (double) (at - endAt) / dr; break; }
+        tails[s9] = tt;
+      }
+      double kept = 10 * Math.log10(body[1] / body[0]);
+      check(humDown >= 15 && tails[1] <= tails[0] / 2 && kept > -6 && dres.fromStart && dres.rt60 > .4 && dres.rt60 < 1.3,
+        String.format("Dry room: the hum down %.1f dB, the echo tail %.0f ms to %.0f ms (to -30 dB), the voice moved %.1f dB, the room measured at %.2f s, the quiet learned from the start %b (%.2f s)",
+          humDown, tails[0] * 1000, tails[1] * 1000, kept, dres.rt60, dres.fromStart, dres.quietSec));
+      // a take with no quiet in it and no tail (a steady drone) comes back almost as it was
+      float[] drone = new float[3 * dr]; for (int i = 0; i < drone.length; i++) drone[i] = (float) (.2 * Math.sin(2 * Math.PI * 110 * i / dr));
+      DryRoom.Result dd = DryRoom.INSTANCE.run(new Sample("drone", drone, dr), 1.0);
+      double de = 0, d0 = 0; for (int i = dr / 2; i < 5 * dr / 2; i++) { de += dd.out.data[i] * dd.out.data[i]; d0 += drone[i] * drone[i]; }
+      check(Math.abs(10 * Math.log10(de / d0)) < 1.0 && dd.quietSec == 0, String.format("Dry room leaves a steady drone alone (%.2f dB, quiet %.2f s)", 10 * Math.log10(de / d0), dd.quietSec));
+      // a guitar-like note dying on its own over seconds (three plucks) is not taken for a room: its tail stays
+      float[] pl = new float[4 * dr];
+      for (int i = 0; i < pl.length; i++) { double t = (double) i / dr - .5; if (t >= 0) { double tpk = t % 1.1; pl[i] = (float) (.25 * Math.sin(2 * Math.PI * 196 * i / dr) * Math.exp(-2 * tpk)); } }
+      DryRoom.Result dp = DryRoom.INSTANCE.run(new Sample("pluck", pl, dr), 1.0);
+      double pe = 0, p0 = 0; for (int i = (int) (1.0 * dr); i < (int) (1.55 * dr); i++) { pe += dp.out.data[i] * dp.out.data[i]; p0 += pl[i] * pl[i]; }
+      check(dp.rt60 == 0 && Math.abs(10 * Math.log10(pe / p0)) < 1.5, String.format("Dry room leaves a note's own long fade alone (room %.2f s, its tail moved %.2f dB)", dp.rt60, 10 * Math.log10(pe / p0)));
+    }
     // Dec 15 (MM-P83, Tyler: "it will focus only in the beginning of a sound"): one loud hit, then eight quiet ones
     {
       float[] qa = new float[(int) (2.6 * rate)];
