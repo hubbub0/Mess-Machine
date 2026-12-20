@@ -415,6 +415,7 @@ object Faq {
         Line("dock-pitch", "Pitch wheel", "Drag up or down to bend; let go and it springs back. Records with Rec on."),
         Line("dock-pitch-range", "Wheel range", "How far the wheel bends: 2, 7 or 12 semitones."),
         Line("dock-pitch-stay", "Stay or Spring", "Spring: the wheel goes back to the middle. Stay: it stays where you let go, on the nearest note in the key."),
+        Line("dock-pitch-snap", "Snap", "Lit: the wheel lands on notes of the mess's key while you hold it. Off: it bends freely. The same switch as Snap on a synth's Semis and Tune."),
         Line("dock-pitch-what", "Wheel bends", "One pad (the picked one) or every pad. Tap to switch."),
         Line("dock-cut", "Filter", "Slide down to close the filter on the mix or one pad.", "filter"),
         Line("dock-res", "Resonance", "Slide up for a sharper filter."),
@@ -619,6 +620,9 @@ object Faq {
         Line("obj-decay", "Sticks or top whisker: Decay", "On the kit, longer sticks ring longer. On Pluck, the top whisker: how long the string rings."),
         Line("obj-damp", "Bottom whisker: Damp", "Pluck's bottom whisker: a hand on the string, the note dies quicker and duller."),
         Line("obj-body", "Belly: Body", "The String creature's belly: drag up or down and its colour fills or drains. More is more wood around the string."),
+        Line("readout-snap", "Snap", "Lit: this part lands on notes of the key (Tune) or on beat lengths, 1/16 to 4 bars (Rate). Off: free."),
+        Line("snap-*", "Snap", "Lit: Semis and Tune land on notes of the mess's key, and an LFO's Rate on beat lengths, 1/16 to 4 bars, kept on the beat when the tempo changes. Off: free. One switch for pitch and one for speed, for the whole mess."),
+        Line("tray-wheel-snap", "Snap to key", "Lit: the wheel lands on notes of the mess's key while you hold it."),
         Line("obj-readout", "Readout", "The part you are holding, by name, with its value. In the MIDI map it says which controller knob turns it."),
         // MM-P21 (Dec 8): the Analog synth's Full view
         Line("obj-ufo", "UFO", "The LFO. Its lights are Rate: drag the saucer up or down. Tap the saucer for the next Shape; the beams take that wave. Each beam wobbles what it points at: the Mouth's pitch, the Eye's filter, the Letter's volume, the Mouth's corner for width. Pull a beam down to make it thicker and the wobble deeper. No beam, no wobble."),

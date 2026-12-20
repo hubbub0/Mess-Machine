@@ -134,7 +134,8 @@ class Engine(private val rate: Int) {
                     val s = src.get(k) ?: continue
                     val sp = p.synth(k)
                     val gs = if (sp != null && !sp.src.isEmpty()) src.get(sp.src) else null
-                    pads[i] = PadSlot(i, k, s, p.edit(k).copy(), p.audible(k), p.opt(i).copy(), sp?.copy(), gs)
+                    // MM-P157: with speed Snap on, the copy that plays keeps its LFO on the beat at this tempo
+                    pads[i] = PadSlot(i, k, s, p.edit(k).copy(), p.audible(k), p.opt(i).copy(), sp?.copy()?.also { Snap.lockRates(it, p) }, gs)
                 }
                 val pats = arrayOfNulls<Pat>(Project.NSLOTS)
                 for (pi in 0 until Project.NSLOTS) {

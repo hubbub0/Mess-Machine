@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tideclock.messmachine.AppState
+import com.tideclock.messmachine.snapOn
+import com.tideclock.messmachine.switchSnap
 import com.tideclock.messmachine.DOCK_TYPES
 import kotlinx.coroutines.launch
 
@@ -201,9 +203,11 @@ private fun SideSlider(value: Float, color: androidx.compose.ui.graphics.Color, 
 private fun SidePitch(state: AppState) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         SideSlider(state.wheelAt, C.Yellow, "dock-pitch", "BEND", Modifier.weight(1f), centred = true) { v, on ->
-            if (v != null) state.pitchWheel(v, true) else if (!on) state.pitchWheel(state.wheelAt, false)
+            if (v != null) state.pitchWheel(v, true, snap = true) else if (!on) state.pitchWheel(state.wheelAt, false)
         }
         SideWord("±${state.wheelRange}", C.Yellow, "dock-pitch-range") { state.cycleWheelRange() }
+        // MM-P157: Snap beside the range: lit, the bend lands on notes of the key while you hold it
+        SideWord("SNAP", if (state.snapOn(1)) C.Yellow else C.Dim, "dock-pitch-snap") { state.switchSnap(1) }
         SideIconWord(if (state.wheelAll) "All pads" else "One pad", if (state.wheelAll) "All" else "Pad", "dock-pitch-what") { state.switchWheelAll() }
         SideIconWord(if (state.wheelStay) "Stay" else "Spring", if (state.wheelStay) "Stay" else "Spring", "dock-pitch-stay") { state.switchWheelStay() }
     }
@@ -461,12 +465,12 @@ private fun PitchWheel(state: AppState) {
                         val d = awaitFirstDown(requireUnconsumed = false)
                         fun at(y: Float) = (1f - 2f * y / size.height).coerceIn(-1f, 1f)
                         d.consume()
-                        state.pitchWheel(at(d.position.y), true)
+                        state.pitchWheel(at(d.position.y), true, snap = true)
                         while (true) {
                             val e = awaitPointerEvent()
                             val c = e.changes.firstOrNull { it.id == d.id } ?: break
                             if (!c.pressed) { c.consume(); break }
-                            state.pitchWheel(at(c.position.y), true)
+                            state.pitchWheel(at(c.position.y), true, snap = true)
                             c.consume()
                         }
                         // Spring goes home; Stay settles on the nearest note in the key from where you let go
@@ -477,6 +481,7 @@ private fun PitchWheel(state: AppState) {
             glassTube(v, C.Yellow, centred = true)
         }
         DockWord("±${state.wheelRange}", C.Yellow, "dock-pitch-range") { state.cycleWheelRange() }
+        DockWord("SNAP", if (state.snapOn(1)) C.Yellow else C.Dim, "dock-pitch-snap") { state.switchSnap(1) }
         // MM-P88: one icon key each, the same under the wheel and under the filter
         SideIconKey(if (state.wheelAll) "All pads" else "One pad", if (state.wheelAll) "All" else "Pad", "dock-pitch-what") { state.switchWheelAll() }
         SideIconKey(if (state.wheelStay) "Stay" else "Spring", if (state.wheelStay) "Stay" else "Spring", "dock-pitch-stay") { state.switchWheelStay() }

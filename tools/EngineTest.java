@@ -1759,6 +1759,7 @@ public class EngineTest {
     }
     typeGuessTests(lib);
     waitDefaultTests(lib);
+    snapTests(lib);
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
     mouthTests();
@@ -1812,6 +1813,56 @@ public class EngineTest {
     check(Boolean.FALSE.equals(Project.fromJson(now.toJson(), lib::has).project.wait), "wait: Now survives a save");
     check(Boolean.TRUE.equals(Project.fromJson(Project.starter().toJson(), lib::has).project.wait), "wait: Wait survives a save");
     check(!Project.fromJson(now.toJson(), lib::has).project.extra.containsKey("wait"), "wait: the key is read, not carried as unknown");
+  }
+
+  /** MM-P157: Snap. Snapped pitch lands only on notes of the key; snapped LFO rates only on beat lengths at the mess's tempo. */
+  static void snapTests(Library lib) {
+    int bad = 0, tried = 0;
+    for (String sc : Theory.SCALES.keySet()) for (int root = 0; root < 12; root++) for (double semis = -24; semis <= 24; semis += .37) {
+      int n = Snap.pitch(semis, root, sc, -24, 24); tried++;
+      if (n < -24 || n > 24 || !(sc.equals("Chromatic") || Theory.inScale(root + n, sc, root))) bad++;
+      // and it is the nearest such note: nothing in the key is closer
+      for (int j = -24; j <= 24; j++) if ((sc.equals("Chromatic") || Theory.inScale(root + j, sc, root)) && Math.abs(j - semis) < Math.abs(n - semis) - 1e-9) { bad++; break; }
+    }
+    check(bad == 0, "snap: pitch lands only on the nearest note of the key, every scale and root (" + bad + " of " + tried + " wrong)");
+    check(Snap.pitch(1.0, 0, "Major", -12, 12) == 0 && Snap.pitch(3.4, 0, "Minor", -12, 12) == 3 && Snap.pitch(6.2, 2, "Major", -12, 12) == 7, "snap: C major 1 goes to 0 (ties go down), C minor 3.4 to 3 (Eb), D major 6.2 to 7 (A)");
+    for (int bpm : new int[]{60, 97, 120, 180}) {
+      int off = 0;
+      for (double hz = .05; hz <= 20; hz *= 1.13) {
+        double r = Snap.rate(hz, bpm); boolean on = false;
+        for (double b : Snap.BEATS) if (Math.abs(r - bpm / 60.0 / b) < 1e-9) on = true;
+        if (!on) off++;
+      }
+      check(off == 0, "snap: every LFO rate lands on a beat length (1/16 to 4 bars) at " + bpm + " BPM (" + off + " off)");
+    }
+    check(Snap.rateName(4.0, 120).equals("1/8") && Snap.rateName(.125, 120).equals("4 bars") && Snap.rateName(30, 120).equals("1/16"), "snap: 4 Hz at 120 is 1/8, an eighth of a Hz is 4 bars, faster than 1/16 stays 1/16");
+    // a synth's knobs through Snap: Semis to the key, Rate to the beat; free when the mess's Snap is off
+    Project sp = Project.starter(); sp.bpm = 97; sp.scale = "Major"; sp.root = 0; sp.snapSpeed = true;
+    Synth.Param semi = null, lr = null; for (Synth.Param pm : Synth.ANALOG.params) { if (pm.id.equals("semi2")) semi = pm; if (pm.id.equals("lrate")) lr = pm; }
+    check(Snap.synthValue(semi, 6.0, sp) == 5.0 || Snap.synthValue(semi, 6.0, sp) == 7.0, "snap: Semis 6 in C major lands on F or G (" + Snap.synthValue(semi, 6.0, sp) + ")");
+    double snappedRate = Snap.synthValue(lr, 3.3, sp);
+    check(Math.abs(snappedRate - 97 / 60.0 / .5) < 1e-9, "snap: Rate 3.3 Hz at 97 BPM lands on 1/8 (" + snappedRate + ")");
+    Project free = Project.fromJson("{\"kit\":[],\"pats\":[{\"steps\":{}}]}", lib::has).project;
+    check(!free.snapPitch && !free.snapSpeed && Snap.synthValue(semi, 6.0, free) == 6.0 && Snap.synthValue(lr, 3.3, free) == 3.3, "snap: a saved mess from before has Snap off, so knobs stay free");
+    check(Project.starter().snapPitch && !Project.starter().snapSpeed, "snap: a new mess starts with pitch Snap on, speed off");
+    // round trip: the switches save and load; old files read as off; the keys are read, not carried as unknown
+    Project rt = Project.fromJson(sp.toJson(), lib::has).project;
+    check(rt.snapPitch && rt.snapSpeed && !rt.extra.containsKey("snapPitch") && !rt.extra.containsKey("snapSpeed"), "snap: both switches survive a save");
+    Project off = Project.starter(); off.snapPitch = false;
+    check(!Project.fromJson(off.toJson(), lib::has).project.snapPitch && !off.toJson().contains("snapPitch"), "snap: pitch Snap off survives a save (and writes nothing)");
+    // the engine's copy: with speed Snap on its LFO stays on the beat, also after a tempo change
+    Synth.Patch lfo = Synth.ANALOG.presets.get(0).copy(); lfo.set("lrate", 3.3);
+    sp.kit[0] = "synth:1"; sp.synths.put("synth:1", lfo);
+    Engine.SampleSource ss = k -> new Sample(k, new float[64], 44100);
+    for (int bpm : new int[]{97, 133}) {
+      sp.bpm = bpm;
+      double played = Engine.Snapshot.build(sp, ss, new Engine.Live()).pads[0].synth.get("lrate"); boolean on = false;
+      for (double b : Snap.BEATS) if (Math.abs(played - bpm / 60.0 / b) < 1e-9) on = true;
+      check(on, "snap: the engine plays a snapped LFO on a beat length at " + bpm + " BPM (" + played + " Hz)");
+    }
+    check(lfo.get("lrate") == 3.3, "snap: the mess keeps the knob where it was (only what plays is locked)");
+    sp.snapSpeed = false;
+    check(Engine.Snapshot.build(sp, ss, new Engine.Live()).pads[0].synth.get("lrate") == 3.3, "snap: speed Snap off plays the rate as set");
   }
 
   static void repeatPatternTests(int rate) {

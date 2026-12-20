@@ -911,7 +911,7 @@ class AppState(
     fun setSynth(pad: Int, id: String, value: Double, commit: Boolean) {
         val sp = synthOn(pad) ?: return
         val old = sp.get(id)
-        sp.set(id, value)
+        sp.set(id, snapSynth(sp, id, value))  // MM-P157: Snap lands pitch on the key and LFO speeds on beat lengths
         if (old != sp.get(id) || commit) changed(commit)
     }
 
@@ -4350,9 +4350,10 @@ class AppState(
         return n.toFloat() / r
     }
 
-    fun pitchWheel(v: Float, on: Boolean) {
+    /** [snap]: a finger on the wheel (MM-P157: with the mess's pitch Snap on it lands on key notes while held). */
+    fun pitchWheel(v: Float, on: Boolean, snap: Boolean = false) {
         if (midiMapOn && on) midiAim(MidiTarget("wheel", 0))
-        wheelAt = if (on) v.coerceIn(-1f, 1f) else if (wheelStay) wheelSnap(v.coerceIn(-1f, 1f)) else 0f
+        wheelAt = if (on) v.coerceIn(-1f, 1f).let { if (snap && project.snapPitch) wheelSnap(it) else it } else if (wheelStay) wheelSnap(v.coerceIn(-1f, 1f)) else 0f
         val semis = wheelAt * wheelRange
         val pads = if (wheelAll) (0 until Project.NPADS).filter { project.kit[it].isNotEmpty() } else listOf(project.sel)
         for (pad in pads) {

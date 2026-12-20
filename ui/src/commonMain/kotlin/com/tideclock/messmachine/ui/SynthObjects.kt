@@ -50,7 +50,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tideclock.messmachine.AppState
 import com.tideclock.messmachine.MidiTarget
+import com.tideclock.messmachine.engine.Snap
 import com.tideclock.messmachine.engine.Synth
+import com.tideclock.messmachine.snapOn
+import com.tideclock.messmachine.switchSnap
+import com.tideclock.messmachine.synthShown
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
@@ -177,11 +181,15 @@ private fun ObjReadout(state: AppState, pad: Int, sp: Synth.Patch, held: String,
             val on = held.isNotEmpty()
             val here = MidiTarget("knob", pad, 0, id)
             val badge = if (!state.midiMapOn) "" else if (state.midiCursor == here) "turn a knob" else state.midiMappedTo(here)
-            if (badge.isEmpty()) T(pm.show(sp.get(id)), size = 14.sp, color = if (on) C.Cream else C.Dim, lines = 1, family = Mono, weight = FontWeight.Bold)
             // MM-P154: an FM eye or drip says which operator it is, and a ratio its tone family
             val op = sp.kind == Synth.FM && pm.group.startsWith("Operator ")
             T(if (op) pm.name + " " + pm.group.removePrefix("Operator ") else pm.name, size = 14.sp, color = if (on) colorOf(id) else C.Dim, lines = 1)
+            val word = if (op && pm.id.startsWith("r")) " " + fmRatioWord(sp.get(id).toInt()) else ""
+            if (badge.isEmpty()) T(state.synthShown(pm, sp.get(id)) + word, size = 14.sp, color = if (on) C.Cream else C.Dim, lines = 1, family = Mono, weight = FontWeight.Bold)
             else T(badge.uppercase(), size = 12.sp, color = C.Yellow, lines = 1, family = Mono)
+            // MM-P157: a pitch or speed part (the kit's belly Tune, the UFO's Rate) has its Snap key by the readout
+            val sk = Snap.kindOf(id)
+            if (sk != 0) SnapKey(state.snapOn(sk), "readout-snap") { state.switchSnap(sk) }
         }
     }
 }

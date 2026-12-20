@@ -42,6 +42,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tideclock.messmachine.AppState
+import com.tideclock.messmachine.snapOn
+import com.tideclock.messmachine.switchSnap
+import com.tideclock.messmachine.synthShown
+import com.tideclock.messmachine.engine.Snap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import com.tideclock.messmachine.engine.Project
 import com.tideclock.messmachine.engine.Synth
 import com.tideclock.messmachine.engine.Theory
@@ -229,8 +238,24 @@ private fun KnobCell(state: AppState, pad: Int, sp: Synth.Patch, pm: Synth.Param
     // the MIDI map is up: touching a knob aims the next controller knob at it, and it shows what it has
     val here = com.tideclock.messmachine.MidiTarget("knob", pad, 0, pm.id)
     val badge = if (!state.midiMapOn) "" else if (state.midiCursor == here) "turn a knob" else state.midiMappedTo(here)
+    // MM-P157: a pitch or speed knob carries a small Snap key under its value (the mess's pitch or speed Snap)
+    val sk = Snap.kindOf(pm.id)
     Knob(pm, sp.get(pm.id), { x, c -> state.midiAim(here); state.setSynth(pad, pm.id, x, c) }, Modifier.width(68.dp), "knob-${pm.id}",
-        onTap = { state.midiAim(here) }, badge = badge)
+        onTap = { state.midiAim(here) }, badge = badge, shown = state.synthShown(pm, sp.get(pm.id)),
+        snap = if (sk == 0) null else state.snapOn(sk), onSnap = { state.switchSnap(sk) })
+}
+
+/** MM-P157: the small Snap key next to a pitch or speed readout: lit yellow while Snap is on. */
+@Composable
+fun SnapKey(on: Boolean, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
+    Box(
+        modifier.heightIn(min = 24.dp).widthIn(min = 44.dp)
+            .background(if (on) C.Yellow.copy(alpha = .22f) else Color.Transparent, shape)
+            .border(1.dp, if (on) C.Yellow else C.Card2, shape)
+            .clickable { onClick() }.tagged(tag).padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) { T("SNAP", size = 9.sp, color = if (on) C.Yellow else C.Dim, family = Mono, lines = 1) }
 }
 
 /**
@@ -238,7 +263,8 @@ private fun KnobCell(state: AppState, pad: Int, sp: Synth.Patch, pm: Synth.Param
  * for its default, hold to type a value. The arc shows where it is; the label under it says the value in words.
  */
 @Composable
-fun Knob(pm: Synth.Param, value: Double, set: (Double, Boolean) -> Unit, modifier: Modifier = Modifier, tag: String, onTap: () -> Unit = {}, badge: String = "") {
+fun Knob(pm: Synth.Param, value: Double, set: (Double, Boolean) -> Unit, modifier: Modifier = Modifier, tag: String, onTap: () -> Unit = {}, badge: String = "",
+         shown: String = pm.show(value), snap: Boolean? = null, onSnap: () -> Unit = {}) {
     var typing by remember { mutableStateOf(false) }
     val pos = pm.toKnob(value).toFloat()
     // the gestures are set up once per knob; these keep them reading today's value and pad
@@ -290,8 +316,9 @@ fun Knob(pm: Synth.Param, value: Double, set: (Double, Boolean) -> Unit, modifie
         }
         T(pm.name.uppercase(), size = 10.sp, color = C.Dim, spacing = .04.em, lines = 1)
         // while the MIDI map is up: the controller knob mapped here, in place of the value
-        if (badge.isEmpty()) T(pm.show(value), size = 11.sp, color = C.Cream, lines = 1)
+        if (badge.isEmpty()) T(shown, size = 11.sp, color = C.Cream, lines = 1)
         else T(badge.uppercase(), size = 10.sp, color = C.Yellow, lines = 1, family = Mono)
+        if (snap != null) SnapKey(snap, "snap-${pm.id}", Modifier.padding(top = 2.dp), onSnap)
     }
     if (typing) {
         var text by remember { mutableStateOf(if (pm.curve == Synth.CHOICE) "" else fmt(value.toDouble(), 3).trimEnd('0').trimEnd('.')) } // format-ok: number only
