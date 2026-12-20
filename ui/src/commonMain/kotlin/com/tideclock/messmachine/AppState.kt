@@ -4387,7 +4387,8 @@ class AppState(
         private set
     fun switchIgnoreSpeaker(v: Boolean) { ignoreSpeaker = v; prefs.edit().putBoolean("ignoreSpeaker", v).apply(); bench.echoCancel = v; notes.trail("ignore speaker ${if (v) "on" else "off"}") }
     /** Start keeping a copy of what the app plays, for Unplay; every mic take calls it just before the mic opens. */
-    private fun tapForTake() { bench.echoCancel = ignoreSpeaker; if (unplay && !engine.relayed) engine.tapStart(31) }
+    // MM-P158: kept on every take (Unplay on or off), so Clean can be switched on later from the take's Sample sheet
+    private fun tapForTake() { bench.echoCancel = ignoreSpeaker; if (!engine.relayed) engine.tapStart(31) }
     private var holdRecPad = -1
     /** The beat glow behind the whole screen: 0 off, 1 soft, 2 full. */
     var pulseLevel by mutableIntStateOf(prefs.getInt("pulse", 1))
@@ -4678,6 +4679,8 @@ class AppState(
             val key = if (kid) bench.addSample("kid", if (ghost) "Kids ghost" else "Kids voice", take, project.bpm.toDouble(), 0)
                 else bench.addSample("mic", "Mic take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), beats)
             if (!kid) { types.guessNow(key, take); liveRoom.rememberLine(key, un.line) }
+            // MM-P158, MM-P159: the untouched take and the app's copy, for Clean and Dry room in its Sample sheet
+            if (!kid) liveRoom.takes.adopt(key, take0, played, engRate, if (un.take !== take0) TakeKeep.CLEAN else 0, TakeKeep.Recipe(fitBpm = if (beats > 0) project.bpm.toDouble() else 0.0), bench.item(key)?.title ?: "Mic take", project.bpm.toDouble(), beats)
             main.post {
                 busy = null
                 if (ghost) { kidsPlus.ghostIn(pad, key); return@post }
@@ -4991,6 +4994,7 @@ class AppState(
         edit { for (p in pads) this.clearPad(p) }
         bench.remove(key)
         types.forget(key)
+        liveRoom.takes.sweep()
         version++
         say("Tossed from Your Workbench.")
     }

@@ -47,6 +47,8 @@ import kotlin.math.sin
 fun LiveScreen(state: AppState) {
     val room = state.liveRoom
     Column(Modifier.fillMaxSize().tagged("live")) {
+        // MM-P160: one Rec strip above the three parts (it records into the part showing)
+        RecStrip(state)
         PickSlider(
             listOf("Pool" to "Live", "Pedals" to "Pedal station", "Vox" to "Vox"),
             com.tideclock.messmachine.LiveRoom.VIEWS.indexOf(room.view).coerceAtLeast(0),
@@ -77,6 +79,29 @@ fun frameTick(active: Boolean, more: () -> Boolean = { true }): Long {
     return t
 }
 
+/* ---------------- MM-P160: the one Rec strip ---------------- */
+
+/**
+ * MM-P160 (Dec 19 critical review: "Rec, Clean (Unplay), Count and Dry room are repeated on Pool, Pedals and Vox"):
+ * one strip above the three parts. Rec records into the part showing (the pool's bars, or a take kept in the Pedal
+ * Station or Vox); Clean (Unplay) and Dry room are switches for the next takes, and also make the station's kept take
+ * again from its untouched copy; Count is the count-in, the same as Play's.
+ */
+@Composable
+fun RecStrip(state: AppState) {
+    val room = state.liveRoom
+    val which = room.view
+    val recording = if (which == "pool") room.want == "pool" && state.micOn else room.want == which && (state.micOn || state.beat.counting)
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp).tagged("live-strip"), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Btn(if (recording) "■ Stop" else "● Rec", { if (which == "pool") room.poolRec() else room.rec(which) }, on = recording, onColor = C.Riot, icon = "Rec",
+            tag = "live-rec", modifier = Modifier.weight(1.25f))
+        Btn("Clean (Unplay)", { room.switchClean() }, on = state.unplay, onColor = C.Teal, icon = "Ghost", tag = "live-clean", small = true, tight = true, modifier = Modifier.weight(1f))
+        Btn(countKeyLabel(state.countInBars), { state.cycleCountIn() }, on = state.countInBars > 0, icon = "Count in", tag = "live-count", small = true, tight = true, modifier = Modifier.weight(1f))
+        Btn("Dry room", { room.switchDry() }, on = room.dryRoom, onColor = C.Teal, icon = "Dry room", tag = "live-dry", small = true, tight = true, modifier = Modifier.weight(1f))
+    }
+}
+
 /* ---------------- the pool ---------------- */
 
 /**
@@ -88,20 +113,17 @@ fun PoolView(state: AppState) {
     val room = state.liveRoom
     val recording = room.want == "pool"
     ScrollPane(hPad = 14.dp, vPad = 0.dp, tag = "pool") {
-        T("Play along with the loop. Rec counts you in, records ${room.poolBars} bar${if (room.poolBars > 1) "s" else ""} from bar 1 through your effects, and puts it on an empty pad, in time.",
-            size = 13.sp, color = C.Cream, weight = FontWeight.Medium, modifier = Modifier.padding(bottom = 8.dp))
+        // MM-P160: one line
+        T("Rec counts in and records ${room.poolBars} bar${if (room.poolBars > 1) "s" else ""} through your effects onto an empty pad.",
+            size = 13.sp, color = C.Cream, weight = FontWeight.Medium, lines = 1, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp).tagged("pool-text"))
         BigClick(state, Modifier.fillMaxWidth().height(110.dp))
         LiveMonitorHook(state)
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn(if (recording && state.micOn) "■ Stop" else "● Rec", { room.poolRec() }, on = recording, onColor = C.Riot, icon = "Rec", tag = "pool-rec", modifier = Modifier.weight(1f))
-            CleanKey(state, "pool-clean")
-            Btn(countKeyLabel(state.countInBars), { state.cycleCountIn() }, on = state.countInBars > 0, icon = "Count in", tag = "pool-countin", small = true)
-        }
         T(when (room.poolPhase) {
             "count" -> "Counting in…"
             "rec" -> "Recording: ${com.tideclock.messmachine.platform.fmt(room.poolDone.toDouble(), 1)} s of ${com.tideclock.messmachine.platform.fmt(room.poolBars * 240.0 / state.project.bpm, 1)} s"
             "save" -> "Lining it up with the beat…"
-            else -> if (state.unplay) "Clean is on: the loop's own sound comes out of the take." else "Clean is off: the loop's sound stays in the take (use headphones)."
+            else -> (if (state.unplay) "Clean is on: the loop's own sound comes out of the take." else "Clean is off: the loop's sound stays in the take (use headphones).") +
+                if (room.dryRoom) " Dry room is on." else ""
         }, size = 13.sp, color = if (room.poolPhase.isNotEmpty()) C.Riot else C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp).tagged("pool-status"))
         SetLabel("BARS")
         PickSlider(listOf("1 bar" to null, "2 bars" to null, "4 bars" to null), when (room.poolBars) { 1 -> 0; 2 -> 1; else -> 2 }, { room.pickPoolBars(intArrayOf(1, 2, 4)[it]) },
@@ -133,18 +155,27 @@ fun BigClick(state: AppState, modifier: Modifier = Modifier) {
         .semantics { contentDescription = if (count > 0) "Count in, $count" else if (playing && step >= 0) "Beat ${step % 16 / 4 + 1} of bar ${step / 16 + 1}" else "Stopped" }) {
         val beat = if (playing && step >= 0 && count == 0) step % 16 / 4 else -1
         Canvas(Modifier.fillMaxSize()) {
+            // MM-P160: four lamps across the whole width, dimly lit when stopped (so they read as lamps), the beat's lamp
+            // bright while the loop plays, beat one red
             val n = 4
             val gap = size.width / n
+            val pad = 5.dp.toPx()
+            val top = size.height * .1f
+            val h = size.height * .62f
+            val stopped = !playing && count == 0
             for (i in 0 until n) {
-                val c = Offset(gap * (i + .5f), size.height * .42f)
                 val big = i == 0
-                val r = (if (big) .3f else .22f) * minOf(gap, size.height)
                 val lit = i == beat
                 val col = if (big) C.Riot else C.Yellow
-                if (lit) drawCircle(Brush.radialGradient(listOf(col.copy(alpha = .55f), Color.Transparent), c, r * 2.2f), r * 2.2f, c)
-                drawCircle(Color.Black, r + 3f, c)
-                drawCircle(if (lit) col else androidx.compose.ui.graphics.lerp(col, Color.Black, .78f), r, c)
-                if (lit) drawCircle(Color.White.copy(alpha = .5f), r * .3f, Offset(c.x - r * .35f, c.y - r * .35f))
+                val tl = Offset(gap * i + pad, top)
+                val sz = Size(gap - pad * 2, h)
+                val rad = CornerRadius(10.dp.toPx())
+                if (lit) drawRoundRect(col.copy(alpha = .35f), Offset(tl.x - pad * .8f, tl.y - pad * .8f), Size(sz.width + pad * 1.6f, sz.height + pad * 1.6f), CornerRadius(14.dp.toPx()))
+                drawRoundRect(Color.Black, Offset(tl.x - 3f, tl.y - 3f), Size(sz.width + 6f, sz.height + 6f), rad)
+                val fill = when { lit -> col; stopped -> androidx.compose.ui.graphics.lerp(col, Color.Black, .55f); else -> androidx.compose.ui.graphics.lerp(col, Color.Black, .8f) }
+                drawRoundRect(fill, tl, sz, rad)
+                // a glint on the glass, brighter when lit
+                drawRoundRect(Color.White.copy(alpha = if (lit) .45f else .12f), Offset(tl.x + sz.width * .12f, tl.y + sz.height * .12f), Size(sz.width * .3f, sz.height * .14f), CornerRadius(6f))
             }
             // the bars of the loop, the one playing lit
             val bw = size.width * .7f / bars
@@ -154,20 +185,11 @@ fun BigClick(state: AppState, modifier: Modifier = Modifier) {
             }
         }
         if (count > 0) T("$count", size = 56.sp, color = C.Yellow, family = Block, modifier = Modifier.align(Alignment.Center).tagged("pool-count"))
-        else if (!playing) T("STOPPED", size = 12.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
+        else if (!playing) T("STOPPED", size = 12.sp, color = C.Cream, spacing = .1.em, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
     }
 }
 
 /* ---------------- shared by the Pedal Station and Vox ---------------- */
-
-/**
- * MM-P122: the Clean switch beside every Rec in the Live tab. It is Unplay (Settings, Playing): on, the app's own
- * sound is taken out of the take afterwards.
- */
-@Composable
-fun CleanKey(state: AppState, tag: String) {
-    Btn("Clean (Unplay)", { state.liveRoom.switchClean() }, on = state.unplay, onColor = C.Teal, icon = "Ghost", tag = tag, small = true)
-}
 
 /**
  * MM-P113 (Tyler: "it needs to have a sample that occurs inside of it that you can then push over to a pad"): Rec,
@@ -186,13 +208,10 @@ fun TakeStrip(state: AppState, which: String) {
     @Suppress("UNUSED_VARIABLE") val tick = frameTick(recording || playingHere) { recording || room.playPos(which) >= 0f }
     val pad = state.project.sel
     val col = if (which == "vox") C.Pink else C.Riot
-    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).sticker(C.Ink, radius = 10.dp, shadow = 0.dp, border = 2.dp, borderColor = col).padding(8.dp).tagged("$which-take")) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn(if (recording) "■ Stop" else "● Rec", { room.rec(which) }, on = recording, onColor = C.Riot, icon = "Rec", tag = "$which-rec", modifier = Modifier.weight(1f))
-            CleanKey(state, "$which-clean")
-        }
+    // MM-P160: Rec, Clean and Dry room are on the one strip above the parts now
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp).sticker(C.Ink, radius = 10.dp, shadow = 0.dp, border = 2.dp, borderColor = col).padding(8.dp).tagged("$which-take")) {
         // the take: its wave, the playhead while it plays, a level meter while it records
-        Canvas(Modifier.fillMaxWidth().height(54.dp).padding(top = 6.dp).tagged("$which-wave")) {
+        Canvas(Modifier.fillMaxWidth().height(54.dp).tagged("$which-wave")) {
             drawRoundRect(Color.Black, cornerRadius = CornerRadius(6.dp.toPx()))
             val mid = size.height / 2
             if (recording) {
@@ -213,7 +232,7 @@ fun TakeStrip(state: AppState, which: String) {
             if (pos >= 0f) drawLine(C.Yellow, Offset(size.width * pos, 0f), Offset(size.width * pos, size.height), 3.dp.toPx())
         }
         if (recording) T(if (counting) "Counting in. Start on the one." else if (which == "vox") "Recording. Sing, then tap Stop." else "Recording. Play, then tap Stop.", size = 12.sp, color = C.Riot, modifier = Modifier.padding(top = 4.dp))
-        else if (take == null) T(if (which == "vox") "Tap Rec and sing. The take stays here: Play it through the organs, change them, play it again." else "Tap Rec and play. The take stays here: Play it through the pedals, turn a knob, play it again.",
+        else if (take == null) T(if (which == "vox") "Tap Rec above and sing. The take stays here: Play it through the organs, change them, play it again." else "Tap Rec above and play. The take stays here: Play it through the pedals, turn a knob, play it again.",
             size = 12.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp).tagged("$which-take-hint"))
         else {
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {

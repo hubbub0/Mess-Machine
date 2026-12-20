@@ -673,6 +673,8 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
 
     /** Is something plugged in that the mic will not hear (wired, USB or Bluetooth headphones)? */
     fun headphones(): Boolean { val r = live?.route() ?: return false; return r == "wired" || r == "usb" || r == "bluetooth" }
+    /** MM-P160: where the sound comes out now ("wired", "usb", "bluetooth", "speaker", or "" when it cannot tell). */
+    fun route(): String = try { live?.route() ?: "" } catch (_: Throwable) { "" }
 
     companion object {
         /** The round trip live play allows, in ms (the card's "under about 30 ms"). */

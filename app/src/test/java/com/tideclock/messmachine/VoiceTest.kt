@@ -172,6 +172,8 @@ class VoiceTest {
     /** MM-P119: the Live tab's pool has the delay test and Hear me live; live play stays off until a test passes. */
     @Test fun delayTestAndLiveSwitch() {
         state.liveRoom.open("pool"); settle()
+        // MM-P160: folded to one line until wired headphones are in; a tap opens it
+        state.liveRoom.liveFoldOpen = true; settle()
         rule.onNodeWithTag("live-panel").assertExists()
         if (state.vocal.liveCan) {
             rule.onNodeWithTag("live-test").assertExists()

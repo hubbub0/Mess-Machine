@@ -44,8 +44,14 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
 
     /* ---------------- MM-P113: the take stays in the station ---------------- */
 
-    /** A take kept in the station: dry, as the mic heard it (Unplay already done). [line] is what Unplay did. */
-    class Take(val dry: Sample, val line: String, val n: Int)
+    /**
+     * A take kept in the station: [dry] is the take before the pedals or organs (Unplay and Dry room done as switched on
+     * the Rec strip); [line] is what they did. MM-P158, MM-P159: [raw] is the untouched take and [played] what the app
+     * played while it recorded, so switching Clean or Dry room on the strip makes the take again; [flags] says which
+     * are in it (TakeKeep.CLEAN, TakeKeep.DRY), [trim] whether the quiet is trimmed off after Dry room learned from it.
+     */
+    class Take(val dry: Sample, val line: String, val n: Int, val raw: Sample = dry, val played: FloatArray = FloatArray(0), val playedRate: Int = 0,
+               val flags: Int = 0, val trim: Boolean = false)
 
     var pedalTake by mutableStateOf<Take?>(null)
         private set
@@ -83,14 +89,13 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
     fun playSec(): Double = if (heard == null || playing == null) -1.0 else (s.nanoTime() - heardAt) / 1e9
 
     /** The take through its chain as the knobs are now. Read the state here (main thread); the work runs on [worker]. */
-    private fun chain(which: String): (Sample) -> Sample {
-        if (which == "vox") {
-            val on = s.voxOn.toSet(); val kn = s.voxKnobs.toMap(); val root = s.project.root; val scale = s.project.scale
-            return { t -> if (on.isEmpty()) t else Vox.run(t, on, kn, root, scale) }
-        }
-        val on = s.pedalOn.toSet(); val kn = s.pedalKnobs.toMap(); val bpm = s.project.bpm
-        return { t -> if (on.none { it != "tuner" }) t else Pedals.run(t, on, kn, bpm) }
-    }
+    private fun chain(which: String): (Sample) -> Sample = TakeKeep.chainOf(recipeOf(which))
+
+    /** The pedals or organs as they are set now, as a take's recipe (MM-P158: a new version of a sent take uses it). */
+    private fun recipeOf(which: String, trim: Boolean = false, cutStart: Int = 0, cutLen: Int = 0): TakeKeep.Recipe =
+        if (which == "vox") TakeKeep.Recipe(trim, 0.0, "vox", s.voxOn.toList(), s.voxKnobs.mapValues { it.value.copyOf() }, s.project.bpm, s.project.root, s.project.scale, cutStart, cutLen)
+        else if (which == "pedals") TakeKeep.Recipe(trim, 0.0, "pedals", s.pedalOn.toList(), s.pedalKnobs.mapValues { it.value.copyOf() }, s.project.bpm, s.project.root, s.project.scale, cutStart, cutLen)
+        else TakeKeep.Recipe(trim, 0.0, "", emptyList(), emptyMap(), s.project.bpm, s.project.root, s.project.scale, cutStart, cutLen)
 
     /** Play the kept take through the pedals (or organs) as they are now: turn a knob, press Play, hear the change. */
     fun playTake(which: String) {
@@ -119,14 +124,18 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
     /** Bake the take through the pedals (or organs) as they are now, and put it on a pad (and in Your Workbench). */
     fun sendTake(which: String, pad: Int) {
         val t = takeOf(which) ?: return
-        val f = chain(which)
+        val r = recipeOf(which, t.trim)
+        val f = TakeKeep.chainOf(r)
         val bpm = s.project.bpm.toDouble()
         s.busy = "Saving the take…"
         s.notes.trail("live send $which pad ${pad + 1}")
         worker.execute {
             val out = try { f(t.dry) } catch (_: Throwable) { t.dry }
-            val key = s.bench.addSample("mic", (if (which == "vox") "Vox take " else "Pedal take ") + t.n, out, bpm, 0)
+            val title = (if (which == "vox") "Vox take " else "Pedal take ") + t.n
+            val key = s.bench.addSample("mic", title, out, bpm, 0)
             rememberLine(key, t.line)
+            // MM-P158: the untouched take and the app's copy go with it, so its Sample sheet can redo Clean and Dry room
+            takes.adopt(key, t.raw, t.played, t.playedRate, t.flags, r, title, bpm, 0)
             main.post {
                 s.busy = null
                 val had = s.project.kit.getOrElse(pad) { "" }.isNotEmpty()
@@ -137,8 +146,9 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
     }
 
     /** Keep a dry take in a station ("pedals" or "vox"), with what Unplay did. Main thread (the tests call it too). */
-    fun keep(which: String, dry: Sample, line: String) {
-        val t = Take(dry, line, ++takeN)
+    fun keep(which: String, dry: Sample, line: String) = keep(which, Take(dry, line, ++takeN))
+
+    private fun keep(which: String, t: Take) {
         // a new take stops what this station was playing (the old take, or a preset's demo)
         if (playing == which) stopTake()
         if (which == "vox") voxTake = t else pedalTake = t
@@ -180,7 +190,7 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
         private set
     fun claims(): Boolean = want != null
     /** Room takes keep their silence for the pool (its timing counts); the stations trim like any take. */
-    fun trims(): Boolean = want != "pool" && s.autoTrim
+    fun trims(): Boolean = want != "pool" && s.autoTrim && !dryRoom
 
     /** The mic's level while a room take records (0..1), for the meters and Vox's breathing lungs. */
     @Volatile var micLevel = 0f
@@ -196,6 +206,7 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
                 stopTake()
                 s.stopTunerNow()
                 want = which
+                trimAfter = false
                 s.liveTakeStarted()
             }
             s.vocal.liveTake(-1)
@@ -206,9 +217,14 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
         stopTake()
         s.stopTunerNow()
         want = which
+        // MM-P159: with Dry room on, the quiet before you play stays in for it to learn the room from, and is trimmed after
+        trimAfter = dryRoom && s.autoTrim
         listenLevel()
         s.roomMic(trims())
     }
+
+    /** The take being recorded is trimmed after Dry room (it was recorded with its front quiet). */
+    private var trimAfter = false
 
     /** A station take's count-in was stopped before the mic opened: nothing is waiting for a take any more. */
     fun cancelWant() {
@@ -241,15 +257,69 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
         if (w == "pool") { poolArrived(take0, played); return }
         s.busy = "Saving the take…"
         val engRate = s.engine.rate()
+        val want0 = (if (s.unplay) TakeKeep.CLEAN else 0) or (if (dryRoom) TakeKeep.DRY else 0)
+        val trim = trimAfter
+        trimAfter = false
         worker.execute {
-            val u = unplay(take0, played, engRate, false)
+            val m = try { takes.render(take0, played, engRate, want0, TakeKeep.Recipe(trim = trim)) } catch (_: Throwable) { null }
+            val dry = m?.take ?: take0
+            val line = m?.line ?: unplayOffLine(played)
             main.post {
                 s.busy = null
-                keep(w, u.take, u.line)
-                s.say("Got it, ${fmt(u.take.seconds(), 1)} seconds. ${u.line} Play hears it through the ${if (w == "vox") "organs" else "pedals"}; Send puts it on a pad.")
+                keep(w, Take(dry, line, ++takeN, take0, played, engRate, m?.flags ?: 0, trim))
+                s.say("Got it, ${fmt(dry.seconds(), 1)} seconds. $line Play hears it through the ${if (w == "vox") "organs" else "pedals"}; Send puts it on a pad.")
                 playTake(w)
             }
         }
+    }
+
+    private fun unplayOffLine(played: FloatArray): String =
+        if (played.isEmpty()) "Unplay is off (Settings, Playing)." else "Unplay is off (Settings, Playing), so the beat is still in the take."
+
+    /* ---------------- MM-P158, MM-P159: Clean and Dry room on the Rec strip ---------------- */
+
+    /** Every mic take's untouched copy and the app's sound while it recorded, for redoing Clean and Dry room. */
+    val takes = TakeKeep(s, plat)
+
+    /** Dry room on the Rec strip: Live takes (the stations and the pool) lose the room's hum and echo. Remembered. */
+    var dryRoom by mutableStateOf(prefs.getBoolean("dryRoom", false))
+        private set
+
+    /**
+     * The Rec strip's Dry room key: on or off for the next takes, and the take kept in this station is made again with
+     * it (its untouched copy is kept, so this is also the undo).
+     */
+    fun switchDry() {
+        dryRoom = !dryRoom
+        prefs.edit().putBoolean("dryRoom", dryRoom).apply()
+        s.notes.trail("dry room ${if (dryRoom) "on" else "off"}")
+        if (!remake(TakeKeep.DRY, dryRoom)) s.say(if (dryRoom) "Dry room on: Live takes lose the room's hum and echo. Tap again to keep the room." else "Dry room off: Live takes keep the room.")
+    }
+
+    /**
+     * The take in the station showing, made again from its untouched copy with [bit] set to [on]. False when there is
+     * no take there (or nothing to change).
+     */
+    private fun remake(bit: Int, on: Boolean): Boolean {
+        val which = view.takeIf { it != "pool" } ?: return false
+        val t = takeOf(which) ?: return false
+        if ((t.flags and bit != 0) == on) return false
+        if (bit == TakeKeep.CLEAN && on && t.played.isEmpty()) return false
+        val want = if (on) t.flags or bit else t.flags and bit.inv()
+        s.busy = if (bit == TakeKeep.DRY) "Drying the room…" else "Cleaning…"
+        worker.execute {
+            val m = try { takes.render(t.raw, t.played, t.playedRate, want, TakeKeep.Recipe(trim = t.trim)) } catch (_: Throwable) { null }
+            main.post {
+                s.busy = null
+                if (m == null) { s.say("That take was too long to redo on this phone."); return@post }
+                if (takeOf(which) !== t) return@post
+                keep(which, Take(m.take, m.line, t.n, t.raw, t.played, t.playedRate, m.flags, t.trim))
+                s.say((if (bit == TakeKeep.DRY) (if (on) "Dry room on. " else "Dry room off: the room is back in take ${t.n}. ") else (if (on) "" else "Clean off: the app's sound is back in take ${t.n}. ")) +
+                    (if (on) m.line else "") + " The next takes too.")
+                playTake(which)
+            }
+        }
+        return true
     }
 
     /* ---------------- MM-P122: what Unplay did, on every mic take ---------------- */
@@ -261,8 +331,7 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
      * Unplay on a mic take, and one plain line saying what it did. [align]: work out where the app's sound sits in the
      * take even with Unplay off (the pool needs it to line the take up). Runs on the worker.
      */
-    fun unplay(take0: Sample, played: FloatArray, playedRate: Int, align: Boolean): Unplayed {
-        val on = s.unplay
+    fun unplay(take0: Sample, played: FloatArray, playedRate: Int, align: Boolean, on: Boolean = s.unplay): Unplayed {
         var e = 0.0
         for (v in played) e += v * v
         val loud = played.size > 4096 && e / played.size > 1e-5
@@ -302,7 +371,14 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
     }
 
     /** The Clean switch beside every Rec in the Live tab: Unplay on or off (the same setting as in Settings). */
-    fun switchClean() { s.switchUnplay(!s.unplay); s.say(if (s.unplay) "Clean (Unplay) on: the app's own sound comes out of the next take." else "Clean (Unplay) off: takes keep the app's sound in them.") }
+    fun switchClean() {
+        s.switchUnplay(!s.unplay)
+        // MM-P160: the strip's Clean also makes the station's kept take again (from its untouched copy)
+        if (!remake(TakeKeep.CLEAN, s.unplay)) s.say(if (s.unplay) "Clean (Unplay) on: the app's own sound comes out of the next take." else "Clean (Unplay) off: takes keep the app's sound in them.")
+    }
+
+    /** MM-P160: Hear yourself live was opened by hand while no wired headphones are in (this session). */
+    var liveFoldOpen by mutableStateOf(false)
 
     /* ---------------- MM-P114: the held tuner ---------------- */
 
@@ -604,12 +680,13 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
         val engRate = s.engine.rate()
         val bpm = s.project.bpm
         val bars = poolBars
-        val via = poolChain
-        val f = if (via == "dry") ({ t: Sample -> t }) else chain(via)
+        val recipe0 = recipeOf(poolChain)
         val delayMs = measuredDelayMs
         // a live take knows where it sat against the copy, sample for sample (Vocal.lastTakeTapOffset)
         val liveOff = if (poolLive) s.vocal.lastTakeTapOffset else Int.MIN_VALUE
         poolLive = false
+        val clean = s.unplay
+        val dry = dryRoom
         worker.execute {
             val u = unplay(take0, played, engRate, true)
             val r = take0.rate
@@ -623,19 +700,15 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
                 (mark.toLong() * r / engRate).toInt() + lag
             }
             val len = (bars * 4 * 60.0 / bpm * r).toInt()
-            val src = u.take.data
-            val seg = FloatArray(len) { val j = start + it; if (j in src.indices) src[j] else 0f }
-            val fade = minOf(len / 4, r / 200)
-            for (i in 0 until fade) { val g = i.toFloat() / fade; seg[i] *= g; seg[len - 1 - i] *= g }
-            val wet = try { f(Sample("pool", seg, r)).data } catch (_: Throwable) { seg }
-            // a loop: the echoes and the room that run past the end come round onto its start
-            val out = seg.copyOf()
-            for (i in wet.indices) out[i % len] += if (i < len) wet[i] - seg[i] else wet[i]
-            var peak = 0f
-            for (v in out) peak = maxOf(peak, kotlin.math.abs(v))
-            if (peak > .98f) { val g = .98f / peak; for (i in out.indices) out[i] *= g }
-            val key = s.bench.addSample("mic", "Live take ${s.bench.count("mic") + 1}", Sample("live", out, r), bpm.toDouble(), bars * 4)
-            val line = u.line + if (liveOff != Int.MIN_VALUE || !u.matched) " Lined up by ${if (delayMs != null) "your phone's measured delay" else "a guessed delay"}." else ""
+            // MM-P158, MM-P159: the loop is made like any version of it would be (TakeKeep.render), so its Sample sheet
+            // can switch Clean and Dry room later from the untouched take
+            val recipe = recipe0.let { TakeKeep.Recipe(false, 0.0, it.chain, it.on, it.knobs, it.bpm, it.root, it.scale, start, len) }
+            val m = try { takes.render(take0, played, engRate, (if (clean) TakeKeep.CLEAN else 0) or (if (dry) TakeKeep.DRY else 0), recipe, u) } catch (_: Throwable) { null }
+            val loop = m?.take ?: TakeKeep.poolLoop(u.take, start, len, TakeKeep.chainOf(recipe))
+            val title = "Live take ${s.bench.count("mic") + 1}"
+            val key = s.bench.addSample("mic", title, Sample("live", loop.data, r), bpm.toDouble(), bars * 4)
+            if (m != null) takes.adopt(key, take0, played, engRate, m.flags, recipe, title, bpm.toDouble(), bars * 4)
+            val line = (m?.line ?: u.line) + if (liveOff != Int.MIN_VALUE || !u.matched) " Lined up by ${if (delayMs != null) "your phone's measured delay" else "a guessed delay"}." else ""
             rememberLine(key, line)
             main.post {
                 s.busy = null

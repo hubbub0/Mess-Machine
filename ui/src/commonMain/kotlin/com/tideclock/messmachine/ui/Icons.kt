@@ -155,6 +155,8 @@ object Icons {
         "Wait bar" to (Res.drawable.ic_wait_bar to "transport"),
         "Now" to (Res.drawable.ic_now to "transport"),
         "Count in" to (Res.drawable.ic_count_in to "transport"),
+        // MM-P159: the reverb house with a red cross: the room taken out
+        "Dry room" to (Res.drawable.ic_dry_room to "shape"),
         "Click" to (Res.drawable.ic_click to "transport"),
         "Bar plus" to (Res.drawable.ic_bar_plus to "transport"),
         "Bar minus" to (Res.drawable.ic_bar_minus to "transport"),
