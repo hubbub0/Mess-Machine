@@ -56,12 +56,12 @@ object Slime {
      * Where the drips go: one per family per key, each family's slice of the key, and for each family a shape that is
      * never the one its last drip used, so neighbours never repeat. Fixed by the seed: the same every frame.
      */
-    fun plan(cells: List<Cell>, seed: Int = 7): List<Drip> {
+    fun plan(cells: List<Cell>, seed: Int = 7, one: Boolean = false): List<Drip> {
         val rnd = Rnd(seed.coerceAtLeast(1))
         val used = intArrayOf(-1, -1, -1)
         val out = ArrayList<Drip>()
         for ((i, c) in cells.withIndex()) {
-            val fams = FAMS.filter { c.mask and it != 0 }
+            val fams = FAMS.filter { c.mask and it != 0 }.let { if (one) it.take(1) else it }
             val n = fams.size
             for ((j, f) in fams.withIndex()) {
                 val a = c.left + (c.right - c.left) * j / n; val b = c.left + (c.right - c.left) * (j + 1) / n
@@ -104,8 +104,11 @@ object Slime {
     /**
      * Draws one run along the top of a row of keys at y = top. sway is the phase (radians) for keys that sound; name
      * records how many drips it drew (also returned). Keys with no family carry the band on in the last colour.
+     * MM-P153 (Dec 19, Tyler: "there's two layers of drips there"): with [one], each key gets a single drip, and its stretch
+     * of the band is that one colour too (the chord's first family: Home, then Moody, then Pull), so a key's slime reads
+     * as one layer instead of two or three coloured layers side by side.
      */
-    fun DrawScope.slimeRun(cells: List<Cell>, top: Float, u: Float, seed: Int = 7, sway: Float = 0f, name: String? = null): Int {
+    fun DrawScope.slimeRun(cells: List<Cell>, top: Float, u: Float, seed: Int = 7, sway: Float = 0f, name: String? = null, one: Boolean = false): Int {
         if (!UiFlags.s2Slime) return 0
         if (cells.none { it.mask != 0 }) { if (name != null) drawn[name] = 0; return 0 }
         val x0 = cells.first().left; val x1 = cells.last().right
@@ -114,7 +117,7 @@ object Slime {
         // the band's colour: each family's slice of each key, hard edges between them, as poured
         val stops = ArrayList<Pair<Float, Color>>()
         for (c in cells) {
-            val fams = FAMS.filter { c.mask and it != 0 }
+            val fams = FAMS.filter { c.mask and it != 0 }.let { if (one) it.take(1) else it }
             for ((j, f) in fams.withIndex()) {
                 val a = c.left + (c.right - c.left) * j / fams.size; val b = c.left + (c.right - c.left) * (j + 1) / fams.size
                 val col = colorOf(f)
@@ -137,7 +140,7 @@ object Slime {
             close()
         }
         drawPath(band, brush)
-        val drips = plan(cells, seed)
+        val drips = plan(cells, seed, one)
         for (d in drips) {
             val sh = SHAPES[FAMS.indexOf(d.fam)][d.shape]
             val k = u * d.k

@@ -529,7 +529,8 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int) {
                     val x = (d % perRow) * w
                     Slime.Cell(x + 3f, x + w - 3f, Theory.families(0, j, state.chordMode, P.scale, P.root), j in fingers || j in held)
                 }
-                drips += with(Slime) { slimeRun(cells, r * h + 3f, u, seed = 7 + r, sway = sway.value) }
+                // MM-P153: one drip per chord, one layer
+                drips += with(Slime) { slimeRun(cells, r * h + 3f, u, seed = 7 + r, sway = sway.value, one = true) }
             }
             Slime.drawn["chord-slots-$pad"] = drips
         }
@@ -642,7 +643,8 @@ fun PadianoSquares(state: AppState, pad: Int, col: Color, base: Int) {
                     val fam = Theory.families(p, Theory.setIndexOfKey(p, state.chordMode, P.scale, P.root), state.chordMode, P.scale, P.root)
                     cells.add(Slime.Cell(c * w + 2f, (c + 1) * w - 2f, fam, p in L.down))
                 }
-                if (cells.isNotEmpty()) with(Slime) { slimeRun(cells, r * h + 2f, u, seed = 7 + r, sway = sway.value, name = if (r == rows - 1) "piano-keys-$pad" else null) }
+                // MM-P153: one drip per chord key, one layer
+                if (cells.isNotEmpty()) with(Slime) { slimeRun(cells, r * h + 2f, u, seed = 7 + r, sway = sway.value, name = if (r == rows - 1) "piano-keys-$pad" else null, one = true) }
             }
         }
     }

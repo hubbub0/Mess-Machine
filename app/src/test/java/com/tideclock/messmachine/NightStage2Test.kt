@@ -197,14 +197,15 @@ class NightStage2Test {
         }
         settle()
         val mode = state.chordMode
-        val want = (0 until Theory.setSize(mode)).sumOf { Integer.bitCount(Theory.families(0, it, mode, "Major", 0)) }
+        // MM-P153 (Dec 19): one drip per chord (it was one per family, two or three coloured layers on a key)
+        val want = (0 until Theory.setSize(mode)).count { Theory.families(0, it, mode, "Major", 0) != 0 }
         val seven = (0 until 7).sumOf { Integer.bitCount(Theory.families(0, it, mode, "Major", 0)) }
         assertEquals("Plain Major in C: C, Dm, Em, F, G, Am, B dim have 11 families between them", 11, seven)
         for (j in 0 until Theory.setSize(mode)) assertTrue("one to three drips a chord", Integer.bitCount(Theory.families(0, j, mode, "Major", 0)) in 1..3)
         at("chord-slots-0")
         // the slime is counted while it draws: the screenshot draws the screen
         shot("n2-04-chord-slots-slime")
-        assertEquals("one drip per family on the chord slots", want, Slime.drawn["chord-slots-0"])
+        assertEquals("one drip per chord on the chord slots", want, Slime.drawn["chord-slots-0"])
         val plan = Slime.plan((0 until Theory.setSize(mode)).map { Slime.Cell(it * 10f, it * 10f + 10f, Theory.families(0, it, mode, "Major", 0)) })
         for (i in 1 until plan.size) if (plan[i].fam == plan[i - 1].fam) assertNotEquals("neighbours of a colour differ in shape", plan[i].shape, plan[i - 1].shape)
         assertEquals("the plan is the same every time (seeded)", plan.map { it.shape }, Slime.plan((0 until Theory.setSize(mode)).map { Slime.Cell(it * 10f, it * 10f + 10f, Theory.families(0, it, mode, "Major", 0)) }).map { it.shape })

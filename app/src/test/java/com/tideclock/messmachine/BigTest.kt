@@ -4037,6 +4037,34 @@ class BigTest {
         rule.runOnUiThread { state.setPadOpt(pad) { glide = false }; state.toggleKeyboard(pad); state.pickChordMode("off"); state.switchDockOpen(false) }; settle()
     }
 
+    /** MM-P153: the chord drips are one layer, one drip per chord key, on the chord slots, the squares and the teeth. */
+    @Test fun dec19ChordDripsOnce() {
+        rule.runOnUiThread {
+            state.setRoot(0); state.setScale("Major"); state.switchPadianoKeys(false)
+            state.pickChordMode("set:Plain Major"); if (0 !in state.keyboards) state.toggleKeyboard(0)
+        }
+        settle()
+        at("chord-slots-0")
+        com.tideclock.messmachine.ui.Slime.drawn.clear()
+        shot("dec19-drips-chord-slots")
+        val n = com.tideclock.messmachine.engine.Theory.setSize(state.chordMode)
+        assertEquals("one drip per chord slot", n, com.tideclock.messmachine.ui.Slime.drawn["chord-slots-0"])
+        rule.runOnUiThread { state.pickChordMode("triad") }; settle()
+        at("piano-keys-0")
+        com.tideclock.messmachine.ui.Slime.drawn.clear()
+        shot("dec19-drips-squares")
+        val sq = com.tideclock.messmachine.ui.Slime.drawn["piano-keys-0"] ?: 0
+        println("DRIPS squares $sq for ${state.padianoN} squares")
+        assertTrue("the squares carry slime", sq > 0)
+        assertTrue("never more than one drip a square ($sq for ${state.padianoN})", sq <= state.padianoN)
+        rule.runOnUiThread { state.face.switchTeeth(true) }; settle()
+        com.tideclock.messmachine.ui.Teeth.drawn.clear()
+        shot("dec19-drips-teeth")
+        val tq = com.tideclock.messmachine.ui.Teeth.drawn["piano-keys-0"] ?: 0
+        assertTrue("the teeth drool once a chord key ($tq for ${state.padianoN})", tq in 1..state.padianoN)
+        rule.runOnUiThread { state.face.switchTeeth(false); state.toggleKeyboard(0); state.pickChordMode("off") }; settle()
+    }
+
     /** MM-P149: the bank worm at 360 dp with the sidebar open: Click and Count stacked, each bank at least 44 dp wide. */
     @Config(qualifiers = "w360dp-h780dp-xhdpi")
     @Test fun dec19BankWormAt360() {
