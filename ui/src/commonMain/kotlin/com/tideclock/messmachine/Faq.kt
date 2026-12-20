@@ -34,7 +34,12 @@ object Faq {
         Line("pull-*", "Pull bar", "Drag up or down: the sheet snaps to a strip (its name and main control), half height or full. A tap steps to the next size. It keeps the size you left it at."),
         // MM-P163, MM-P164 (Dec 20): the fold tab
         Line("fold-padiano-*", "Fold", "Folds the Padiano's header to one line, its sound's name, and the keys grow into the room. Tap again for Glide, Sing, XY and the rest. Every Padiano folds together, and it stays that way next time."),
+        Line("fold-pack-*", "Fold", "Folds this FannyPack to one line with its strips' names. Tap a name, or the tab, to open it again. It stays folded next time."),
         Line("fold-*", "Fold", "Folds this sheet to one slim line with its name and its main key, so what is under it gets the room. Tap again to open it. Each sheet remembers its fold."),
+        Line("folded-sample-play", "Play", "Plays the sound once, as it is set. Open the sheet with the tab for the rest."),
+        Line("folded-pedals-tuner", "Tuner", "Stomps the tuner on or off. While it is on, the note it hears shows beside it."),
+        Line("folded-vox-shift", "Shift", "The Throat's Shift: an octave down, off, an octave up, one tap each. It turns the Throat on."),
+        Line("folded-pack-*", "A strip", "Opens this FannyPack again."),
         Line("strip-fx-off", "FX off", "Takes this pad's FX out and opens its filter."),
         Line("strip-edit-hear", "Hear it", "Plays this pad's sound."),
         Line("strip-padiano-keys", "Squares or Keyboard", "How the Padiano draws its keys."),

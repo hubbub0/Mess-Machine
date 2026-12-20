@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -49,18 +50,59 @@ fun LiveScreen(state: AppState) {
     Column(Modifier.fillMaxSize().tagged("live")) {
         // MM-P160: one Rec strip above the three parts (it records into the part showing)
         RecStrip(state)
-        PickSlider(
-            listOf("Pool" to "Live", "Pedals" to "Pedal station", "Vox" to "Vox"),
-            com.tideclock.messmachine.LiveRoom.VIEWS.indexOf(room.view).coerceAtLeast(0),
-            { room.openView(com.tideclock.messmachine.LiveRoom.VIEWS[it]) },
-            Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
-            tags = listOf("live-view-pool", "live-view-pedals", "live-view-vox"), tag = "live-views",
-        )
+        // MM-P164 (Dec 20): the Pedal Station and Vox fold (the Rec strip above always shows); the tab ends the row that
+        // picks the part, so it stays in one place folded or open
+        val sheet = when (room.view) { "pedals" -> com.tideclock.messmachine.Folds.PEDALS; "vox" -> com.tideclock.messmachine.Folds.VOX; else -> null }
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            PickSlider(
+                listOf("Pool" to "Live", "Pedals" to "Pedal station", "Vox" to "Vox"),
+                com.tideclock.messmachine.LiveRoom.VIEWS.indexOf(room.view).coerceAtLeast(0),
+                { room.openView(com.tideclock.messmachine.LiveRoom.VIEWS[it]) },
+                Modifier.weight(1f),
+                tags = listOf("live-view-pool", "live-view-pedals", "live-view-vox"), tag = "live-views",
+            )
+            if (sheet != null) FoldTab(state, sheet, "fold-${room.view}", accent = if (sheet == com.tideclock.messmachine.Folds.VOX) C.Pink else C.Riot)
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            when (room.view) {
-                "pool" -> PoolView(state)
-                "vox" -> VoxScreen(state)
+            when {
+                room.view == "pool" -> PoolView(state)
+                sheet != null && state.folds.folded(sheet) -> FoldedStation(state, room.view)
+                room.view == "vox" -> VoxScreen(state)
                 else -> PedalsScreen(state)
+            }
+        }
+    }
+}
+
+/**
+ * MM-P164: a folded station, one slim line under the part picker. The Pedal Station keeps its tuner (the note it hears and
+ * the key that stomps it); Vox keeps the Throat's Shift (an octave down, off, an octave up). The Rec strip stays above.
+ */
+@Composable
+private fun FoldedStation(state: AppState, which: String) {
+    val room = state.liveRoom
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).tagged("folded-$which")) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (which == "vox") {
+                val on = state.voxOn.size
+                T("VOX · " + (if (on == 0) "all off" else "$on on"), size = 12.sp, color = C.Pink, spacing = .06.em, lines = 1, modifier = Modifier.weight(1f))
+                val sh = com.tideclock.messmachine.engine.Vox.shiftSemis(state.voxKnob("throat", 2))
+                Btn(when (sh) { -12 -> "Shift: down"; 12 -> "Shift: up"; else -> "Shift: off" }, {
+                    // steps down, off, up and round again; Shift needs the Throat on to be heard, so it switches the Throat on
+                    val next = when (sh) { 0 -> .99f; 12 -> .01f; else -> .5f }
+                    state.setVoxKnob("throat", 2, next)
+                    if (next != .5f && "throat" !in state.voxOn) state.voxSwitch("throat")
+                    room.touched("vox")
+                }, on = sh != 0, onColor = C.Pink, small = true, icon = if (sh < 0) "Octave down" else "Octave up", tag = "folded-vox-shift")
+            } else {
+                val tunerOn = "tuner" in state.pedalOn
+                val note = room.tunerNote
+                val on = state.pedalOn.count { it != "tuner" }
+                T("PEDALS · " + (if (on == 0) "all off" else "$on on"), size = 12.sp, color = C.Riot, spacing = .06.em, lines = 1, modifier = Modifier.weight(1f))
+                if (tunerOn) T(if (note < 0) "-" else com.tideclock.messmachine.engine.TunerHold.name(note) +
+                    (if (room.tunerSounding) " " + (if (room.tunerCents > 0) "+" else "") + room.tunerCents.toInt() else ""),
+                    size = 16.sp, color = C.Cream, family = Lcd, lines = 1, modifier = Modifier.tagged("folded-tuner-note"))
+                Btn("Tuner", { state.stomp("tuner"); room.touched("pedals") }, on = tunerOn, onColor = Color(C.skin.sky), small = true, icon = "Tuning fork", tag = "folded-pedals-tuner")
             }
         }
     }
