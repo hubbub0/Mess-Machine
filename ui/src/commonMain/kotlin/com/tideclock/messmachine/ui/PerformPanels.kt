@@ -350,8 +350,10 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                     // a synth's Padiano on the grid: one tap to its knobs
                     if (isSynth && !synthUp) SynthKey(state, pad)
-                    Btn("XY", { showXy = !showXy }, on = showXy, onColor = C.Pink, small = true, tight = true, tag = "piano-xy-$pad")
-                    if (UiLook.panel) Btn("", { showSet = !showSet }, Modifier.semantics { contentDescription = "Padiano settings" }, small = true, tight = true, icon = "Screwdriver", on = showSet, tier = Tier.Quiet, tag = "piano-set-$pad")
+                    // MM-P152 (Dec 19): XY wears the XY pad icon
+                    Btn("XY", { showXy = !showXy }, on = showXy, onColor = C.Pink, small = true, tight = true, icon = "XY square", tag = "piano-xy-$pad")
+                    // MM-P152: the settings key wears the screwdriver and hammer of the Dec 15 icon pass
+                    if (UiLook.panel) Btn("", { showSet = !showSet }, Modifier.semantics { contentDescription = "Padiano settings" }, small = true, tight = true, icon = "Settings", on = showSet, tier = Tier.Quiet, tag = "piano-set-$pad")
                     else Btn("⚙", { showSet = !showSet }, small = true, tight = true, on = showSet, tier = Tier.Quiet, tag = "piano-set-$pad")
                     if (close) Btn("✕", { state.toggleKeyboard(pad) }, small = true, tight = true, tag = "piano-close-$pad", tier = Tier.Quiet)
                 }
