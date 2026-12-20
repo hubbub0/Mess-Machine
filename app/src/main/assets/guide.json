@@ -1,25 +1,16 @@
 {
-  "title": "Delay, Beatbox, the Face, Snap and the Live strip",
+  "title": "Swipe marks and fold tabs",
   "thisBuild": [
-    "Delay: every bug note and the delay test now show where the sound's delay goes, and the app asks for the phone's quick sound path again after the mic closes. If the top bar number turns red, the phone put the app on its slow path.",
-    "Beatbox ignores the app's own sound and no longer trains on itself; training hits are silent.",
-    "The Face: the left cheek is now the hi-hat, the nose tip the snare, the left nostril the kick, and the nostrils are bigger. Tap an upper eyelid for an octave up, the eye bag for down. A Face key sits beside Beatbox under the pads.",
-    "Pads: the bank worm is much bigger, with Click and Count stacked beside it.",
-    "Padiano and Synth: the key rows are half as tall (Glide under the snail, Sing under the face, a slim Notes / In key / Chords strip), Edit has the screwdriver and hammer, XY has its icon, and chord drips are drawn once.",
-    "XY Hold: a small Hold key inside the bottom left of every XY. Only a clean tap switches it; with Hold on, letting go keeps the sound where your finger left it.",
-    "Synth creatures: the FM creature's top eye picks its tone family (piano, bell, metal or growl) and its low eye a second colour, its jaw drip sets how fast the tone settles; the Wave worm's envelope is a fin on its back; the String creature's belly is its Body and its whiskers are thicker.",
-    "Snap: pitch can land on the mess's key and LFO speeds on beat lengths (keys by the pitch wheel and under the knobs). New messes start with pitch Snap on.",
-    "Live: one Rec strip above Pool, Pedals and Vox, with a new Dry room key that takes out room hum and echo. Hear yourself live folds to one line until wired headphones are in. Every mic take's Sample sheet has Clean (Unplay) and Dry room, and both can be undone."
+    "Swipe marks: Undo shows yellow bars on the edges you can swipe (left a bar, top Redo, right a loop pass); they light while your finger is on it, with the words by your finger, and holding fills a ring. Rec, Menu, Tempo, Bail, the Bars strip and the loop keys show the same marks.",
+    "Fold tabs: the Padiano folds to one slim line so the keys get much taller. The Synth controls, the Sample sheet, the Edit tray, the Pedal Station, Vox and the FannyPack fold the same way, and each remembers its fold.",
+    "Still new from the last build: the delay breakdown in bug notes, Beatbox ignoring the app, the Face's new drum spots and eye octaves, XY Hold, Snap, and Clean and Dry room on takes."
   ],
   "watch": [
-    "Run Sing or Beatbox, then look at the top bar's delay number: does it stay near where it started, or turn red?",
-    "Beatbox on the speaker with the loop playing: does it still fire on the app's own sound?",
-    "Play the Face with the new drum spots and eye octaves: easier to hit?",
-    "Try Dry room on a take recorded in a big room: better, or does it eat the voice?"
+    "Do the swipe marks make it obvious what Undo and Rec do, without getting in the way?",
+    "Fold the Padiano and play: is the folded line still easy to unfold?"
   ],
   "limits": [
-    "Nobody has heard the delay fixes, Beatbox's echo guard or Dry room on a phone yet: the tests use made-up sounds.",
-    "Takes recorded before this build have no Clean or Dry room keys in the Sample sheet.",
-    "Every mic take now keeps its untouched copy, so takes use about twice the storage."
+    "The delay fixes, Beatbox's echo guard and Dry room have still not been heard on a phone.",
+    "One fold switch folds every Padiano at once."
   ]
 }
