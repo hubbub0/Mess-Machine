@@ -57,6 +57,8 @@ object Icons {
         "Pedal station" to (Res.drawable.ic_pedal_station to "place"), "Vox" to (Res.drawable.ic_vox to "place"),
         // MM-P140 (Dec 18): the Live tab, a stage mic and its on-air lamp
         "Live" to (Res.drawable.ic_live to "place"),
+        // MM-P150 (Dec 19): the Face key under the pads, the Face itself small (tools/icons/icons_face.py)
+        "Face" to (Res.drawable.ic_face to "place"),
         // Dec 16 (MM-P90, the Key box)
         "Scale" to (Res.drawable.ic_scale to "place"), "Root" to (Res.drawable.ic_root to "place"), "Chord colour" to (Res.drawable.ic_chord_colour to "place"),
         "Repeat" to (Res.drawable.ic_repeat to "play"),

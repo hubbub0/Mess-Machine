@@ -115,7 +115,12 @@ fun PadsScreen(state: AppState) {
         }
         // MM-P145: the Beatbox key sits under the pads, right where its card opens. In the bank row it squeezed the bank
         // numbers to 22 dp on a phone with the dock open (build 396; the same bug as build 80's Sample and Menu)
-        if (!state.stepMode) Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) { BeatboxKey(state) }
+        // MM-P150 (Dec 19, Tyler: "I want face to be able to be accessible from in here ... maybe we put face right there"):
+        // the Face key beside Beatbox; the Face's Pads key comes back. Settings, Play tab shows still picks which opens first
+        if (!state.stepMode) Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            Btn("Face", { state.face.pick(true) }, small = true, tight = true, icon = "Face", tag = "face-key", modifier = Modifier.widthIn(min = Floor.KEY.rdp))
+            BeatboxKey(state)
+        }
         if (state.vocal.beatCard && !state.stepMode) BeatboxCard(state)
         if (state.showFx) FxPanel(state)
         // MM-P76 (Dec 13): the Card Shelf, in the space kept free under the pads (MM-P1); a sheet opened there takes its place

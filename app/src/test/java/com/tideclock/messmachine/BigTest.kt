@@ -3980,6 +3980,17 @@ class BigTest {
         at("face-pads").performClick(); settle()
         assertFalse("the Pads key goes back to the pads", state.face.on)
         assertTrue("the pads are back", rule.onAllNodesWithTag("face").fetchSemanticsNodes().isEmpty())
+        // MM-P150: the Face key beside Beatbox under the pads opens the Face, and its Pads key comes back
+        val fk = rule.onNodeWithTag("face-key").fetchSemanticsNode().boundsInRoot
+        val bk = rule.onNodeWithTag("beatbox-key").fetchSemanticsNode().boundsInRoot
+        assertTrue("the Face key sits beside Beatbox", fk.right <= bk.left + 1f && abs(fk.center.y - bk.center.y) < 4f)
+        shot("dec19-face-key")
+        at("face-key").performClick(); settle()
+        assertTrue("the Face key opens the Face", state.face.on)
+        rule.onNodeWithTag("face").assertExists()
+        at("face-pads").performClick(); settle()
+        assertFalse(state.face.on)
+        rule.onNodeWithTag("face-key").assertExists()
     }
 
     /** MM-P149: the bank worm at 360 dp with the sidebar open: Click and Count stacked, each bank at least 44 dp wide. */
