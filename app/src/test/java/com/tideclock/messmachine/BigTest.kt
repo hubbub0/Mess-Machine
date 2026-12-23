@@ -2535,24 +2535,24 @@ class BigTest {
         // Nov 22: + adds an empty bar, 2x doubles, - drops the last bar (any 1 to 8 bars)
         val k0 = state.project.kit[0]
         state.edit { pats[cur].setStep(k0, 0, true) }; settle()
-        // Dec 9 (MM-P38): the loop key's swipes do + (up), - (down) and 2x (left since MM-P135)
-        loopSwipe("up")
+        // MM-P172 (Dec 22): + Bar and - Bar are keys in the loop strip; the loop key's left swipe still doubles
+        at("loop-bar-add").performClick(); settle()
         assertEquals("+ adds a bar", 32, state.project.pat().len)
         assertFalse("the new bar is empty", state.project.pat().step(k0, 16))
         assertEquals("+ shows the new bar", 1, state.page)
-        loopSwipe("up")
+        at("loop-bar-add").performClick(); settle()
         assertEquals("three bars", 48, state.project.pat().len)
         loopSwipe("left")
         assertEquals("2x doubles", 96, state.project.pat().len)
         assertTrue("2x copies", state.project.pat().step(k0, 48))
-        loopSwipe("up"); loopSwipe("up")
+        repeat(2) { strip(); at("loop-bar-add").performClick(); settle() }
         assertEquals("up to 8 bars", 128, state.project.pat().len)
         at("page-8").performClick()
         settle()
         assertEquals(7, state.page)
         rule.onNodeWithTag(gone("seq", "where")).assertDoesNotExist()
         shot("47-steps-eight-bars")
-        repeat(7) { loopSwipe("down") }
+        repeat(7) { strip(); at("loop-bar-drop").performClick(); settle() }
         assertEquals(16, state.project.pat().len)
         // the click and the count-in live on the Play page (Nov 22, Tyler), and the count shows in the loop readout
         tab("Pads")
@@ -3268,11 +3268,12 @@ class BigTest {
         assertEquals("a tap on the strip's loop key flips Now and Wait", !wait0, state.loopAtBar)
         at("loop-key").performClick(); settle()
         assertEquals(wait0, state.loopAtBar)
-        val len0 = state.project.pat().len
+        // MM-P172 (Dec 22): up is the next loop, down the one before
+        rule.runOnUiThread { state.selectSlot(0) }; settle()
         rule.onNodeWithTag("loop-open").performTouchInput { swipeUp() }; settle()
-        assertEquals("a swipe up on the top bar's key adds a bar", len0 + 16, state.project.pat().len)
+        assertEquals("a swipe up on the top bar's key goes to the next loop", 1, state.project.cur)
         rule.onNodeWithTag("loop-open").performTouchInput { swipeDown() }; settle()
-        assertEquals("and down takes it off", len0, state.project.pat().len)
+        assertEquals("and down comes back", 0, state.project.cur)
         strip()
         for (t in listOf("loop-0", "loop-7", "loop-key", "loop-clone", "loop-close", "loop-song", "bottle", "moves-open")) at(t).assertExists()
         at("loop-clone").performClick(); settle()
@@ -3738,7 +3739,7 @@ class BigTest {
 
         // the other keys: held a moment, each shows its words
         val bpm0 = state.project.bpm
-        for ((tag, word) in listOf("menu" to "▼ QUICK NOTE", "bpm" to "◀ SLOWER   FASTER ▶", "rec" to "▼ AUTOMATION", "loop-open" to "◀ 2×   ▲ + BAR   ▼ − BAR   CLONE ▶")) {
+        for ((tag, word) in listOf("menu" to "▼ QUICK NOTE", "bpm" to "◀ SLOWER   FASTER ▶", "rec" to "▼ AUTOMATION", "loop-open" to "◀ 2×   ▲ NEXT LOOP   ▼ LOOP BACK   CLONE ▶")) {
             rule.mainClock.autoAdvance = false
             rule.onNodeWithTag(tag).performTouchInput { down(center) }
             rule.mainClock.advanceTimeBy(300); settle(); rule.mainClock.advanceTimeBy(100); settle()
@@ -4826,4 +4827,5 @@ class BigTest {
         assertTrue("every fold opened again", foldsKept().isEmpty())
         rule.runOnUiThread { state.toggleKeyboard(1) }; settle()
     }
+
 }

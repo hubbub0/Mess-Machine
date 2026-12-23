@@ -92,7 +92,7 @@ object SwipeMarks {
         else -> null
     }
     private val UNDO_WORDS = linkedMapOf("left" to "A BAR", "up" to "REDO", "right" to "A LOOP PASS")
-    private val LOOP_WORDS = linkedMapOf("left" to "2×", "up" to "+ BAR", "down" to "− BAR", "right" to "CLONE")
+    private val LOOP_WORDS = linkedMapOf("left" to "2×", "up" to "NEXT LOOP", "down" to "LOOP BACK", "right" to "CLONE")
     private val ARROW = mapOf("left" to "◀", "up" to "▲", "down" to "▼", "right" to "▶")
 
     /** One word with its arrow on the side it points to. */

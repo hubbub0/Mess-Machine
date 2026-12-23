@@ -1177,18 +1177,32 @@ class AppState(
     fun openClonePicker(at: String = "key") { if (!opens(Feat.LOOP_SWIPES)) return; notes.trail("clone picker $at"); clonePickerAt = at; clonePickerOpen = true }
 
     /**
-     * The loop key's swipes, from any page: up adds a bar, down drops one, left doubles, right clones this loop into the
+     * The loop key's swipes, from any page: up the next loop, down the one before (MM-P172), left doubles, right clones this loop into the
      * next one and moves you there (MM-P135, Dec 18). Now and Wait moved to a tap on the strip's loop key.
      */
     fun loopKeySwipe(dir: String) {
         if (locked || !opens(Feat.LOOP_SWIPES)) return
         notes.trail("loop key $dir")
         when (dir) {
-            "up" -> { val n = project.pat().len; addBar(); if (project.pat().len != n) sayTop("Loop ${Project.LETTERS[project.cur]}: ${project.pat().len / 16} bars.") }
-            "down" -> { val n = project.pat().len; dropBar(); if (project.pat().len != n) sayTop("Loop ${Project.LETTERS[project.cur]}: ${project.pat().len / 16} bar${if (project.pat().len > 16) "s" else ""}.") }
+            // MM-P172 (Dec 22): up and down step through the loops; + bar and - bar stay in the loop sheet
+            "up" -> loopKeyStep(1)
+            "down" -> loopKeyStep(-1)
             "left" -> { val n = project.pat().len; doubleLoop(); if (project.pat().len != n) sayTop("Doubled: ${project.pat().len / 16} bars, the first half copied.") }
             "right" -> cloneToNext()
         }
+    }
+
+    /**
+     * MM-P172 (Tyler, Dec 22: "up rather than plus bar and down rather than minus bar should be move forward one, move
+     * back one"): the next or the last loop, from the one you are on (or the one waiting for the bar line). Wait and Now
+     * work as for a tap on a loop.
+     */
+    fun loopKeyStep(by: Int) {
+        val from = if (pendingSlot >= 0) pendingSlot else project.cur
+        val to = from + by
+        if (to !in 0 until Project.NSLOTS) { sayTop(if (by > 0) "Loop ${Project.LETTERS[from]} is the last loop." else "Loop A is the first loop."); return }
+        pickLoop(to)
+        sayTop("Loop ${Project.LETTERS[to]}" + (if (pendingSlot == to) ": it plays at the bar line." else if (project.pats[to].used()) "." else ": empty."))
     }
 
     /** MM-P135 (Tyler: "pushes you over to the right one loop and clones what you have"): loop A onto B, and you are on B. */

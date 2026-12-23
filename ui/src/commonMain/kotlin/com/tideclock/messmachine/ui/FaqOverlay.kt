@@ -134,7 +134,7 @@ val SPEED_STOPS = listOf(
     // review fix (Dec 19): Live is a tab now (this line has no recorded voice until it is voiced again; it shows as text)
     "tab-Pads" to "The tabs: Play, Synth, Steps, Roll, Song, Sounds and Live.",
     // MM-P135 (Dec 18): the swipes changed, so this line has no recorded voice until it is voiced again (it shows as text)
-    "loop-open" to "The loop key: tap it for loops A to H from any page. Swipe up or down for bars, left to double, right to clone into the next loop.",
+    "loop-open" to "The loop key: tap it for loops A to H from any page. Swipe up for the next loop, down for the one before, left to double, right to clone into the next loop.",
     "pad-0" to "Pads: tap to play, hold to keep playing, draw a circle for the pad's XY. Empty pads: top corner records, bottom corner picks a sound.",
     "open-padmenu" to "The bottom bar stays under the page. Classic layout: Menu, then tap anything for its settings (swipe right off a pad, then Edit, for its Edit tray). Then Pack, Hold, Repeat, Chords and the key.",
     "pack-toggle" to "Pack opens the picked pad's FannyPack under its row: the Padiano, live FX faders, an LFO and XY, whichever you packed.",

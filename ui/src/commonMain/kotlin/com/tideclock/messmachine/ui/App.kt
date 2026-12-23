@@ -909,6 +909,9 @@ private fun LoopSide(state: AppState, bars: Int) {
             // Clone to is a full key with the two sheep
             LoopKey(state, Modifier.widthIn(min = 250.dp), wide = true)
             CloneKey(state)
+            // MM-P172: + bar and - bar left the loop key's swipes and live here, in the loop sheet
+            Btn("− Bar", { state.dropBar() }, small = true, tight = true, enabled = P.pat().len > 16, tag = "loop-bar-drop", icon = "Bar minus")
+            Btn("+ Bar", { state.addBar() }, small = true, tight = true, enabled = P.pat().len < 128, tag = "loop-bar-add", icon = "Bar plus")
             Btn("Clear loop", { state.clearSlot() }, small = true, tight = true, enabled = P.pat().used(), tier = Tier.Danger, tag = "loop-clear", icon = "Clear loop")
             Btn("Auto", { state.movesOpen = !state.movesOpen }, on = state.movesOpen, onColor = C.Teal, small = true, tight = true, tag = "moves-open", icon = "Auto")
             if (P.pat().hasMotion()) Btn("Clear auto", { state.clearMoves() }, small = true, tight = true, tier = Tier.Danger, icon = "Clear auto", tag = "clear-moves")
