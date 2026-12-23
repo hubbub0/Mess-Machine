@@ -113,6 +113,8 @@ fun PadsScreen(state: AppState) {
                     }
                 }
             }
+            // MM-P166: while a pad take records, the recording strip slides down over the top of the pads
+            if (!state.stepMode) TakeStripOverlay(state)
         }
         // MM-P145: the Beatbox key sits under the pads, right where its card opens. In the bank row it squeezed the bank
         // numbers to 22 dp on a phone with the dock open (build 396; the same bug as build 80's Sample and Menu)

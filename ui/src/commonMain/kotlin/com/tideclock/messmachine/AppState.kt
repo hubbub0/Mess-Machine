@@ -4596,7 +4596,8 @@ class AppState(
 
     /** MM-P140: the Live tab's state: the stations' takes, presets, the held tuner, the pool, Unplay's lines. */
     val liveRoom = LiveRoom(this, plat)
-    /** MM-P165: an empty pad's four swipes. */
+    /** MM-P166: the recording strip's ears (level, peak, note, key) for pad takes. MM-P165: an empty pad's four swipes. */
+    val takeStrip = TakeStrip(this, plat)
     val emptyPads = EmptyPads(this)
 
     /** Auto sample (Nov 24, Tyler's video): the mic waits on this pad and the next sound it hears lands on it. */
@@ -4620,6 +4621,7 @@ class AppState(
         notes.trail("auto sample pad ${pad + 1}")
         say("Listening on pad ${pad + 1}: make a sound.")
         tapForTake()
+        takeStrip.begin()
         bench.startMic(autoTrim, auto = true) { take -> main.post { micAuto = false; takeArrived(take, pad) } }
     }
 
@@ -4649,6 +4651,7 @@ class AppState(
         val pad = micPad
         notes.trail(if (pad >= 0) "record onto pad ${pad + 1}" else "mic on")
         tapForTake()
+        if (!kidsMode) takeStrip.begin()
         // MM-P141: a counted take keeps its front, which is the downbeat (trimming the quiet there would move it off the beat)
         bench.startMic(autoTrim && !beat.lastTakeCounted) { take -> main.post { takeArrived(take, pad) } }
     }
@@ -4657,6 +4660,7 @@ class AppState(
     fun takeArrived(take0: Sample?, pad: Int) {
         micOn = false
         micPad = -1
+        val heard = takeStrip.end()
         // MM-P141: a counted take (the count-in ended on its downbeat) is cut to whole beats below
         val counted = beat.lastTakeCounted
         beat.lastTakeCounted = false
@@ -4684,7 +4688,7 @@ class AppState(
             if (ghost) take = kidsPlus.chop(take) ?: run { main.post { busy = null; say("No sound came in. Tap the ghost and make a noise!") }; return@execute }
             val key = if (kid) bench.addSample("kid", if (ghost) "Kids ghost" else "Kids voice", take, project.bpm.toDouble(), 0)
                 else bench.addSample("mic", "Mic take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), beats)
-            if (!kid) { types.guessNow(key, take); liveRoom.rememberLine(key, un.line) }
+            if (!kid) { types.guessNow(key, take); liveRoom.rememberLine(key, un.line); takeStrip.keep(key, heard) }
             // MM-P158, MM-P159: the untouched take and the app's copy, for Clean and Dry room in its Sample sheet
             if (!kid) liveRoom.takes.adopt(key, take0, played, engRate, if (un.take !== take0) TakeKeep.CLEAN else 0, TakeKeep.Recipe(fitBpm = if (beats > 0) project.bpm.toDouble() else 0.0), bench.item(key)?.title ?: "Mic take", project.bpm.toDouble(), beats)
             main.post {

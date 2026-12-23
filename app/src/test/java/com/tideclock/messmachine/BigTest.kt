@@ -4826,4 +4826,92 @@ class BigTest {
         assertTrue("every fold opened again", foldsKept().isEmpty())
         rule.runOnUiThread { state.toggleKeyboard(1) }; settle()
     }
+
+    /** Dec 22 (MM-P165, MM-P166): an empty pad's four swipes, and the recording strip with what it kept for the Sample sheet. */
+    @Test fun dec22EmptyPadSwipesAndTheRecordingStrip() {
+        shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>()).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        tab("Pads")
+        rule.runOnUiThread { state.bank = 0 }; settle()
+        val d = (0 until 16).first { state.project.kit[it].isEmpty() }
+        // the four faint marks, in the family colour of each swipe
+        val marks = state.swipeWashFor("pad-$d")
+        assertEquals(setOf("left", "up", "right", "down"), marks.keys)
+        assertEquals(com.tideclock.messmachine.ui.Family.Places, marks["left"])
+        assertEquals(com.tideclock.messmachine.ui.Family.Source, marks["up"])
+        assertEquals(com.tideclock.messmachine.ui.Family.Record, marks["right"])
+        assertTrue("an empty pad's marks are quiet bars", com.tideclock.messmachine.ui.SwipeMarks.quiet("pad-$d"))
+        at("pad-$d")
+        shot("p165-01-empty-pad-marks")
+        // up: the library, to pick a sound
+        at("pad-$d").performTouchInput { swipeUp() }; settle()
+        assertEquals("swipe up opens the library for the pad", Overlay.Picker(d), state.overlay)
+        shot("p165-02-swipe-up-library")
+        rule.runOnUiThread { state.overlay = null }; settle()
+        // a tap is unchanged: below the slash still picks a sound
+        at("pad-$d").performTouchInput { down(Offset(width * .85f, height * .85f)); up() }; settle()
+        assertEquals("a tap still picks", Overlay.Picker(d), state.overlay)
+        rule.runOnUiThread { state.overlay = null }; settle()
+        // down: records at once, with no count-in even though Count-in is on
+        while (state.countInBars != 1) state.cycleCountIn()
+        at("pad-$d").performTouchInput { swipeDown() }; settle()
+        println("P165 down: mic=${state.micOn} pad=${state.micPad} counting=${state.beat.counting} toast=${state.toast}")
+        assertFalse("swipe down does not count in", state.beat.counting)
+        assertTrue("swipe down records onto the pad", state.micPad == d || state.toast?.contains("mic", ignoreCase = true) == true)
+        if (state.micOn) {
+            rule.mainClock.advanceTimeBy(400); settle()
+            rule.onNodeWithTag("take-strip").assertExists()
+            shot("p166-01-recording-strip")
+            rule.runOnUiThread { state.recordToPad(d) }
+        }
+        waitFor("the mic to stop") { !state.micOn }
+        rule.mainClock.advanceTimeBy(800); settle()
+        assertTrue("the strip folds away when the take ends", rule.onAllNodesWithTag("take-strip").fetchSemanticsNodes().isEmpty())
+        // right: counts in first (Count-in's bars, at least one), and the strip shows the count
+        if (state.project.kit[d].isNotEmpty()) rule.runOnUiThread { state.edit { kit[d] = "" } }
+        settle()
+        at("pad-$d").performTouchInput { swipeRight() }; settle()
+        assertTrue("swipe right counts in onto the pad", state.beat.counting && state.beat.takePad == d)
+        loudest(2048); state.tick(System.nanoTime()); rule.mainClock.advanceTimeBy(400); settle()
+        rule.onNodeWithTag("take-strip").assertExists()
+        shot("p166-02-strip-counting-in")
+        at("pad-$d").performTouchInput { swipeRight() }; settle()
+        assertFalse("the same swipe again stops the count", state.beat.counting || state.micOn)
+        while (state.countInBars != 0) state.cycleCountIn()
+        // left: a synth on the pad, and the Synth tab showing it
+        at("pad-$d").performTouchInput { swipeLeft() }; settle()
+        assertTrue("swipe left puts a synth on the pad", Project.isSynth(state.project.kit[d]))
+        assertEquals(Tab.Synth, state.tab)
+        shot("p165-03-swipe-left-synth")
+        tab("Pads")
+        assertTrue("a full pad keeps its HotKeys swipes", state.emptyPads.marks(d) == null)
+        // the strip's ears: notes held, the key they make, and a clip
+        val ts = state.takeStrip
+        rule.runOnUiThread { ts.begin() }
+        val rate = com.tideclock.messmachine.TakeStrip.RATE
+        for (midi in listOf(52, 55, 57, 59, 62, 64, 55, 59)) {
+            val hz = 440.0 * Math.pow(2.0, (midi - 69) / 12.0)
+            var ph = 0.0
+            repeat(rate / 2 / 2048) { ts.hear(FloatArray(2048) { ph += 2 * Math.PI * hz / rate; (Math.sin(ph) * .4).toFloat() }) }
+        }
+        println("P166 heard notes=${ts.notes()} key=${ts.key} peak=${ts.peak}")
+        assertTrue("the tuner's reading follows the notes held", ts.notes().containsAll(listOf(52, 55, 57, 59, 62)))
+        assertTrue("a key shows once enough notes have held (${ts.key})", ts.key.isNotEmpty())
+        assertTrue("the meter is not red without a clip", ts.clipHold == 0)
+        ts.hear(FloatArray(2048) { if (it % 2 == 0) 1f else -1f })
+        assertTrue("a clip holds the meter red", ts.clipHold > 0 && ts.peak >= .98f)
+        var heard: com.tideclock.messmachine.TakeStrip.Heard? = null
+        rule.runOnUiThread { heard = ts.end() }
+        assertTrue("the take ends with what it heard, the clip included", heard != null && heard!!.clipped && heard!!.notes.isNotEmpty())
+        // kept with the take and shown on its Sample sheet
+        val tone = FloatArray(rate / 2) { (Math.sin(2 * Math.PI * 330 * it / rate) * .5).toFloat() }
+        val key = state.bench.addSample("mic", "Mic take test", com.tideclock.messmachine.engine.Sample("mic", tone, rate))
+        ts.keep(key, heard)
+        settle()
+        assertTrue("the Sample sheet's line says the key, the peak and the notes", ts.heardLine(key)?.let { it.contains("clipped") && it.contains("E3") } == true)
+        rule.runOnUiThread { state.overlay = Overlay.Doctor(key) }; settle()
+        rule.onNodeWithTag("doc-heard", useUnmergedTree = true).assertExists()
+        shot("p166-03-sample-sheet-heard")
+        rule.runOnUiThread { state.overlay = null }; settle()
+        assertEquals("no pad sounded twice, so notes carry no double line", "", state.doubleHitLine())
+    }
 }

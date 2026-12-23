@@ -164,6 +164,13 @@ object Faq {
         Line("type-pick-*", "Sound type", "This sound is this kind from now on."),
         Line("pad-pick-*", "Pick a sound", "The bottom corner of an empty pad opens the jars to pick a sound for it."),
         Line("pad-*", "A pad", "Tap to play, hold to keep playing, draw a circle to push the pad's XY around. On an empty pad, the top corner records and the bottom corner picks a sound. An empty pad also swipes (its four faint marks): left puts a synth on it, up opens the library to pick a sound, right records onto it after a count-in, down records onto it straight away.", "pads"),
+        // MM-P166 (Dec 22): the recording strip
+        Line("take-strip", "Recording strip", "Shows while a sample records onto a pad, over the top of the pads, and folds away when the take ends. The dot pulses on the beat, the bar shows how loud the mic is (red when it clips), then the note it hears and the key once enough notes have held. The Sample sheet keeps the key, the peak and the notes."),
+        Line("take-strip-dot", "Beat", "Pulses on the beat at the song's tempo while you record."),
+        Line("take-strip-meter", "Level", "How loud the mic is. Yellow is hot; red means it clipped, so back off a little. The thin line is the take's loudest moment."),
+        Line("take-strip-note", "Note", "The note the mic hears, read the way the Pedal Station tuner reads it."),
+        Line("take-strip-key", "Key", "The key and scale of the notes you have held so far."),
+        Line("doc-heard", "Heard while recording", "What the recording strip heard during this take: its key, how loud it peaked, and the notes in the order they came."),
         Line("steppad-*", "A step", "In Step mode, tap to flip this step of the picked sound."),
         // the bottom dock
         Line("open-padmenu", "Menu", "Classic layout: tap Menu, then tap anything, and its settings open instead of it playing. Menu twice: the settings of what you touched last.", "pads"),
