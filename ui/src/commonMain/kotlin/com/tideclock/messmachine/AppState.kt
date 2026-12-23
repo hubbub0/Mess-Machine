@@ -1573,6 +1573,7 @@ class AppState(
         if (id !in 0 until 16) return
         engine.cancel(id)
         downIds[d] = -1
+        pulse.clear(bank * Project.BANK + d)  // Fix list D22: no white pulse over the swipe's wash
         notes.trail("swipe cancelled pad ${bank * Project.BANK + d + 1}")
     }
 
