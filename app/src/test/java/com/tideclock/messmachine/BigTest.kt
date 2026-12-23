@@ -1676,6 +1676,45 @@ class BigTest {
         rule.runOnUiThread { state.pickLayout("new") }; settle()
     }
 
+    /**
+     * Fix list D15: at 360 dp, on a two-digit pad with a chop mark and a big type icon, Sing's badge sits on neither: the
+     * chop mark and the icon step aside (the icon only when it cannot fit beside the number), all inside the pad, which keeps its size.
+     */
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    @Test fun dec22SingBadgeAt360() {
+        tab("Pads")
+        val pad = 22
+        rule.runOnUiThread {
+            state.bank = 1
+            state.putOnPad(pad, "samples/basement-kick.wav")
+            state.edit { setEdit("samples/basement-kick.wav", com.tideclock.messmachine.engine.SoundEdit().also { it.rev = true }) }
+        }
+        settle()
+        val d = pad % 16
+        fun box(t: String) = rule.onNodeWithTag(t, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val padBefore = box("pad-$d")
+        val chopBefore = box("pad-chop-$d")
+        val iconBefore = rule.onAllNodesWithTag("type-icon", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.any { padBefore.contains(it.center) }
+        assertTrue("the pad wears its type icon before Sing", iconBefore)
+        rule.runOnUiThread { state.vocal.singPretend(pad) }; settle()
+        val p = box("pad-$d"); val badge = box("sing-badge-$pad")
+        // the chop mark steps aside while the badge holds its corner (under it, it ran into the name at 360 dp)
+        val chop = rule.onAllNodesWithTag("pad-chop-$d", useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.boundsInRoot ?: androidx.compose.ui.geometry.Rect(p.left + 1f, p.top + 1f, p.left + 2f, p.top + 2f)
+        // on a 64 dp pad there is no room for it beside "23" and the badge, so it steps aside while Sing plays
+        val icon = rule.onAllNodesWithTag("type-icon", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.firstOrNull { p.contains(it.center) } ?: androidx.compose.ui.geometry.Rect(p.left + 1f, p.top + 1f, p.left + 2f, p.top + 2f)
+        println("D15 pad $p badge $badge chop $chop (was $chopBefore) icon $icon")
+        fun inside(r: androidx.compose.ui.geometry.Rect) = r.left >= p.left - 1f && r.right <= p.right + 1f && r.top >= p.top - 1f && r.bottom <= p.bottom + 1f
+        assertTrue("the badge, the chop mark and the icon stay inside the pad", inside(badge) && inside(chop) && inside(icon))
+        assertFalse("the chop mark is not under the badge", badge.overlaps(chop))
+        assertFalse("the type icon is not under the badge", badge.overlaps(icon))
+        assertEquals("the pad keeps its size", padBefore.height, p.height, 1f)
+        shot("dec22-sing-badge-360-chop-icon")
+        rule.runOnUiThread { state.vocal.singPretend(-1) }; settle()
+        assertEquals("with Sing off the chop mark goes back to its corner", chopBefore.top, box("pad-chop-$d").top, 1f)
+        assertTrue("and the type icon comes back", rule.onAllNodesWithTag("type-icon", useUnmergedTree = true).fetchSemanticsNodes().any { p.contains(it.boundsInRoot.center) })
+        rule.runOnUiThread { state.bank = 0 }; settle()
+    }
+
     /** MM-P175: Snap Glide on a synth's Semis: a turned value stays free until the finger lifts, then settles on the key. */
     @Test fun dec22SnapGlideKnob() {
         tab("Synth")
