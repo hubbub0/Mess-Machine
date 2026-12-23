@@ -89,6 +89,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
         WindowEffects(C.skin.light, state.smoothScreen, state.locked, state.lockPin)
         // MM-P16: which controls draw swipe washes, on which edges, in which family's colour
         SwipeWash.edges = state::swipeWashFor
+        SwipeMarks.emptyPad = state.emptyPads::isEmptyTag
         // MM-P16: after HotKeys change, every pad shows its washes for two seconds once the Settings sheet is closed
         LaunchedEffect(state.washAll, state.overlay) { if (state.washAll && state.overlay == null) { delay(2000); state.washAll = false } }
         if (ticker) LaunchedEffect(Unit) {
@@ -992,7 +993,8 @@ fun Modifier.watchTouches(state: AppState): Modifier = composed {
                         if ((state.flickOn || t.tag in com.tideclock.messmachine.DOCK_FLICK) && t.tag != null && !t.tag.startsWith("pad-") && quick && dir == "up") state.openSettingsFor(t.tag)
                         // Nov 21: a quick swipe off a pad does what HotKeys (Settings) says for that direction:
                         // up the Edit tray, down the Padiano, left Sample, right FX, out of the box
-                        else if (state.padFlick && (t.tag?.startsWith("pad-") == true || t.tag == "synth-tile") && quick && dir != null) {
+                        // MM-P165: an empty pad's own four swipes work with HotKeys off too
+                        else if ((state.padFlick || state.emptyPads.isEmptyTag(t.tag)) && (t.tag?.startsWith("pad-") == true || t.tag == "synth-tile") && quick && dir != null) {
                             if (t.tag == "synth-tile") state.padSwipeAt(state.synthTilePad, dir, null)
                             else state.padSwipe(t.tag!!, dir)
                         }

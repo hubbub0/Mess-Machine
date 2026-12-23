@@ -163,7 +163,7 @@ object Faq {
         Line("type-menu", "What is it?", "Pick the kind of sound. The pad and the Sounds list show its icon from now on."),
         Line("type-pick-*", "Sound type", "This sound is this kind from now on."),
         Line("pad-pick-*", "Pick a sound", "The bottom corner of an empty pad opens the jars to pick a sound for it."),
-        Line("pad-*", "A pad", "Tap to play, hold to keep playing, draw a circle to push the pad's XY around. On an empty pad, the top corner records and the bottom corner picks a sound.", "pads"),
+        Line("pad-*", "A pad", "Tap to play, hold to keep playing, draw a circle to push the pad's XY around. On an empty pad, the top corner records and the bottom corner picks a sound. An empty pad also swipes (its four faint marks): left puts a synth on it, up opens the library to pick a sound, right records onto it after a count-in, down records onto it straight away.", "pads"),
         Line("steppad-*", "A step", "In Step mode, tap to flip this step of the picked sound."),
         // the bottom dock
         Line("open-padmenu", "Menu", "Classic layout: tap Menu, then tap anything, and its settings open instead of it playing. Menu twice: the settings of what you touched last.", "pads"),

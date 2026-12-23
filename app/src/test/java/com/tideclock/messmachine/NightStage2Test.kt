@@ -145,7 +145,9 @@ class NightStage2Test {
         rule.runOnUiThread { state.bank = 0; state.selectPad(0, false) }; settle()
         val loaded = (0 until 16).count { state.project.kit[it].isNotEmpty() }
         assertTrue("the Play tab has several sounds ($loaded)", loaded >= 2)
-        val washed = (0 until 16).filter { state.swipeWashFor("pad-$it").isNotEmpty() }
+        // MM-P165: empty pads wear their own four faint marks (the swipes of an empty pad), so count loaded pads here
+        fun full(i: Int) = state.project.kit[i].isNotEmpty()
+        val washed = (0 until 16).filter { full(it) && state.swipeWashFor("pad-$it").isNotEmpty() }
         assertEquals("only the selected pad shows its washes", listOf(0), washed)
         val w0 = state.swipeWashFor("pad-0")
         assertEquals("left: Sample, lime", Family.Source, w0["left"])
@@ -160,17 +162,18 @@ class NightStage2Test {
         val empty = (0 until 16).firstOrNull { state.project.kit[it].isEmpty() }
         if (empty != null) {
             rule.runOnUiThread { state.selectPad(empty, false) }; settle()
-            assertTrue("an empty pad never washes", state.swipeWashFor("pad-$empty").isEmpty())
-            assertTrue("and no other pad does", (0 until 16).none { state.swipeWashFor("pad-$it").isNotEmpty() })
+            assertEquals("an empty pad shows its own swipes, not HotKeys (MM-P165)", setOf("left", "up", "right", "down"), state.swipeWashFor("pad-$empty").keys)
+            assertEquals("its record swipes are red", Family.Record, state.swipeWashFor("pad-$empty")["down"])
+            assertTrue("and no loaded pad washes", (0 until 16).none { full(it) && state.swipeWashFor("pad-$it").isNotEmpty() })
             rule.runOnUiThread { state.selectPad(0, false) }; settle()
         }
         // HotKeys changed: every loaded pad washes for two seconds, then only the picked one again
         rule.runOnUiThread { state.setSwipe("up", state.swipe["up"] ?: "edit") }; settle()
-        assertEquals("all loaded pads wash after a HotKeys change", loaded, (0 until 16).count { state.swipeWashFor("pad-$it").isNotEmpty() })
+        assertEquals("all loaded pads wash after a HotKeys change", loaded, (0 until 16).count { full(it) && state.swipeWashFor("pad-$it").isNotEmpty() })
         shot("n2-02-hotkeys-flash")
         rule.mainClock.advanceTimeBy(2300); settle()
         assertFalse("the flash ends after two seconds", state.washAll)
-        assertEquals(listOf(0), (0 until 16).filter { state.swipeWashFor("pad-$it").isNotEmpty() })
+        assertEquals(listOf(0), (0 until 16).filter { full(it) && state.swipeWashFor("pad-$it").isNotEmpty() })
 
         // a swipe right floods the pad teal (FX), past the line up to half the pad
         val b = rule.onNodeWithTag("pad-0").fetchSemanticsNode().boundsInRoot

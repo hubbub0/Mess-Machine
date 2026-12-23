@@ -3836,7 +3836,7 @@ class BigTest {
         val padDirs = listOf("up", "down", "left", "right").filter { state.swipeDoes(it) }.toSet()
         val selD = state.project.sel - state.bank * com.tideclock.messmachine.engine.Project.BANK
         val selLoaded = state.project.kit[state.project.sel].isNotEmpty()
-        assertEquals("the selected pad washes only the directions HotKeys has set", if (selLoaded) padDirs else emptySet<String>(), state.swipeWashFor("pad-$selD").keys)
+        assertEquals("the selected pad washes only the directions HotKeys has set (MM-P165: an empty pad its own four)", if (selLoaded) padDirs else (state.emptyPads.marks(state.project.sel)?.keys ?: emptySet<String>()), state.swipeWashFor("pad-$selD").keys)
         assertTrue("a plain key has none", state.swipeWashFor("play").isEmpty())
         shot("dec4-swipe-marks")
         // MM-P12: chord stripes and what they mean, in the key panel

@@ -54,8 +54,20 @@ object SwipeMarks {
     /** How strong a key's marks are while no finger is on it (1 = lit). */
     const val REST = .42f
 
-    /** Pads and the synth's own pad glow fully when picked (MM-P16); every other control with marks is a quiet key. */
-    fun quiet(tag: String): Boolean = !(tag.startsWith("pad-") || tag == "synth-tile")
+    /** MM-P165: an empty pad's marks are fainter still, so a page of empty pads stays calm. */
+    const val EMPTY_REST = .3f
+
+    /** MM-P165: whether a tag is an empty grid pad's (set by the app to AppState.emptyPads.isEmptyTag). */
+    var emptyPad: (String) -> Boolean = { false }
+
+    /**
+     * Pads and the synth's own pad glow fully when picked (MM-P16); every other control with marks is a quiet key. MM-P165:
+     * an empty pad wears a key's quiet bars (its four swipes), fainter at rest ([EMPTY_REST]).
+     */
+    fun quiet(tag: String): Boolean = !(tag.startsWith("pad-") || tag == "synth-tile") || emptyPad(tag)
+
+    /** How strong a quiet control's marks are with no finger on it. */
+    fun rest(tag: String): Float = if (tag.startsWith("pad-") && emptyPad(tag)) EMPTY_REST else REST
 
     private val UNDO = linkedMapOf("left" to Family.Transport, "up" to Family.Transport, "right" to Family.Transport)
     private val MENU = mapOf("down" to Family.Tools)
@@ -89,6 +101,7 @@ object SwipeMarks {
         tag == "home-play" -> mapOf("down" to "HIDE THE BARS")
         tag == "loop-open" -> LOOP_WORDS
         tag in DOCK_FLICK -> mapOf("up" to "SETTINGS")
+        tag.startsWith("pad-") && emptyPad(tag) -> com.tideclock.messmachine.EmptyPads.WORDS
         else -> null
     }
     private val UNDO_WORDS = linkedMapOf("left" to "A BAR", "up" to "REDO", "right" to "A LOOP PASS")
@@ -180,7 +193,8 @@ fun BoxScope.SwipeWordChip(state: AppState) {
     if (!ripe && !c.going) return
     val key = TutHi.rects[c.tag] ?: return
     var me by remember { mutableStateOf(Rect.Zero) }
-    val fam = (SwipeMarks.keyMarks(c.tag, false) ?: state.swipeWashFor(c.tag)).values.firstOrNull() ?: Family.Tools
+    // MM-P165: an empty pad's chip is bone (its four swipes are three families)
+    val fam = if (c.tag.startsWith("pad-")) Family.Tools else (SwipeMarks.keyMarks(c.tag, false) ?: state.swipeWashFor(c.tag)).values.firstOrNull() ?: Family.Tools
     Box(Modifier.fillMaxSize().onGloballyPositioned { me = it.boundsInRoot() }) {
         Box(
             Modifier

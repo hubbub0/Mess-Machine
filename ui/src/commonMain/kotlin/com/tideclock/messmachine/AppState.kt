@@ -3047,6 +3047,7 @@ class AppState(
     /** A swipe off pad d (on screen) toward dir: does whatever HotKeys says. */
     fun padSwipe(tag: String, dir: String) {
         val d = tag.substringAfterLast('-').toIntOrNull() ?: return
+        if (emptyPads.swipe(d, dir)) return
         padSwipeAt(bank * Project.BANK + d, dir, tag)
     }
 
@@ -4595,6 +4596,8 @@ class AppState(
 
     /** MM-P140: the Live tab's state: the stations' takes, presets, the held tuner, the pool, Unplay's lines. */
     val liveRoom = LiveRoom(this, plat)
+    /** MM-P165: an empty pad's four swipes. */
+    val emptyPads = EmptyPads(this)
 
     /** Auto sample (Nov 24, Tyler's video): the mic waits on this pad and the next sound it hears lands on it. */
     var micAuto by mutableStateOf(false)
@@ -6441,7 +6444,7 @@ class AppState(
             val d = tag.substring(4).toIntOrNull()
             if (d == null || bump < 0) emptyMap() else {
                 val pad = bank * Project.BANK + d
-                padWash(pad, washAll || pad == project.sel)
+                emptyPads.marks(pad) ?: padWash(pad, washAll || pad == project.sel)
             }
         }
         else -> com.tideclock.messmachine.ui.keyMarks(this, tag)

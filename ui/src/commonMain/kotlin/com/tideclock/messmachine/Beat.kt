@@ -76,7 +76,8 @@ class Beat internal constructor(private val s: AppState, private val prefs: com.
      * at once. [pad] is the pad the take goes onto, for the pad's own count (-1 for none).
      */
     fun countIn(pad: Int, start: () -> Unit): Boolean {
-        val n = s.countInBars
+        val n = if (nextPad >= 0 && nextPad == pad) nextBars else s.countInBars
+        nextPad = -1
         if (n <= 0) return false
         cancel()
         go = start; takePad = pad; seenCount = false; deadline = 0L
@@ -96,6 +97,14 @@ class Beat internal constructor(private val s: AppState, private val prefs: com.
         s.notes.trail("count-in $n bar${if (n > 1) "s" else ""}" + (if (pad >= 0) " onto pad ${pad + 1}" else ""))
         return true
     }
+
+    /**
+     * MM-P165: the next take onto [pad] counts in [bars] bars whatever Count-in says (0: none). An empty pad's swipe
+     * right records after a count, its swipe down at once.
+     */
+    fun nextTake(pad: Int, bars: Int) { nextPad = pad; nextBars = bars.coerceAtLeast(0) }
+    private var nextPad = -1
+    private var nextBars = 0
 
     /** Stop a take's count-in; the take does not start. */
     fun cancel() {
