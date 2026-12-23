@@ -921,6 +921,8 @@ class Engine(private val rate: Int) {
                 h.voices.add(v)
             }
             sustainNow = false
+            // MM-P167: the check for a pad sounding twice at once
+            if (h.voices.isNotEmpty()) dbl.live(ps.index, frame, L.rec && playing)
         }
         if (h.beat && !playing && !beatOn) { beatOn = true; beatNextAt = frame + 4 * spb(S) }
         if (L.nr && !playing && !freeOn) {
@@ -939,10 +941,13 @@ class Engine(private val rate: Int) {
                     val tick = jRound(h.at * Project.TICKS).toInt().mod(len * Project.TICKS)
                     val re = RecEvent(RecEvent.OFF, pi, ps.key, tick, null, 1); h.recId = ++hitSerial; re.hit = h.recId; recs.add(re)
                     h.recPat = pi; h.recAt = tick; h.recFine = true
+                    dbl.armed(ps.key, pi, tick, true, DoubleGuard.ANY, frame)  // MM-P167: the loop must not play it again
                 } else {
                     val st = jRound(h.at).toInt().mod(len)
                     val re = RecEvent(RecEvent.STEP, pi, ps.key, st, null, 1, vel); h.recId = ++hitSerial; re.hit = h.recId; recs.add(re)
                     h.recPat = pi; h.recAt = st; h.recFine = false
+                    // MM-P167: a hit rounded forward onto a step the loop has not played yet must not sound again there
+                    dbl.armed(ps.key, pi, st, false, DoubleGuard.ANY, frame)
                 }
             }
         }
@@ -971,6 +976,8 @@ class Engine(private val rate: Int) {
                 val len = S.pats[pi].len; val q = jRound(h.at).toInt().mod(len)
                 val l = maxOf(1L, minOf((len - q).toLong(), jRound(nowStep(S, nanos, renderNanos) - h.at))).toInt()
                 recs.add(RecEvent(RecEvent.NOTES, pi, h.pad.key, q, h.pitches, l))
+                // MM-P167: a quick note let go before the loop reaches its step must not sound again there
+                for (p in h.pitches) dbl.armed(h.pad.key, pi, q, false, p, frame)
             }
         }
         if (held.isEmpty()) { arpI = 0; freeOn = false }
@@ -1141,20 +1148,35 @@ class Engine(private val rate: Int) {
                     val on = !lv.isNaN() && t.steps[ts]
                     if (on || lockOn[ti][lt]) { lockOn[ti][lt] = on; if (on) lockVal[ti][lt] = lv; combine(ti, lt) }
                 }
-                if (t.steps[ts] && (t.chance == null || plays(t.chance!![ts].toInt()))) {
+                // MM-P167: a hit just played live onto this step already sounded; the loop plays it from the next pass
+                val recNow = S.live.rec
+                if (t.steps[ts] && dbl.skip(t.pad.key, pi, ts, -1, DoubleGuard.ANY, frame + delay, spb)) {}
+                else if (t.steps[ts] && (t.chance == null || plays(t.chance!![ts].toInt()))) {
+                    dbl.loop(ti, frame + delay, ts, pi, recNow)
                     // 32nd-note stutter: each hit plays again half a step later, both cut short so they never pile up
                     if (fxStut && stutLen < 1f) { val g = minOf(t.gap[ts].toDouble(), .5) * spb / rate; trigger(t.pad, rateMul, g, false, t.gain!![ts], delay, false); trigger(t.pad, rateMul, g, false, t.gain!![ts], delay + jRound(spb * .5), false) }
                     else trigger(t.pad, rateMul, t.gap[ts] * spb / rate, false, t.gain!![ts], delay, false)
                 }
                 // hits between the sixteenths, at their tick inside this step
                 val offs = t.offs
-                if (offs != null && ts < offs.size) for (tk in offs[ts]) trigger(t.pad, rateMul, spb / rate, false, .85f, delay + jRound(tk * spb / Project.TICKS), false)
+                if (offs != null && ts < offs.size) for (tk in offs[ts]) {
+                    val tAt = delay + jRound(tk * spb / Project.TICKS)
+                    if (dbl.skip(t.pad.key, pi, ts, ts * Project.TICKS + tk, DoubleGuard.ANY, frame + tAt, spb)) continue
+                    dbl.loop(ti, frame + tAt, ts, pi, recNow)
+                    trigger(t.pad, rateMul, spb / rate, false, .85f, tAt, false)
+                }
                 val nt = t.notes[ts]
                 var k = 0
                 // Dec 3 (Tyler): a recorded note on a sound plays like the sound does live, all the way through, unless the
                 // sound is set to Stop on let go (its mode decides that in trigger); a synth note keeps its length
                 val noteGate = t.pad.synth != null
-                while (k < nt.size) { trigger(t.pad, rateMul * 2.0.pow(nt[k] / 12.0), (if (fxStut) minOf(nt[k + 1], 2) else nt[k + 1]) * spb / rate, noteGate, .78f, delay, false); k += 2 }
+                while (k < nt.size) {
+                    if (!dbl.skip(t.pad.key, pi, ts, -1, nt[k], frame + delay, spb)) {
+                        dbl.loop(ti, frame + delay, ts, pi, recNow)
+                        trigger(t.pad, rateMul * 2.0.pow(nt[k] / 12.0), (if (fxStut) minOf(nt[k + 1], 2) else nt[k + 1]) * spb / rate, noteGate, .78f, delay, false)
+                    }
+                    k += 2
+                }
             }
         }
         tapeNow = false
@@ -1858,6 +1880,8 @@ class Engine(private val rate: Int) {
     private val pumpCurve = FloatArray(257); private var pumpPowNow = -1.0
     private val mixAmt = FloatArray(FXN.size) { 1f }
     @JvmField var triggers = 0
+    /** MM-P167: keeps a hit just played live from sounding again from the loop, and counts any pad heard twice at once. */
+    @JvmField val dbl = DoubleGuard(rate)
     /** SE-3: plays that used a baked version, and pads that needed live grain this session (for the Latency screen). */
     @JvmField var bakedPlays = 0
     @JvmField val grainUsed = BooleanArray(Project.SLOTS)

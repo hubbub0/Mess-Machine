@@ -2847,7 +2847,7 @@ class AppState(
             (if (cat != "bug" && !crashed) "" else "**Mess:** ${p.bpm} BPM, swing ${p.swing}%, ${p.loadedCount()} pads, $loops loops, " +
             (if (p.songMode) "song mode (${p.songLen()} bars)" else "loop ${Project.LETTERS[p.cur]}") +
             ", keys ${if (keysMode) "on" else "off"}, chords $chordMode, repeat ${if (live.nr) "on (${live.arp})" else "off"}\n") +
-            sampleNoteLine()
+            sampleNoteLine() + doubleHitLine()
     }
 
     fun saveNote(cat: String, topic: String, text: String, send: Boolean) {

@@ -1700,6 +1700,7 @@ public class EngineTest {
     int zi = (int) Math.round(z * hat.data.length);
     check(zi > 0 && (hat.data[zi - 1] <= 0) != (hat.data[zi] <= 0), "snap lands on a zero crossing");
     wrapTests(rate, p, lib);
+    doubleHitTests(rate);
     timingTest(p, lib);
     relayTest(rate, p, lib);
     // MM-P77 (Dec 13): Sound Cards. Ten sounds against the site's own features()/cardOf() run on the same audio
@@ -2144,6 +2145,97 @@ public class EngineTest {
       int rh0 = he2.triggers;
       for (int i = 0; i < (int) (12 * spbR / 256) - 1; i++) he2.render(rb, 256);
       check(Math.abs((he2.triggers - rh0) - 8) <= 1, "Repeat pattern with Hold: a held pad goes hit, hit, skip after the finger lifts (" + (he2.triggers - rh0) + " of 12, 8 wanted)");
+    }
+  }
+
+  /** MM-P167: an engine recording live hits the way the app does (each recorded hit goes into the loop at once). */
+  static class RecRun {
+    final Engine e; final Project pr; final Engine.Live live; final Engine.SampleSource src; final float[] buf = new float[128 * 2];
+    float[] out = new float[1 << 18]; int n = 0, id = 1;
+    RecRun(int rate, Project pr, Engine.Live live, Engine.SampleSource src) {
+      this.pr = pr; this.live = live; this.src = src; e = new Engine(rate); e.setSnapshot(Engine.Snapshot.build(pr, src, live)); e.play();
+    }
+    /** Render to frame f, putting every recorded hit into the loop after each block, like AppState.tick (the worst case: no wait). */
+    RecRun to(long f) {
+      while (n < f) {
+        e.render(buf, 128);
+        if (n + 128 > out.length) out = Arrays.copyOf(out, out.length * 2);
+        for (int i = 0; i < 128; i++) out[n + i] = buf[i * 2];
+        n += 128;
+        boolean any = false; Engine.RecEvent ev;
+        while ((ev = e.pollRec()) != null) {
+          Project.Pattern P = pr.pats[ev.pat];
+          if (ev.type == Engine.RecEvent.STEP) P.setStep(ev.key, ev.step, true);
+          else if (ev.type == Engine.RecEvent.OFF) P.addOff(ev.key, ev.step);
+          else if (ev.type == Engine.RecEvent.NOTES) for (int q : ev.pitches) P.notes(ev.key).add(new Project.Note(ev.step, q, ev.len));
+          any = true;
+        }
+        if (any) e.setSnapshot(Engine.Snapshot.build(pr, src, live));
+      }
+      return this;
+    }
+    /** A tap (or a key, mel) at frame f. */
+    RecRun hit(long f, boolean mel) { to(f); int k = id++; e.down(k, 0, new int[]{0}, mel); to(n + 128); e.up(k); return this; }
+    List<Integer> onsets() { List<Integer> o = new ArrayList<>(); for (int i = 0; i < n; i++) if (Math.abs(out[i]) > .01f && (i == 0 || Math.abs(out[i - 1]) <= .01f)) o.add(i); return o; }
+    int closest() { List<Integer> o = onsets(); int m = Integer.MAX_VALUE; for (int i = 1; i < o.size(); i++) m = Math.min(m, o.get(i) - o.get(i - 1)); return m; }
+  }
+
+  /**
+   * MM-P167 (Dec 22, Tyler: "sometimes a sound will be doubled when I'm recording in"): a hit played a little before a
+   * step is rounded forward onto it, sounds live, goes into the loop, and the loop then played it again moments later.
+   * Hits near the loop's wrap (and before any step, on the finer grid and as Padiano notes) must sound once.
+   */
+  static void doubleHitTests(int rate) {
+    float[] imp = new float[400]; imp[0] = 1f; imp[1] = 1f;
+    Sample is = new Sample("imp", imp, rate);
+    Engine.SampleSource src = k -> k.equals("imp") ? is : null;
+    int step = (int) Math.round(rate * 60.0 / 120 / 4), pass = 16 * step, F0 = (int) Math.ceil(.004 * rate);
+    for (boolean exact : new boolean[]{false, true}) {
+      Project pr = new Project(); pr.kit[0] = "imp"; pr.bpm = 120;
+      Engine.Live lv = new Engine.Live(); lv.rec = true; lv.recExact = exact;
+      RecRun r = new RecRun(rate, pr, lv, src);
+      // steps: near the wrap, early by 0.45, 0.3, 0.1 and 0.38 of a step, and one before step 7 mid pass. The finer grid
+      // only rounds forward onto a step inside half a tick (125 frames), so those hits land on a block edge just before
+      // steps 8, 17, 33 and 49 (the test renders 128 frames at a time)
+      long[] at;
+      if (exact) {
+        at = new long[4]; int q = 0;
+        for (int k : new int[]{7, 16, 32, 48}) { long b = F0 + (long) k * step; at[q++] = b - b % 128; check(b % 128 > 0 && b % 128 < step / Project.TICKS / 2, "double hits: the exact grid's hit before step " + (k + 1) + " is within half a tick"); }
+      } else {
+        double[] xs = {6.6, 15.55, 31.7, 47.9, 63.62}; at = new long[xs.length];
+        for (int q = 0; q < xs.length; q++) at[q] = F0 + Math.round(xs[q] * step);
+      }
+      for (long f : at) r.hit(f, false);
+      r.to(F0 + 6L * pass);
+      int close = r.closest();
+      String tag = exact ? "exact grid" : "steps";
+      check(close > step / 2, "double hits (" + tag + "): hits played just before a step or the loop's top sound once (closest two sounds " + close + " frames apart, a step is " + step + ")");
+      // the finer grid's margin is about a millisecond, so the test machine's own timing may round a hit back instead
+      // (then nothing doubles either); at least one must have rounded forward for the check to mean anything
+      check(r.e.dbl.count == 0 && r.e.dbl.skipped >= (exact ? 1 : at.length - 1), "double hits (" + tag + "): no pad heard twice (" + r.e.dbl.count + "), and the loop skipped the hits the live tap already played (" + r.e.dbl.skipped + ")");
+      boolean onTop = false; for (int o : r.onsets()) if (Math.abs(o - (F0 + 5 * pass)) < 8) onTop = true;
+      check(pr.pats[0].step("imp", 0) && onTop, "double hits (" + tag + "): the hit is kept on step 1 and the loop plays it on later passes");
+    }
+    // a Padiano note let go before the loop reaches its step
+    {
+      Project pr = new Project(); pr.kit[0] = "imp"; pr.bpm = 120;
+      Engine.Live lv = new Engine.Live(); lv.rec = true;
+      RecRun r = new RecRun(rate, pr, lv, src);
+      r.hit(F0 + Math.round(15.6 * step), true);
+      r.to(F0 + 3L * pass);
+      check(r.closest() > step / 2 && r.e.dbl.count == 0 && !pr.pats[0].notes("imp").isEmpty(), "double hits: a quick Padiano note just before the loop's top sounds once and is kept (closest " + r.closest() + ")");
+    }
+    // the check for the next bug note: the loop then a live hit 0.2 of a step later is reported, with its context
+    {
+      Project pr = new Project(); pr.kit[0] = "imp"; pr.bpm = 120; pr.pats[0].setStep("imp", 4, true);
+      RecRun r = new RecRun(rate, pr, new Engine.Live(), src);
+      r.hit(F0 + Math.round(4.2 * step), false);
+      r.to(F0 + pass / 2);
+      String t = r.e.dbl.text(i -> "pad " + (i + 1));
+      check(r.e.dbl.count == 1 && t.contains("pad 1") && t.contains("the loop then a live hit") && t.contains("step 5 of loop A") && t.contains("Rec off"),
+          "double hits: a pad heard twice at once goes into the next bug note with its context (" + t + ")");
+      r.e.dbl.reset();
+      check(r.e.dbl.text(i -> "").isEmpty(), "double hits: the report empties once it went with a note");
     }
   }
 
