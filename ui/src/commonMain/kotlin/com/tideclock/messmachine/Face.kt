@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.tideclock.messmachine.engine.Engine
+import com.tideclock.messmachine.engine.FaceSetup
 import com.tideclock.messmachine.engine.Project
 import com.tideclock.messmachine.engine.SoundEdit
 import com.tideclock.messmachine.engine.Synth
@@ -25,7 +26,7 @@ import com.tideclock.messmachine.platform.Settings
 class FaceState(private val app: AppState, private val prefs: Settings, private val main: MainThread) {
 
     /** A feature that plays a sound: its name, what it starts as, and how that sound is made. */
-    class Sound(val id: String, val name: String, val start: String, val sample: String? = null, val reverse: Boolean = false, val synth: (() -> Synth.Patch)? = null)
+    class Sound(val id: String, val name: String, val start: String, val sample: String? = null, val reverse: Boolean = false, val synth: (() -> Synth.Patch)? = null, val pad: Int = -1)
 
     companion object {
         private fun preset(kind: Synth.Kind, name: String, as_: String, tweak: Synth.Patch.() -> Unit = {}): () -> Synth.Patch = {
@@ -34,14 +35,16 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
         val SOUNDS = listOf(
             Sound("teeth-up", "Upper teeth", "E Piano", synth = preset(Synth.FM, "E piano", "E Piano")),
             Sound("teeth-low", "Lower teeth", "Analog bass", synth = preset(Synth.ANALOG, "Mono bass", "Analog bass")),
-            // Tyler (Dec 19): "Swap the hihat to the face's left cheek and the snare to nose tip". The kick that was on the
-            // left cheek moved to the left nostril, the snare's old place. A mess that already set the face up keeps
-            // working: each part finds its sound by the sample, so the pads it placed are found again under the new parts
-            Sound("cheek-l", "Left cheek", "Lid Hat", "samples/pot-lid-hat.wav"),
-            Sound("cheek-r", "Right cheek", "Sub Drop", "samples/sub-drop.wav"),
-            Sound("nostril-l", "Left nostril", "Basement Kick", "samples/basement-kick.wav"),
-            Sound("nostril-r", "Right nostril", "Wet Clap", "samples/wet-clap.wav"),
-            Sound("nose", "Nose tip", "Garage Snare", "samples/bw-snare.wav"),
+            // Tyler (Dec 22, finger drumming): the kick on the RIGHT cheek playing pad 1's sound (the usual kick pad), the
+            // hi-hat on the LEFT cheek playing pad 3's (the starter bank's hat), the snare on the nose tip (pad 4, the
+            // starter snare). The other two drums moved to the nostrils: the clap left, the deep Sub Drop right, under the
+            // kick hand. A part whose pad is empty falls back to its own sample, put on a free pad as before; the sounds
+            // an older mess already placed are found again by their sample under the new parts
+            Sound("cheek-l", "Left cheek", "Lid Hat", "samples/pot-lid-hat.wav", pad = 2),
+            Sound("cheek-r", "Right cheek", "Basement Kick", "samples/basement-kick.wav", pad = 0),
+            Sound("nostril-l", "Left nostril", "Wet Clap", "samples/wet-clap.wav"),
+            Sound("nostril-r", "Right nostril", "Sub Drop", "samples/sub-drop.wav"),
+            Sound("nose", "Nose tip", "Garage Snare", "samples/bw-snare.wav", pad = 3),
             Sound("eye-l", "Left eye", "Vowel Pad", synth = preset(Synth.WAVE, "Vowel pad", "Vowel Pad")),
             Sound("eye-r", "Right eye", "FM lead", synth = preset(Synth.FM, "Brass", "FM lead") { set("mode", 1.0); set("glide", .05); set("lpitch", .04); set("lrate", 5.5) }),
             Sound("hair-0", "Hair strand 1", "Crash", "samples/trash-can-crash.wav"),
@@ -69,12 +72,26 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
          * What the left cheek played (the kick) goes to the left nostril, the left nostril's (the snare) to the nose tip,
          * and the nose tip's (the hat) to the left cheek. Every other part keeps its pick.
          */
-        fun swapPicks(old: Map<String, String>): Map<String, String> {
-            val moved = mapOf("cheek-l" to "nostril-l", "nostril-l" to "nose", "nose" to "cheek-l")
+        fun swapPicks(old: Map<String, String>): Map<String, String> = movePicks(old, mapOf("cheek-l" to "nostril-l", "nostril-l" to "nose", "nose" to "cheek-l"))
+
+        /**
+         * Tyler's Dec 22 drum layout, for picks made before it: each pick follows its drum. The left nostril's kick goes to
+         * the right cheek, the right cheek's Sub Drop to the right nostril, the right nostril's clap to the left nostril.
+         * The left cheek (hat) and the nose tip (snare) keep theirs.
+         */
+        fun swapPicks1222(old: Map<String, String>): Map<String, String> = movePicks(old, mapOf("nostril-l" to "cheek-r", "cheek-r" to "nostril-r", "nostril-r" to "nostril-l"))
+
+        private fun movePicks(old: Map<String, String>, moved: Map<String, String>): Map<String, String> {
             val out = LinkedHashMap<String, String>()
             for ((k, v) in old) out[moved[k] ?: k] = v
             return out
         }
+
+        /** MM-P181: the skins, in the order the Skin picker shows them. "" is the first face (Classic). */
+        val SKINS = listOf("" to "Classic", "shed" to "Shed Head", "runny" to "Runny", "door" to "Door Mouth", "root" to "Root Egg")
+        fun skinName(id: String): String = SKINS.firstOrNull { it.first == id }?.second ?: "Classic"
+        /** The parts that play a sound of their own (what edit mode and a one-second hold can change). */
+        val SOUND_PARTS: List<String> get() = SOUNDS.map { it.id }
     }
 
     /* ---------- which surface the Play tab shows, and the Padiano's Teeth look ---------- */
@@ -136,7 +153,11 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
 
     /* ---------- the sounds, and the pads they sit on ---------- */
 
-    /** Sounds picked by a one-second hold, by feature: a key from the mess (a pad's sound or synth). */
+    /**
+     * Sounds picked by a one-second hold before Dec 22, by feature, kept on the phone (a sound key). Since MM-P181 each
+     * mess keeps its own mapping per skin (Project.face); these still play on the Classic face of a mess that has no
+     * Classic mapping yet, and are copied into the mess the first time one of its parts is changed.
+     */
     val picks = mutableStateMapOf<String, String>().also { m ->
         for (part in (prefs.getString("facePicks", "") ?: "").split("\u0001")) { val i = part.indexOf('='); if (i > 0) m[part.substring(0, i)] = part.substring(i + 1) }
     }
@@ -149,19 +170,68 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
             if (picks.isNotEmpty()) { val m = swapPicks(picks.toMap()); picks.clear(); picks.putAll(m); savePicks() }
             prefs.edit().putBoolean("faceSwap1219", true).apply()
         }
+        // and Tyler's Dec 22 layout (kick to the right cheek, Sub Drop to the right nostril, clap to the left nostril)
+        if (!prefs.getBoolean("faceSwap1222", false)) {
+            if (picks.isNotEmpty()) { val m = swapPicks1222(picks.toMap()); picks.clear(); picks.putAll(m); savePicks() }
+            prefs.edit().putBoolean("faceSwap1222", true).apply()
+        }
     }
 
-    /** The feature whose sound picker is open (a one-second hold on it), or null. */
+    /** The feature whose sound picker is open (a one-second hold on it, or a tap in edit mode), or null. */
     var picking by mutableStateOf<String?>(null)
+
+    /* ---------- MM-P181: skins, each a template with its own mapping, and the edit mode ---------- */
+
+    /** The skin on screen, from the mess ("" = Classic). */
+    val skin: String get() { @Suppress("UNUSED_VARIABLE") val v = app.version; return app.project.face.skin.takeIf { id -> SKINS.any { it.first == id } } ?: "" }
+
+    /** Wears another skin: its own mapping comes with it. Saved in the mess (and undoable). */
+    fun pickSkin(id: String) {
+        if (id == skin || SKINS.none { it.first == id }) return
+        letGoAll()
+        app.edit { face.skin = id }
+        app.notes.trail("face skin ${id.ifEmpty { "classic" }}")
+        ensure()
+        wake(4000)
+    }
+
+    /** Edit mode (the Face's Edit key): a tap on any part opens its sound picker instead of playing it. */
+    var editing by mutableStateOf(false)
+        private set
+    fun switchEdit(v: Boolean = !editing) { editing = v; if (v) letGoAll(); picking = null; app.notes.trail("face edit ${if (v) "on" else "off"}"); wake(4000) }
+
+    /** What a part is set to play on the skin on screen: "pad:N", a sound key, or null for its own sound. */
+    fun binding(id: String): String? {
+        val f = app.project.face
+        f.get(skin, id)?.let { return it }
+        // a mess from before Dec 22: the phone's old picks still play on the Classic face
+        if (skin.isEmpty() && f.maps[""].isNullOrEmpty()) picks[id]?.let { return it }
+        return null
+    }
+
+    /** Before the first change to the Classic face of a mess, the phone's old picks move into the mess. */
+    private fun Project.adoptPicks() {
+        if (face.skin.isNotEmpty() || !face.maps[""].isNullOrEmpty() || picks.isEmpty()) return
+        for ((k, v) in picks) if (sound(k) != null) face.put("", k, v)
+    }
+
+    /** Pads a skin's mapping names (kept free when the face places its own sounds). */
+    private fun boundPads(): Set<Int> = app.project.face.maps.values.flatMap { m -> m.values.map { FaceSetup.padIn(it) } }.filter { it >= 0 }.toSet()
 
     private fun slot(k: String): Int { if (k.isEmpty()) return -1; for (i in 0 until Project.NPADS) if (app.project.kit[i] == k) return i; return -1 }
 
     /** The pad a feature plays right now, or -1 when its sound is not on a pad in this mess. */
     fun padOf(id: String): Int {
-        picks[id]?.let { k -> val p = slot(k); if (p >= 0) return p }
+        val kit = app.project.kit
+        binding(id)?.let { b ->
+            val bp = FaceSetup.padIn(b)
+            if (bp >= 0) { if (kit[bp].isNotEmpty()) return bp } else { val p = slot(b); if (p >= 0) return p }
+        }
         val s = sound(id) ?: return -1
+        // Tyler's Dec 22 drums: the kick, hat and snare play pads 1, 3 and 4 while those pads hold a sound
+        if (s.pad >= 0 && kit[s.pad].isNotEmpty()) return s.pad
         if (s.sample != null) return slot(s.sample)
-        for (i in 0 until Project.NPADS) { val k = app.project.kit[i]; if (Project.isSynth(k) && app.project.synths[k]?.name == s.start) return i }
+        for (i in 0 until Project.NPADS) { val k = kit[i]; if (Project.isSynth(k) && app.project.synths[k]?.name == s.start) return i }
         return -1
     }
 
@@ -177,7 +247,8 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
     fun ensure() {
         val missing = SOUNDS.filter { padOf(it.id) < 0 && (it.sample == null || app.lib.has(it.sample)) }
         if (missing.isEmpty()) return
-        val free = (Project.NPADS - 1 downTo Project.BANK).filter { app.project.kit[it].isEmpty() && it != earPadNow }.toMutableList()
+        val bound = boundPads()
+        val free = (Project.NPADS - 1 downTo Project.BANK).filter { app.project.kit[it].isEmpty() && it != earPadNow && it !in bound }.toMutableList()
         val plan = ArrayList<Pair<Int, Sound>>()
         for (s in missing) { val pad = free.removeFirstOrNull() ?: break; plan.add(pad to s) }
         if (plan.size < missing.size && !warned) {
@@ -201,21 +272,44 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
         app.notes.trail("face placed ${plan.size} sounds on pads ${plan.joinToString(",") { "${it.first + 1}" }}")
     }
 
-    /** The one-second hold's picker: this feature plays that pad's sound from now on. */
+    /** The picker (a one-second hold, or a tap in edit mode): this part plays whatever sits on that pad, on this skin. */
     fun pickSound(id: String, pad: Int) {
         val k = app.project.kit.getOrNull(pad).orEmpty()
         if (k.isEmpty()) return
-        picks[id] = k; savePicks()
+        val sk = skin
+        app.edit { adoptPicks(); face.put(sk, id, "pad:$pad") }
         picking = null
-        app.notes.trail("face $id plays pad ${pad + 1}")
-        app.say("${sound(id)?.name ?: "It"} plays ${app.lib.titleOf(k).ifEmpty { "pad ${pad + 1}" }} now.")
+        app.notes.trail("face ${sk.ifEmpty { "classic" }} $id plays pad ${pad + 1}")
+        app.say("${partName(id)} plays pad ${pad + 1} (${app.shortOf(k).ifEmpty { app.lib.titleOf(k) }}) now.")
     }
 
-    /** Back to the sound the feature started with. */
+    /**
+     * The picker's Library key: the part gets the first free pad (bank 4 first, never bank 1) and the library opens to
+     * fill it. Left empty, the part keeps playing its own sound.
+     */
+    fun pickFromLibrary(id: String) {
+        val bound = boundPads()
+        val pad = (Project.NPADS - 1 downTo Project.BANK).firstOrNull { app.project.kit[it].isEmpty() && it != earPadNow && it !in bound }
+        if (pad == null) { app.say("No free pad for a library sound. Clear a pad in bank 4, or pick one of your pads."); return }
+        val sk = skin
+        app.edit { adoptPicks(); face.put(sk, id, "pad:$pad") }
+        picking = null
+        app.notes.trail("face ${sk.ifEmpty { "classic" }} $id library onto pad ${pad + 1}")
+        app.overlay = com.tideclock.messmachine.Overlay.Picker(pad)
+    }
+
+    /** Back to the sound the part started with, on this skin. */
     fun resetSound(id: String) {
-        picks.remove(id); savePicks()
+        val sk = skin
+        if (binding(id) != null) app.edit { adoptPicks(); face.put(sk, id, null) }
         picking = null
         ensure()
+    }
+
+    /** A part's name on the skin on screen (the beard is cables, drool, a tongue or roots on the other faces). */
+    fun partName(id: String): String {
+        if (id == "beard") return when (skin) { "shed" -> "Cables"; "runny" -> "Drool"; "door" -> "Tongue"; "root" -> "Roots"; else -> "Beard" }
+        return sound(id)?.name ?: id
     }
 
     /* ---------- what the face shows as it plays (read by the drawing) ---------- */

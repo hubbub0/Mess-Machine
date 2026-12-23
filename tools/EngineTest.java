@@ -1828,6 +1828,7 @@ public class EngineTest {
     typeGuessTests(lib);
     waitDefaultTests(lib);
     snapTests(lib);
+    faceSetupTests(lib);
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
     mouthTests();
@@ -1873,6 +1874,31 @@ public class EngineTest {
   }
 
   /** MM-P146: new messes start on Wait; saved messes keep theirs (an older file with no say stays unset). */
+  // MM-P181 (Dec 22): the Face's skin and each skin's sound mapping travel in the mess as "face"
+  static void faceSetupTests(Library lib) {
+    Project p = Project.starter();
+    check(p.face.isDefault() && !p.toJson().contains("\"face\""), "face: a new mess writes no face key");
+    p.face.skin = "runny";
+    p.face.put("", "cheek-r", "pad:0");
+    p.face.put("runny", "teeth-up", "samples/glass-harp.wav");
+    p.face.put("runny", "nose", "pad:12");
+    Project rt = Project.fromJson(p.toJson(), lib::has).project;
+    check("runny".equals(rt.face.skin), "face: the skin survives a save");
+    check("pad:0".equals(rt.face.get("", "cheek-r")) && "samples/glass-harp.wav".equals(rt.face.get("runny", "teeth-up")) && "pad:12".equals(rt.face.get("runny", "nose")),
+        "face: each skin keeps its own mapping through a save");
+    check(rt.face.get("runny", "cheek-r") == null && rt.face.get("", "nose") == null, "face: one skin's mapping never leaks into another's");
+    check(!rt.extra.containsKey("face"), "face: the key is read, not carried as unknown");
+    check(rt.copy().face.get("runny", "nose").equals("pad:12"), "face: a copy (undo) keeps the mapping");
+    rt.face.put("runny", "teeth-up", null); rt.face.put("runny", "nose", null);
+    check(!rt.face.maps.containsKey("runny"), "face: clearing a skin's last part drops the skin");
+    check(FaceSetup.padIn("pad:63") == 63 && FaceSetup.padIn("pad:64") == -1 && FaceSetup.padIn("pad:x") == -1 && FaceSetup.padIn("samples/a.wav") == -1, "face: pad values read 0..63 only");
+    Project bad = Project.fromJson("{\"kit\":[],\"pats\":[{\"steps\":{}}],\"face\":{\"skin\":5,\"maps\":{\"shed\":{\"nose\":3,\"eye-l\":\"pad:4\"},\"x\":7}}}", lib::has).project;
+    check("".equals(bad.face.skin) && "pad:4".equals(bad.face.get("shed", "eye-l")) && bad.face.get("shed", "nose") == null && !bad.face.maps.containsKey("x"),
+        "face: wrong types are skipped, the rest kept");
+    Project old = Project.fromJson("{\"kit\":[],\"pats\":[{\"steps\":{}}]}", lib::has).project;
+    check(old.face.isDefault(), "face: a mess from before is Classic with every part on its own sound");
+  }
+
   static void waitDefaultTests(Library lib) {
     check(Boolean.TRUE.equals(Project.starter().wait) && Boolean.TRUE.equals(Project.demo().wait), "wait: a new mess starts on Wait");
     Project old = Project.fromJson("{\"kit\":[],\"pats\":[{\"steps\":{}}]}", lib::has).project;

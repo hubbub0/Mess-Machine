@@ -34,10 +34,12 @@ import kotlin.math.sin
  * few seconds after the face opens or a finger lifts, then stays lit, and burns bright while held. Units are
  * FaceLayout's; everything here is read from FaceState, so the face reacts as it plays.
  */
-private fun O(x: Float, y: Float) = Offset(x, y)
 
-internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.Fit, n: Int, tick: Long, held: List<String>, tm: TextMeasurer, numFont: FontFamily? = null) {
+internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.Fit, n: Int, tick: Long, held: List<String>, tm: TextMeasurer, numFont: FontFamily? = null,
+    zones: List<FaceLayout.Zone> = FaceLayout.zones(n)) {
     @Suppress("UNUSED_VARIABLE") val frame = tick  // read so the face redraws on each frame of a reaction
+    // MM-P181: the other skins draw themselves (FaceSkins.kt); the glow on the grabbable parts is the same for all
+    if (f.skin.isNotEmpty()) { drawSkin(f.skin, state, f, fit, n, held, tm, numFont, zones); drawFaceGlow(state, f, fit, held, zones); return }
     val now = state.nanoTime()
     val sec = (now % 600_000_000_000L) / 1e9f
     fun age(key: String): Float = f.hitAt[key]?.let { (now - it) / 1e9f } ?: 99f
@@ -49,9 +51,9 @@ internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.F
     val skin = lerp(PenPaper, C.Card2, .2f)
     val skinShade = lerp(skin, PenInk, .55f)
     val hairInk = lerp(PenInk, C.Card2, .3f)
-    // review fix (Dec 19): a kick (played or from the loop) dips the whole head 1 unit, springing back. Since Tyler's swap the
-    // kicks are the left nostril and the right cheek
-    val kick = maxOf(decay("nostril-l", .22f), decay("cheek-r", .22f))
+    // review fix (Dec 19): a kick (played or from the loop) dips the whole head 1 unit, springing back. Since Tyler's Dec 22
+    // layout the kicks are the right cheek (pad 1) and the right nostril (Sub Drop)
+    val kick = faceKick(f, now)
     val dip = sin(kick * PI.toFloat()) * 1f * s
 
     translate(top = dip) {
@@ -442,13 +444,29 @@ internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.F
 
     }
 
-    /* ---------- the glow on every part you can grab (MM-P133) ---------- */
+    drawFaceGlow(state, f, fit, held, zones)
+}
+
+/** A kick on the face (the right cheek or the right nostril, played or from the loop), 1 at the hit fading to 0 in 0.22 s. */
+internal fun faceKick(f: FaceState, now: Long): Float {
+    fun d(k: String) = f.hitAt[k]?.let { (1f - (now - it) / 1e9f / .22f).coerceIn(0f, 1f) } ?: 0f
+    return maxOf(d("cheek-r"), d("nostril-r"))
+}
+
+/** The glow on every part you can grab (MM-P133), on any skin; in edit mode the parts with a sound glow yellow. */
+internal fun DrawScope.drawFaceGlow(state: AppState, f: FaceState, fit: FaceLayout.Fit, held: List<String>, zones: List<FaceLayout.Zone>) {
+    val now = state.nanoTime()
+    val sec = (now % 600_000_000_000L) / 1e9f
+    val s = fit.s
+    val pen = (s * .48f).coerceAtLeast(1.5f)
+    fun p(u: Float, v: Float) = fit.p(u, v)
     val pulsing = now < f.awakeUntil && held.isEmpty()
     val base = if (pulsing) .38f + .28f * sin(sec * 4.5f) else .42f
-    for (z in FaceLayout.zones(n)) {
+    for (z in zones) {
         if (z.id.startsWith("lip-")) continue
         val isHeld = z.id in held
         val (col, a) = when {
+            f.editing -> if (FaceLayout.editFor(z.id) != null) C.Yellow to (if (z.id.startsWith("lip-") || z.id.startsWith("fill-") || z.id.startsWith("gadget-") || z.id.startsWith("lid-")) 0f else base + .2f) else C.Dim to .18f
             z.id == "rec" -> C.Riot to (if (state.live.rec) 1f else base)
             z.id == "play" -> C.Lime to (if (state.playing) 1f else base)
             z.id.startsWith("gadget-") -> C.Yellow to (if (f.eyeHold[if (z.id == "gadget-l") 0 else 1].value) .95f else base)

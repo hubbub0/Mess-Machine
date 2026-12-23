@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -152,6 +153,22 @@ object FaceLayout {
 
     fun hit(zs: List<Zone>, u: Float, v: Float): Zone? = zs.firstOrNull { it.contains(u, v) }
 
+    /** MM-P181: a skin's touch areas: Classic's, with the parts that skin draws elsewhere moved (FaceSkins.kt). */
+    fun zonesFor(skin: String, n: Int): List<Zone> { val m = FaceSkins.moved(skin); return zones(n).map { m[it.id] ?: it } }
+
+    /**
+     * MM-P181 edit mode: the sound a tap on a touch area changes (the teeth and their filling and lips change the row's
+     * sound, an eye, its lid, bag and gadget the eye's, the beard the upper teeth's, which it strums); null for parts
+     * with no sound of their own (Rec, Play, brows, mustache, ears).
+     */
+    fun editFor(zone: String): String? = soundFor(zone) ?: when (zone) {
+        "teeth-up", "fill-up", "beard" -> "teeth-up"
+        "teeth-low", "fill-low" -> "teeth-low"
+        "eye-l", "lid-l", "gadget-l" -> "eye-l"
+        "eye-r", "lid-r", "gadget-r" -> "eye-r"
+        else -> null
+    }
+
     /** How the face fits a box w by h (px): s px per unit, centred across, centred down when there is room. */
     class Fit(val s: Float, val ox: Float, val oy: Float) {
         fun x(u: Float) = ox + (u + 1f) * s
@@ -209,7 +226,10 @@ fun FaceScreen(state: AppState) {
     LaunchedEffect(state.project) { f.ensure() }
     DisposableEffect(Unit) { f.wake(4000); onDispose { f.letGoAll() } }
     val n = f.teethNotes().size
-    val zones = remember(n) { FaceLayout.zones(n) }
+    val skin = f.skin
+    val zones = remember(n, skin) { FaceLayout.zonesFor(skin, n) }
+    // a new skin may name sounds the mess does not have yet: they go on free pads
+    LaunchedEffect(skin) { f.ensure() }
     var tick by remember { mutableLongStateOf(0L) }
     // the frame clock runs a moment after each touch (blush, flare, sway, the glow's pulse), never while idle
     LaunchedEffect(f.wakeN) { while (true) { val t = withFrameNanos { it }; tick = t; if (state.nanoTime() > f.awakeUntil) break } }
@@ -222,6 +242,7 @@ fun FaceScreen(state: AppState) {
     // and the face blinks now and then, every 3 to 6 seconds, while it is on screen (not in the test: its pictures stay put)
     LaunchedEffect(Unit) { if (!UiFlags.testing) while (true) { delay(Random.nextLong(3000L, 6000L)); f.blink() } }
     val held = remember { mutableStateListOf<String>() }
+    var skinsOpen by remember { mutableStateOf(false) }
     val tm = rememberTextMeasurer()
     val monoFace = Mono  // read here: a resource font can only be loaded while composing
     @Suppress("UNUSED_VARIABLE") val v = state.version
@@ -274,13 +295,21 @@ fun FaceScreen(state: AppState) {
                         if (i < 1 || i > n) return -1
                         return (if (vv < FaceLayout.ROW_SPLIT) 0 else 100) + i - 1
                     }
-                    fun browV(vv: Float) = (1f - (vv - 36f) / 13.5f).coerceIn(0f, 1f)
+                    fun browV(zone: String, vv: Float) = (1f - (vv - (zones.firstOrNull { it.id == zone }?.b ?: 36f)) / 13.5f).coerceIn(0f, 1f)
                     fun down(id: PointerId, u: Float, vv: Float, t: Long) {
                         val z = FaceLayout.hit(zones, u, vv) ?: return
                         val ft = FaceTouch(z.id, u, vv, t)
                         ts[id] = ft
                         held.add(z.id)
                         f.lookX = u / 100f; f.lookY = vv / FaceLayout.H
+                        // MM-P181 edit mode: a tap picks what the part plays instead of playing it
+                        if (f.editing) {
+                            ft.dead = true
+                            val part = FaceLayout.editFor(z.id)
+                            if (part != null) f.picking = part else state.say("That part has no sound of its own: it plays the others or works the mix.")
+                            f.wake()
+                            return
+                        }
                         when (z.id) {
                             "rec" -> { f.rec(); ft.dead = true }
                             "play" -> { f.play(); ft.dead = true }
@@ -298,8 +327,8 @@ fun FaceScreen(state: AppState) {
                             "stache-l" -> f.octave(0, true)
                             "stache-r" -> f.octave(1, true)
                             "stache-m" -> f.bendTo(0f, true)
-                            "brow-l" -> f.browTo(0, browV(vv))
-                            "brow-r" -> f.browTo(1, browV(vv))
+                            "brow-l" -> f.browTo(0, browV("brow-l", vv))
+                            "brow-r" -> f.browTo(1, browV("brow-r", vv))
                             "beard" -> { ft.tier = FaceLayout.tierOf(vv); f.strum(ft.tier) }
                             "ear-l" -> f.earDown()
                             "ear-r" -> { if (!f.earPlay()) ft.dead = true }
@@ -324,8 +353,8 @@ fun FaceScreen(state: AppState) {
                                 val (x, y) = eyeXY(e, u, vv); f.eyeMove(e, x, y, false)
                             }
                             "stache-m" -> f.bendTo((u - ft.su) / 10f, true)
-                            "brow-l" -> f.browTo(0, browV(vv))
-                            "brow-r" -> f.browTo(1, browV(vv))
+                            "brow-l" -> f.browTo(0, browV("brow-l", vv))
+                            "brow-r" -> f.browTo(1, browV("brow-r", vv))
                             "beard" -> {
                                 val k = FaceLayout.tierOf(vv)
                                 if (k != ft.tier && u in 24f..76f) {
@@ -381,7 +410,7 @@ fun FaceScreen(state: AppState) {
                 }
             },
         ) {
-            drawFace(state, f, fit, n, tick, held, tm, monoFace)
+            drawFace(state, f, fit, n, tick, held, tm, monoFace, zones)
         }
         // the tagged parts, for What the FAQ and the big test (they take no touches)
         for (z in zones) {
@@ -389,33 +418,86 @@ fun FaceScreen(state: AppState) {
             Box(Modifier.offset(with(dens) { r.left.toDp() }, with(dens) { r.top.toDp() }).size(with(dens) { r.width.toDp() }, with(dens) { r.height.toDp() }).tagged("face-${z.id}"))
         }
         // review fix (Dec 19): a small key back to the pads (it was only in Settings), in the empty corner beside the beard
-        Btn("Pads", { f.show(false) }, small = true, tight = true, icon = "Pads", tag = "face-pads", modifier = Modifier.align(Alignment.BottomStart).padding(6.dp))
+        // MM-P181: the Skin key above it; Edit in the other corner (both corners are empty beside the beard on every skin)
+        Column(Modifier.align(Alignment.BottomStart).padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Btn("Skin", { skinsOpen = true }, small = true, tight = true, tag = "face-skin", modifier = Modifier.widthIn(min = Floor.KEY.rdp))
+            Btn("Pads", { f.show(false) }, small = true, tight = true, icon = "Pads", tag = "face-pads")
+        }
+        Btn(if (f.editing) "Done" else "Edit", { f.switchEdit() }, on = f.editing, onColor = C.Yellow, small = true, tight = true, tag = "face-edit",
+            modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).widthIn(min = Floor.KEY.rdp))
+        if (f.editing) Box(Modifier.align(Alignment.TopCenter).padding(top = 4.dp).background(C.Ink.copy(alpha = .85f)).border(2.dp, C.Yellow).padding(horizontal = 10.dp, vertical = 4.dp).tagged("face-edit-banner")) {
+            T("EDIT: TAP A PART TO PICK ITS SOUND", size = 11.sp, color = C.Yellow, spacing = .06.em, lines = 1)
+        }
         f.picking?.let { FacePicker(state, it) }
+        if (skinsOpen) FaceSkinPicker(state) { skinsOpen = false }
     }
 }
 
-/** The one-second hold's picker: a feature takes any pad's sound or synth in the mess, or goes back to its own. */
+/**
+ * The sound picker (a one-second hold on a part, or a tap on it in edit mode): first your pads, one bank at a time,
+ * then a Library key for any sound in the library, and the part's own sound. Saved with the skin on screen.
+ */
 @Composable
 private fun FacePicker(state: AppState, id: String) {
     val f = state.face
     val s = FaceState.sound(id) ?: return
+    val now = f.padOf(id)
+    var bank by remember(id) { mutableStateOf(if (now >= 0) now / Project.BANK else state.bank) }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .55f)).clickable(MutableInteractionSource(), indication = null) { f.picking = null }.tagged("face-pick-scrim"),
         contentAlignment = Alignment.Center) {
-        Column(Modifier.widthIn(max = 420.dp).padding(16.dp).background(C.Ink).border(3.dp, C.Teal).clickable(MutableInteractionSource(), indication = null) { }.padding(12.dp).tagged("face-pick")) {
+        Column(Modifier.widthIn(max = 420.dp).padding(12.dp).background(C.Ink).border(3.dp, C.Teal).clickable(MutableInteractionSource(), indication = null) { }.padding(10.dp)
+            .verticalScroll(rememberScrollState()).tagged("face-pick")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                T(s.name.uppercase(), size = 14.sp, color = C.Teal, spacing = .08.em, modifier = Modifier.weight(1f), lines = 1)
+                Column(Modifier.weight(1f)) {
+                    T(f.partName(id).uppercase(), size = 14.sp, color = C.Teal, spacing = .08.em, lines = 1)
+                    T(FaceState.skinName(f.skin), size = 11.sp, color = C.Dim, lines = 1)
+                }
                 CloseScrew({ f.picking = null }, tag = "face-pick-close")
             }
-            Note("Plays ${f.soundName(id)} now. Pick a pad's sound:", modifier = Modifier.padding(bottom = 6.dp), color = C.Cream)
-            Column(Modifier.heightIn(max = 340.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                for (pad in 0 until Project.NPADS) {
+            val nowName = if (now >= 0) "pad ${now + 1}, " + state.shortOf(state.project.kit[now]).ifEmpty { state.lib.titleOf(state.project.kit[now]) } else s.start
+            Note("Plays $nowName now." + (if (id == "teeth-up") " The ${f.partName("beard").lowercase()} strums it too." else "") + " Pick one of your pads:", modifier = Modifier.padding(bottom = 6.dp), color = C.Cream)
+            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (b in 0 until Project.NPADS / Project.BANK) Btn("${b + 1}", { bank = b }, on = bank == b, onColor = C.Teal, small = true, tag = "face-pick-bank-$b", modifier = Modifier.weight(1f))
+            }
+            for (r in 0 until 4) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (c in 0 until 4) {
+                    val pad = bank * Project.BANK + r * 4 + c
                     val k = state.project.kit[pad]
-                    if (k.isEmpty()) continue
-                    val name = state.shortOf(k).ifEmpty { state.lib.titleOf(k) }
-                    Btn("${pad + 1}  $name", { f.pickSound(id, pad) }, on = f.padOf(id) == pad, onColor = C.Teal, small = true, tag = "face-pick-$pad", modifier = Modifier.fillMaxWidth())
+                    val name = if (k.isEmpty()) "empty" else state.shortOf(k).ifEmpty { state.lib.titleOf(k) }
+                    val on = now == pad
+                    Column(Modifier.weight(1f).heightIn(min = 44.dp).background(if (k.isEmpty()) C.Ink else C.Card).border(if (on) 3.dp else 1.dp, if (on) C.Teal else C.Dim.copy(alpha = .5f))
+                        .then(if (k.isEmpty()) Modifier else Modifier.clickable { f.pickSound(id, pad) }).padding(4.dp).tagged("face-pick-$pad")) {
+                        T("${pad + 1}", size = 11.sp, color = if (on) C.Teal else C.Dim, lines = 1)
+                        T(name, size = 10.sp, color = if (k.isEmpty()) C.Dim else C.Cream, lines = 1)
+                    }
                 }
             }
-            Btn("Its own: ${s.start}", { f.resetSound(id) }, small = true, tag = "face-pick-reset", modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Btn("Library", { f.pickFromLibrary(id) }, small = true, icon = "Sounds", tag = "face-pick-lib", modifier = Modifier.weight(1f))
+                Btn("Its own: ${s.start}", { f.resetSound(id) }, small = true, tag = "face-pick-reset", modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** MM-P181: the Skin key's card: the five faces. Each keeps its own sounds, so a skin is a saved setup too. */
+@Composable
+private fun FaceSkinPicker(state: AppState, close: () -> Unit) {
+    val f = state.face
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .55f)).clickable(MutableInteractionSource(), indication = null) { close() }.tagged("face-skin-scrim"),
+        contentAlignment = Alignment.Center) {
+        Column(Modifier.widthIn(max = 420.dp).padding(12.dp).background(C.Ink).border(3.dp, C.Yellow).clickable(MutableInteractionSource(), indication = null) { }.padding(10.dp).tagged("face-skins")) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                T("SKINS", size = 14.sp, color = C.Yellow, spacing = .08.em, modifier = Modifier.weight(1f), lines = 1)
+                CloseScrew(close, tag = "face-skin-close")
+            }
+            Note("Each face keeps its own sounds: set one up in Edit, and switching faces switches the setup.", modifier = Modifier.padding(bottom = 8.dp), color = C.Cream)
+            for ((id, name) in FaceState.SKINS) {
+                val custom = !state.project.face.maps[id].isNullOrEmpty()
+                Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Btn(name + if (custom) "  (your sounds)" else "", { f.pickSkin(id); close() }, on = f.skin == id, onColor = C.Yellow, small = true, tag = "face-skin-${id.ifEmpty { "classic" }}", modifier = Modifier.fillMaxWidth())
+                }
+            }
         }
     }
 }
