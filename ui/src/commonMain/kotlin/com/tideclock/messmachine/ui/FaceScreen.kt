@@ -226,6 +226,8 @@ fun FaceScreen(state: AppState) {
     LaunchedEffect(state.project) { f.ensure() }
     // Fix list D4: edit mode ends when the Face leaves the screen, so the next Face (Play tab or desk piece) plays
     DisposableEffect(Unit) { f.wake(4000); onDispose { f.letGoAll(); if (f.editing) f.switchEdit(false) } }
+    // Fix list D5: a library pick that never landed lets its pad go once the library closes
+    LaunchedEffect(state.overlay) { f.libraryClosed() }
     val n = f.teethNotes().size
     val skin = f.skin
     val zones = remember(n, skin) { FaceLayout.zonesFor(skin, n) }

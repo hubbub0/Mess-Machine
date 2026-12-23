@@ -245,6 +245,7 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
 
     /** Puts every face sound that is missing from the mess on a free pad (bank 4 first, never bank 1), in one change. */
     fun ensure() {
+        libraryClosed()
         val missing = SOUNDS.filter { padOf(it.id) < 0 && (it.sample == null || app.lib.has(it.sample)) }
         if (missing.isEmpty()) return
         val bound = boundPads()
@@ -295,7 +296,26 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
         app.edit { adoptPicks(); face.put(sk, id, "pad:$pad") }
         picking = null
         app.notes.trail("face ${sk.ifEmpty { "classic" }} $id library onto pad ${pad + 1}")
+        libWait = Triple(sk, id, pad)
         app.overlay = com.tideclock.messmachine.Overlay.Picker(pad)
+    }
+
+    /** Fix list D5: the library pick waiting to land (skin, part, pad), or null. */
+    private var libWait: Triple<String, String, Int>? = null
+
+    /**
+     * Fix list D5: once the library is closed, a pick that never landed lets its pad go: the binding is dropped (not an
+     * Undo step of its own), so the empty pad is free again for later picks and the skin is not marked "(your sounds)".
+     */
+    fun libraryClosed() {
+        val w = libWait ?: return
+        if (app.overlay is com.tideclock.messmachine.Overlay.Picker) return
+        libWait = null
+        val (sk, id, pad) = w
+        if (app.project.kit.getOrNull(pad).isNullOrEmpty() && app.project.face.get(sk, id) == "pad:$pad") {
+            app.view { face.put(sk, id, null) }
+            app.notes.trail("face library closed with pad ${pad + 1} empty: ${sk.ifEmpty { "classic" }} $id keeps its own sound")
+        }
     }
 
     /** Back to the sound the part started with, on this skin. */

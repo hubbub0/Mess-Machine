@@ -4668,7 +4668,15 @@ class BigTest {
         assertEquals("filled, the teeth play it", libPad, f.padOf("teeth-up"))
         at("face-edit").performClick(); settle()
         assertFalse("Done leaves edit mode", f.editing)
+        // Fix list D5: Library closed with no pick lets the pad go (no binding left, the part keeps its own sound)
         at("face-edit").performClick(); settle()
+        faceTap("eye-r"); assertEquals("eye-r", f.picking)
+        at("face-pick-lib").performClick(); settle()
+        val lib2 = (state.overlay as com.tideclock.messmachine.Overlay.Picker).pad
+        assertEquals("pad:$lib2", state.project.face.get("runny", "eye-r"))
+        rule.runOnUiThread { state.overlay = null }; settle()
+        assertNull("closed with no pick, the eye's binding is gone", state.project.face.get("runny", "eye-r"))
+        assertTrue("and pad ${lib2 + 1} stays empty", state.project.kit[lib2].isEmpty())
         // Fix list D4: edit mode ends when the Face leaves the screen, so the next Face plays
         assertTrue(f.editing)
         rule.runOnUiThread { f.show(false) }; settle()
