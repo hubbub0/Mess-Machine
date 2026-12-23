@@ -24,8 +24,6 @@ class TutStep(
     val text: String,
     /** The control to point at: a tag, worked out when the step starts (so it can name the selected pad). */
     val target: (AppState) -> String? = { null },
-    /** A drag step (review fix, Dec 19): where the drag starts; a dashed ghost hand loops from there to the target. */
-    val drag: ((AppState) -> String?)? = null,
     val done: (AppState, TutCtx) -> Boolean,
 )
 
@@ -73,7 +71,7 @@ object Tutorials {
 
     /**
      * MM-P103 (Tyler, Dec 15: "the kid tutorial must be made and used"): Kids mode's own lesson. MM-P127 (Dec 18): it is
-     * the first of the four songs now (KidsSongs). Not in the Learn list and not counted toward levels.
+     * the first of the kids levels now (KidsSongs, eight since Dec 22). Not in the Learn list and not counted toward levels.
      */
     val kids: Tutorial get() = KidsSongs.songs[0]
 

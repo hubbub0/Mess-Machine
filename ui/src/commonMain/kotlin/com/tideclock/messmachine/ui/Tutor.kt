@@ -29,12 +29,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInRoot
@@ -60,28 +54,23 @@ fun BoxScope.TutorOverlay(state: AppState) {
     val step = t.steps.getOrNull(state.tutStep) ?: return
     var me by remember { mutableStateOf(Rect.Zero) }
     var ring by remember { mutableStateOf<Rect?>(null) }
-    var from by remember { mutableStateOf<Rect?>(null) }
     val target = remember(t.id, state.tutStep, state.version, state.tab, state.overlay) { try { step.target(state) } catch (_: Exception) { null } }
-    val dragTag = remember(t.id, state.tutStep, state.version) { try { step.drag?.invoke(state) } catch (_: Exception) { null } }
-    LaunchedEffect(t.id, state.tutStep, target, dragTag) {
+    LaunchedEffect(t.id, state.tutStep, target) {
         do {
             state.tutTick()
             ring = target?.let { TutHi.rects[it] }?.takeIf { it.width > 1f && it.height > 1f }
-            from = dragTag?.let { TutHi.rects[it] }?.takeIf { it.width > 1f && it.height > 1f }
             if (!UiFlags.testing) delay(150)
         } while (!UiFlags.testing)
     }
     val pulse by rememberInfiniteTransition(label = "tut").animateFloat(0f, 1f, infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "tutp")
-    // review fix (Dec 19): a drag step shows a dashed ghost hand going from the thing to drag to where it goes, every 1.2 s
-    val slide by rememberInfiniteTransition(label = "tutd").animateFloat(0f, 1f, infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart), label = "tutdp")
+    // Dec 22 (Tyler: "the fingers doing the indicators... we can just remove that for now"): the dashed ghost hand of drag
+    // steps is gone; the ring alone shows where to go
     Box(Modifier.fillMaxSize().onGloballyPositioned { me = it.boundsInRoot() }) {
         val r = ring
         if (r != null) Canvas(Modifier.fillMaxSize()) {
             val pad = 6.dp.toPx() + pulse * 4.dp.toPx()
             drawRoundRect(C.Yellow, Offset(r.left - me.left - pad, r.top - me.top - pad), Size(r.width + pad * 2, r.height + pad * 2),
                 CornerRadius(6.dp.toPx()), style = Stroke(3.dp.toPx() + pulse * 2.dp.toPx()))
-            val fr = from
-            if (fr != null) ghostHand(fr.center - me.topLeft, r.center - me.topLeft, slide)
         }
         val low = r != null && (r.center.y - me.top) > (me.height * .55f)
         // MM-P61 (Dec 9): What the FAQ says each step out loud; leaving the lesson stops him
@@ -94,7 +83,10 @@ fun BoxScope.TutorOverlay(state: AppState) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FaqGuy(t.id to state.tutStep, modifier = Modifier.padding(end = 10.dp), talkMs = talkMsFor(step.text))
-                T(t.title.uppercase(), size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
+                // Dec 22 (Tyler: "hey, you're in game mode doing a level"): a kids level says which level of eight it is
+                val lv = if (t.id.startsWith("kids")) com.tideclock.messmachine.KidsSongs.number(t.id) else 0
+                T(if (lv > 0) "LEVEL $lv OF ${com.tideclock.messmachine.Kids.LEVELS}: ${t.title.uppercase()}" else t.title.uppercase(), size = 12.sp, color = C.Yellow, spacing = .1.em,
+                    modifier = Modifier.weight(1f).tagged("tut-title"))
                 T("${state.tutStep + 1} of ${t.steps.size}", size = 12.sp, color = C.Dim, family = Mono)
             }
             T(step.text, size = 15.sp, color = C.Cream, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp).tagged("tut-text"))
@@ -106,26 +98,6 @@ fun BoxScope.TutorOverlay(state: AppState) {
             }
         }
     }
-}
-
-/**
- * A dashed ghost hand dragging from [a] to [b]: it fades in at [a], slides with an easing, and fades out on [b], the path
- * it takes dashed behind it. [t] runs 0 to 1 and starts over.
- */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.ghostHand(a: Offset, b: Offset, t: Float) {
-    val dash = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))
-    drawLine(C.Cream.copy(alpha = .55f), a, b, strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round, pathEffect = dash)
-    val e = FastOutSlowInEasing.transform((t / .8f).coerceIn(0f, 1f))
-    val alpha = when { t < .12f -> t / .12f; t > .85f -> (1f - t) / .15f; else -> 1f }.coerceIn(0f, 1f)
-    val tip = a + (b - a) * e
-    val u = 1.dp.toPx()
-    // a pointing finger (its tip on the path) and the palm under it, white and see-through, with a dashed outline
-    val hand = Path().apply {
-        addRoundRect(androidx.compose.ui.geometry.RoundRect(tip.x - 6f * u, tip.y - 2f * u, tip.x + 6f * u, tip.y + 22f * u, 6f * u, 6f * u))
-        addOval(Rect(tip.x - 14f * u, tip.y + 14f * u, tip.x + 16f * u, tip.y + 40f * u))
-    }
-    drawPath(hand, Color.White.copy(alpha = .35f * alpha))
-    drawPath(hand, C.Cream.copy(alpha = alpha), style = Stroke(2.5f * u, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5f * u, 4f * u))))
 }
 
 /** The lessons, by group. Each runs on a practice mess; yours comes back when it ends. */

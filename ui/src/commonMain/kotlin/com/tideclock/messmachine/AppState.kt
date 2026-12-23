@@ -4426,8 +4426,9 @@ class AppState(
         startMic()
         // MM-P69: the voice pad's take is a few seconds at most, held or not (the mic may have just been allowed)
         if (kidsMode && pad == Kids.VOICE_PAD) main.postDelayed({ if (kidsVoiceRecording) bench.stopMic() }, Kids.VOICE_MS)
-        // MM-P125: a ghost listens for 5 seconds at most
-        if (kidsMode && Kids.isGhost(pad)) main.postDelayed({ if (micOn && micPad == pad) bench.stopMic() }, Kids.GHOST_MS)
+        // MM-P125: a ghost listens for its limit at most (Dec 22: 1 s until level 6, then 5 s); the drum maker for 8 s
+        if (kidsMode && Kids.isGhost(pad)) main.postDelayed({ if (micOn && micPad == pad) bench.stopMic() }, kidsPlus.ghostListenMs())
+        if (kidsMode && pad == Kids.DRUM_MAKER) main.postDelayed({ if (micOn && micPad == pad) bench.stopMic() }, Kids.DRUM_MS)
     }
 
     /* ---------------- MM-P100: the Pedal Station ---------------- */
@@ -4679,6 +4680,8 @@ class AppState(
             // MM-P125: a ghost keeps only the sound, 5 seconds at most
             val ghost = kid && Kids.isGhost(pad)
             if (ghost) take = kidsPlus.chop(take) ?: run { main.post { busy = null; say("No sound came in. Tap the ghost and make a noise!") }; return@execute }
+            // Dec 22: the drum maker's take is cut into one drum per noise (HitChop), on the kid's own page
+            if (kid && pad == Kids.DRUM_MAKER) { val keys = kidsPlus.drumTake(take); main.post { busy = null; kidsPlus.drumSetIn(keys) }; return@execute }
             val key = if (kid) bench.addSample("kid", if (ghost) "Kids ghost" else "Kids voice", take, project.bpm.toDouble(), 0)
                 else bench.addSample("mic", "Mic take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), beats)
             if (!kid) { types.guessNow(key, take); liveRoom.rememberLine(key, un.line) }
