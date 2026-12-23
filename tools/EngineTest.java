@@ -1828,10 +1828,57 @@ public class EngineTest {
     typeGuessTests(lib);
     waitDefaultTests(lib);
     snapTests(lib);
+    hitChopTests();
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
     mouthTests();
     if (failures > 0) System.exit(1);
+  }
+
+  /**
+   * Dec 22 (Kids mode, make a drum set): one take of separate noises cuts into one sound per noise. Four made-up hits
+   * (a thud, a ringing pot, a snap, a soft tap) over a little room hiss become four sounds, each starting on its hit;
+   * a rattle stays one sound; a quiet take gives none; asking for two keeps the two loudest, in time order.
+   */
+  static void hitChopTests() {
+    int rate = 44100;
+    java.util.Random r = new java.util.Random(22);
+    float[] take = new float[rate * 4];
+    for (int i = 0; i < take.length; i++) take[i] = (float) ((r.nextDouble() * 2 - 1) * .002);
+    double[] at = {.4, 1.3, 2.2, 3.1};
+    double[] amp = {.9, .3, .6, .15};
+    for (int h = 0; h < 4; h++) {
+      int a = (int) (at[h] * rate);
+      for (int k = 0; k < rate / 2 && a + k < take.length; k++) {
+        double t = k / (double) rate;
+        double v = h == 1 ? Math.sin(2 * Math.PI * 2200 * t) * Math.exp(-t / .12)      // a pot that rings
+                 : h == 0 ? Math.sin(2 * Math.PI * 70 * t) * Math.exp(-t / .05)        // a box thud
+                 : (r.nextDouble() * 2 - 1) * Math.exp(-t / .03);                       // a snap, a tap
+        take[a + k] += (float) (amp[h] * v);
+      }
+    }
+    Sample s = new Sample("drums", take, rate);
+    java.util.List<Sample> got = HitChop.cut(s, 8, 1.5);
+    java.util.List<int[]> spans = HitChop.find(s, 8);
+    boolean placed = spans.size() == 4;
+    for (int h = 0; placed && h < 4; h++) placed = Math.abs(spans.get(h)[0] - at[h] * rate) < rate * .015;
+    check(got.size() == 4 && placed, "drum set: four noises in one take become four sounds, each on its hit: " + got.size() + " sounds");
+    boolean apart = true;
+    for (int h = 0; h + 1 < spans.size(); h++) if (spans.get(h)[1] > spans.get(h + 1)[0]) apart = false;
+    boolean short1 = true; for (Sample g : got) if (g.seconds() > 1.5 + 1e-6) short1 = false;
+    check(apart && short1 && Math.abs(got.get(0).data[0]) < .01, "drum set: the sounds never overlap, none is over 1.5 s, and each fades in");
+    // a rattle (six bursts 60 ms apart) then a clap: two sounds, the rattle kept whole
+    float[] rt = new float[rate * 2];
+    for (int b = 0; b < 6; b++) { int a = (int) ((.2 + b * .06) * rate); for (int k = 0; k < rate / 25; k++) rt[a + k] += (float) (.4 * (r.nextDouble() * 2 - 1) * Math.exp(-k / (rate * .01))); }
+    { int a = (int) (1.2 * rate); for (int k = 0; k < rate / 10; k++) rt[a + k] += (float) (.7 * (r.nextDouble() * 2 - 1) * Math.exp(-k / (rate * .02))); }
+    java.util.List<int[]> rs = HitChop.find(new Sample("rattle", rt, rate), 8);
+    check(rs.size() == 2 && rs.get(0)[1] > (int) (.5 * rate), "drum set: a rattle stays one sound, the clap after it another: " + rs.size());
+    float[] hush = new float[rate * 2];
+    for (int i = 0; i < hush.length; i++) hush[i] = (float) ((r.nextDouble() * 2 - 1) * .0005);
+    check(HitChop.cut(new Sample("hush", hush, rate), 8, 1.5).isEmpty(), "drum set: a quiet take gives no sounds");
+    java.util.List<int[]> two = HitChop.find(s, 2);
+    check(two.size() == 2 && Math.abs(two.get(0)[0] - at[0] * rate) < rate * .015 && Math.abs(two.get(1)[0] - at[2] * rate) < rate * .015,
+      "drum set: asking for two keeps the two loudest (the thud and the snap) in time order");
   }
 
   /** MM-P139: the type guesser against the library's own typed sounds, and on made-up hits and tones. */
