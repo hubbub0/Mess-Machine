@@ -128,6 +128,20 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-12-22 Tyler, 9:35 PM, on the Dec 22 proposals doc: "everything is approved... use the notes that I said" (MM-P165
+  to P181). His notes: the Sing badge sits inside the pad and never adds a gap between rows; Snap Glide is an option of
+  the existing Snap control, not a new button; Force into key gets a direction setting (nearest, up, down); Face skins
+  are the four faces from the demo video chat (Shed Head, Runny, Door Mouth, Root Egg), each a template that saves its
+  own sound mapping; a Face edit mode assigns any part from the pad banks or the library; Face drums: kick on the right
+  cheek (pad 1), hi-hat on the left cheek (pad 2 or 3), snare on the nose.
+- 2026-12-22 Tyler: Repeat key: tap plays Arp up-down; swipe up today's Repeat, down Arp up-down, left Arp up, right
+  Arp down, hold and let go the menu; every swipe remappable in settings, including time division down / up (reading
+  taken [Likely]: tap = Arp up-down, from "I would rather have the repeat start on ARP up down").
+- 2026-12-22 Tyler: the Desk: a Smash for master effects, full or half width pieces (two rows of master FX beside the
+  master XY), the Face as a Desk piece.
+- 2026-12-22 Tyler: kids mode is a game of about 8 levels with rewards and clear level framing; locked FX, chord mode
+  and ghosts stay visible, greyed, with their level; no finger indicators; ghosts start at 1 s and unlock 5 s; a
+  make-a-drum-set level with auto-chop and object tips.
 - 2026-12-20 Tyler, 12:27 AM: "Proceed with all proposed": MM-P161 to P164 (swipe marks on Undo and every swipe key, fold tabs on the Padiano and the other big sheets), as written.
 - 2026-12-20 MM-P161 (Claude): Undo wears swipe marks: thin Transport-yellow bars just inside its left, top and right edges (3 dp thick, 46% of the edge, 2 dp in, 1 dp dark rim so yellow reads on its gold cap), at 42% strength at rest and full while a finger is on it (the press now sets SwipeWash.live for keys, App.kt watchTouches). After 0.25 s still, or as soon as the finger heads one way, a word chip under the key says "◀ A BAR   ▲ REDO   A LOOP PASS ▶" or just the one it heads for; held past 0.55 s a yellow ring fills inside the bars (undoGestures drives it, 7 dp in so the three lit edges show round it) and the chip says LET GO: ALL SINCE PLAY. Bars instead of MM-P16's lens on keys because a lens in the key's own family colour vanished on the gold Undo and red Rec caps (Tyler's words: "colors or the one like bar"); pads keep the lens. Nothing animates at rest. New file ui/SwipeMarks.kt; AppState: one line (swipeWashFor's last case).
 - 2026-12-20 MM-P162 (Claude): the same bars on every key that swipes: Rec (down, red), Menu (down, quick note, bone), Tempo (small side bars, yellow), Bail (down, purple; the hidden swipe found in the search), the Bars strip of a cleaned screen (up, purple), both loop keys (all four, yellow) and the dock's settings keys (up, bone). Undo, Tempo and Bail drop their marks while locked (their swipes do nothing then). The chip names each key's swipes (AUTOMATION, QUICK NOTE, SLOWER/FASTER, HIDE THE BARS, BARS BACK, SETTINGS; the top bar loop key "◀ 2×  ▲ + BAR  ▼ − BAR  CLONE ▶"), over the key when it sits in the screen's bottom half. The strip's wide loop key keeps its words and arrows, now in the marks' yellow (was amber in the panel look). The synth's own pad already showed the picked pad's edges (MM-P16), checked in the test. Left out: the perform row handle and the folded side dock tab, whose swipes are already shown by their own arrows.
@@ -879,6 +893,8 @@ the Ring is where cards battle. Mimic battles stay, and against humans too once 
   once accounts exist.
 
 ## Wishlist
+
+- 2026-12-22 (build 406) Tyler: explore a more tactile pitch tool that can be dropped onto the Desk instead of living on the sidebar ("a little bit of exploring to be done").
 
 Ideas Tyler tags "wishlist" go here, not into the build.
 
