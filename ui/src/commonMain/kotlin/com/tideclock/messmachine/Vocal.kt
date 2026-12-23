@@ -184,6 +184,9 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         if (hi != heardInt) { heardInt = hi; singHeard = if (hi < 0) "" else SingEar.name(hi) }
     }
 
+    /** Tests (MM-P174): Sing marked as listening on a pad with no mic opened (the test machine has none). */
+    fun singPretend(pad: Int) { singPad = pad }
+
     /** Tests: a sung note as if the ear had heard it, started at atNanos (on) or ended there (off). */
     fun singNote(pad: Int, midi: Int, on: Boolean, atNanos: Long, vel: Float = .8f) {
         if (on) {

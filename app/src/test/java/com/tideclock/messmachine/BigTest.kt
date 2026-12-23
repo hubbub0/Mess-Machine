@@ -1601,6 +1601,41 @@ class BigTest {
 
     /* ---------- Dec 22, Padiano, Synth and Snap (MM-P173 to MM-P179) ---------- */
 
+    /**
+     * MM-P174: while Sing listens with its Padiano shut, a singing face sits inside the pad's top right corner (the pad
+     * and the gap between rows keep their size) and on the Classic dock's Pack key; a tap on it turns Sing off and the
+     * pad under it does not play.
+     */
+    @Test fun dec22SingBadge() {
+        tab("Pads")
+        val pad = 6
+        fun box(t: String) = rule.onNodeWithTag(t).fetchSemanticsNode().boundsInRoot
+        val padBefore = box("pad-$pad"); val rowGap = box("pad-$pad").top - box("pad-2").bottom
+        rule.runOnUiThread { state.vocal.singPretend(pad) }; settle()
+        val badge = box("sing-badge-$pad"); val padNow = box("pad-$pad")
+        assertTrue("the badge is inside the pad ($badge in $padNow)", badge.left >= padNow.left - 1f && badge.right <= padNow.right + 1f && badge.top >= padNow.top - 1f && badge.bottom <= padNow.bottom + 1f)
+        assertEquals("the pad keeps its size", padBefore.height, padNow.height, 1f)
+        assertEquals("no gap opens between the rows", rowGap, box("pad-$pad").top - box("pad-2").bottom, 1f)
+        shot("dec22-sing-badge-pad")
+        loudest()
+        rule.onNodeWithTag("sing-badge-$pad").performTouchInput { down(center); up() }; settle()
+        assertEquals("a tap on the badge turns Sing off", -1, state.vocal.singPad)
+        assertTrue("and the pad under it does not play", loudest() < 1e-4f)
+        rule.onNodeWithTag("sing-badge-$pad").assertDoesNotExist()
+        // with the Padiano open the badge stays away (the Padiano shows Sing itself)
+        rule.runOnUiThread { state.toggleKeyboard(pad); state.vocal.singPretend(pad) }; settle()
+        rule.onNodeWithTag("sing-badge-$pad").assertDoesNotExist()
+        rule.runOnUiThread { state.toggleKeyboard(pad) }; settle()
+        at("sing-badge-$pad").assertExists()
+        // the Classic dock's Padiano key (Pack) wears it too
+        rule.runOnUiThread { state.pickLayout("classic") }; settle()
+        at("sing-badge-dock").assertExists()
+        shot("dec22-sing-badge-dock")
+        rule.onNodeWithTag("sing-badge-dock").performTouchInput { down(center); up() }; settle()
+        assertEquals("the dock's badge turns Sing off too", -1, state.vocal.singPad)
+        rule.runOnUiThread { state.pickLayout("new") }; settle()
+    }
+
     /** MM-P173: the Padiano's number and name sit in one chip of the pad's colour, no swatch, no space before the number. */
     @Test fun dec22PadianoNameChip() {
         tab("Pads")

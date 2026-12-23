@@ -325,6 +325,9 @@ object Faq {
         // MM-P144 (Dec 19): Sing
         Line("piano-sing-*", "Sing", "Sing into the mic and this pad plays your notes, each one snapped to the key. Loud is louder. With Rec on, notes land where you sang them. Headphones on, so it never hears itself."),
         Line("sing-heard-*", "What Sing hears", "The note your voice is on, and the note of the key it plays. Two seconds too quiet and it says so."),
+        // MM-P174 (Dec 22)
+        Line("sing-badge-dock", "Sing is on", "Sing is still playing a pad whose keyboard is shut. Tap the little face to turn Sing off."),
+        Line("sing-badge-*", "Sing is on", "Sing plays this pad while its keyboard is shut. The face glows brighter when it hears you. Tap it to turn Sing off."),
         Line("sing-level-*", "How loud", "How loud your voice is. Under the tick, Sing does not hear you: sing louder or get closer."),
         Line("piano-xy-*", "XY", "The pad's XY under its Padiano."),
         Line("piano-synth-*", "Synth", "This synth's knobs on the Synth tab."),

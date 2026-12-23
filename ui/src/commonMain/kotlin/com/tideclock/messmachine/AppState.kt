@@ -369,6 +369,8 @@ class AppState(
     /** MM-P142, MM-P143: the Face surface and the Padiano's Teeth look (Face.kt). */
     val face = FaceState(this, plat.settings, plat.main)
     val xyHold = XyHold(this)
+    /** MM-P174: a tap on a pad's Sing badge turns Sing off instead of playing the pad. */
+    val singBadge = com.tideclock.messmachine.ui.SingBadgeTap()
     /** MM-P163, MM-P164: which sheets are folded (Folds.kt). */
     val folds = Folds(this, plat.settings)
     private val tabState = mutableStateOf(Tab.Pads)
@@ -1455,6 +1457,7 @@ class AppState(
     fun padDown(d: Int, emptyTop: Boolean? = null) {
         // MM-P78: in Hunt, pads 5 to 16 open at level 2
         if (!keysMode && bank * Project.BANK + d >= 4 && huntLocked(Hunt.Gate.BANK_FULL)) { downIds[d] = -1; return }
+        if (!keysMode && singBadge.take(this, bank * Project.BANK + d)) { downIds[d] = -1; return }
         // Dec 9 (MM-P52): with Undo held, a pad takes back its own hits from the last take
         if (undoHeld && !keysMode) { undoPad(bank * Project.BANK + d); downIds[d] = -1; return }
         if (midiMapOn) midiAim(MidiTarget("pad", d))
