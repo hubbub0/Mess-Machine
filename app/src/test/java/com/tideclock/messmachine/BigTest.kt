@@ -5461,6 +5461,11 @@ class BigTest {
         shot("p166-02-strip-counting-in")
         at("pad-$d").performTouchInput { swipeRight() }; settle()
         assertFalse("the same swipe again stops the count", state.beat.counting || state.micOn)
+        // Fix list D6: a swipe-down's "no count" is forgotten when the mic is refused, so the next take counts in as set
+        var counted = false
+        rule.runOnUiThread { state.beat.nextTake(d, 0); state.beat.forgetNextTake(); counted = state.beat.countIn(d) {}; state.beat.cancel() }
+        settle()
+        assertTrue("after a refused swipe down, a take onto the pad counts in as Count-in says", counted)
         while (state.countInBars != 0) state.cycleCountIn()
         // left: a synth on the pad, and the Synth tab showing it
         at("pad-$d").performTouchInput { swipeLeft() }; settle()

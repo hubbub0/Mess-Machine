@@ -143,6 +143,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             // MM-P140: Rec in the Pedal Station, Vox or the live pool asked for it
             else if (pad == com.tideclock.messmachine.MIC_FOR_POOL) state.liveRoom.allowed(ok)
             else if (ok && pad >= 0) { if (state.autoAfterAsk) { state.autoAfterAsk = false; state.autoSampleTo(pad) } else state.recordToPad(pad) }
+            if (!ok) state.beat.forgetNextTake()  // Fix list D6: an empty pad's swipe count is for that take only
             if (!ok) state.say("The mic needs permission. You can allow it in the phone's settings for Mess Machine.")
         }
         LaunchedEffect(state.askMicFor) { if (state.askMicFor != -1) micPerm.ask() }
