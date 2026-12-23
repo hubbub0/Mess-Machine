@@ -1646,7 +1646,8 @@ class BigTest {
         at("sing-badge-$pad").assertExists()
         // the Classic dock's Padiano key (Pack) wears it too
         rule.runOnUiThread { state.pickLayout("classic") }; settle()
-        at("sing-badge-dock").assertExists()
+        if ("pack-toggle" in state.dockOverflow) { rule.onNodeWithTag("dock-more").performClick(); settle() }
+        rule.onNodeWithTag("sing-badge-dock").assertExists()
         shot("dec22-sing-badge-dock")
         rule.onNodeWithTag("sing-badge-dock").performTouchInput { down(center); up() }; settle()
         assertEquals("the dock's badge turns Sing off too", -1, state.vocal.singPad)
