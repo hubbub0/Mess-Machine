@@ -60,6 +60,9 @@ object SwipeMarks {
     /** MM-P165: whether a tag is an empty grid pad's (set by the app to AppState.emptyPads.isEmptyTag). */
     var emptyPad: (String) -> Boolean = { false }
 
+    /** Fix list D7: the words an empty pad's swipes show, only for the swipes it has now (set to AppState.emptyPads.wordsFor). */
+    var emptyPadWords: (String) -> Map<String, String> = { com.tideclock.messmachine.EmptyPads.WORDS }
+
     /**
      * Pads and the synth's own pad glow fully when picked (MM-P16); every other control with marks is a quiet key. MM-P165:
      * an empty pad wears a key's quiet bars (its four swipes), fainter at rest ([EMPTY_REST]).
@@ -101,7 +104,7 @@ object SwipeMarks {
         tag == "home-play" -> mapOf("down" to "HIDE THE BARS")
         tag == "loop-open" -> LOOP_WORDS
         tag in DOCK_FLICK -> mapOf("up" to "SETTINGS")
-        tag.startsWith("pad-") && emptyPad(tag) -> com.tideclock.messmachine.EmptyPads.WORDS
+        tag.startsWith("pad-") && emptyPad(tag) -> emptyPadWords(tag)
         else -> null
     }
     private val UNDO_WORDS = linkedMapOf("left" to "A BAR", "up" to "REDO", "right" to "A LOOP PASS")

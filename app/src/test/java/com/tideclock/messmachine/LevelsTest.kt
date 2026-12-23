@@ -107,6 +107,14 @@ class LevelsTest {
         assertTrue("Repeat is out", has("repeat-toggle"))
         assertTrue("pad swipes work", state.swipeDoes("up"))
         assertFalse("the Synth still waits", has("tab-Synth"))
+        // Fix list D7: an empty pad's word chip offers no SYNTH before Cocoon (the left swipe does nothing yet)
+        run {
+            val d = (0 until 16).firstOrNull { state.project.kit[state.bank * 16 + it].isEmpty() }
+            if (d != null) {
+                val w = state.emptyPads.wordsFor("pad-$d")
+                assertTrue("an empty pad's words at Inchworm: $w", "left" !in w && "up" in w && com.tideclock.messmachine.ui.SwipeMarks.words("pad-$d") == w)
+            }
+        }
         shot("levels-03-inchworm")
 
         // ---- the Learn page: the level jars and Skip ahead

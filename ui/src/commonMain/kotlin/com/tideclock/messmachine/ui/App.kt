@@ -91,6 +91,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
         // MM-P16: which controls draw swipe washes, on which edges, in which family's colour
         SwipeWash.edges = state::swipeWashFor
         SwipeMarks.emptyPad = state.emptyPads::isEmptyTag
+        SwipeMarks.emptyPadWords = state.emptyPads::wordsFor
         // MM-P16: after HotKeys change, every pad shows its washes for two seconds once the Settings sheet is closed
         LaunchedEffect(state.washAll, state.overlay) { if (state.washAll && state.overlay == null) { delay(2000); state.washAll = false } }
         if (ticker) LaunchedEffect(Unit) {
