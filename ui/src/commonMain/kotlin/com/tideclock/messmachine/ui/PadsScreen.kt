@@ -615,6 +615,8 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
     Box(
         modifier
             .aspectRatio(1f)
+            // MM-P168: a pad swells and brightens for a moment each time it sounds (PadLook.kt)
+            .then(if (!keys && !lv && !empty) Modifier.padPulse(state, i) else Modifier)
             .scale(if (pressed) .93f else 1f)
             .drawWithContent {
                 drawContent()

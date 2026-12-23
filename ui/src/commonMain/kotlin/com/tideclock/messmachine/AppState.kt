@@ -1342,6 +1342,7 @@ class AppState(
                 // remember, per hit, whether it turned the step on, so a swipe takes back only its own hit
                 if (ev.hit != 0) hitNew[ev.hit] = !P.step(ev.key, ev.step)
                 P.setStep(ev.key, ev.step, true); P.setStrength(ev.key, ev.step, ev.strength())
+        pulse.tick(now)  // MM-P168: pads pulse as the loop plays them
             }
             else if (ev.type == Engine.RecEvent.OFF) {
                 val t = ev.step.mod(P.len * Project.TICKS)
@@ -1410,6 +1411,8 @@ class AppState(
     fun tapTempo() {
         val now = device.nowMillis()
         if (taps.isNotEmpty() && now - taps.last() > 2000) taps.clear()
+    /** MM-P168: pads pulse when they sound (PadPulse.kt). */
+    val pulse by lazy { PadPulse(this) }
         taps.add(now)
         if (taps.size > 5) taps.removeAt(0)
         if (taps.size >= 2) {
@@ -1519,6 +1522,7 @@ class AppState(
     fun switchLevels(pad: Int = project.sel) {
         if (levelsPad >= 0) { levelsPad = -1; say("16 Levels off: your pads are back."); return }
         if (project.kit.getOrNull(pad).isNullOrEmpty()) { say("Pick a pad with a sound first."); return }
+        pulse.hit(i)
         keysMode = false; stepMode = false
         levelsPad = pad
         notes.trail("16 levels on pad ${pad + 1}")
@@ -3581,11 +3585,13 @@ class AppState(
 
     fun pianoDown(pad: Int, p: Int) {
         if (project.kit[pad].isEmpty()) return
+            pulse.hit(pad)
         if (midiMapOn) midiAim(MidiTarget("key", pad, p))
         val ps = if (chordPlay) voiced(pad, chordFor(p)) else chordFor(p)
         val idx = chordIdx(p)
         lastChord = if (ps.size > 1) Theory.chordLabel(p, idx, chordMode, project.scale, project.root) + " · " + Theory.chordNotes(ps) +
             (if (!chordPlay) " (showing)" else "") else Theory.noteName(p)
+        pulse.hit(pad)
         notes.trail("piano ${pad + 1} ${Theory.noteName(p)}")
         melodicDown(pianoId(pad, p), pad, if (chordPlay) ps else intArrayOf(p))
     }
