@@ -5128,6 +5128,7 @@ class BigTest {
         assertEquals("the marks follow the remap words", "SLOWER", com.tideclock.messmachine.ui.repeatKeyWords(state)["left"])
         rule.runOnUiThread { state.repeatKey.reset(); if (state.live.nr) state.setLive { nr = false } }; settle()
         assertEquals("Default puts Tyler's set back", com.tideclock.messmachine.RepeatSwipes.DEFAULTS, state.repeatKey.map)
+    }
 
     /** Dec 22 (MM-P165, MM-P166): an empty pad's four swipes, and the recording strip with what it kept for the Sample sheet. */
     @Test fun dec22EmptyPadSwipesAndTheRecordingStrip() {
