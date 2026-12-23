@@ -532,26 +532,52 @@ internal fun DrawScope.fxFace(id: String, held: Boolean, col: Color) {
 private fun KidJar(name: String, j: Int, on: Boolean, modifier: Modifier, glow: Boolean = false, tag: String = "kids-jar-$j", locked: Int = 0, mine: Boolean = false, onTap: () -> Unit) {
     Column(modifier.clip(RoundedCornerShape(12.dp)).background(if (on) C.Card else C.Ink).border(if (on) 4.dp else 2.dp, if (on) C.Lime else C.Dim, RoundedCornerShape(12.dp))
         .freshGlow(glow, 12.dp).clickable { onTap() }.tagged(tag).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(Modifier.weight(1f).aspectRatio(.8f)) {
-            val w = size.width; val h = size.height
-            drawRoundRect(Hw.Glass.copy(alpha = if (locked > 0) Hw.Glass.alpha * .35f else Hw.Glass.alpha), Offset(w * .1f, h * .18f), Size(w * .8f, h * .82f), CornerRadius(w * .18f))
-            if (locked > 0) {
-                // Dec 22: locked, greyed: a padlock in the jar (its level is the word under it)
-                padlock(C.Dim)
-            } else if (mine) {
-                // Dec 22: the kid's own drums: a box and a pot in the jar
-                drumTip("kick", false, false)
-            } else if (j == Kids.VIEW_FX) {
-                // MM-P126: the FX jar holds a little storm: a lightning bolt and sparks instead of creatures
-                val bolt = Path().apply { moveTo(w * .56f, h * .3f); lineTo(w * .36f, h * .62f); lineTo(w * .5f, h * .62f); lineTo(w * .42f, h * .92f); lineTo(w * .68f, h * .54f); lineTo(w * .53f, h * .54f); close() }
-                drawPath(bolt, C.Yellow)
-                for ((k, sp) in listOf(.24f to .4f, .76f to .34f, .74f to .82f).withIndex()) drawCircle(KID_COLORS[(k * 3 + 1) % 8], w * .06f, Offset(w * sp.first, h * sp.second))
-            } else for (b in 0 until 3) drawCircle(KID_COLORS[(j * 3 + b) % 8], w * .14f, Offset(w * (.32f + .18f * b), h * (.78f - .14f * (b % 2))))
-            drawRoundRect(if (locked > 0) C.Dim else Hw.Brass, Offset(w * .16f, h * .04f), Size(w * .68f, h * .14f), CornerRadius(4f))
-        }
+        Canvas(Modifier.weight(1f).aspectRatio(.8f)) { jarPicture(j, locked > 0, mine) }
         // Fix list D9: the level that opens it in the map's round number badge (the jar is too narrow for "LEVEL 5")
         if (locked > 0) LevelBadge(locked, 17.dp, tag = "kids-lock-level-$locked")
         else T(name, size = 12.sp, color = if (on) C.Lime else C.Cream, lines = 1)
+    }
+}
+
+/** A jar key's picture (the jar, what is in it, its lid), as the board draws it; the level card's NEW! tile draws the same. */
+internal fun DrawScope.jarPicture(j: Int, locked: Boolean, mine: Boolean) {
+    val w = size.width; val h = size.height
+    drawRoundRect(Hw.Glass.copy(alpha = if (locked) Hw.Glass.alpha * .35f else Hw.Glass.alpha), Offset(w * .1f, h * .18f), Size(w * .8f, h * .82f), CornerRadius(w * .18f))
+    if (locked) {
+        // Dec 22: locked, greyed: a padlock in the jar (its level is the badge under it)
+        padlock(C.Dim)
+    } else if (mine) {
+        // Dec 22: the kid's own drums: a box and a pot in the jar
+        drumTip("kick", false, false)
+    } else if (j == Kids.VIEW_FX) {
+        // MM-P126: the FX jar holds a little storm: a lightning bolt and sparks instead of creatures
+        val bolt = Path().apply { moveTo(w * .56f, h * .3f); lineTo(w * .36f, h * .62f); lineTo(w * .5f, h * .62f); lineTo(w * .42f, h * .92f); lineTo(w * .68f, h * .54f); lineTo(w * .53f, h * .54f); close() }
+        drawPath(bolt, C.Yellow)
+        for ((k, sp) in listOf(.24f to .4f, .76f to .34f, .74f to .82f).withIndex()) drawCircle(KID_COLORS[(k * 3 + 1) % 8], w * .06f, Offset(w * sp.first, h * sp.second))
+    } else for (b in 0 until 3) drawCircle(KID_COLORS[(j * 3 + b) % 8], w * .14f, Offset(w * (.32f + .18f * b), h * (.78f - .14f * (b % 2))))
+    drawRoundRect(if (locked) C.Dim else Hw.Brass, Offset(w * .16f, h * .04f), Size(w * .68f, h * .14f), CornerRadius(4f))
+}
+
+/** The ghosts key's colour (its ghost and its plate). */
+internal val GHOST_KEY = Color(0xFFB98CFF)
+
+/**
+ * Fix list D14: what a level opens, drawn exactly as its key on the board (for the level card's NEW! tile): the key's
+ * own plate colour and picture, so a kid can match the prize to where to tap next. "long" is the ghosts key with 5s.
+ */
+@Composable
+internal fun BoardKeyPicture(f: String, modifier: Modifier) {
+    val back = when (f) { "ghosts", "long" -> GHOST_KEY; "chords", "drums", "fx" -> C.Card; else -> C.Ink }
+    Box(modifier.clip(RoundedCornerShape(16.dp)).background(back), contentAlignment = Alignment.Center) {
+        when (f) {
+            "ghosts", "long" -> Canvas(Modifier.fillMaxSize().padding(10.dp)) { ghostFace(false, false, false, GHOST_KEY) }
+            "chords" -> Canvas(Modifier.fillMaxSize().padding(10.dp)) { chordPicture(true) }
+            "drums" -> Canvas(Modifier.fillMaxHeight().aspectRatio(.8f).padding(8.dp)) { jarPicture(1, false, true) }
+            "fx" -> Canvas(Modifier.fillMaxHeight().aspectRatio(.8f).padding(8.dp)) { jarPicture(Kids.VIEW_FX, false, false) }
+            else -> Canvas(Modifier.fillMaxSize().padding(10.dp)) { drawKidLook(KidLook("music", 4), false) }
+        }
+        if (f == "long") T("5s", size = 13.sp, color = C.Cream, family = Stencil, lines = 1,
+            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(C.Ink, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp))
     }
 }
 
@@ -665,7 +691,7 @@ private fun ChordSwitch(on: Boolean, glow: Boolean, locked: Int, modifier: Modif
 }
 
 /** Three note heads stacked on one stem: lit in the creature colours when the chord key is on. */
-private fun DrawScope.chordPicture(on: Boolean) {
+internal fun DrawScope.chordPicture(on: Boolean) {
     val w = size.width; val h = size.height
     val rx = w * .26f; val ry = h * .07f
     val stemX = w * .5f + rx * .85f
@@ -706,7 +732,7 @@ internal fun Modifier.freshGlow(on: Boolean, corner: androidx.compose.ui.unit.Dp
 /** MM-P125: the ghosts key, in Repeat's old place: a ghost, lit while the ghosts show. */
 @Composable
 private fun GhostKey(lit: Boolean, glow: Boolean, secs: Int, locked: Int, modifier: Modifier, onTap: () -> Unit) {
-    val col = Color(0xFFB98CFF)
+    val col = GHOST_KEY
     Box(modifier.clip(RoundedCornerShape(16.dp)).background(if (locked > 0) C.Ink else if (lit) col else col.copy(alpha = .55f))
         .border(if (lit) 5.dp else 3.dp, if (lit) C.Cream else if (locked > 0) C.Dim else C.Ink, RoundedCornerShape(16.dp)).freshGlow(glow, 16.dp).clickable { onTap() }
         .tagged(if (locked > 0) "kids-lock-ghosts" else "kids-ghosts")) {

@@ -335,7 +335,9 @@ class KidsTest {
             assertTrue(kp.done(n))
             assertEquals(n + 1, kp.level)
             assertTrue("the level card shows", has("kids-yay") && has("kids-yay-buddy"))
-            if (opens != null) { assertTrue("level $n opened $opens", kp.isOpen(opens) && has("kids-yay-new")); assertTrue(opens in kp.fresh) }
+            // Fix list D14: the prize just won shows on its own beside the buddy, and NEW! is the key as the board draws it
+            assertTrue("the level card shows the prize just won", has("kids-yay-prize"))
+            if (opens != null) { assertTrue("level $n opened $opens", kp.isOpen(opens) && has("kids-yay-new") && has("kids-yay-new-$opens")); assertTrue(opens in kp.fresh) }
             if (n < 8) assertEquals("NEXT: LEVEL ${n + 1}", textOf("kids-yay-next"))
             shot("kids-lv$n-made")
             assertTrue(kp.onShelf(n))
