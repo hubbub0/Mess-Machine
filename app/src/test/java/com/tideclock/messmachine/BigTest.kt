@@ -2217,6 +2217,7 @@ class BigTest {
         val xy = state.console.first { it.type == "xy" }
         assertEquals("the throws sit half wide on the left", listOf(0, 6), listOf(t.x, t.w))
         assertEquals("the master XY sits beside them on the right", listOf(6, 6, t.y), listOf(xy.x, xy.w, xy.y))
+        assertEquals("Fix list D17: the XY is as tall as the throws", t.h, xy.h)
         assertEquals("only the picks", ids, com.tideclock.messmachine.throwsOf(t.pad).map { it.first })
         // the piece on the desk: two rows of throws, and they play
         tab("Console")
@@ -2226,6 +2227,14 @@ class BigTest {
         val xyBox = rule.onNodeWithTag("xy").fetchSemanticsNode().boundsInRoot
         val vial = rule.onNodeWithTag("fx-stutter").fetchSemanticsNode().boundsInRoot
         assertTrue("the XY is to the right of the throws", xyBox.left > vial.right)
+        // Fix list D17: the XY pad fills its piece down to the throws' bottom line and is not cut off
+        val xyi = state.console.indexOfFirst { it.type == "xy" }
+        val xyPiece = rule.onNodeWithTag("mod-$xyi").fetchSemanticsNode().boundsInRoot
+        val thPiece = rule.onNodeWithTag("mod-$ti").fetchSemanticsNode().boundsInRoot
+        println("D17 xy pad $xyBox piece $xyPiece throws $thPiece")
+        assertEquals("the two halves end on one line", thPiece.bottom, xyPiece.bottom, 2f)
+        assertTrue("the XY pad is inside its piece", xyBox.bottom <= xyPiece.bottom + 1f)
+        assertTrue("and fills it (no big hole under it)", xyPiece.bottom - xyBox.bottom < 24f * rule.density.density)
         shot("dec22-desk-throws-beside-xy")
         hushEngine()
         at("fx-crush").performTouchInput { down(Offset(width * .5f, height * .4f)) }; settle(); loudest(1024)
@@ -2246,6 +2255,9 @@ class BigTest {
         rule.onNodeWithTag("mod-right-$ti").performClick(); settle()
         assertEquals("Half right", listOf(6, 6), listOf(state.console[ti].x, state.console[ti].w))
         at("mod-$ti")
+        // Fix list D17: in Arrange mode the piece's header does not cover the plate's THROWS title
+        assertTrue("the header is above the THROWS title", rule.onNodeWithTag("mod-head-$ti").fetchSemanticsNode().boundsInRoot.bottom <=
+            rule.onNodeWithTag("cthrows-title", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top + 1f)
         shot("dec22-desk-throws-half-right")
         // kept on the phone with the desk, and a piece reads back as it was written
         val saved = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("mess", 0).getString("desks", "")!!
