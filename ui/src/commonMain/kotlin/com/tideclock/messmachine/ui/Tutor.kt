@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,14 +88,24 @@ fun BoxScope.TutorOverlay(state: AppState) {
                 val lv = if (t.id.startsWith("kids")) com.tideclock.messmachine.KidsSongs.number(t.id) else 0
                 T(if (lv > 0) "LEVEL $lv OF ${com.tideclock.messmachine.Kids.LEVELS}: ${t.title.uppercase()}" else t.title.uppercase(), size = 12.sp, color = C.Yellow, spacing = .1.em,
                     modifier = Modifier.weight(1f).tagged("tut-title"))
-                T("${state.tutStep + 1} of ${t.steps.size}", size = 12.sp, color = C.Dim, family = Mono)
+                // Fix list D13: a kids level shows its steps as small dots, so "LEVEL n OF 8" is the only count in words
+                if (lv > 0) Canvas(Modifier.size(width = (t.steps.size * 10).dp, height = 8.dp).tagged("tut-dots")) {
+                    val r = size.height / 2
+                    for (k in t.steps.indices) {
+                        val c = Offset(r + k * 10.dp.toPx(), r)
+                        if (k <= state.tutStep) drawCircle(C.Yellow, r * .8f, c) else drawCircle(C.Dim, r * .7f, c, style = Stroke(1.5.dp.toPx()))
+                    }
+                }
+                else T("${state.tutStep + 1} of ${t.steps.size}", size = 12.sp, color = C.Dim, family = Mono)
             }
             T(step.text, size = 15.sp, color = C.Cream, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp).tagged("tut-text"))
             if (target != null && r == null) Note("It's on another page or off screen: scroll or switch to find it.", modifier = Modifier.padding(bottom = 8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (state.tutStep > 0) Btn("Back", { state.tutBack() }, small = true, tier = Tier.Quiet, tag = "tut-back")
-                Btn("Skip step", { state.tutSkip() }, small = true, tier = Tier.Quiet, tag = "tut-skip")
-                Btn("Stop lesson", { state.endTutorial(false) }, small = true, tag = "tut-stop")
+                // Fix list D13: a kids level is a game, so its keys say Skip and Stop (the grown-ups' lessons keep their words)
+                val kid = t.id.startsWith("kids")
+                Btn(if (kid) "Skip" else "Skip step", { state.tutSkip() }, small = true, tier = Tier.Quiet, tag = "tut-skip")
+                Btn(if (kid) "Stop" else "Stop lesson", { state.endTutorial(false) }, small = true, tag = "tut-stop")
             }
         }
     }

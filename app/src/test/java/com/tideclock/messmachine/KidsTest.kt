@@ -323,6 +323,11 @@ class KidsTest {
             kp.openMap(); settle(); tap("kids-song-$n")
             assertEquals("level $n runs", if (n == 1) "kids" else "kids-$n", state.tut?.id)
             assertEquals("the card says which level", "LEVEL $n OF 8: " + state.tut!!.title.uppercase(), textOf("tut-title"))
+            // Fix list D13: game words on a kids card, and the steps as dots (no second count in words)
+            assertTrue("the steps show as dots", has("tut-dots"))
+            assertTrue("no \"1 of 3\" beside the level", rule.onAllNodesWithText("1 of ${state.tut!!.steps.size}", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+            assertTrue("Skip and Stop, not lesson words", rule.onAllNodesWithText("Stop lesson", substring = true, ignoreCase = true, useUnmergedTree = true).fetchSemanticsNodes().isEmpty() &&
+                rule.onAllNodesWithText("Skip step", substring = true, ignoreCase = true, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
             shot("kids-lv$n-start")
         }
         fun made(n: Int, opens: String?) {
