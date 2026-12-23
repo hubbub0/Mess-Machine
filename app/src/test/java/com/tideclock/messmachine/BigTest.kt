@@ -1556,8 +1556,11 @@ class BigTest {
         assertTrue("the knob's Snap mark is not a key", rule.onNodeWithTag("snap-semi2").fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) == null)
         // (the card is the knob's typing dialog, the app's one AlertDialog, which never settles under Robolectric, so the
         // test flips the same switch its Snap key calls)
+        // MM-P175: the pitch Snap key steps Off, Snap, Glide: from Snap the next tap is Glide, the one after it off
         rule.runOnUiThread { state.switchSnap(1) }; settle()
-        assertFalse("the Snap switch turns pitch Snap off", state.project.snapPitch)
+        assertTrue("the Snap switch steps to Glide", state.project.snapPitch && state.project.snapGlide)
+        rule.runOnUiThread { state.switchSnap(1) }; settle()
+        assertFalse("then turns pitch Snap off", state.project.snapPitch || state.project.snapGlide)
         rule.runOnUiThread { state.setSynth(pad, "semi2", 6.0, true) }; settle()
         assertEquals("off, it is free", 6.0, state.synthOn(pad)!!.get("semi2"), 0.0)
         // the Analog's Rate is the UFO: its readout carries the Snap key
@@ -1587,6 +1590,20 @@ class BigTest {
         settle()
         assertEquals("with Snap the held bend lands on a key note", 1f, state.wheelAt, 1e-4f)
         rule.onNodeWithTag("dock-pitch").performTouchInput { up() }; settle()
+        // MM-P175: the next tap is Glide: free while held and moving, settled on the key note once the finger stops
+        at("dock-pitch-snap").performClick(); settle()
+        assertTrue("the wheel's Snap key steps to Glide", state.snapGlideOn())
+        var fake = 50_000L
+        state.snapper.clock = { fake }
+        at("dock-pitch").performTouchInput { down(Offset(width / 2f, height * .2f)) }
+        settle()
+        assertTrue("with Glide it bends freely while moving (${state.wheelAt})", state.wheelAt > .45f && state.wheelAt < .75f)
+        shot("dec22-snap-glide-wheel")
+        fake += com.tideclock.messmachine.engine.Snap.STILL_MS + 10; rule.runOnUiThread { state.tick(System.nanoTime()) }
+        fake += 100; rule.runOnUiThread { state.tick(System.nanoTime()) }; settle()
+        assertEquals("still for 0.12 s, it settles on the key note in 0.1 s", 1f, state.wheelAt, 1e-4f)
+        rule.onNodeWithTag("dock-pitch").performTouchInput { up() }; settle()
+        state.snapper.clock = { System.nanoTime() / 1_000_000L }
         at("dock-pitch-snap").performClick(); settle()
         assertFalse(state.project.snapPitch)
         at("dock-pitch").performTouchInput { down(Offset(width / 2f, height * .2f)) }
@@ -1597,6 +1614,203 @@ class BigTest {
         val old = com.tideclock.messmachine.engine.Project.fromJson("{\"kit\":[],\"pats\":[{\"steps\":{}}]}", state.lib::has).project
         assertFalse(old.snapPitch || old.snapSpeed)
         state.switchDockOpen(false); settle()
+    }
+
+    /* ---------- Dec 22, Padiano, Synth and Snap (MM-P173 to MM-P179) ---------- */
+
+    /**
+     * MM-P174: while Sing listens with its Padiano shut, a singing face sits inside the pad's top right corner (the pad
+     * and the gap between rows keep their size) and on the Classic dock's Pack key; a tap on it turns Sing off and the
+     * pad under it does not play.
+     */
+    @Test fun dec22SingBadge() {
+        tab("Pads")
+        val pad = 6
+        fun box(t: String) = rule.onNodeWithTag(t).fetchSemanticsNode().boundsInRoot
+        val padBefore = box("pad-$pad"); val rowGap = box("pad-$pad").top - box("pad-2").bottom
+        rule.runOnUiThread { state.vocal.singPretend(pad) }; settle()
+        val badge = box("sing-badge-$pad"); val padNow = box("pad-$pad")
+        assertTrue("the badge is inside the pad ($badge in $padNow)", badge.left >= padNow.left - 1f && badge.right <= padNow.right + 1f && badge.top >= padNow.top - 1f && badge.bottom <= padNow.bottom + 1f)
+        assertEquals("the pad keeps its size", padBefore.height, padNow.height, 1f)
+        assertEquals("no gap opens between the rows", rowGap, box("pad-$pad").top - box("pad-2").bottom, 1f)
+        shot("dec22-sing-badge-pad")
+        loudest()
+        rule.onNodeWithTag("sing-badge-$pad").performTouchInput { down(center); up() }; settle()
+        assertEquals("a tap on the badge turns Sing off", -1, state.vocal.singPad)
+        assertTrue("and the pad under it does not play", loudest() < 1e-4f)
+        rule.onNodeWithTag("sing-badge-$pad").assertDoesNotExist()
+        // with the Padiano open the badge stays away (the Padiano shows Sing itself)
+        rule.runOnUiThread { state.toggleKeyboard(pad); state.vocal.singPretend(pad) }; settle()
+        rule.onNodeWithTag("sing-badge-$pad").assertDoesNotExist()
+        rule.runOnUiThread { state.toggleKeyboard(pad) }; settle()
+        at("sing-badge-$pad").assertExists()
+        // the Classic dock's Padiano key (Pack) wears it too
+        rule.runOnUiThread { state.pickLayout("classic") }; settle()
+        if ("pack-toggle" in state.dockOverflow) { rule.onNodeWithTag("dock-more").performClick(); settle() }
+        rule.onNodeWithTag("sing-badge-dock").assertExists()
+        shot("dec22-sing-badge-dock")
+        rule.onNodeWithTag("sing-badge-dock").performTouchInput { down(center); up() }; settle()
+        assertEquals("the dock's badge turns Sing off too", -1, state.vocal.singPad)
+        rule.runOnUiThread { state.pickLayout("new") }; settle()
+    }
+
+    /** MM-P175: Snap Glide on a synth's Semis: a turned value stays free until the finger lifts, then settles on the key. */
+    @Test fun dec22SnapGlideKnob() {
+        tab("Synth")
+        at("synth-new-empty").performClick(); settle()
+        val pad = state.project.sel
+        rule.runOnUiThread { while (!state.snapGlideOn()) state.switchSnap(1) }; settle()
+        var fake = 10_000L
+        state.snapper.clock = { fake }
+        // Semis is whole semitones: 6 is F#, outside C minor (plain Snap would put it on F at once)
+        rule.runOnUiThread { state.setScale("Minor"); state.setRoot(0); state.setSynth(pad, "semi2", 6.0, false) }; settle()
+        assertEquals("while turning, Semis is free", 6.0, state.synthOn(pad)!!.get("semi2"), 1e-9)
+        rule.runOnUiThread { state.setSynth(pad, "semi2", 6.0, true) }
+        assertEquals("the lift itself does not jump", 6.0, state.synthOn(pad)!!.get("semi2"), 1e-9)
+        fake += 50; rule.runOnUiThread { state.tick(System.nanoTime()) }
+        fake += 60; rule.runOnUiThread { state.tick(System.nanoTime()) }; settle()
+        val semi = state.synthOn(pad)!!.get("semi2")
+        assertEquals("0.1 s after the lift it has settled on F, the nearest key note (a tie goes down)", 5.0, semi, 1e-9)
+        assertTrue("a key note ($semi in ${state.project.scale})", semi == Math.rint(semi) &&
+            com.tideclock.messmachine.engine.Theory.inScale(state.project.root + semi.toInt(), state.project.scale, state.project.root))
+        at("synthview-full").performClick(); settle()
+        at("snap-semi2").performScrollTo(); settle()
+        rule.onAllNodesWithText("Glide").fetchSemanticsNodes().isNotEmpty().let { assertTrue("the knob's mark reads Glide", it) }
+        shot("dec22-snap-glide-knob")
+        state.synthView = "simple"
+        state.snapper.clock = { System.nanoTime() / 1_000_000L }
+        rule.runOnUiThread { while (state.project.snapPitch) state.switchSnap(1); state.switchSnap(1) }; settle()
+    }
+
+    /**
+     * MM-P176: Force into key, in Settings, Playing, for the whole mess, with its way (Nearest, Up, Down). On, an out-of-key
+     * Padiano key plays a key note and the wheel lands on the key even with Snap off.
+     */
+    @Test fun dec22ForceIntoKey() {
+        val T = com.tideclock.messmachine.engine.Theory
+        rule.runOnUiThread { state.setScale("Minor"); state.setRoot(0) }; settle()
+        assertFalse("off by default", state.project.forceKey)
+        state.overlay = Overlay.Settings; settle()
+        at("set-forcedir").assertDoesNotExist()
+        at("set-forcekey").performClick(); settle()
+        assertTrue("the switch turns it on for this mess", state.project.forceKey)
+        at("set-forcedir-up").performClick(); settle()
+        assertEquals(com.tideclock.messmachine.engine.Snap.DIR_UP, state.project.forceDir)
+        shot("dec22-force-into-key-settings")
+        state.overlay = null; settle()
+        // the Padiano: C# is outside C minor; up plays D, down plays C, nearest plays C (a tie goes down)
+        rule.runOnUiThread { state.pickChordMode("off"); state.pianoDown(7, 1) }; settle()
+        assertTrue("up: C# plays D (${state.lastChord})", state.lastChord.startsWith(T.noteName(2)))
+        rule.runOnUiThread { state.pianoUp(7, 1); state.setForceDir(com.tideclock.messmachine.engine.Snap.DIR_DOWN); state.pianoDown(7, 1) }; settle()
+        assertTrue("down: C# plays C (${state.lastChord})", state.lastChord.startsWith(T.noteName(0)))
+        rule.runOnUiThread { state.pianoUp(7, 1); state.pianoDown(7, 3) }; settle()
+        assertTrue("a key note stays (${state.lastChord})", state.lastChord.startsWith(T.noteName(3)))
+        rule.runOnUiThread { state.pianoUp(7, 3) }; settle()
+        // the wheel with Snap off still lands on the key: 0.3 of a 2 semitone range is C# (down: C, up: D)
+        rule.runOnUiThread { while (state.project.snapPitch) state.switchSnap(1); state.pitchWheel(.3f, true, snap = true) }; settle()
+        assertEquals("down: the wheel lands on C", 0f, state.wheelAt, 1e-4f)
+        rule.runOnUiThread { state.setForceDir(com.tideclock.messmachine.engine.Snap.DIR_UP); state.pitchWheel(.3f, true, snap = true) }; settle()
+        assertEquals("up: the wheel lands on D", 1f, state.wheelAt, 1e-4f)
+        rule.runOnUiThread { state.pitchWheel(0f, false) }; settle()
+        assertEquals("the Face's bend is forced the same way", 2f, state.forcedBend(1.2f, 2), 1e-4f)
+        // off again: free
+        rule.runOnUiThread { state.switchForceKey(); state.setForceDir(0); state.pitchWheel(.3f, true, snap = false) }; settle()
+        assertEquals("off, the wheel is free", .3f, state.wheelAt, 1e-4f)
+        rule.runOnUiThread { state.pitchWheel(0f, false); state.switchSnap(1) }; settle()
+    }
+
+    /**
+     * MM-P177 and MM-P178: the scratch synth's To pad takes the first free pad in this bank, then the next banks, and
+     * names it; with every pad full only Over is left (two taps). Both sit in the top row beside the preset, at 360 dp too,
+     * and the row they had on a narrow phone is gone.
+     */
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    @Test fun dec22ScratchToPadTopRow() {
+        tab("Synth")
+        rule.runOnUiThread { state.synthScratch = true }; settle()
+        val d = rule.density.density
+        fun box(t: String) = rule.onNodeWithTag(t).fetchSemanticsNode().boundsInRoot
+        val keys = state.lib.sounds.map { it.key }.filter { k -> k !in state.project.kit }.toMutableList()
+        // fill the rest of bank 1: To pad goes on to bank 2 and says so
+        rule.runOnUiThread { state.edit { for (i in 0 until 16) if (kit[i].isEmpty()) kit[i] = keys.removeAt(0) } }; settle()
+        assertEquals("the first free pad is in the next bank", 16, state.firstFreePad())
+        val toPad = box("synth-new-empty"); val preset = box("nosynth-preset"); val over = box("synth-new-here")
+        assertTrue("To pad names the pad (${rule.onAllNodesWithText("17", substring = true).fetchSemanticsNodes().size})", rule.onAllNodesWithText("17", substring = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue("To pad and Over sit in the top row beside the preset", abs(toPad.center.y - preset.center.y) < 6f * d && abs(over.center.y - preset.center.y) < 6f * d)
+        assertTrue("they are as tall as the Simple / Full keys (${toPad.height / d} dp) and keep their room (${toPad.width / d}, ${over.width / d} dp)",
+            toPad.height / d >= 39f && toPad.width / d >= 43.5f && over.width / d >= 43.5f)
+        assertTrue("the kinds come right under the top rows: no row of their own any more", box("synthkind-chips").top - box("synthview-chips").bottom < 30f * d)
+        shot("dec22-scratch-to-pad-top-row-360")
+        at("synth-new-empty").performClick(); settle()
+        assertTrue("one tap puts the synth on pad 17", com.tideclock.messmachine.engine.Project.isSynth(state.project.kit[16]))
+        rule.runOnUiThread { state.undo(); state.synthScratch = true }; settle()
+        // every pad full: only Over, and it still takes two taps
+        rule.runOnUiThread { state.edit { for (i in 0 until com.tideclock.messmachine.engine.Project.NPADS) if (kit[i].isEmpty()) kit[i] = keys.removeAt(0) } }; settle()
+        assertEquals(-1, state.firstFreePad())
+        rule.onNodeWithTag("synth-new-empty").assertDoesNotExist()
+        var fakeNow = 10_000L
+        state.guardClock = { fakeNow }
+        val before = state.project.kit[state.project.sel]
+        at("synth-new-here").performClick(); settle()
+        assertEquals("one tap on Over does not replace", before, state.project.kit[state.project.sel])
+        shot("dec22-scratch-over-armed")
+        fakeNow += 700
+        at("synth-new-here").performClick(); settle()
+        assertTrue("the second tap does", state.project.kit[state.project.sel] != before)
+        rule.runOnUiThread { state.undo(); state.undo() }; settle()
+    }
+
+    /** MM-P179: Grain is always a synth kind; on Scratch it first asks which sound (pads, then takes); Cancel keeps the synth. */
+    @Test fun dec22ScratchGrainAsks() {
+        tab("Synth")
+        rule.runOnUiThread { state.synthScratch = true }; settle()
+        val SC = com.tideclock.messmachine.engine.Project.SCRATCH
+        val G = com.tideclock.messmachine.engine.Synth.GRAIN
+        val was = state.synthOn(SC)!!.kind
+        at("scratchkind-grain").performClick(); settle()
+        at("grain-ask").assertExists()
+        assertEquals("asking changes nothing yet", was, state.synthOn(SC)!!.kind)
+        shot("dec22-scratch-grain-asks")
+        at("grain-ask-cancel").performClick(); settle()
+        rule.onNodeWithTag("grain-ask").assertDoesNotExist()
+        assertEquals("Cancel keeps the synth as it was", was, state.synthOn(SC)!!.kind)
+        at("scratchkind-grain").performClick(); settle()
+        val pick = state.grainChoices()[1]
+        at("grain-ask-1").performClick(); settle()
+        assertEquals("a pick makes the scratch synth a Grain", G, state.synthOn(SC)!!.kind)
+        assertEquals("reading the picked sound (${pick.second})", pick.first, state.synthOn(SC)!!.src)
+        rule.onNodeWithTag("grain-ask").assertDoesNotExist()
+        at("grain-src").assertExists()
+        waitFor("the picked sound to load") { state.lib.loaded(pick.first) }
+        rule.runOnUiThread { state.pianoDown(SC, 0) }
+        assertTrue("and it sounds", loudest(16384) > .001f)
+        rule.runOnUiThread { state.pianoUp(SC, 0) }
+        shot("dec22-scratch-grain")
+        // on a pad Grain needs no question: it reads a sound as before
+        rule.runOnUiThread { state.undo() }; settle()
+    }
+
+    /** MM-P173: the Padiano's number and name sit in one chip of the pad's colour, no swatch, no space before the number. */
+    @Test fun dec22PadianoNameChip() {
+        tab("Pads")
+        val pad = 7
+        rule.runOnUiThread { if (pad !in state.keyboards) state.toggleKeyboard(pad) }; settle()
+        val chip = at("piano-name-$pad").fetchSemanticsNode()
+        val words = chip.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString("").orEmpty() +
+            rule.onAllNodes(androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("piano-name-$pad"))).fetchSemanticsNodes()
+                .joinToString("") { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString("").orEmpty() }
+        assertTrue("the chip starts with the number, no space before it ($words)", words.startsWith("${pad + 1} "))
+        val d = rule.density.density
+        val b = chip.boundsInRoot
+        val pr = rule.onNodeWithTag("piano-$pad").fetchSemanticsNode().boundsInRoot
+        assertTrue("the chip is inside the Padiano", b.left >= pr.left - 1f && b.right <= pr.right + 1f)
+        assertTrue("the chip is a real chip, not a dot (${b.width / d} x ${b.height / d} dp)", b.width / d > 40f && b.height / d >= 14f)
+        shot("dec22-padiano-name-chip")
+        // folded, the slim line keeps the chip
+        rule.runOnUiThread { state.folds.switch(com.tideclock.messmachine.Folds.PADIANO) }; settle()
+        at("piano-name-$pad").assertExists()
+        shot("dec22-padiano-name-chip-folded")
+        rule.runOnUiThread { state.folds.switch(com.tideclock.messmachine.Folds.PADIANO); state.toggleKeyboard(pad) }; settle()
     }
 
     /**

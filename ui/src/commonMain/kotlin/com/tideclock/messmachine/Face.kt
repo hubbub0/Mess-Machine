@@ -492,7 +492,7 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
         bend = if (on) v.coerceIn(-1f, 1f) else 0f
         for (id in listOf("teeth-up", "teeth-low")) {
             val pad = padOf(id); if (pad < 0) continue
-            if (on) app.engine.mod(pad, Engine.T_PITCH, bend * app.wheelRange) else app.engine.release(pad, Engine.T_PITCH)
+            if (on) app.engine.mod(pad, Engine.T_PITCH, app.forcedBend(bend * app.wheelRange, app.wheelRange)) else app.engine.release(pad, Engine.T_PITCH)
         }
         wake()
     }
@@ -622,7 +622,7 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
         return true
     }
     /** Only the ear's own snippet changes pitch (Tyler: never the song). */
-    fun earPitch(semis: Float) { if (earId >= 0) app.engine.noteMod(earId, semis, 1f); wake() }
+    fun earPitch(semis: Float) { if (earId >= 0) app.engine.noteMod(earId, app.forcedBend(semis, 12), 1f); wake() }
     fun earLift() { if (earId >= 0) app.engine.up(earId); earId = -1 }
 
     /* ---------- the head gadgets: Rec and Play are the app's own ---------- */

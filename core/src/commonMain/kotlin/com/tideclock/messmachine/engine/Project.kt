@@ -32,7 +32,8 @@ class Project {
         const val V = 3
         @JvmField val TOP_KEYS: Set<String> = LinkedHashSet(listOf(
             "name", "bpm", "v", "kit", "sel", "steps", "pats", "song", "swing", "squash", "level", "banks", "mutes", "solos", "scale",
-            "root", "fold", "edits", "synths", "padOpts", "at", "app", "mode", "cur", "csets", "shorts", "fxp", "wait", "snapPitch", "snapSpeed", "face"))
+            "root", "fold", "edits", "synths", "padOpts", "at", "app", "mode", "cur", "csets", "shorts", "fxp", "wait", "snapPitch", "snapSpeed", "face",
+            "snapGlide", "forceKey", "forceDir"))
         @JvmField val PAT_KEYS: Set<String> = LinkedHashSet(listOf(
             "len", "steps", "notes", "inst", "motion", "offs", "acc", "chance", "locks"))
 
@@ -244,6 +245,11 @@ class Project {
             p.snapSpeed = q["snapSpeed"] == true
             // MM-P181: the Face's skin and each skin's sound mapping (absent: Classic, every part its own sound)
             if (q["face"] is Map<*, *>) p.face = FaceSetup.fromMap(Json.map(q["face"]))
+            // MM-P175: Glide is a mode of pitch Snap; a file from before has none
+            p.snapGlide = q["snapGlide"] == true
+            // MM-P176: Force into key, off in a file from before; its way is nearest unless the file says up or down
+            p.forceKey = q["forceKey"] == true
+            p.forceDir = when (q["forceDir"]) { "up" -> Snap.DIR_UP; "down" -> Snap.DIR_DOWN; else -> Snap.DIR_NEAREST }
             return Loaded(p, missing, newer)
         }
 
@@ -659,6 +665,19 @@ class Project {
     @JvmField var snapSpeed = false
     /** MM-P181 (Dec 22): the Face's skin and what each part of each skin plays (FaceSetup.kt). */
     @JvmField var face = FaceSetup()
+    /**
+     * MM-P175 (Tyler's go, Dec 22): pitch Snap's Glide mode. With snapPitch and snapGlide on, a pitch control bends freely
+     * while the finger moves and settles onto the key note in about 0.1 s when it stops or lifts. One Snap key cycles
+     * Off, Snap, Glide. Saved only when on.
+     */
+    @JvmField var snapGlide = false
+    /**
+     * MM-P176 (Tyler's go, Dec 22): Force into key. On, the Padiano, Sing, the Face's bends, a synth's pitch knobs and the
+     * pitch wheel can't land outside the mess's key, even with In key or Snap off. Off by default; saved only when on.
+     * forceDir: where an out-of-key note goes, Snap.DIR_NEAREST (default), DIR_UP or DIR_DOWN; saved only when not nearest.
+     */
+    @JvmField var forceKey = false
+    @JvmField var forceDir = Snap.DIR_NEAREST
     @JvmField var scale = "Minor" // new messes start in C minor (Tyler, 2026-11-10); files without a scale still load as Chromatic
     @JvmField val mutes: MutableSet<String> = LinkedHashSet()
     @JvmField val solos: MutableSet<String> = LinkedHashSet()
@@ -865,6 +884,9 @@ class Project {
         if (snapPitch) o["snapPitch"] = true
         if (snapSpeed) o["snapSpeed"] = true
         if (!face.isDefault()) o["face"] = face.toMap()
+        if (snapGlide) o["snapGlide"] = true
+        if (forceKey) o["forceKey"] = true
+        if (forceDir != Snap.DIR_NEAREST) o["forceDir"] = if (forceDir > 0) "up" else "down"
         val sh = LinkedHashMap<String, Any?>()
         for (e in shorts.entries) if (e.value.isNotEmpty() && slotOf(e.key) >= 0) sh[e.key] = e.value
         if (sh.isNotEmpty()) o["shorts"] = sh

@@ -86,6 +86,12 @@ object Faq {
         Line("tempo-countin", "Count-in", "Clicks this many bars before a recording: Play from a stop with Rec on, and every mic take (pads, Pedal Station, Vox). A counted take starts on the beat and is cut to whole beats, so it plays in time. Tap for Count (off), Count 1 (one bar of clicks) or Count 2 (two bars)."),
         Line("loop-click", "Click", "The metronome, on every beat while the loop plays."),
         Line("loop-countin", "Count-in", "Clicks this many bars before a recording: Play from a stop with Rec on, and every mic take (pads, Pedal Station, Vox). A counted take starts on the beat and is cut to whole beats, so it plays in time. Tap for Count (off), Count 1 (one bar of clicks) or Count 2 (two bars)."),
+        // MM-P176 (Dec 22)
+        Line("set-forcekey", "Force into key", "For this mess: the Padiano, Sing, the Face's bends, a synth's pitch knobs and the pitch wheel can't land on a note outside the key, even with In key or Snap off."),
+        Line("set-forcedir-nearest", "Nearest", "A note outside the key moves to the nearest key note (a tie goes down)."),
+        Line("set-forcedir-up", "Up", "A note outside the key always moves up to the next key note."),
+        Line("set-forcedir-down", "Down", "A note outside the key always moves down to the next key note."),
+        Line("set-forcedir", "Which way", "Where a note outside the key goes: the nearest key note, always up, or always down."),
         // MM-P141 (Dec 19): the visual click and the take count-in
         Line("set-visualclick", "Visual click", "While the loop plays, the picked pad's rim flashes on every beat, brighter on the first of each bar, so you can see the tempo."),
         Line("count-banner", "Count-in", "A mic take is counting in: it starts on the downbeat after the number reaches 1. Tap to stop the count."),
@@ -232,7 +238,7 @@ object Faq {
         Line("sample-note", "Note about this sound", "A note for Claude that carries this sound's name and what Re-pitch heard."),
         Line("repitch", "Re-pitch", "Listens to the sound. One clear note (a pluck, a hum, a bass hit) moves to C, so keys and chords play the notes they say. A melody or loop moves into the mess's key by the fewest steps and keeps its length. Its own tuning drift comes out too. Drums and noise stay as they are."),
         Line("unpitch", "Undo re-pitch", "Back to the pitch it was recorded at. Tune and Fine stay as you set them."),
-        Line("tray-wheel-snap", "Snap", "Lit: the wheel lands on notes of the mess's key while you hold it."),
+        Line("tray-wheel-snap", "Snap", "Tap to step Off, Snap, Glide. Snap: the wheel lands on notes of the mess's key while you hold it. Glide: it bends freely while you move and settles on the nearest key note when you stop or let go."),
         Line("tray-*", "A setting", "One of this control's settings."),
         Line("tray", "Settings tray", "The settings of the control you flicked up (in Classic, picked with Menu)."),
         Line("lfo-more-*", "Wave and target", "The LFO's wave, the Wobble preset, what it moves, its filter type and how it restarts."),
@@ -341,9 +347,14 @@ object Faq {
         Line("pkeys-octdown-*", "Oct−", "The keyboard an octave down."),
         Line("pkeys-octup-*", "Oct+", "The keyboard an octave up."),
         Line("piano-set-*", "Padiano settings", "Squares or keyboard, how many notes, size and rows."),
+        // MM-P173 (Dec 22)
+        Line("piano-name-*", "Which pad", "The pad this keyboard plays: its number and name, in the pad's colour."),
         // MM-P144 (Dec 19): Sing
         Line("piano-sing-*", "Sing", "Sing into the mic and this pad plays your notes, each one snapped to the key. Loud is louder. With Rec on, notes land where you sang them. Headphones on, so it never hears itself."),
         Line("sing-heard-*", "What Sing hears", "The note your voice is on, and the note of the key it plays. Two seconds too quiet and it says so."),
+        // MM-P174 (Dec 22)
+        Line("sing-badge-dock", "Sing is on", "Sing is still playing a pad whose keyboard is shut. Tap the little face to turn Sing off."),
+        Line("sing-badge-*", "Sing is on", "Sing plays this pad while its keyboard is shut. The face glows brighter when it hears you. Tap it to turn Sing off."),
         Line("sing-level-*", "How loud", "How loud your voice is. Under the tick, Sing does not hear you: sing louder or get closer."),
         Line("piano-xy-*", "XY", "The pad's XY under its Padiano."),
         Line("piano-synth-*", "Synth", "This synth's knobs on the Synth tab."),
@@ -449,7 +460,7 @@ object Faq {
         Line("dock-pitch", "Pitch wheel", "Drag up or down to bend; let go and it springs back. Records with Rec on."),
         Line("dock-pitch-range", "Wheel range", "How far the wheel bends: 2, 7 or 12 semitones."),
         Line("dock-pitch-stay", "Stay or Spring", "Spring: the wheel goes back to the middle. Stay: it stays where you let go, on the nearest note in the key."),
-        Line("dock-pitch-snap", "Snap", "Lit: the wheel lands on notes of the mess's key while you hold it. Off: it bends freely. The same switch as Snap on a synth's Semis and Tune."),
+        Line("dock-pitch-snap", "Snap", "Tap to step Off, Snap, Glide. Snap: the wheel lands on notes of the mess's key while you hold it. Glide: it bends freely while you move, then settles on the nearest key note in a tenth of a second when you stop or let go. Off: free. The same switch as Snap on a synth's Semis and Tune."),
         Line("dock-pitch-what", "Wheel bends", "One pad (the picked one) or every pad. Tap to switch."),
         Line("dock-cut", "Filter", "Slide down to close the filter on the mix or one pad.", "filter"),
         Line("dock-res", "Resonance", "Slide up for a sharper filter."),
@@ -522,10 +533,14 @@ object Faq {
         Line("mic", "Mic", "Records a sound into Your Workbench."),
         Line("import", "Import", "Brings a sound file in from the phone."),
         // Synth
-        Line("synth-new-empty", "Empty pad", "Moves the scratch synth onto the first empty pad, knobs and recorded notes and all. A fresh copy stays here to keep playing.", "synth"),
+        Line("synth-new-empty", "To pad", "Moves the scratch synth onto the first free pad, in this bank or the next ones (the key names it), knobs and recorded notes and all. A fresh copy stays here to keep playing.", "synth"),
         Line("synth-tile", "The synth's pad", "This synth's own pad. Tap to play its note. Swipe it like a pad on the grid (HotKeys): up mutes it, right for its FX vials (Edit there opens its tray), down folds the keys away. The same swipe again closes it.", "synth"),
-        Line("scratchkind-*", "Synth kind", "What kind of synth the scratch synth is. Grain reads a sound off a pad, so it starts on a pad."),
-        Line("synth-new-here", "Onto the picked pad", "Moves the scratch synth onto the picked pad. If a sound is there it takes a second tap (Undo brings it back). A fresh copy stays here."),
+        Line("scratchkind-*", "Synth kind", "What kind of synth the scratch synth is. Grain first asks which sound to read: one of your pads or takes."),
+        // MM-P179 (Dec 22)
+        Line("grain-ask-cancel", "Cancel", "Keeps the scratch synth as it was."),
+        Line("grain-ask-*", "Grain which sound?", "Pick the sound the scratch Grain reads: a pad's sound or one of your takes. It plays it as a cloud of tiny grains."),
+        Line("grain-ask", "Grain which sound?", "Pick the sound the scratch Grain reads: a pad's sound or one of your takes."),
+        Line("synth-new-here", "Over", "Puts the scratch synth over the picked pad's sound: tap Over, then Replace (Undo brings it back). With every pad full it is the only way. A fresh copy stays here."),
         Line("synth-to-pads", "Pads", "This synth's Padiano on the pad grid."),
         Line("synth-go-*", "A synth", "Shows that pad's synth."),
         Line("synth-pad", "Which synth", "Picks which synth the tab shows: the scratch synth (its own pad, in no bank) or any pad's synth."),
@@ -661,7 +676,7 @@ object Faq {
         Line("obj-damp", "Bottom whisker: Damp", "Pluck's bottom whisker: a hand on the string, the note dies quicker and duller."),
         Line("obj-body", "Belly: Body", "The String creature's belly: drag up or down and its colour fills or drains. More is more wood around the string."),
         Line("readout-snap", "Snap", "Lit: this part lands on notes of the key (Tune) or on beat lengths, 1/16 to 4 bars (Rate). Off: free. It shows here while the part you last touched is a pitch or speed one."),
-        Line("snap-*", "Snap", "Lit: Semis and Tune land on notes of the mess's key, and an LFO's Rate on beat lengths, 1/16 to 4 bars, kept on the beat when the tempo changes. Off: free. One switch for pitch and one for speed, for the whole mess. To switch it, hold the knob: its card has the Snap key (pitch Snap is also by the pitch wheel)."),
+        Line("snap-*", "Snap", "Lit: Semis and Tune land on notes of the mess's key (Glide: free while you turn, settling on a key note when you stop or let go), and an LFO's Rate on beat lengths, 1/16 to 4 bars, kept on the beat when the tempo changes. Off: free. One switch for pitch and one for speed, for the whole mess. To switch it, hold the knob: its card has the Snap key (pitch Snap is also by the pitch wheel)."),
         Line("obj-readout", "Readout", "The part you are holding, by name, with its value. In the MIDI map it says which controller knob turns it."),
         // MM-P21 (Dec 8): the Analog synth's Full view
         Line("obj-ufo", "UFO", "The LFO. Its lights are Rate: drag the saucer up or down. Tap the saucer for the next Shape; the beams take that wave. Each beam wobbles what it points at: the Mouth's pitch, the Eye's filter, the Letter's volume, the Mouth's corner for width. Pull a beam down to make it thicker and the wobble deeper. No beam, no wobble."),
@@ -681,7 +696,7 @@ object Faq {
         Line("obj-fa", "Left of the page: filter Attack", "Drag up for a slower filter sweep at the start of each note. Double tap puts it back."),
         Line("obj-fr", "Right of the page: filter Release", "Drag up and the filter closes more slowly after you let go. Double tap puts it back."),
         Line("knob-*", "A knob", "Drag up or down; double tap to put it back. In the MIDI map, touch it to give it a knob."),
-        Line("grain-src", "Grains of", "Which sound the granular synth reads."),
+        Line("grain-src", "Grains of", "Which sound the granular synth reads: any pad's sound or one of your takes."),
         // the MIDI map
         Line("midimap-skip", "Skip", "Passes over the next place."),
         Line("midimap-clear", "Clear", "Empties the whole map."),

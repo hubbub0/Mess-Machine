@@ -269,8 +269,12 @@ private fun dockKeys(state: AppState): ArrayList<DockKey> {
             })
             // the picked pad's FannyPack: one tap zips it open under its row, or shut
             if (state.tab != com.tideclock.messmachine.Tab.Synth && state.opens(com.tideclock.messmachine.Feat.PAD_SWIPES)) keys.add(DockKey("pack-toggle", 6, listOf("Pack")) { m ->
+                // MM-P174: the Padiano key wears Sing's badge while Sing plays a pad whose Padiano is shut
+                Box(m) {
                 BarBtn(state, "Pack", "Pack", { state.togglePack(state.project.sel) }, on = state.project.sel in state.keyboards, onColor = C.Teal,
-                    enabled = !state.locked && !state.keysMode && state.project.kit.getOrNull(state.project.sel).orEmpty().isNotEmpty(), tag = "pack-toggle", word = "Pack", modifier = m)
+                    enabled = !state.locked && !state.keysMode && state.project.kit.getOrNull(state.project.sel).orEmpty().isNotEmpty(), tag = "pack-toggle", word = "Pack", modifier = Modifier.fillMaxWidth())
+                SingDockBadge(state)
+                }
             })
         } else {
             // Nov 29 (Tyler's review: "edit doesn't particularly need to exist anymore ... fanny pack doesn't really need to
@@ -774,6 +778,8 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
         // MM-P141: a take counting in onto this pad shows the beats left, big
         if (!keys && state.beat.takePad == i && state.beat.takeCount > 0) T("${state.beat.takeCount}", size = 34.sp, color = C.Yellow, family = Mono, weight = FontWeight.Black,
             modifier = Modifier.align(Alignment.Center).tagged("pad-count-$d"))
+        // MM-P174: Sing's badge, inside the pad's top right corner while Sing plays it with its Padiano shut
+        if (!keys && !lv) SingPadBadge(state, i)
         if (!keys && (1000 + i) in state.latched) T("H", size = 12.sp, color = onPad, family = Mono, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomEnd))
         if (empty && !keys) T("+", size = 22.sp, color = C.Empty, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomEnd).tagged("pad-pick-$d"))
         // Nov 21 video: with a sheet over the bottom of the grid (the key, a tray) the names go to the top, where they still show

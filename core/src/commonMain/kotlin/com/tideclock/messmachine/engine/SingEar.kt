@@ -25,6 +25,8 @@ class SingEar {
     /** The mess's key: its root (0 = C) and scale name. Set from the screen. */
     @Volatile @JvmField var root = 0
     @Volatile @JvmField var scale = "Chromatic"
+    /** MM-P176: with Force into key, which way an out-of-key voice goes (Snap.DIR_*): 0 nearest, as Sing always did. */
+    @Volatile @JvmField var dir = 0
 
     /** What it hears right now, for the note name over the keys: the voice's pitch in MIDI notes (fractional), -1 when none. */
     @Volatile @JvmField var heardMidi = -1f
@@ -167,6 +169,8 @@ class SingEar {
     /** The nearest note of the key; the note already playing wins while the voice is within about two thirds of a semitone. */
     fun snap(m: Float, keep: Int): Int {
         if (keep >= 0 && abs(m - keep) < .65f) return keep
+        // MM-P176: Force into key's up or down: the semitone sung stays if it is in the key, else the next key note that way
+        if (dir != 0) return Snap.forceNote(m.roundToInt(), root, scale, dir)
         val steps = Theory.scale(scale)
         val c = m.roundToInt()
         var best = c; var bd = 99f

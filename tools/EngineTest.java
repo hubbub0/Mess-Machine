@@ -1830,6 +1830,9 @@ public class EngineTest {
     waitDefaultTests(lib);
     snapTests(lib);
     faceSetupTests(lib);
+    glideTests(lib);
+    forceKeyTests(lib);
+    grainScratchTests(lib);
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
     mouthTests();
@@ -1958,6 +1961,135 @@ public class EngineTest {
     check(lfo.get("lrate") == 3.3, "snap: the mess keeps the knob where it was (only what plays is locked)");
     sp.snapSpeed = false;
     check(Engine.Snapshot.build(sp, ss, new Engine.Live()).pads[0].synth.get("lrate") == 3.3, "snap: speed Snap off plays the rate as set");
+  }
+
+  /** MM-P175: Snap Glide. Free while the finger moves; settles on the key note within about 0.1 s of stopping or lifting. */
+  static void glideTests(Library lib) {
+    // the settle curve: starts where it was, lands exactly at 100 ms, never passes the target, always moves toward it
+    boolean mono = true, over = false; double last = 2.4;
+    for (int t = 0; t <= 100; t += 5) { double v = Snap.settle(2.4, 2.0, t); if (v > last + 1e-12) mono = false; if (v < 2.0 - 1e-12) over = true; last = v; }
+    check(Snap.settle(2.4, 2.0, 0) == 2.4 && Snap.settle(2.4, 2.0, Snap.GLIDE_MS) == 2.0 && Snap.settle(2.4, 2.0, 500) == 2.0, "glide: a settle starts where the finger was and lands on the note at 100 ms");
+    check(mono && !over, "glide: the settle only moves toward the note and never passes it");
+    check(Math.abs(Snap.settle(2.4, 2.0, 50) - 2.0) < .1, "glide: half way through it is most of the way there (" + Snap.settle(2.4, 2.0, 50) + ")");
+    // a finger moving: free every frame, nothing settles while it keeps moving
+    Snap.Glider g = new Snap.Glider();
+    long now = 1000; boolean free = true;
+    for (int i = 0; i < 20; i++) { double v = 1.3 + i * .05; g.move(v, now); if (g.tick(now + 8, 2.0) != 0 || g.value != v) free = false; now += 16; }
+    check(free, "glide: while the finger moves the pitch bends freely (no settle)");
+    // the finger stops on 2.25 (between key notes 2 and 3 of the test's key): after 120 ms still it settles, landing by 120 + 100 ms
+    g.move(2.25, now);
+    check(g.tick(now + 100, 2.0) == 0 && g.value == 2.25, "glide: a finger still for under 120 ms is not settled yet");
+    int r = g.tick(now + Snap.STILL_MS, 2.0);
+    check(r == 1 && g.settling, "glide: still for 120 ms, the settle starts");
+    long t0 = now + Snap.STILL_MS; int landedAt = -1;
+    for (int ms = 0; ms <= 140; ms += 4) { int k = g.tick(t0 + ms, 2.0); if (k == 2) { landedAt = ms; break; } }
+    check(landedAt >= 96 && landedAt <= 104 && g.value == 2.0 && g.settled, "glide: it lands exactly on the key note about 0.1 s later (" + landedAt + " ms)");
+    check(g.tick(t0 + 400, 2.0) == 0, "glide: once landed it stays put");
+    // a lift settles at once, from where it was let go
+    g.move(-1.6, 5000); g.release(-2.0, 5000);
+    check(g.tick(5050, -2.0) == 1 && g.value < -1.6 && g.value > -2.0, "glide: a lift starts the settle at once");
+    check(g.tick(5100, -2.0) == 2 && g.value == -2.0, "glide: and lands 0.1 s after the lift");
+    // the mess keeps Glide as a mode of pitch Snap: saved only when on, a file from before has none
+    Project gp = Project.starter(); gp.snapGlide = true;
+    Project grt = Project.fromJson(gp.toJson(), lib::has).project;
+    check(grt.snapPitch && grt.snapGlide && !grt.extra.containsKey("snapGlide"), "glide: Glide survives a save (read, not carried as unknown)");
+    check(!Project.starter().snapGlide && !Project.starter().toJson().contains("snapGlide"), "glide: a new mess has Glide off and writes nothing for it");
+    check(!Project.fromJson("{\"kit\":[],\"pats\":[{\"steps\":{}}],\"snapPitch\":true}", lib::has).project.snapGlide, "glide: a file from before reads as plain Snap");
+  }
+
+  /** MM-P176: Force into key. Out-of-key notes go nearest (ties down), always up or always down; in-key notes stay. */
+  static void forceKeyTests(Library lib) {
+    // notes, C major: C# is between C and D (a tie: nearest goes down), F# between F and G
+    check(Snap.forceNote(1, 0, "Major", Snap.DIR_NEAREST) == 0 && Snap.forceNote(1, 0, "Major", Snap.DIR_UP) == 2 && Snap.forceNote(1, 0, "Major", Snap.DIR_DOWN) == 0,
+      "force: C# in C major goes to C (nearest, a tie goes down), D (up), C (down)");
+    check(Snap.forceNote(6, 0, "Major", Snap.DIR_UP) == 7 && Snap.forceNote(6, 0, "Major", Snap.DIR_DOWN) == 5 && Snap.forceNote(-11, 0, "Major", Snap.DIR_UP) == -10,
+      "force: F# goes up to G, down to F; low notes too");
+    // C minor pentatonic has gaps: D (2) is 2 from C and 1 from Eb
+    check(Snap.forceNote(2, 0, "Minor pentatonic", Snap.DIR_NEAREST) == 3 && Snap.forceNote(2, 0, "Minor pentatonic", Snap.DIR_DOWN) == 0,
+      "force: in C minor pentatonic D goes to Eb (nearest) or C (down)");
+    // every scale and root: in-key stays, out-of-key lands in key, in the asked direction, and nothing in key is skipped over
+    int bad = 0;
+    for (String sc : Theory.SCALES.keySet()) for (int root = 0; root < 12; root++) for (int p = -30; p <= 30; p++) for (int dir = -1; dir <= 1; dir++) {
+      int q = Snap.forceNote(p, root, sc, dir);
+      boolean inK = sc.equals("Chromatic") || Theory.inScale(p, sc, root);
+      boolean outK = sc.equals("Chromatic") || Theory.inScale(q, sc, root);
+      if (!outK) bad++;
+      else if (inK && q != p) bad++;
+      else if (dir > 0 && q < p || dir < 0 && q > p) bad++;
+      else if (dir != 0) { for (int j = Math.min(p, q) + 1; j < Math.max(p, q); j++) if (Theory.inScale(j, sc, root)) { bad++; break; } }
+      else { for (int j = p - 12; j <= p + 12; j++) if (Theory.inScale(j, sc, root) && Math.abs(j - p) < Math.abs(q - p)) { bad++; break; } }
+    }
+    check(bad == 0, "force: every note, scale, root and way lands on the right key note (" + bad + " wrong)");
+    // bends and knobs (semitones from the root) within a range: up and down keep to the range
+    check(Snap.force(1.2, 0, "Major", Snap.DIR_UP, -2, 2) == 2 && Snap.force(1.2, 0, "Major", Snap.DIR_DOWN, -2, 2) == 0 && Snap.force(1.4, 0, "Major", Snap.DIR_NEAREST, -2, 2) == 2,
+      "force: a bend of 1.2 in C major goes up to 2 or down to 0; 1.4 nearest is 2");
+    check(Snap.force(1.6, 0, "Minor", Snap.DIR_UP, -2, 1) == 0, "force: up that would leave the range turns back down");
+    check(Snap.force(2.2, 0, "Major", Snap.DIR_DOWN, -12, 12) == 2, "force: a bend on a key note stays, whatever the way");
+    // a synth's Semis: Force lands it even with Snap off, the way the setting says
+    Project fp = Project.starter(); fp.scale = "Major"; fp.root = 0; fp.snapPitch = false; fp.forceKey = true; fp.forceDir = Snap.DIR_UP;
+    Synth.Param semi = null; for (Synth.Param pm : Synth.ANALOG.params) if (pm.id.equals("semi2")) semi = pm;
+    check(Snap.synthValue(semi, 6.0, fp) == 7.0, "force: Semis 6 (F#) with Snap off lands up on G");
+    fp.forceDir = Snap.DIR_DOWN;
+    check(Snap.synthValue(semi, 6.0, fp) == 5.0, "force: and down on F");
+    fp.forceKey = false;
+    check(Snap.synthValue(semi, 6.0, fp) == 6.0, "force: off (and Snap off) it is free");
+    // Sing: with Force's way set, a sung F# in C major plays G (up) or F (down); nearest is as before
+    SingEar ear = new SingEar(); ear.root = 0; ear.scale = "Major";
+    check(ear.snap(66.1f, -1) == 65 || ear.snap(66.1f, -1) == 67, "force: Sing's nearest is unchanged");
+    ear.dir = Snap.DIR_UP; check(ear.snap(66.1f, -1) == 67, "force: Sing up plays G for a sung F#");
+    ear.dir = Snap.DIR_DOWN; check(ear.snap(65.9f, -1) == 65, "force: Sing down plays F");
+    check(ear.snap(64.2f, -1) == 64, "force: a sung note in the key stays");
+    // the mess: off by default, writes nothing; on and its way survive a save; a file from before reads as off
+    Project rp = Project.starter();
+    check(!rp.forceKey && rp.forceDir == Snap.DIR_NEAREST && !rp.toJson().contains("force"), "force: a new mess has it off and writes nothing");
+    rp.forceKey = true; rp.forceDir = Snap.DIR_DOWN;
+    Project rr = Project.fromJson(rp.toJson(), lib::has).project;
+    check(rr.forceKey && rr.forceDir == Snap.DIR_DOWN && !rr.extra.containsKey("forceKey") && !rr.extra.containsKey("forceDir"), "force: on and Down survive a save");
+    rp.forceDir = Snap.DIR_UP;
+    check(Project.fromJson(rp.toJson(), lib::has).project.forceDir == Snap.DIR_UP, "force: Up survives a save");
+    check(!Project.fromJson("{\"kit\":[],\"pats\":[{\"steps\":{}}]}", lib::has).project.forceKey, "force: a file from before has it off");
+  }
+
+  /**
+   * MM-P179: Grain on the scratch synth (slot 64) reads the sound picked for it: the snapshot hands the voice the decoded
+   * sound, so the audio thread only points at it, and rendering it allocates nothing.
+   */
+  static void grainScratchTests(Library lib) {
+    int rate = 44100;
+    float[] tone = new float[44100]; for (int i = 0; i < tone.length; i++) tone[i] = (float) (.5 * Math.sin(2 * Math.PI * 440 * i / 44100.0));
+    Sample ts = new Sample("bn:take1", tone, 44100);
+    Project gq = Project.starter();
+    Synth.Patch gp = Synth.GRAIN.presets.get(0).copy(); gp.src = "bn:take1";
+    String sk = gq.kit[Project.SCRATCH].isEmpty() ? "synth:99" : gq.kit[Project.SCRATCH];
+    gq.kit[Project.SCRATCH] = sk; gq.synths.put(sk, gp);
+    Engine.SampleSource src = k -> k.equals("bn:take1") ? ts : new Sample(k, new float[64], 44100);
+    Engine.Snapshot snap = Engine.Snapshot.build(gq, src, new Engine.Live());
+    check(snap.sounds().get("bn:take1") == ts, "grain scratch: the snapshot carries the picked take for the scratch Grain");
+    Engine ge = new Engine(rate); ge.setSnapshot(snap);
+    ge.down(1, Project.SCRATCH, new int[]{0}, true);
+    float[] buf = new float[1024];
+    for (int i = 0; i < 40; i++) ge.render(buf, 512);
+    double pk = 0; for (int i = 0; i < 40; i++) { ge.render(buf, 512); for (float f : buf) pk = Math.max(pk, Math.abs(f)); }
+    check(pk > .01, "grain scratch: the scratch Grain plays the picked sound (peak " + String.format("%.3f", pk) + ")");
+    java.lang.management.ThreadMXBean tm = java.lang.management.ManagementFactory.getThreadMXBean();
+    if (tm instanceof com.sun.management.ThreadMXBean) {
+      com.sun.management.ThreadMXBean st = (com.sun.management.ThreadMXBean) tm;
+      long id = Thread.currentThread().getId();
+      long before = st.getThreadAllocatedBytes(id);
+      for (int i = 0; i < 200; i++) ge.render(buf, 512);
+      long used = st.getThreadAllocatedBytes(id) - before;
+      // against an engine playing nothing (render itself allocates a little per block on the JVM today: that is its own
+      // matter); the Grain voice reading the take must add nothing to it
+      Engine idle = new Engine(rate); idle.setSnapshot(Engine.Snapshot.build(Project.starter(), src, new Engine.Live()));
+      for (int i = 0; i < 240; i++) idle.render(buf, 512);
+      long b2 = st.getThreadAllocatedBytes(id);
+      for (int i = 0; i < 200; i++) idle.render(buf, 512);
+      long base = st.getThreadAllocatedBytes(id) - b2;
+      check(used - base < 1024, "grain scratch: two seconds of the scratch Grain allocate nothing more than an idle engine (" + used + " vs " + base + " bytes)");
+    }
+    ge.up(1);
+    // the mess keeps the picked take as the scratch synth's source
+    check("bn:take1".equals(Project.fromJson(gq.toJson(), null).project.synth(sk).src), "grain scratch: the picked sound survives a save");
   }
 
   static void repeatPatternTests(int rate) {

@@ -374,6 +374,10 @@ class AppState(
     /** MM-P190: the picks for Smashing master throws onto the desk (DeskPieces.kt). */
     val throwSmash = ThrowSmash(this, plat.settings)
     val xyHold = XyHold(this)
+    /** MM-P174: a tap on a pad's Sing badge turns Sing off instead of playing the pad. */
+    val singBadge = com.tideclock.messmachine.ui.SingBadgeTap()
+    /** MM-P175: Snap Glide's settles for the wheel and synth pitch knobs (SnapState.kt). */
+    val snapper = SnapGlide(this)
     /** MM-P163, MM-P164: which sheets are folded (Folds.kt). */
     val folds = Folds(this, plat.settings)
     private val tabState = mutableStateOf(Tab.Pads)
@@ -919,7 +923,7 @@ class AppState(
     fun setSynth(pad: Int, id: String, value: Double, commit: Boolean) {
         val sp = synthOn(pad) ?: return
         val old = sp.get(id)
-        sp.set(id, snapSynth(sp, id, value))  // MM-P157: Snap lands pitch on the key and LFO speeds on beat lengths
+        sp.set(id, snapper.synth(pad, sp, id, value, commit))  // MM-P157: Snap lands pitch on the key and LFO speeds on beat lengths (MM-P175: or glides there)
         if (old != sp.get(id) || commit) changed(commit)
     }
 
@@ -1347,6 +1351,7 @@ class AppState(
         if (heardPat != p.pat) heardPat = p.pat
         beat.tick(now)  // MM-P141: the visual click and a take's count-in
         pulse.tick(now)  // MM-P168: pads pulse as the loop plays them
+        snapper.tick()  // MM-P175: Snap Glide settles
         // a loop picked while playing changes on the last step of the bar, so the next bar starts on it
         if (pendingSlot >= 0 && (!p.playing || (st >= 0 && st % 16 == 15))) { val k = pendingSlot; pendingSlot = -1; selectSlot(k) }
         if (heardSong != p.songPos) heardSong = p.songPos
@@ -1479,6 +1484,7 @@ class AppState(
     fun padDown(d: Int, emptyTop: Boolean? = null) {
         // MM-P78: in Hunt, pads 5 to 16 open at level 2
         if (!keysMode && bank * Project.BANK + d >= 4 && huntLocked(Hunt.Gate.BANK_FULL)) { downIds[d] = -1; return }
+        if (!keysMode && singBadge.take(this, bank * Project.BANK + d)) { downIds[d] = -1; return }
         // Dec 9 (MM-P52): with Undo held, a pad takes back its own hits from the last take
         if (undoHeld && !keysMode) { undoPad(bank * Project.BANK + d); downIds[d] = -1; return }
         if (midiMapOn) midiAim(MidiTarget("pad", d))
@@ -3607,15 +3613,16 @@ class AppState(
         engine.up(id)
     }
 
-    fun pianoDown(pad: Int, p: Int) {
+    fun pianoDown(pad: Int, key: Int) {
         if (project.kit[pad].isEmpty()) return
-        if (midiMapOn) midiAim(MidiTarget("key", pad, p))
+        if (midiMapOn) midiAim(MidiTarget("key", pad, key))
+        val p = forced(key)  // MM-P176: Force into key moves an out-of-key key's note into the key (the key keeps its own id)
         val ps = if (chordPlay) voiced(pad, chordFor(p)) else chordFor(p)
         val idx = chordIdx(p)
         lastChord = if (ps.size > 1) Theory.chordLabel(p, idx, chordMode, project.scale, project.root) + " · " + Theory.chordNotes(ps) +
             (if (!chordPlay) " (showing)" else "") else Theory.noteName(p)
         notes.trail("piano ${pad + 1} ${Theory.noteName(p)}")
-        melodicDown(pianoId(pad, p), pad, if (chordPlay) ps else intArrayOf(p))
+        melodicDown(pianoId(pad, key), pad, if (chordPlay) ps else intArrayOf(p))
     }
 
     fun pianoUp(pad: Int, p: Int) = melodicUp(pianoId(pad, p))
@@ -4387,7 +4394,7 @@ class AppState(
     /** [snap]: a finger on the wheel (MM-P157: with the mess's pitch Snap on it lands on key notes while held). */
     fun pitchWheel(v: Float, on: Boolean, snap: Boolean = false) {
         if (midiMapOn && on) midiAim(MidiTarget("wheel", 0))
-        wheelAt = if (on) v.coerceIn(-1f, 1f).let { if (snap && project.snapPitch) wheelSnap(it) else it } else if (wheelStay) wheelSnap(v.coerceIn(-1f, 1f)) else 0f
+        wheelAt = snapper.wheel(v.coerceIn(-1f, 1f), on, snap)  // MM-P175: Snap, Glide or free (SnapState.kt)
         val semis = wheelAt * wheelRange
         val pads = if (wheelAll) (0 until Project.NPADS).filter { project.kit[it].isNotEmpty() } else listOf(project.sel)
         for (pad in pads) {

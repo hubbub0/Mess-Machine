@@ -76,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import com.tideclock.messmachine.AppState
 import com.tideclock.messmachine.snapOn
 import com.tideclock.messmachine.switchSnap
+import com.tideclock.messmachine.snapGlideOn
 import com.tideclock.messmachine.Overlay
 import com.tideclock.messmachine.Tab
 import com.tideclock.messmachine.engine.Project
@@ -1101,7 +1102,7 @@ fun SettingsTray(state: AppState, kind: String, modifier: Modifier = Modifier) {
                     Btn("Range ±${state.wheelRange}", { state.cycleWheelRange() }, small = true, tag = "tray-wheel-range")
                     Btn(if (state.wheelAll) "Bends every pad" else "Bends the picked pad", { state.switchWheelAll() }, small = true, tag = "tray-wheel-what")
                     Btn(if (state.wheelStay) "Stay" else "Spring", { state.switchWheelStay() }, on = state.wheelStay, onColor = C.Teal, small = true, tag = "tray-wheel-stay")
-                    SnapKey(state.snapOn(1), "tray-wheel-snap", Modifier.heightIn(min = 36.dp)) { state.switchSnap(1) }
+                    SnapKey(state.snapOn(1), "tray-wheel-snap", Modifier.heightIn(min = 36.dp), glide = state.snapGlideOn()) { state.switchSnap(1) }
                 }
                 "dockfilter" -> DockFilterTray(state)
                 else -> T("Nothing to set here yet.", size = 13.sp, color = C.Dim)

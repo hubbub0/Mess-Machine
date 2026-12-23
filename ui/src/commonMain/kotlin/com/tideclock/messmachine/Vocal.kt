@@ -160,6 +160,7 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         if (!mic.running) { stopSing(); s.say("The mic stopped."); return }
         val pad = singPad
         singEar.root = s.project.root; singEar.scale = s.project.scale
+        singEar.dir = if (s.project.forceKey) s.project.forceDir else 0  // MM-P176: Force into key's way
         while (singEar.next()) {
             if (singEar.outOn) {
                 if (singId >= 0) s.engine.up(singId)
@@ -183,6 +184,9 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         val hi = if (h < 0) -1 else kotlin.math.round(h).toInt()
         if (hi != heardInt) { heardInt = hi; singHeard = if (hi < 0) "" else SingEar.name(hi) }
     }
+
+    /** Tests (MM-P174): Sing marked as listening on a pad with no mic opened (the test machine has none). */
+    fun singPretend(pad: Int) { singPad = pad }
 
     /** Tests: a sung note as if the ear had heard it, started at atNanos (on) or ended there (off). */
     fun singNote(pad: Int, midi: Int, on: Boolean, atNanos: Long, vel: Float = .8f) {
