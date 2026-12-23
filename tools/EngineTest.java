@@ -1828,6 +1828,7 @@ public class EngineTest {
     typeGuessTests(lib);
     waitDefaultTests(lib);
     snapTests(lib);
+    glideTests(lib);
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
     mouthTests();
@@ -1931,6 +1932,40 @@ public class EngineTest {
     check(lfo.get("lrate") == 3.3, "snap: the mess keeps the knob where it was (only what plays is locked)");
     sp.snapSpeed = false;
     check(Engine.Snapshot.build(sp, ss, new Engine.Live()).pads[0].synth.get("lrate") == 3.3, "snap: speed Snap off plays the rate as set");
+  }
+
+  /** MM-P175: Snap Glide. Free while the finger moves; settles on the key note within about 0.1 s of stopping or lifting. */
+  static void glideTests(Library lib) {
+    // the settle curve: starts where it was, lands exactly at 100 ms, never passes the target, always moves toward it
+    boolean mono = true, over = false; double last = 2.4;
+    for (int t = 0; t <= 100; t += 5) { double v = Snap.settle(2.4, 2.0, t); if (v > last + 1e-12) mono = false; if (v < 2.0 - 1e-12) over = true; last = v; }
+    check(Snap.settle(2.4, 2.0, 0) == 2.4 && Snap.settle(2.4, 2.0, Snap.GLIDE_MS) == 2.0 && Snap.settle(2.4, 2.0, 500) == 2.0, "glide: a settle starts where the finger was and lands on the note at 100 ms");
+    check(mono && !over, "glide: the settle only moves toward the note and never passes it");
+    check(Math.abs(Snap.settle(2.4, 2.0, 50) - 2.0) < .1, "glide: half way through it is most of the way there (" + Snap.settle(2.4, 2.0, 50) + ")");
+    // a finger moving: free every frame, nothing settles while it keeps moving
+    Snap.Glider g = new Snap.Glider();
+    long now = 1000; boolean free = true;
+    for (int i = 0; i < 20; i++) { double v = 1.3 + i * .05; g.move(v, now); if (g.tick(now + 8, 2.0) != 0 || g.value != v) free = false; now += 16; }
+    check(free, "glide: while the finger moves the pitch bends freely (no settle)");
+    // the finger stops on 2.25 (between key notes 2 and 3 of the test's key): after 120 ms still it settles, landing by 120 + 100 ms
+    g.move(2.25, now);
+    check(g.tick(now + 100, 2.0) == 0 && g.value == 2.25, "glide: a finger still for under 120 ms is not settled yet");
+    int r = g.tick(now + Snap.STILL_MS, 2.0);
+    check(r == 1 && g.settling, "glide: still for 120 ms, the settle starts");
+    long t0 = now + Snap.STILL_MS; int landedAt = -1;
+    for (int ms = 0; ms <= 140; ms += 4) { int k = g.tick(t0 + ms, 2.0); if (k == 2) { landedAt = ms; break; } }
+    check(landedAt >= 96 && landedAt <= 104 && g.value == 2.0 && g.settled, "glide: it lands exactly on the key note about 0.1 s later (" + landedAt + " ms)");
+    check(g.tick(t0 + 400, 2.0) == 0, "glide: once landed it stays put");
+    // a lift settles at once, from where it was let go
+    g.move(-1.6, 5000); g.release(-2.0, 5000);
+    check(g.tick(5050, -2.0) == 1 && g.value < -1.6 && g.value > -2.0, "glide: a lift starts the settle at once");
+    check(g.tick(5100, -2.0) == 2 && g.value == -2.0, "glide: and lands 0.1 s after the lift");
+    // the mess keeps Glide as a mode of pitch Snap: saved only when on, a file from before has none
+    Project gp = Project.starter(); gp.snapGlide = true;
+    Project grt = Project.fromJson(gp.toJson(), lib::has).project;
+    check(grt.snapPitch && grt.snapGlide && !grt.extra.containsKey("snapGlide"), "glide: Glide survives a save (read, not carried as unknown)");
+    check(!Project.starter().snapGlide && !Project.starter().toJson().contains("snapGlide"), "glide: a new mess has Glide off and writes nothing for it");
+    check(!Project.fromJson("{\"kit\":[],\"pats\":[{\"steps\":{}}],\"snapPitch\":true}", lib::has).project.snapGlide, "glide: a file from before reads as plain Snap");
   }
 
   static void repeatPatternTests(int rate) {

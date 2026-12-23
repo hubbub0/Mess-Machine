@@ -54,6 +54,7 @@ import com.tideclock.messmachine.engine.Snap
 import com.tideclock.messmachine.engine.Synth
 import com.tideclock.messmachine.snapOn
 import com.tideclock.messmachine.switchSnap
+import com.tideclock.messmachine.snapGlideOn
 import com.tideclock.messmachine.synthShown
 import kotlin.math.PI
 import kotlin.math.abs
@@ -189,7 +190,7 @@ private fun ObjReadout(state: AppState, pad: Int, sp: Synth.Patch, held: String,
             else T(badge.uppercase(), size = 12.sp, color = C.Yellow, lines = 1, family = Mono)
             // MM-P157: a pitch or speed part (the kit's belly Tune, the UFO's Rate) has its Snap key by the readout
             val sk = Snap.kindOf(id)
-            if (sk != 0) SnapKey(state.snapOn(sk), "readout-snap") { state.switchSnap(sk) }
+            if (sk != 0) SnapKey(state.snapOn(sk), "readout-snap", glide = sk == 1 && state.snapGlideOn()) { state.switchSnap(sk) }
         }
     }
 }

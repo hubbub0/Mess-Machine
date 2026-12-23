@@ -32,7 +32,8 @@ class Project {
         const val V = 3
         @JvmField val TOP_KEYS: Set<String> = LinkedHashSet(listOf(
             "name", "bpm", "v", "kit", "sel", "steps", "pats", "song", "swing", "squash", "level", "banks", "mutes", "solos", "scale",
-            "root", "fold", "edits", "synths", "padOpts", "at", "app", "mode", "cur", "csets", "shorts", "fxp", "wait", "snapPitch", "snapSpeed"))
+            "root", "fold", "edits", "synths", "padOpts", "at", "app", "mode", "cur", "csets", "shorts", "fxp", "wait", "snapPitch", "snapSpeed",
+            "snapGlide"))
         @JvmField val PAT_KEYS: Set<String> = LinkedHashSet(listOf(
             "len", "steps", "notes", "inst", "motion", "offs", "acc", "chance", "locks"))
 
@@ -242,6 +243,8 @@ class Project {
             // MM-P157: a file from before has Snap off for both (nothing it plays changes)
             p.snapPitch = q["snapPitch"] == true
             p.snapSpeed = q["snapSpeed"] == true
+            // MM-P175: Glide is a mode of pitch Snap; a file from before has none
+            p.snapGlide = q["snapGlide"] == true
             return Loaded(p, missing, newer)
         }
 
@@ -655,6 +658,12 @@ class Project {
      */
     @JvmField var snapPitch = true
     @JvmField var snapSpeed = false
+    /**
+     * MM-P175 (Tyler's go, Dec 22): pitch Snap's Glide mode. With snapPitch and snapGlide on, a pitch control bends freely
+     * while the finger moves and settles onto the key note in about 0.1 s when it stops or lifts. One Snap key cycles
+     * Off, Snap, Glide. Saved only when on.
+     */
+    @JvmField var snapGlide = false
     @JvmField var scale = "Minor" // new messes start in C minor (Tyler, 2026-11-10); files without a scale still load as Chromatic
     @JvmField val mutes: MutableSet<String> = LinkedHashSet()
     @JvmField val solos: MutableSet<String> = LinkedHashSet()
@@ -860,6 +869,7 @@ class Project {
         wait?.let { o["wait"] = it }
         if (snapPitch) o["snapPitch"] = true
         if (snapSpeed) o["snapSpeed"] = true
+        if (snapGlide) o["snapGlide"] = true
         val sh = LinkedHashMap<String, Any?>()
         for (e in shorts.entries) if (e.value.isNotEmpty() && slotOf(e.key) >= 0) sh[e.key] = e.value
         if (sh.isNotEmpty()) o["shorts"] = sh

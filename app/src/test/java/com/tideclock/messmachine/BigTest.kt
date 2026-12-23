@@ -1556,8 +1556,11 @@ class BigTest {
         assertTrue("the knob's Snap mark is not a key", rule.onNodeWithTag("snap-semi2").fetchSemanticsNode().config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick) == null)
         // (the card is the knob's typing dialog, the app's one AlertDialog, which never settles under Robolectric, so the
         // test flips the same switch its Snap key calls)
+        // MM-P175: the pitch Snap key steps Off, Snap, Glide: from Snap the next tap is Glide, the one after it off
         rule.runOnUiThread { state.switchSnap(1) }; settle()
-        assertFalse("the Snap switch turns pitch Snap off", state.project.snapPitch)
+        assertTrue("the Snap switch steps to Glide", state.project.snapPitch && state.project.snapGlide)
+        rule.runOnUiThread { state.switchSnap(1) }; settle()
+        assertFalse("then turns pitch Snap off", state.project.snapPitch || state.project.snapGlide)
         rule.runOnUiThread { state.setSynth(pad, "semi2", 6.0, true) }; settle()
         assertEquals("off, it is free", 6.0, state.synthOn(pad)!!.get("semi2"), 0.0)
         // the Analog's Rate is the UFO: its readout carries the Snap key
@@ -1587,6 +1590,20 @@ class BigTest {
         settle()
         assertEquals("with Snap the held bend lands on a key note", 1f, state.wheelAt, 1e-4f)
         rule.onNodeWithTag("dock-pitch").performTouchInput { up() }; settle()
+        // MM-P175: the next tap is Glide: free while held and moving, settled on the key note once the finger stops
+        at("dock-pitch-snap").performClick(); settle()
+        assertTrue("the wheel's Snap key steps to Glide", state.snapGlideOn())
+        var fake = 50_000L
+        state.snapper.clock = { fake }
+        at("dock-pitch").performTouchInput { down(Offset(width / 2f, height * .2f)) }
+        settle()
+        assertTrue("with Glide it bends freely while moving (${state.wheelAt})", state.wheelAt > .45f && state.wheelAt < .75f)
+        shot("dec22-snap-glide-wheel")
+        fake += com.tideclock.messmachine.engine.Snap.STILL_MS + 10; rule.runOnUiThread { state.tick(System.nanoTime()) }
+        fake += 100; rule.runOnUiThread { state.tick(System.nanoTime()) }; settle()
+        assertEquals("still for 0.12 s, it settles on the key note in 0.1 s", 1f, state.wheelAt, 1e-4f)
+        rule.onNodeWithTag("dock-pitch").performTouchInput { up() }; settle()
+        state.snapper.clock = { System.nanoTime() / 1_000_000L }
         at("dock-pitch-snap").performClick(); settle()
         assertFalse(state.project.snapPitch)
         at("dock-pitch").performTouchInput { down(Offset(width / 2f, height * .2f)) }
@@ -1634,6 +1651,33 @@ class BigTest {
         rule.onNodeWithTag("sing-badge-dock").performTouchInput { down(center); up() }; settle()
         assertEquals("the dock's badge turns Sing off too", -1, state.vocal.singPad)
         rule.runOnUiThread { state.pickLayout("new") }; settle()
+    }
+
+    /** MM-P175: Snap Glide on a synth's Semis: a turned value stays free until the finger lifts, then settles on the key. */
+    @Test fun dec22SnapGlideKnob() {
+        tab("Synth")
+        at("synth-new-empty").performClick(); settle()
+        val pad = state.project.sel
+        rule.runOnUiThread { while (!state.snapGlideOn()) state.switchSnap(1) }; settle()
+        var fake = 10_000L
+        state.snapper.clock = { fake }
+        rule.runOnUiThread { state.setSynth(pad, "semi2", 6.3, false) }; settle()
+        assertEquals("while turning, Semis is free", 6.3, state.synthOn(pad)!!.get("semi2"), 1e-9)
+        rule.runOnUiThread { state.setSynth(pad, "semi2", 6.3, true) }
+        fake += 50; rule.runOnUiThread { state.tick(System.nanoTime()) }
+        val mid = state.synthOn(pad)!!.get("semi2")
+        fake += 60; rule.runOnUiThread { state.tick(System.nanoTime()) }; settle()
+        val semi = state.synthOn(pad)!!.get("semi2")
+        assertTrue("on the lift it settles toward the key ($mid on the way)", mid != 6.3 && mid != semi)
+        assertTrue("and lands on a key note ($semi in ${state.project.scale})", semi == Math.rint(semi) &&
+            com.tideclock.messmachine.engine.Theory.inScale(state.project.root + semi.toInt(), state.project.scale, state.project.root))
+        at("synthview-full").performClick(); settle()
+        at("snap-semi2").performScrollTo(); settle()
+        rule.onAllNodesWithText("Glide").fetchSemanticsNodes().isNotEmpty().let { assertTrue("the knob's mark reads Glide", it) }
+        shot("dec22-snap-glide-knob")
+        state.synthView = "simple"
+        state.snapper.clock = { System.nanoTime() / 1_000_000L }
+        rule.runOnUiThread { while (state.project.snapPitch) state.switchSnap(1); state.switchSnap(1) }; settle()
     }
 
     /** MM-P173: the Padiano's number and name sit in one chip of the pad's colour, no swatch, no space before the number. */

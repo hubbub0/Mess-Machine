@@ -44,6 +44,9 @@ import androidx.compose.ui.unit.sp
 import com.tideclock.messmachine.AppState
 import com.tideclock.messmachine.snapOn
 import com.tideclock.messmachine.switchSnap
+import com.tideclock.messmachine.snapGlideOn
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.tideclock.messmachine.synthShown
 import com.tideclock.messmachine.engine.Snap
 import androidx.compose.foundation.background
@@ -263,7 +266,7 @@ private fun KnobCell(state: AppState, pad: Int, sp: Synth.Patch, pm: Synth.Param
     val sk = Snap.kindOf(pm.id)
     Knob(pm, sp.get(pm.id), { x, c -> state.midiAim(here); state.setSynth(pad, pm.id, x, c) }, Modifier.width(68.dp), "knob-${pm.id}",
         onTap = { state.midiAim(here) }, badge = badge, shown = state.synthShown(pm, sp.get(pm.id)),
-        snap = if (sk == 0) null else state.snapOn(sk), onSnap = { state.switchSnap(sk) })
+        snap = if (sk == 0) null else state.snapOn(sk), onSnap = { state.switchSnap(sk) }, glide = sk == 1 && state.snapGlideOn())
 }
 
 /**
@@ -271,15 +274,18 @@ private fun KnobCell(state: AppState, pad: Int, sp: Synth.Patch, pm: Synth.Param
  * key everywhere (the knobs, the readouts, the dock's pitch wheel, the wheel's settings), always the word "Snap".
  */
 @Composable
-fun SnapKey(on: Boolean, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun SnapKey(on: Boolean, tag: String, modifier: Modifier = Modifier, glide: Boolean = false, onClick: () -> Unit) {
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
+    // MM-P175 (Dec 22): a pitch Snap key steps Off, Snap, Glide; Glide reads "Glide", lit teal
+    val lit = if (on && glide) C.Teal else C.Yellow
     Box(
         modifier.heightIn(min = 24.dp).widthIn(min = 44.dp)
-            .background(if (on) C.Yellow.copy(alpha = .22f) else Color.Transparent, shape)
-            .border(1.dp, if (on) C.Yellow else C.Card2, shape)
-            .clickable { onClick() }.tagged(tag).padding(horizontal = 4.dp),
+            .background(if (on) lit.copy(alpha = .22f) else Color.Transparent, shape)
+            .border(1.dp, if (on) lit else C.Card2, shape)
+            .clickable { onClick() }.tagged(tag).padding(horizontal = 4.dp)
+            .semantics { stateDescription = if (!on) "off" else if (glide) "glide" else "snap" },
         contentAlignment = Alignment.Center,
-    ) { T("Snap", size = 10.sp, color = if (on) C.Yellow else C.Dim, family = Mono, lines = 1) }
+    ) { T(if (on && glide) "Glide" else "Snap", size = 10.sp, color = if (on) lit else C.Dim, family = Mono, lines = 1) }
 }
 
 /**
@@ -288,7 +294,7 @@ fun SnapKey(on: Boolean, tag: String, modifier: Modifier = Modifier, onClick: ()
  */
 @Composable
 fun Knob(pm: Synth.Param, value: Double, set: (Double, Boolean) -> Unit, modifier: Modifier = Modifier, tag: String, onTap: () -> Unit = {}, badge: String = "",
-         shown: String = pm.show(value), snap: Boolean? = null, onSnap: () -> Unit = {}) {
+         shown: String = pm.show(value), snap: Boolean? = null, onSnap: () -> Unit = {}, glide: Boolean = false) {
     var typing by remember { mutableStateOf(false) }
     val pos = pm.toKnob(value).toFloat()
     // the gestures are set up once per knob; these keep them reading today's value and pad
@@ -345,7 +351,7 @@ fun Knob(pm: Synth.Param, value: Double, set: (Double, Boolean) -> Unit, modifie
         // Dec 19 review (CI 403's design check: the Synth screen had 14 controls, and SNAP keys on every pitch or speed
         // knob): the knob only shows its Snap, lit while on; hold the knob and its card has the Snap key
         if (snap != null) Box(Modifier.padding(top = 2.dp).heightIn(min = 16.dp).tagged("snap-${pm.id}"), contentAlignment = Alignment.Center) {
-            T("Snap", size = 10.sp, color = if (snap) C.Yellow else C.Dim.copy(alpha = .45f), family = Mono, lines = 1)
+            T(if (snap && glide) "Glide" else "Snap", size = 10.sp, color = if (snap && glide) C.Teal else if (snap) C.Yellow else C.Dim.copy(alpha = .45f), family = Mono, lines = 1)
         }
     }
     if (typing) {
@@ -360,7 +366,7 @@ fun Knob(pm: Synth.Param, value: Double, set: (Double, Boolean) -> Unit, modifie
                         supportingText = { Text("From ${pm.show(pm.min)} to ${pm.show(pm.max)}" + if (pm.unit == "%") ", as 0 to 1" else "") })
                     // a pitch or speed knob: its Snap (the mess's pitch or speed Snap) lives here
                     // (a plain dialog key like the card's others: the fitted SnapKey words never settle in a dialog's measure)
-                    if (snap != null) TextButton(onSnap, Modifier.padding(top = 8.dp).tagged("snap-dlg-${pm.id}")) { Text(if (snap) "Snap: on (tap for off)" else "Snap: off (tap for on)") }
+                    if (snap != null) TextButton(onSnap, Modifier.padding(top = 8.dp).tagged("snap-dlg-${pm.id}")) { Text(if (pm.id in Snap.PITCH_IDS) (if (!snap) "Snap: off (tap for Snap)" else if (glide) "Snap: Glide (tap for off)" else "Snap: on (tap for Glide)") else if (snap) "Snap: on (tap for off)" else "Snap: off (tap for on)") }
                 }
             },
             confirmButton = { if (pm.curve != Synth.CHOICE) TextButton({ text.toDoubleOrNull()?.let { set(pm.clamp(it), true) }; typing = false }) { Text("Set") } },

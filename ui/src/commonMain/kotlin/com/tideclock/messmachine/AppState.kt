@@ -371,6 +371,8 @@ class AppState(
     val xyHold = XyHold(this)
     /** MM-P174: a tap on a pad's Sing badge turns Sing off instead of playing the pad. */
     val singBadge = com.tideclock.messmachine.ui.SingBadgeTap()
+    /** MM-P175: Snap Glide's settles for the wheel and synth pitch knobs (SnapState.kt). */
+    val snapper = SnapGlide(this)
     /** MM-P163, MM-P164: which sheets are folded (Folds.kt). */
     val folds = Folds(this, plat.settings)
     private val tabState = mutableStateOf(Tab.Pads)
@@ -916,7 +918,7 @@ class AppState(
     fun setSynth(pad: Int, id: String, value: Double, commit: Boolean) {
         val sp = synthOn(pad) ?: return
         val old = sp.get(id)
-        sp.set(id, snapSynth(sp, id, value))  // MM-P157: Snap lands pitch on the key and LFO speeds on beat lengths
+        sp.set(id, snapper.synth(pad, sp, id, value, commit))  // MM-P157: Snap lands pitch on the key and LFO speeds on beat lengths (MM-P175: or glides there)
         if (old != sp.get(id) || commit) changed(commit)
     }
 
@@ -1329,6 +1331,7 @@ class AppState(
         if (heardStep != st) { heardStep = st; if (recHold.isNotEmpty() && st != recStep) { writeMoves(); if (sync != null) changed(false) else rebuild() }; undoMarkStep(st) }
         if (heardPat != p.pat) heardPat = p.pat
         beat.tick(now)  // MM-P141: the visual click and a take's count-in
+        snapper.tick()  // MM-P175: Snap Glide settles
         // a loop picked while playing changes on the last step of the bar, so the next bar starts on it
         if (pendingSlot >= 0 && (!p.playing || (st >= 0 && st % 16 == 15))) { val k = pendingSlot; pendingSlot = -1; selectSlot(k) }
         if (heardSong != p.songPos) heardSong = p.songPos
@@ -4359,7 +4362,7 @@ class AppState(
     /** [snap]: a finger on the wheel (MM-P157: with the mess's pitch Snap on it lands on key notes while held). */
     fun pitchWheel(v: Float, on: Boolean, snap: Boolean = false) {
         if (midiMapOn && on) midiAim(MidiTarget("wheel", 0))
-        wheelAt = if (on) v.coerceIn(-1f, 1f).let { if (snap && project.snapPitch) wheelSnap(it) else it } else if (wheelStay) wheelSnap(v.coerceIn(-1f, 1f)) else 0f
+        wheelAt = snapper.wheel(v.coerceIn(-1f, 1f), on, snap)  // MM-P175: Snap, Glide or free (SnapState.kt)
         val semis = wheelAt * wheelRange
         val pads = if (wheelAll) (0 until Project.NPADS).filter { project.kit[it].isNotEmpty() } else listOf(project.sel)
         for (pad in pads) {

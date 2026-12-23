@@ -10,7 +10,8 @@ import kotlin.math.roundToInt
  * MM-P157 (Dec 19, Tyler: "auto quantizing inside of any like pitch stuff... LFO speeds and pitches"): Snap for pitch
  * and speed controls. With Snap on, a pitch lands on a note of the mess's key (an interval from the root, the way the
  * wheel's Stay already settled) and a speed lands on a beat length from 1/16 to 4 bars at the mess's tempo. Each mess
- * keeps two switches (Project.snapPitch, Project.snapSpeed). Snap off is free, as before.
+ * keeps two switches (Project.snapPitch, Project.snapSpeed). Snap off is free, as before. MM-P175 (Dec 22): pitch Snap
+ * has a Glide mode (Project.snapGlide): free while the finger moves, settled onto the key note when it stops or lifts.
  */
 object Snap {
     /** Beat lengths a snapped speed lands on, in quarter-note beats: 1/16, 1/8, 1/4, 1/2, 1 bar, 2 bars, 4 bars. */
@@ -63,6 +64,67 @@ object Snap {
         1 -> if (p.snapPitch) pitch(v, p.root, p.scale, pm.min.toInt(), pm.max.toInt()).toDouble() else v
         2 -> if (p.snapSpeed) pm.clamp(rate(v, p.bpm)) else v
         else -> v
+    }
+
+    /* ---------- MM-P175 (Dec 22): Snap Glide ---------- */
+
+    /** How long a Glide settle takes onto the key note, in ms (Tyler: "settles ... in about a tenth of a second"). */
+    const val GLIDE_MS = 100.0
+    /** A finger that has not moved for this long has stopped: Glide settles under it. */
+    const val STILL_MS = 120L
+
+    /**
+     * Where a settle from [from] to [to] stands [ms] after it started: an ease-out (fast first, gentle landing) that is
+     * exactly [to] from GLIDE_MS on and never passes it.
+     */
+    @JvmStatic
+    fun settle(from: Double, to: Double, ms: Double): Double {
+        if (ms >= GLIDE_MS) return to
+        if (ms <= 0.0) return from
+        val x = 1.0 - ms / GLIDE_MS
+        return from + (to - from) * (1.0 - x * x * x)
+    }
+
+    /**
+     * MM-P175: one control under Glide (the pitch wheel, a synth's Semis or Tune). While the finger moves the value is
+     * free ([move]); once it has stood still STILL_MS, or the finger lifts ([release]), it settles onto the target over
+     * GLIDE_MS. The screen calls [tick] every frame with the target for the value it has now (the nearest key note).
+     * Times are in ms on any clock that only goes forward.
+     */
+    class Glider {
+        /** The value now: the finger's while it moves, then the settle's. */
+        @JvmField var value = 0.0
+        /** A settle is running. */
+        @JvmField var settling = false
+        /** It has landed (or there is nothing to settle). */
+        @JvmField var settled = true
+        private var lastMove = 0L
+        private var from = 0.0
+        private var to = 0.0
+        private var start = 0L
+
+        /** The finger moved the control to v (free). */
+        fun move(v: Double, now: Long) { value = v; lastMove = now; settling = false; settled = false }
+
+        /** The finger lifted: settle onto target from now. */
+        fun release(target: Double, now: Long) { begin(target, now) }
+
+        /** Nothing to settle (the control went home on its own, or Glide went off). */
+        fun idle() { settling = false; settled = true }
+
+        private fun begin(target: Double, now: Long) { from = value; to = target; start = now; settling = true; settled = false }
+
+        /** One frame: 0 nothing changed, 1 the value moved, 2 it landed on the target this frame. */
+        fun tick(now: Long, target: Double): Int {
+            if (!settling) {
+                if (settled || now - lastMove < STILL_MS) return 0
+                begin(target, now)
+            }
+            val t = (now - start).toDouble()
+            value = settle(from, to, t)
+            if (t >= GLIDE_MS) { settling = false; settled = true; return 2 }
+            return 1
+        }
     }
 
     /** The copy the engine plays: with speed Snap on, its LFO stays on the beat at the mess's tempo (a tempo change too). */
