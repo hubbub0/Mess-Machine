@@ -69,7 +69,7 @@ internal fun DeskThrows(state: AppState, m: Module) {
 /** MM-P192: the Face as a desk piece, as big as the piece (the Face fits itself inside). */
 @Composable
 internal fun DeskFace(state: AppState, m: Module) {
-    Box(Modifier.fillMaxWidth().height((m.h * 24 - 6).dp.coerceAtLeast(120.dp)).tagged("cface")) { FaceScreen(state) }
+    Box(Modifier.fillMaxWidth().height((m.h * 24 - 6).dp.coerceAtLeast(120.dp)).tagged("cface")) { FaceScreen(state, piece = true) }
 }
 
 /** MM-P191: the piece settings' width keys, and a Master throws piece's choice of throws. */

@@ -2190,6 +2190,7 @@ class BigTest {
     }
 
     /** MM-P192: the Face as a desk piece, under the pads, full width then half. */
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
     @Test fun dec22DeskFaceUnderPads() {
         rule.runOnUiThread { state.newDesk(); while (state.console.isNotEmpty()) state.removeModule(0); state.addModule("pads"); state.addModule("face") }; settle()
         tab("Console")
@@ -2211,6 +2212,27 @@ class BigTest {
         assertTrue("a half face is shorter", state.console[1].h < face.h)
         at("cface")
         shot("dec22-desk-face-half")
+        // Fix list D10: on a half-width face at 360 dp the corner keys shrink with the piece and cover no part; the Face's
+        // own Pads key is not in a desk piece (it only leaves the Play tab's Face)
+        assertTrue("no Pads key in a desk piece", rule.onAllNodesWithTag("face-pads").fetchSemanticsNodes().isEmpty())
+        val ck = listOf("face-skin", "face-edit").map { rule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
+        val fullKey = 40f * rule.density.density
+        println("DESK FACE corner keys $ck, face ${rule.onNodeWithTag("face").fetchSemanticsNode().boundsInRoot}")
+        assertTrue("the corner keys shrink with the half face (${ck.map { it.height }})", ck.all { it.height < fullKey })
+        val n = state.face.teethNotes().size
+        for (z in com.tideclock.messmachine.ui.FaceLayout.zonesFor(state.face.skin, n)) {
+            val c = rule.onNodeWithTag("face-${z.id}").fetchSemanticsNode().boundsInRoot.center
+            assertTrue("half face: ${z.id} is under no corner key", ck.none { it.contains(c) })
+        }
+        // the moved left cheek of Door Mouth and Root Egg too
+        for (sk in listOf("door", "root")) {
+            rule.runOnUiThread { state.face.pickSkin(sk) }; settle()
+            for (z in com.tideclock.messmachine.ui.FaceLayout.zonesFor(sk, n)) {
+                val c = rule.onNodeWithTag("face-${z.id}").fetchSemanticsNode().boundsInRoot.center
+                assertTrue("half face, $sk: ${z.id} is under no corner key", ck.none { it.contains(c) })
+            }
+        }
+        rule.runOnUiThread { state.face.pickSkin("") }; settle()
     }
 
     /* ---------- build D: menus everywhere, the pitch strip, motion recording ---------- */
