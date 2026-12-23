@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -129,7 +130,8 @@ private fun DeskPiece(state: AppState, i: Int, m: Module, col: Dp, unit: Dp, arr
     ) {
         // no scrolling inside a piece (a scroll inside a scrolling page fights your thumb): resize it instead
         // measured at full height and clipped (note #8: squeezing a piece's content below zero crashed)
-        Box(Modifier.fillMaxSize().clipToBounds()) {
+        // Fix list D17: in Arrange mode the piece's content starts under its header, so the header covers no title (THROWS)
+        Box(Modifier.fillMaxSize().padding(top = if (arranging) PIECE_HEAD else 0.dp).clipToBounds()) {
             Column(Modifier.fillMaxWidth().wrapContentHeight(align = Alignment.Top, unbounded = true)) { ModuleBody(state, m) }
         }
         if (arranging) {
@@ -153,7 +155,7 @@ private fun DeskPiece(state: AppState, i: Int, m: Module, col: Dp, unit: Dp, arr
                     }
                     .tagged("mod-drag-$i"),
             ) {
-                Row(Modifier.fillMaxWidth().background(C.Ink.copy(alpha = .9f)).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().heightIn(min = PIECE_HEAD).background(C.Ink.copy(alpha = .9f)).padding(4.dp).tagged("mod-head-$i"), verticalAlignment = Alignment.CenterVertically) {
                     T(name.uppercase(), size = 10.sp, color = if (m.pinned) C.Yellow else C.Pink, lines = 1, spacing = .06.em, modifier = Modifier.weight(1f))
                     Box {
                         // MM-P75 (Dec 13): a screwdriver, not a gear (the Menu key keeps the only gear)
@@ -191,6 +193,9 @@ private fun DeskPiece(state: AppState, i: Int, m: Module, col: Dp, unit: Dp, arr
 }
 
 private fun needsPad(t: String) = t == "piano" || t == "pfilt" || t == "xyp"
+
+/** Fix list D17: the Arrange header's height; the piece's content starts under it while arranging. */
+private val PIECE_HEAD = 28.dp
 
 /** A piece's settings: its pad, row or effect, and its size. */
 @Composable
@@ -272,7 +277,9 @@ private fun ModuleBody(state: AppState, m: Module) {
                 Btn("LP", { state.switchXyHP(false) }, on = !state.xyHP, small = true, onColor = C.Teal)
                 Btn("HP", { state.switchXyHP(true) }, on = state.xyHP, small = true, onColor = C.Teal)
             }
-            XyPad(state, height = pick(m.size, 110.dp, 180.dp, 260.dp))
+            // Fix list D17: the pad fills its piece under the LP / HP row (the piece's height less 3 dp each side and
+            // that row), so a piece made taller (the Smash's, beside the throws) is filled and none is clipped
+            XyPad(state, height = ((m.h * 24 - 6).dp - 56.dp).coerceAtLeast(80.dp))
         }
         "repeat" -> Wrap(gap = 6.dp) { RepeatControls(state, tag = "crepeat") }
         "loops" -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {

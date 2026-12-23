@@ -163,7 +163,8 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
         // review fix (Dec 19): no Press Stop, Press Play at the end; the finished song plays by itself under the card
         if (!s.playing) s.togglePlay()
         s.notes.trail("kids level $n made")
-        s.say(if (n == Kids.LEVELS) "You made all 8 levels!" else "Level $n done! Your song is on your shelf.")
+        // Fix list D18: the level card says it, so no message lingers behind the card (and into the next level)
+        s.toast = null
         s.saveNow()
     }
     fun closeYay() { yay = 0 }
@@ -362,42 +363,61 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
     /** Drum sets made since the app started (the drum set level watches it). */
     var drumSets by mutableIntStateOf(0)
         private set
-    /** When the drum maker started listening (for the pictures it shows one after another), 0 when it is not. */
-    var drumStart = 0L
-        private set
+    /** Fix list D11: the drum maker's noise slots (KidsDrums.kt). */
+    val drums = KidsDrums(s, plat.main)
     fun drumRecording(): Boolean = s.micOn && s.micPad == Kids.DRUM_MAKER
 
-    /** The drum maker: listen for up to 8 seconds while it shows each noise to make; a tap stops it sooner. */
-    fun drumMaker() {
+    /**
+     * The drum maker: listen for each noise in turn (one slot each, KidsDrums); it stops after the last one, and a tap
+     * stops it sooner. [only] (one of the kid's drums, 0 until Kids.MINE) listens for that drum's noise alone.
+     */
+    fun drumMaker(only: Int = -1) {
         touched("drums")
         if (s.micOn) { if (s.micPad == Kids.DRUM_MAKER) s.stopAnyTake() else s.say(s.micBusy(s.micHolder())); return }
-        s.notes.trail("kids drum maker listens")
-        drumStart = s.nowMs()
+        s.notes.trail(if (only >= 0) "kids drum maker listens for drum ${only + 1}" else "kids drum maker listens")
+        drums.want = only
         s.askRecord(Kids.DRUM_MAKER)
     }
 
-    /** The picture the drum maker shows now (an index into Kids.DRUM_TIPS), while it listens. */
-    fun drumCue(now: Long): Int = (((now - drumStart).coerceAtLeast(0L)) / Kids.DRUM_CUE_MS).toInt().coerceIn(0, Kids.DRUM_TIPS.size - 1)
-
     /**
-     * AppState.takeArrived, on the worker: the take cut into one sound per noise (HitChop), at most seven, each kept
-     * as a kids' sound (kind "kid", deleted with Leave and clear). The keys come back in time order.
+     * AppState.takeArrived, on the worker: one sound per slot that heard a noise (its loudest, HitChop), each kept as a
+     * kids' sound (kind "kid", deleted with Leave and clear), with the drum it goes on. With no [plan] (a take that did
+     * not come through the drum maker's slots) the take's noises go on the five noises' drums in time order.
      */
-    fun drumTake(take: Sample): List<String> {
-        val parts = com.tideclock.messmachine.engine.HitChop.cut(take, Kids.MINE, Kids.DRUM_LONGEST)
-        return parts.mapIndexed { k, p -> s.bench.addSample("kid", "Kids drum ${k + 1}", p, s.project.bpm.toDouble(), 0) }
+    fun drumTake(take: Sample, plan: KidsDrums.Plan?): List<Pair<Int, String>> {
+        val parts = ArrayList<Pair<Int, Sample>>()
+        if (plan == null) {
+            for ((k, p) in com.tideclock.messmachine.engine.HitChop.cut(take, Kids.DRUM_TIPS.size, Kids.DRUM_LONGEST).withIndex()) parts.add(k to p)
+        } else {
+            val n = take.data.size
+            for (k in plan.pads.indices) {
+                val st = plan.starts[k]
+                if (st < 0) continue
+                val a = (st.toLong() * take.rate / plan.rate).toInt().coerceIn(0, n)
+                val nx = (k + 1 until plan.pads.size).map { plan.starts[it] }.firstOrNull { it >= 0 }
+                val b = if (nx == null) n else (nx.toLong() * take.rate / plan.rate).toInt().coerceIn(a, n)
+                if (b - a < take.rate / 20) continue
+                val sub = Sample(take.key, take.data.copyOfRange(a, b), take.rate)
+                com.tideclock.messmachine.engine.HitChop.cut(sub, 1, Kids.DRUM_LONGEST).firstOrNull()?.let { parts.add(plan.pads[k] to it) }
+            }
+        }
+        return parts.map { (i, p) -> i to s.bench.addSample("kid", "Kids drum ${i + 1}", p, s.project.bpm.toDouble(), 0) }
     }
 
-    /** On the main thread: the new drums go on the kid's own page, in order, in place of the old set (Oops brings it back). */
-    fun drumSetIn(keys: List<String>) {
+    /**
+     * On the main thread: each new drum goes on its own pad (the one whose noise was made in its slot); a pad whose slot
+     * heard nothing keeps what it had. Oops brings the old drums back.
+     */
+    fun drumSetIn(keys: List<Pair<Int, String>>) {
         if (keys.isEmpty()) { s.say("No noises came in. Tap the drum maker and make some noises!"); return }
-        val old = (0 until Kids.MINE).map { s.project.kit[Kids.MINE0 + it] }
-        s.edit { for (k in 0 until Kids.MINE) kit[Kids.MINE0 + k] = keys.getOrElse(k) { "" } }
-        for (o in old) if (o.isNotEmpty() && o !in keys && s.bench.item(o)?.kind == "kid" && !shelfUses(o) && !s.undoUses(o)) try { s.bench.remove(o) } catch (_: Exception) {}
+        val old = keys.map { s.project.kit[Kids.MINE0 + it.first] }
+        val new = keys.map { it.second }
+        s.edit { for ((i, k) in keys) kit[Kids.MINE0 + i] = k }
+        for (o in old) if (o.isNotEmpty() && o !in new && s.bench.item(o)?.kind == "kid" && !shelfUses(o) && !s.undoUses(o)) try { s.bench.remove(o) } catch (_: Exception) {}
         drumSets++
         view = 1; page = 1; s.bank = 1; creatureOpen = false
-        s.notes.trail("kids drum set ${keys.size}")
-        s.say(if (keys.size == 1) "One drum! Make more noises next time." else "${keys.size} drums! Tap them.")
+        s.notes.trail("kids drum set ${keys.joinToString(",") { "${it.first + 1}" }}")
+        s.say(if (keys.size == 1) "A new drum! Tap it." else "${keys.size} drums! Tap them.")
     }
 
     /** One of the kid's own drums: Drums jar's bank, so its hits land in the song like any pad's. */

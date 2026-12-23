@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -110,7 +111,7 @@ internal fun DrawScope.drawKidLook(look: KidLook, squish: Boolean, filled: Boole
         "music" -> musicFace(Kids.MUSIC[look.i].look, look.i, squish, look.color)
         "ghost" -> ghostFace(filled, false, squish, look.color)
         "fx" -> fxFace(Kids.FX[look.i].first, squish, look.color)
-        "mine" -> drumTip(Kids.DRUM_TIPS[look.i % Kids.DRUM_TIPS.size].first, true, squish)
+        "mine" -> drumTip(Kids.tipFor(look.i).first, true, squish)
         else -> creatureFace(look.i, squish)
     }
 }
@@ -532,25 +533,52 @@ internal fun DrawScope.fxFace(id: String, held: Boolean, col: Color) {
 private fun KidJar(name: String, j: Int, on: Boolean, modifier: Modifier, glow: Boolean = false, tag: String = "kids-jar-$j", locked: Int = 0, mine: Boolean = false, onTap: () -> Unit) {
     Column(modifier.clip(RoundedCornerShape(12.dp)).background(if (on) C.Card else C.Ink).border(if (on) 4.dp else 2.dp, if (on) C.Lime else C.Dim, RoundedCornerShape(12.dp))
         .freshGlow(glow, 12.dp).clickable { onTap() }.tagged(tag).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Canvas(Modifier.weight(1f).aspectRatio(.8f)) {
-            val w = size.width; val h = size.height
-            drawRoundRect(Hw.Glass.copy(alpha = if (locked > 0) Hw.Glass.alpha * .35f else Hw.Glass.alpha), Offset(w * .1f, h * .18f), Size(w * .8f, h * .82f), CornerRadius(w * .18f))
-            if (locked > 0) {
-                // Dec 22: locked, greyed: a padlock in the jar (its level is the word under it)
-                padlock(C.Dim)
-            } else if (mine) {
-                // Dec 22: the kid's own drums: a box and a pot in the jar
-                drumTip("kick", false, false)
-            } else if (j == Kids.VIEW_FX) {
-                // MM-P126: the FX jar holds a little storm: a lightning bolt and sparks instead of creatures
-                val bolt = Path().apply { moveTo(w * .56f, h * .3f); lineTo(w * .36f, h * .62f); lineTo(w * .5f, h * .62f); lineTo(w * .42f, h * .92f); lineTo(w * .68f, h * .54f); lineTo(w * .53f, h * .54f); close() }
-                drawPath(bolt, C.Yellow)
-                for ((k, sp) in listOf(.24f to .4f, .76f to .34f, .74f to .82f).withIndex()) drawCircle(KID_COLORS[(k * 3 + 1) % 8], w * .06f, Offset(w * sp.first, h * sp.second))
-            } else for (b in 0 until 3) drawCircle(KID_COLORS[(j * 3 + b) % 8], w * .14f, Offset(w * (.32f + .18f * b), h * (.78f - .14f * (b % 2))))
-            drawRoundRect(if (locked > 0) C.Dim else Hw.Brass, Offset(w * .16f, h * .04f), Size(w * .68f, h * .14f), CornerRadius(4f))
-        }
-        if (locked > 0) T("LV $locked", size = 11.sp, color = C.Yellow, family = Stencil, lines = 1)
+        Canvas(Modifier.weight(1f).aspectRatio(.8f)) { jarPicture(j, locked > 0, mine) }
+        // Fix list D9: the level that opens it in the map's round number badge (the jar is too narrow for "LEVEL 5")
+        if (locked > 0) LevelBadge(locked, 17.dp, tag = "kids-lock-level-$locked")
         else T(name, size = 12.sp, color = if (on) C.Lime else C.Cream, lines = 1)
+    }
+}
+
+/** A jar key's picture (the jar, what is in it, its lid), as the board draws it; the level card's NEW! tile draws the same. */
+internal fun DrawScope.jarPicture(j: Int, locked: Boolean, mine: Boolean) {
+    val w = size.width; val h = size.height
+    drawRoundRect(Hw.Glass.copy(alpha = if (locked) Hw.Glass.alpha * .35f else Hw.Glass.alpha), Offset(w * .1f, h * .18f), Size(w * .8f, h * .82f), CornerRadius(w * .18f))
+    if (locked) {
+        // Dec 22: locked, greyed: a padlock in the jar (its level is the badge under it)
+        padlock(C.Dim)
+    } else if (mine) {
+        // Dec 22: the kid's own drums: a box and a pot in the jar
+        drumTip("kick", false, false)
+    } else if (j == Kids.VIEW_FX) {
+        // MM-P126: the FX jar holds a little storm: a lightning bolt and sparks instead of creatures
+        val bolt = Path().apply { moveTo(w * .56f, h * .3f); lineTo(w * .36f, h * .62f); lineTo(w * .5f, h * .62f); lineTo(w * .42f, h * .92f); lineTo(w * .68f, h * .54f); lineTo(w * .53f, h * .54f); close() }
+        drawPath(bolt, C.Yellow)
+        for ((k, sp) in listOf(.24f to .4f, .76f to .34f, .74f to .82f).withIndex()) drawCircle(KID_COLORS[(k * 3 + 1) % 8], w * .06f, Offset(w * sp.first, h * sp.second))
+    } else for (b in 0 until 3) drawCircle(KID_COLORS[(j * 3 + b) % 8], w * .14f, Offset(w * (.32f + .18f * b), h * (.78f - .14f * (b % 2))))
+    drawRoundRect(if (locked) C.Dim else Hw.Brass, Offset(w * .16f, h * .04f), Size(w * .68f, h * .14f), CornerRadius(4f))
+}
+
+/** The ghosts key's colour (its ghost and its plate). */
+internal val GHOST_KEY = Color(0xFFB98CFF)
+
+/**
+ * Fix list D14: what a level opens, drawn exactly as its key on the board (for the level card's NEW! tile): the key's
+ * own plate colour and picture, so a kid can match the prize to where to tap next. "long" is the ghosts key with 5s.
+ */
+@Composable
+internal fun BoardKeyPicture(f: String, modifier: Modifier) {
+    val back = when (f) { "ghosts", "long" -> GHOST_KEY; "chords", "drums", "fx" -> C.Card; else -> C.Ink }
+    Box(modifier.clip(RoundedCornerShape(16.dp)).background(back), contentAlignment = Alignment.Center) {
+        when (f) {
+            "ghosts", "long" -> Canvas(Modifier.fillMaxSize().padding(10.dp)) { ghostFace(false, false, false, GHOST_KEY) }
+            "chords" -> Canvas(Modifier.fillMaxSize().padding(10.dp)) { chordPicture(true) }
+            "drums" -> Canvas(Modifier.fillMaxHeight().aspectRatio(.8f).padding(8.dp)) { jarPicture(1, false, true) }
+            "fx" -> Canvas(Modifier.fillMaxHeight().aspectRatio(.8f).padding(8.dp)) { jarPicture(Kids.VIEW_FX, false, false) }
+            else -> Canvas(Modifier.fillMaxSize().padding(10.dp)) { drawKidLook(KidLook("music", 4), false) }
+        }
+        if (f == "long") T("5s", size = 13.sp, color = C.Cream, family = Stencil, lines = 1,
+            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).background(C.Ink, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp))
     }
 }
 
@@ -658,13 +686,13 @@ private fun ChordSwitch(on: Boolean, glow: Boolean, locked: Int, modifier: Modif
         if (locked > 0) {
             Canvas(Modifier.fillMaxSize().padding(10.dp).graphicsLayer { alpha = .3f }) { chordPicture(false) }
             Canvas(Modifier.size(26.dp).align(Alignment.TopCenter).padding(top = 2.dp)) { padlock(C.Cream) }
-            T("LV $locked", size = 11.sp, color = C.Yellow, family = Stencil, lines = 1, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
+            LevelBadge(locked, 20.dp, Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp), tag = "kids-lock-level-$locked")
         } else Canvas(Modifier.fillMaxSize().padding(8.dp)) { chordPicture(on) }
     }
 }
 
 /** Three note heads stacked on one stem: lit in the creature colours when the chord key is on. */
-private fun DrawScope.chordPicture(on: Boolean) {
+internal fun DrawScope.chordPicture(on: Boolean) {
     val w = size.width; val h = size.height
     val rx = w * .26f; val ry = h * .07f
     val stemX = w * .5f + rx * .85f
@@ -705,19 +733,20 @@ internal fun Modifier.freshGlow(on: Boolean, corner: androidx.compose.ui.unit.Dp
 /** MM-P125: the ghosts key, in Repeat's old place: a ghost, lit while the ghosts show. */
 @Composable
 private fun GhostKey(lit: Boolean, glow: Boolean, secs: Int, locked: Int, modifier: Modifier, onTap: () -> Unit) {
-    val col = Color(0xFFB98CFF)
+    val col = GHOST_KEY
     Box(modifier.clip(RoundedCornerShape(16.dp)).background(if (locked > 0) C.Ink else if (lit) col else col.copy(alpha = .55f))
         .border(if (lit) 5.dp else 3.dp, if (lit) C.Cream else if (locked > 0) C.Dim else C.Ink, RoundedCornerShape(16.dp)).freshGlow(glow, 16.dp).clickable { onTap() }
         .tagged(if (locked > 0) "kids-lock-ghosts" else "kids-ghosts")) {
         Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Canvas(Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = if (locked > 0) .3f else 1f }) { ghostFace(false, false, false, col) }
             // Dec 22: locked, the level that opens it; open, how long a ghost listens (1 s, then 5 s from level 6)
-            if (locked > 0) T("LEVEL $locked", size = 11.sp, color = C.Yellow, family = Stencil, lines = 1)
+            // Fix list D9: the same round number badge as the FX jar, the chord key and the map's stops
+            if (locked > 0) LevelBadge(locked, 20.dp, tag = "kids-lock-level-$locked")
             else T("GHOSTS", size = 12.sp, color = C.Ink, family = Stencil, lines = 1)
         }
         if (locked > 0) Canvas(Modifier.size(28.dp).align(Alignment.Center)) { padlock(C.Cream) }
         else if (secs > 0) T("${secs}s", size = 11.sp, color = C.Cream, family = Stencil, lines = 1,
-            modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).background(C.Ink, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp).tagged("kids-ghost-secs"))
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 7.dp).background(C.Ink, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp).tagged("kids-ghost-secs"))
     }
 }
 
@@ -911,30 +940,32 @@ private fun MineCell(state: AppState, i: Int, dropper: KidDropper, modifier: Mod
     var bounds by remember { mutableStateOf(Rect.Zero) }
     val look = KidLook("mine", i)
     val col = KID_COLORS[(i + 5) % 8]
-    Box(modifier.clip(RoundedCornerShape(18.dp)).background(if (filled) col.copy(alpha = if (down) 1f else .82f) else C.Ink)
-        .border(if (down) 5.dp else 3.dp, if (down) C.Cream else if (filled) C.Ink else C.Dim, RoundedCornerShape(18.dp))
+    // Fix list D8: the kid's own drums pulse when they sound, like every other pad (MM-P168)
+    // Fix list D18: an empty drum shows clearly what to make (its picture at 60%, a dashed cream edge)
+    Box(modifier.padPulse(state, pad, 18.dp).clip(RoundedCornerShape(18.dp)).background(if (filled) col.copy(alpha = if (down) 1f else .82f) else C.Ink)
+        .then(if (filled) Modifier.border(if (down) 5.dp else 3.dp, if (down) C.Cream else C.Ink, RoundedCornerShape(18.dp)) else Modifier.drawBehind {
+            val w = 3.dp.toPx()
+            drawRoundRect(C.Cream.copy(alpha = .7f), Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(18.dp.toPx()),
+                style = Stroke(w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 7.dp.toPx()))))
+        })
         .onGloballyPositioned { bounds = it.boundsInRoot() }
         .then(if (filled) Modifier.kidTouch("m$i", dropper, { look }, { pad }, { bounds },
             onDown = { kp.mineDown(i) }, onUp = { kp.mineUp(i) }, onCancel = { state.cancelPadHit(pad % 16); kp.mineUp(i) }, setDown = { down = it })
-            else Modifier.clickable { kp.drumMaker() })
+            else Modifier.clickable { kp.drumMaker(i) })
         .tagged("kids-mine-$i"), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().padding(10.dp).graphicsLayer { alpha = if (filled) 1f else .3f }) {
-            drumTip(Kids.DRUM_TIPS[i % Kids.DRUM_TIPS.size].first, filled, down)
+        Canvas(Modifier.fillMaxSize().padding(10.dp).graphicsLayer { alpha = if (filled) 1f else .6f }) {
+            drumTip(Kids.tipFor(i).first, filled, down)
         }
     }
 }
 
-/** The drum maker: a microphone over a drum. Tap to listen (8 seconds at most), tap again to stop sooner. */
+/** The drum maker: a microphone over a drum. Tap to listen for each noise in turn, tap again to stop sooner. */
 @Composable
 private fun DrumMakerKey(state: AppState, listening: Boolean, modifier: Modifier) {
     val kp = state.kidsPlus
-    var prog by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(listening) {
-        prog = 0f
-        if (!listening || UiFlags.testing) return@LaunchedEffect
-        val t0 = state.nowMs()
-        while (prog < 1f) { prog = ((state.nowMs() - t0) / Kids.DRUM_MS.toFloat()).coerceIn(0f, 1f); delay(80) }
-    }
+    // Fix list D11: the ring shows how many noise slots are left
+    val d = kp.drums
+    val prog = if (listening && d.pads.isNotEmpty()) d.slot.toFloat() / d.pads.size else 0f
     Box(modifier.clip(RoundedCornerShape(18.dp)).background(if (listening) Color(0xFFE53935) else Color(0xFFFF8A3D))
         .border(if (listening) 5.dp else 3.dp, if (listening) C.Cream else C.Ink, RoundedCornerShape(18.dp))
         .freshGlow(!listening && "drums" in kp.fresh, 18.dp)
@@ -954,26 +985,32 @@ private fun DrumMakerKey(state: AppState, listening: Boolean, modifier: Modifier
     }
 }
 
-/** While the drum maker listens: the noise to make now, big, with its word, the five in a row under it, and the key to stop. */
+/**
+ * While the drum maker listens: the noise to make now, big, with its word (Fix list D11: it waits for that noise, flashes
+ * when it is heard, then shows the next), the slots in a row under it (done ones ticked), and the key to stop.
+ */
 @Composable
 private fun DrumListening(state: AppState) {
     val kp = state.kidsPlus
-    var now by remember { mutableStateOf(state.nowMs()) }
-    LaunchedEffect(Unit) { if (!UiFlags.testing) while (true) { now = state.nowMs(); delay(100) } }
-    val cue = kp.drumCue(now)
+    val d = kp.drums
+    val pads = d.pads
+    if (pads.isEmpty()) return
+    val cue = d.slot.coerceIn(0, pads.size - 1)
+    val tip = Kids.tipFor(pads[cue])
     Column(Modifier.fillMaxSize().tagged("kids-drum-cues"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(KID_COLORS[(cue + 5) % 8]).border(5.dp, C.Lime, RoundedCornerShape(18.dp)).padding(8.dp),
+            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(KID_COLORS[(pads[cue] + 5) % 8])
+                .border(if (d.heard) 9.dp else 5.dp, if (d.heard) C.Cream else C.Lime, RoundedCornerShape(18.dp)).padding(8.dp).tagged("kids-drum-cue-${pads[cue]}"),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Canvas(Modifier.weight(1f).fillMaxWidth()) { drumTip(Kids.DRUM_TIPS[cue].first, true, false) }
-                T(Kids.DRUM_TIPS[cue].second.uppercase(), size = 18.sp, color = KID_INK, family = Stencil, lines = 1, modifier = Modifier.tagged("kids-drum-word"))
+                Canvas(Modifier.weight(1f).fillMaxWidth()) { drumTip(tip.first, d.heard, false) }
+                T(if (d.heard) "YES!" else tip.second.uppercase(), size = 18.sp, color = KID_INK, family = Stencil, lines = 1, modifier = Modifier.tagged("kids-drum-word"))
             }
             DrumMakerKey(state, true, Modifier.width(96.dp).fillMaxHeight())
         }
-        Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for ((k, tip) in Kids.DRUM_TIPS.withIndex()) Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
-                .background(if (k == cue) KID_COLORS[(k + 5) % 8] else C.Ink).border(if (k == cue) 3.dp else 2.dp, if (k == cue) C.Cream else C.Dim, RoundedCornerShape(12.dp))) {
-                Canvas(Modifier.fillMaxSize().padding(6.dp).graphicsLayer { alpha = if (k < cue) .45f else 1f }) { drumTip(tip.first, false, false) }
+        if (pads.size > 1) Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for ((k, p) in pads.withIndex()) Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
+                .background(if (k == cue) KID_COLORS[(p + 5) % 8] else C.Ink).border(if (k == cue) 3.dp else 2.dp, if (k == cue) C.Cream else C.Dim, RoundedCornerShape(12.dp))) {
+                Canvas(Modifier.fillMaxSize().padding(6.dp).graphicsLayer { alpha = if (k < cue) .45f else 1f }) { drumTip(Kids.tipFor(p).first, false, false) }
             }
         }
     }
@@ -1043,16 +1080,50 @@ internal fun DrawScope.drumTip(id: String, eyes: Boolean, squish: Boolean) {
             // shake lines
             for (k in 0 until 3) drawLine(KID_INK, Offset(w * .12f, cy + (k - 1) * s * .12f), Offset(w * .22f, cy + (k - 1) * s * .12f - s * .04f), s * .03f, StrokeCap.Round)
         }
-        else -> {
-            // two hands meeting, with the clap between them
-            for (side in listOf(-1f, 1f)) {
-                val hx = cx + side * s * (if (squish) .12f else .17f)
-                drawOval(KID_COLORS[0], Offset(hx - s * .12f, cy - s * .2f), Size(s * .24f, s * .4f))
-                drawOval(KID_INK, Offset(hx - s * .12f, cy - s * .2f), Size(s * .24f, s * .4f), style = Stroke(s * .03f))
-                drawLine(KID_INK, Offset(hx + side * s * .06f, cy + s * .1f), Offset(hx + side * s * .2f, cy + s * .02f), s * .06f, StrokeCap.Round)
+        "any" -> {
+            // Fix list D11: any noise. Empty, a plain plus; made, a splash with eyes
+            if (!eyes) {
+                drawLine(KID_INK, Offset(cx - s * .26f, cy), Offset(cx + s * .26f, cy), s * .1f, StrokeCap.Round)
+                drawLine(KID_INK, Offset(cx, cy - s * .26f), Offset(cx, cy + s * .26f), s * .1f, StrokeCap.Round)
+                drawLine(C.Cream, Offset(cx - s * .26f, cy), Offset(cx + s * .26f, cy), s * .06f, StrokeCap.Round)
+                drawLine(C.Cream, Offset(cx, cy - s * .26f), Offset(cx, cy + s * .26f), s * .06f, StrokeCap.Round)
+                return
             }
-            bang(cx, cy - s * .24f)
-            ex = cx; ey = cy - s * .04f
+            val p = Path()
+            for (k in 0 until 16) {
+                val a = k * kotlin.math.PI.toFloat() / 8
+                val r = (if (k % 2 == 0) .4f else .24f) * s * sq
+                val pt = Offset(cx + kotlin.math.cos(a) * r, cy + kotlin.math.sin(a) * r)
+                if (k == 0) p.moveTo(pt.x, pt.y) else p.lineTo(pt.x, pt.y)
+            }
+            p.close()
+            drawPath(p, KID_COLORS[3]); drawPath(p, KID_INK, style = st)
+        }
+        else -> {
+            // Fix list D18: two open hands, fingers up, palms toward each other, the clap's bang lines between them
+            val skin = KID_COLORS[0]
+            for (side in listOf(-1f, 1f)) {
+                val hx = cx + side * s * (if (squish) .16f else .22f)
+                val palmTop = cy - s * .06f
+                // four fingers, leaning in a little toward the clap
+                for (f in 0 until 4) {
+                    val fx = hx - side * s * .02f + (f - 1.5f) * s * .055f
+                    val lean = -side * s * .02f
+                    val top = palmTop - s * (if (f == 1 || f == 2) .22f else .18f)
+                    drawLine(KID_INK, Offset(fx, palmTop + s * .02f), Offset(fx + lean, top), s * .065f, StrokeCap.Round)
+                    drawLine(skin, Offset(fx, palmTop + s * .02f), Offset(fx + lean, top), s * .04f, StrokeCap.Round)
+                }
+                // the thumb, toward the middle
+                drawLine(KID_INK, Offset(hx - side * s * .08f, palmTop + s * .1f), Offset(hx - side * s * .17f, palmTop - s * .02f), s * .065f, StrokeCap.Round)
+                drawLine(skin, Offset(hx - side * s * .08f, palmTop + s * .1f), Offset(hx - side * s * .17f, palmTop - s * .02f), s * .04f, StrokeCap.Round)
+                // the palm and the wrist
+                drawRoundRect(skin, Offset(hx - s * .11f, palmTop), Size(s * .22f, s * .22f), CornerRadius(s * .07f))
+                drawRoundRect(KID_INK, Offset(hx - s * .11f, palmTop), Size(s * .22f, s * .22f), CornerRadius(s * .07f), style = Stroke(s * .025f))
+                drawLine(KID_INK, Offset(hx, palmTop + s * .22f), Offset(hx, palmTop + s * .36f), s * .09f, StrokeCap.Round)
+                drawLine(skin, Offset(hx, palmTop + s * .22f), Offset(hx, palmTop + s * .36f), s * .06f, StrokeCap.Round)
+            }
+            bang(cx, cy - s * .1f)
+            ex = cx; ey = cy + s * .1f
         }
     }
     if (eyes) kidEyes(ex, ey, s * .16f, s * .055f)

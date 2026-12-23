@@ -789,6 +789,17 @@ so they never count as a second home. `design/exceptions.txt` holds the same rea
 | Messes, Settings, Redo, Learn, MIDI map | ☰ menu | none | |
 | Notes for Claude (the bug button) | Bottom left corner, by the tabs, on every page | none | |
 | How-to text | ? in the top bar | First visit to each page | Shown once, then hidden |
+| Empty pad swipes (left a synth, up the library, right record after a count, down record now) | The empty pad itself | Tap the pad (record above the slash, pick below), pad menu Record | The swipes are the quick way; a tap does what it always did |
+| Repeat key moves (tap Arp up-down, swipe up Repeat, down Arp up-down, left Arp up, right Arp down, hold the Repeat menu) | Repeat key on the dock | Classic side dock RPT; remap rows in the Repeat menu (THE REPEAT KEY) | The same key in each layout; the menu is where each move is changed |
+| Loop key up and down (next loop, the one before) | Loop key (swipe up or down) | Steps loop letters | Steps picks any loop; the swipe steps one while playing |
+| + Bar and - Bar | Loop strip, beside Clone to | Steps loop tools | The strip is where loops change while playing; moved off the loop key Dec 22 |
+| Snap Off, Snap, Glide | Every pitch Snap key (dock wheel, wheel tray, knob card, synth body readouts) | none | One setting, shown on each control that moves pitch |
+| Force into key (Nearest, Up, Down) | Settings, Playing | FORCE word in the Padiano header (a sign, not a key) | A reminder that it is on, so a moved note never feels like a bug |
+| Face Skin key | The Face, bottom left | none | |
+| Face Edit key | The Face, bottom right | Hold a part for a second | The hold picks one part's sound; Edit picks many in a row |
+| Pick throws and Smash to Desk | Under the master throws (Perform's Master plate, the dock's Toss panel), once My Desk is open | My Desk + Add, Master throws | Add builds the same piece from the desk side |
+| Desk piece Full, Half left, Half right | Piece screwdriver menu, ACROSS | Drag the piece's pink corner | Resizing by hand still works; ACROSS lands exactly on full or half |
+| Kids drum maker | Kids mode: the Drums jar's second page (Mine) | Tap an empty drum (listens for that one noise) | One missing drum without making the whole set again |
 
 ## The idea
 

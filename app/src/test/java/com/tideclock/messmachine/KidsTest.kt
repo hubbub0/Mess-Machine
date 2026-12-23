@@ -22,6 +22,7 @@ import com.tideclock.messmachine.ui.UiFlags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -101,8 +102,13 @@ class KidsTest {
         // Dec 22: a new kid's ghosts, FX jar and chord key are on the board, greyed and locked, with their level
         assertFalse("a new kid cannot use the ghosts, the FX jar or the chord key yet", has("kids-ghosts") || has("kids-jar-fx") || has("kids-chords"))
         assertTrue("the locked keys still show", has("kids-lock-ghosts") && has("kids-lock-fx") && has("kids-lock-chords"))
-        assertTrue("the FX jar says its level", rule.onAllNodesWithText("LV 5", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-        assertTrue("the ghosts say their level", rule.onAllNodesWithText("LEVEL 2", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        // Fix list D9: each locked key wears its level in the map's round number badge, the same on all three
+        for ((lv, key) in listOf(5 to "fx", 2 to "ghosts", 3 to "chords")) {
+            assertTrue("the $key key wears level $lv's badge", has("kids-lock-level-$lv") &&
+                rule.onAllNodes(androidx.compose.ui.test.hasText("$lv") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("kids-lock-level-$lv")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+            assertEquals("its level is the one the game opens it at", lv, Kids.levelOf(key))
+        }
+        assertTrue("no short LV spelling is left", rule.onAllNodesWithText("LV", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         waitFor("the kids' sounds to load") { soundsLoaded() }
         shot("kids-01-screen")
         tap("kids-lock-fx")
@@ -303,6 +309,10 @@ class KidsTest {
         assertTrue("the start screen shows", has("kids-map-screen"))
         assertEquals("LEVEL 1 OF 8", textOf("kids-level-count"))
         for (n in 1..8) assertTrue("level $n is on the path", has("kids-song-$n"))
+        // Fix list D18: the reward squares are big enough to read (32 dp), in two rows of four
+        val rw = (0 until 8).map { rule.onNodeWithTag("kids-reward-$it").fetchSemanticsNode().boundsInRoot }
+        assertTrue("reward squares are 32 dp", rw.all { it.width / rule.density.density >= 31f })
+        assertEquals("two rows", 2, rw.map { it.top.toInt() }.distinct().size)
         shot("kids-12-map")
         tap("kids-song-3")
         assertEquals("levels open in order", null, state.tut)
@@ -315,9 +325,15 @@ class KidsTest {
         }
         fun start(n: Int) {
             if (kp.yay > 0) tap("kids-yay-ok")
-            kp.openMap(); settle(); tap("kids-song-$n")
+            // the map scrolls (its reward rows grew with Fix list D18): bring the stop into view first
+            kp.openMap(); settle(); rule.onNodeWithTag("kids-song-$n").performScrollTo(); settle(); tap("kids-song-$n")
             assertEquals("level $n runs", if (n == 1) "kids" else "kids-$n", state.tut?.id)
             assertEquals("the card says which level", "LEVEL $n OF 8: " + state.tut!!.title.uppercase(), textOf("tut-title"))
+            // Fix list D13: game words on a kids card, and the steps as dots (no second count in words)
+            assertTrue("the steps show as dots", has("tut-dots"))
+            assertTrue("no \"1 of 3\" beside the level", rule.onAllNodesWithText("1 of ${state.tut!!.steps.size}", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+            assertTrue("Skip and Stop, not lesson words", rule.onAllNodesWithText("Stop lesson", substring = true, ignoreCase = true, useUnmergedTree = true).fetchSemanticsNodes().isEmpty() &&
+                rule.onAllNodesWithText("Skip step", substring = true, ignoreCase = true, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
             shot("kids-lv$n-start")
         }
         fun made(n: Int, opens: String?) {
@@ -325,8 +341,11 @@ class KidsTest {
             assertTrue(kp.done(n))
             assertEquals(n + 1, kp.level)
             assertTrue("the level card shows", has("kids-yay") && has("kids-yay-buddy"))
-            if (opens != null) { assertTrue("level $n opened $opens", kp.isOpen(opens) && has("kids-yay-new")); assertTrue(opens in kp.fresh) }
+            // Fix list D14: the prize just won shows on its own beside the buddy, and NEW! is the key as the board draws it
+            assertTrue("the level card shows the prize just won", has("kids-yay-prize"))
+            if (opens != null) { assertTrue("level $n opened $opens", kp.isOpen(opens) && has("kids-yay-new") && has("kids-yay-new-$opens")); assertTrue(opens in kp.fresh) }
             if (n < 8) assertEquals("NEXT: LEVEL ${n + 1}", textOf("kids-yay-next"))
+            assertNull("Fix list D18: no level message lingers behind the card", state.toast)
             shot("kids-lv$n-made")
             assertTrue(kp.onShelf(n))
         }
@@ -480,6 +499,13 @@ class KidsTest {
         assertTrue("now it does", kp.onMine)
         for (i in 0 until Kids.MINE) assertTrue(has("kids-mine-$i"))
         assertTrue(has("kids-drum-maker"))
+        // Fix list D18: five noises' pictures and then two plain "+" pads (no picture repeats)
+        assertEquals(listOf("kick", "hat", "snare", "shaker", "clap", "any", "any"), (0 until Kids.MINE).map { Kids.tipFor(it).first })
+        // the ghosts key's 1s / 5s chip sits inside the key's edge
+        rule.onAllNodesWithTag("kids-ghost-secs", useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.let { chip ->
+            val key = rule.onNodeWithTag("kids-ghosts").fetchSemanticsNode().boundsInRoot
+            assertTrue("the ghosts key's chip is inside its border", chip.boundsInRoot.top >= key.top + 4f * rule.density.density && chip.boundsInRoot.right <= key.right - 4f * rule.density.density)
+        }
         shot("kids-15-drums-empty")
         val rate = 44100
         state.takeArrived(Sample("mic", fourHits(rate), rate), Kids.DRUM_MAKER)
@@ -491,7 +517,9 @@ class KidsTest {
         assertTrue("each drum is short", mine.take(4).all { state.lib.load(it)!!.seconds() <= Kids.DRUM_LONGEST + .01 })
         assertEquals("nothing goes on the drum maker's pad", "", state.project.kit[Kids.DRUM_MAKER])
         val t0 = state.engine.triggers
-        kp.mineDown(1); render(4); kp.mineUp(1); render(2)
+        kp.mineDown(1); render(4)
+        assertTrue("your drum pulses as it sounds (Fix list D8)", state.pulse.level(Kids.MINE0 + 1) > 0f)
+        kp.mineUp(1); render(2)
         assertTrue("your drum plays", state.engine.triggers > t0)
         shot("kids-16-drums-made")
         // a drum cannot go on the keys (it wiggles back)
@@ -501,13 +529,83 @@ class KidsTest {
         for (h in 0 until 2) { val a = (.3 + h * .9) * rate; for (k in 0 until rate / 10) two[a.toInt() + k] += (.6 * (r.nextDouble() * 2 - 1) * kotlin.math.exp(-k / (rate * .02))).toFloat() }
         state.takeArrived(Sample("mic", two, rate), Kids.DRUM_MAKER)
         waitFor("the second set to land") { kp.drumSets > 1 }
-        assertEquals(2, (0 until Kids.MINE).count { state.project.kit[Kids.MINE0 + it].isNotEmpty() })
+        // Fix list D11: each new drum takes its own pad's place; the drums it made no noise for stay
+        val after = (0 until Kids.MINE).map { state.project.kit[Kids.MINE0 + it] }
+        assertTrue("two new drums on the first two pads: $after", after[0] != mine[0] && after[1] != mine[1] && after[0].isNotEmpty() && after[1].isNotEmpty())
+        assertEquals("the others stay", mine.drop(2), after.drop(2))
         tap("kids-oops")
         assertEquals("Oops brings the four back", mine, (0 until Kids.MINE).map { state.project.kit[Kids.MINE0 + it] })
         // a quiet take makes nothing and says so
         state.takeArrived(Sample("mic", FloatArray(rate), rate), Kids.DRUM_MAKER)
         waitFor("the quiet take to settle") { state.busy == null }
         assertEquals(mine, (0 until Kids.MINE).map { state.project.kit[Kids.MINE0 + it] })
+    }
+
+    /**
+     * Fix list D11 (Dec 22 usability review): the drum maker listens in slots, one per noise. A heard hit moves the picture
+     * on (a moment later); a slot that hears nothing moves on after its wait. Each slot keeps one noise, so the soft
+     * hi-hat is not thrown away for louder ones, and slot n's noise lands on pad n, which wears noise n's picture.
+     */
+    @Test fun kidsDrumMakerSlots() {
+        state.switchKids(true); settle()
+        waitFor("the kids' sounds to load") { soundsLoaded() }
+        val kp = state.kidsPlus
+        kp.openEverything(); settle()
+        val d = kp.drums
+        val rate = com.tideclock.messmachine.KidsDrums.RATE
+        val rnd = java.util.Random(7)
+        // the noise for each slot: a box thud, a very soft pot tap, a rice slap, nothing for the keys, a loud clap
+        val amp = doubleArrayOf(.9, .02, .5, 0.0, .95)
+        fun noise(k: Int, t: Int): Float {
+            val tt = t / rate.toDouble()
+            return (amp[k] * when (k) {
+                0 -> Math.sin(2 * Math.PI * 70 * tt) * Math.exp(-tt / .05)
+                1 -> Math.sin(2 * Math.PI * 2400 * tt) * Math.exp(-tt / .08)
+                else -> (rnd.nextDouble() * 2 - 1) * Math.exp(-tt / .03)
+            }).toFloat()
+        }
+        rule.runOnUiThread { d.want = -1; d.begin(poll = false) }
+        assertEquals("the drum maker asks for the five noises", 5, d.pads.size)
+        val take = ArrayList<Float>()
+        val slotAt = IntArray(5) { -1 }; slotAt[0] = 0
+        val heardAt = IntArray(5) { -1 }
+        var noiseAt = (.4 * rate).toInt()
+        var lastSlot = 0
+        while (take.size < rate * 40) {
+            val chunk = FloatArray(2048) { j ->
+                val t = take.size + j
+                ((rnd.nextDouble() * 2 - 1) * .001).toFloat() + (if (t >= noiseAt && t - noiseAt < rate / 2) noise(lastSlot, t - noiseAt) else 0f)
+            }
+            for (v in chunk) take.add(v)
+            d.ear.hear(chunk)
+            rule.runOnUiThread { d.step(take.size.toLong()) }
+            if (d.heard && heardAt[d.slot] < 0) heardAt[d.slot] = take.size
+            if (d.slot != lastSlot) { lastSlot = d.slot; slotAt[lastSlot] = take.size; noiseAt = take.size + (.5 * rate).toInt() }
+            if (lastSlot == 4 && (d.heard && take.size > heardAt[4] + rate * Kids.DRUM_SETTLE_MS / 1000 + 4096)) break
+        }
+        println("D11 slots start at ${slotAt.toList()} heard at ${heardAt.toList()}")
+        assertTrue("every slot was reached", slotAt.all { it >= 0 })
+        assertTrue("the box was heard and the next picture came a moment later", heardAt[0] in 0 until rate && slotAt[1] - heardAt[0] < rate * 1.3)
+        assertTrue("the soft pot tap was heard too", heardAt[1] >= 0)
+        assertTrue("the keys' slot heard nothing and moved on after its wait", heardAt[3] < 0 && slotAt[4] - slotAt[3] >= rate * Kids.DRUM_WAIT_MS / 1000 - 4096)
+        // the take lands: one drum per slot that heard a noise, on its own pad
+        val before = (0 until Kids.MINE).map { state.project.kit[Kids.MINE0 + it] }
+        state.takeArrived(Sample("mic", take.toFloatArray(), rate), Kids.DRUM_MAKER)
+        waitFor("the drums to land") { kp.drumSets > 0 }
+        val mine = (0 until Kids.MINE).map { state.project.kit[Kids.MINE0 + it] }
+        for (i in listOf(0, 1, 2, 4)) assertTrue("pad ${i + 1} (${Kids.tipFor(i).first}) has its noise: $mine", mine[i].isNotEmpty() && mine[i] != before[i])
+        assertEquals("the shaker pad heard nothing and keeps what it had", before[3], mine[3])
+        assertEquals("the last two pads are not the drum maker's", before.drop(5), mine.drop(5))
+        // the soft hi-hat kept its own slot: its drum is the quiet pot, not a louder neighbour
+        fun peak(k: String) = state.lib.load(k)!!.data.maxOf { Math.abs(it) }
+        val hat = peak(mine[1])
+        assertTrue("the hi-hat pad holds the soft tap (peak $hat), the clap pad the clap (${peak(mine[4])})", hat < .05f && peak(mine[4]) > .3f)
+        assertEquals("the pad's picture is its slot's noise", "hat", Kids.tipFor(1).first)
+        // a tap on an empty drum listens for that one noise only
+        rule.runOnUiThread { state.edit { kit[Kids.MINE0 + 6] = "" }; d.want = 6; d.begin(poll = false) }
+        assertEquals("one slot, pad 7 (any noise)", listOf(6), d.pads.toList())
+        assertEquals("any", Kids.tipFor(6).first)
+        rule.runOnUiThread { d.end() }
     }
 
     /** Dec 22: the four songs an install made before become levels 1, 2, 3 and 5; what they opened stays open. */

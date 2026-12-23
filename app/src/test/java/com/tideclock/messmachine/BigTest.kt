@@ -167,6 +167,13 @@ class BigTest {
         settle()
     }
 
+    /** The words in a tagged node and everything under it. */
+    private fun textOfTag(tag: String): String {
+        fun walk(n: androidx.compose.ui.semantics.SemanticsNode): String =
+            (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString("") { it.text } ?: "") + n.children.joinToString("") { walk(it) }
+        return walk(rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().first())
+    }
+
     /**
      * Scroll a node into view and let the page stop moving, so the next touch lands on it. The bottom dock does not
      * scroll, so for what is on it there is nothing to scroll.
@@ -406,8 +413,17 @@ class BigTest {
         println("MIC started=$started pad=${state.micPad}")
         if (started) {
             assertEquals(3, state.micPad)
-            rule.onNodeWithTag("rec-banner").assertExists()
+            // Fix list D12: on the Pads page the recording strip takes the red banner's place
+            rule.mainClock.advanceTimeBy(400); settle()
+            if (state.micOn) {
+                rule.onNodeWithTag("take-strip").assertExists()
+                assertTrue("no red banner as well", rule.onAllNodesWithTag("rec-banner").fetchSemanticsNodes().isEmpty())
+            }
             shot("22-recording-onto-pad")
+            // on another page the red banner shows (no strip there)
+            tab("Sounds")
+            if (state.micOn) rule.onNodeWithTag("rec-banner").assertExists()
+            tab("Pads")
             // the test phone's mic can run dry by itself; tap the bar if it is still recording
             if (state.micOn) state.recordToPad(3)
         }
@@ -514,15 +530,21 @@ class BigTest {
         rule.runOnUiThread { state.recordToPad(3) }; settle()
         assertTrue("recording onto a pad counts in first", state.beat.counting && !state.micOn)
         assertEquals(3, state.beat.takePad)
-        loudest(2048); state.tick(System.nanoTime()); settle()
-        rule.onNodeWithTag("count-banner").assertExists()
+        loudest(2048); state.tick(System.nanoTime()); rule.mainClock.advanceTimeBy(400); settle()
+        // Fix list D12: the strip shows the count (once), so the yellow count banner does not
+        rule.onNodeWithTag("take-strip").assertExists()
+        assertTrue("no count banner over the strip", rule.onAllNodesWithTag("count-banner").fetchSemanticsNodes().isEmpty())
+        assertTrue("the strip says the count and the pad", textOfTag("take-strip-words").let { it.startsWith("COUNT") && it.endsWith("PAD 4") })
+        // the strip sits above the pads, so the first row stays in view
+        assertTrue("the strip covers no pad", rule.onNodeWithTag("take-strip").fetchSemanticsNode().boundsInRoot.bottom <= rule.onNodeWithTag("pad-row-0").fetchSemanticsNode().boundsInRoot.top + 1f)
         rule.onNodeWithTag("pad-count-3", useUnmergedTree = true).assertExists()
         assertFalse("the loop does not start for a take's count", state.playing)
         shot("p141-02-take-count-in")
         // a second press stops the count
         rule.runOnUiThread { state.recordToPad(3) }; settle()
         assertFalse("a second press stops the count", state.beat.counting || state.micOn)
-        assertTrue("and the banner goes", rule.onAllNodesWithTag("count-banner").fetchSemanticsNodes().isEmpty())
+        rule.mainClock.advanceTimeBy(800); settle()
+        assertTrue("and the strip goes", rule.onAllNodesWithTag("take-strip").fetchSemanticsNodes().isEmpty())
         // counted through: the take starts on the downbeat (the test phone's mic may not open; then the toast says so)
         rule.runOnUiThread { state.recordToPad(3) }; settle()
         var n = 0
@@ -1654,6 +1676,45 @@ class BigTest {
         rule.runOnUiThread { state.pickLayout("new") }; settle()
     }
 
+    /**
+     * Fix list D15: at 360 dp, on a two-digit pad with a chop mark and a big type icon, Sing's badge sits on neither: the
+     * chop mark and the icon step aside (the icon only when it cannot fit beside the number), all inside the pad, which keeps its size.
+     */
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    @Test fun dec22SingBadgeAt360() {
+        tab("Pads")
+        val pad = 22
+        rule.runOnUiThread {
+            state.bank = 1
+            state.putOnPad(pad, "samples/basement-kick.wav")
+            state.edit { setEdit("samples/basement-kick.wav", com.tideclock.messmachine.engine.SoundEdit().also { it.rev = true }) }
+        }
+        settle()
+        val d = pad % 16
+        fun box(t: String) = rule.onNodeWithTag(t, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val padBefore = box("pad-$d")
+        val chopBefore = box("pad-chop-$d")
+        val iconBefore = rule.onAllNodesWithTag("type-icon", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.any { padBefore.contains(it.center) }
+        assertTrue("the pad wears its type icon before Sing", iconBefore)
+        rule.runOnUiThread { state.vocal.singPretend(pad) }; settle()
+        val p = box("pad-$d"); val badge = box("sing-badge-$pad")
+        // the chop mark steps aside while the badge holds its corner (under it, it ran into the name at 360 dp)
+        val chop = rule.onAllNodesWithTag("pad-chop-$d", useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.boundsInRoot ?: androidx.compose.ui.geometry.Rect(p.left + 1f, p.top + 1f, p.left + 2f, p.top + 2f)
+        // on a 64 dp pad there is no room for it beside "23" and the badge, so it steps aside while Sing plays
+        val icon = rule.onAllNodesWithTag("type-icon", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }.firstOrNull { p.contains(it.center) } ?: androidx.compose.ui.geometry.Rect(p.left + 1f, p.top + 1f, p.left + 2f, p.top + 2f)
+        println("D15 pad $p badge $badge chop $chop (was $chopBefore) icon $icon")
+        fun inside(r: androidx.compose.ui.geometry.Rect) = r.left >= p.left - 1f && r.right <= p.right + 1f && r.top >= p.top - 1f && r.bottom <= p.bottom + 1f
+        assertTrue("the badge, the chop mark and the icon stay inside the pad", inside(badge) && inside(chop) && inside(icon))
+        assertFalse("the chop mark is not under the badge", badge.overlaps(chop))
+        assertFalse("the type icon is not under the badge", badge.overlaps(icon))
+        assertEquals("the pad keeps its size", padBefore.height, p.height, 1f)
+        shot("dec22-sing-badge-360-chop-icon")
+        rule.runOnUiThread { state.vocal.singPretend(-1) }; settle()
+        assertEquals("with Sing off the chop mark goes back to its corner", chopBefore.top, box("pad-chop-$d").top, 1f)
+        assertTrue("and the type icon comes back", rule.onAllNodesWithTag("type-icon", useUnmergedTree = true).fetchSemanticsNodes().any { p.contains(it.boundsInRoot.center) })
+        rule.runOnUiThread { state.bank = 0 }; settle()
+    }
+
     /** MM-P175: Snap Glide on a synth's Semis: a turned value stays free until the finger lifts, then settles on the key. */
     @Test fun dec22SnapGlideKnob() {
         tab("Synth")
@@ -1706,6 +1767,14 @@ class BigTest {
         rule.runOnUiThread { state.pianoUp(7, 1); state.pianoDown(7, 3) }; settle()
         assertTrue("a key note stays (${state.lastChord})", state.lastChord.startsWith(T.noteName(3)))
         rule.runOnUiThread { state.pianoUp(7, 3) }; settle()
+        // Fix list D19: an open Padiano says FORCE while it is on
+        tab("Pads")
+        rule.runOnUiThread { if (7 !in state.keyboards) state.toggleKeyboard(7) }; settle()
+        rule.onNodeWithTag("piano-force-7", useUnmergedTree = true).assertExists()
+        shot("dec22-force-word-padiano")
+        rule.runOnUiThread { state.switchForceKey() }; settle()
+        assertTrue("no FORCE once it is off", rule.onAllNodesWithTag("piano-force-7", useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+        rule.runOnUiThread { state.switchForceKey(); state.toggleKeyboard(7) }; settle()
         // the wheel with Snap off still lands on the key: 0.3 of a 2 semitone range is C# (down: C, up: D)
         rule.runOnUiThread { while (state.project.snapPitch) state.switchSnap(1); state.pitchWheel(.3f, true, snap = true) }; settle()
         assertEquals("down: the wheel lands on C", 0f, state.wheelAt, 1e-4f)
@@ -1740,7 +1809,11 @@ class BigTest {
         assertTrue("they are as tall as the Simple / Full keys (${toPad.height / d} dp) and keep their room (${toPad.width / d}, ${over.width / d} dp)",
             toPad.height / d >= 39f && toPad.width / d >= 43.5f && over.width / d >= 43.5f)
         assertTrue("the kinds come right under the top rows: no row of their own any more", box("synthkind-chips").top - box("synthview-chips").bottom < 30f * d)
+        // Fix list D16: Scratch keeps room for its word at 360 dp, and To pad is a key in the Places colour
+        println("D16 scratch ${box("synth-pad").width / d} preset ${preset.width / d} toPad ${toPad.width / d} over ${over.width / d} dp")
         shot("dec22-scratch-to-pad-top-row-360")
+        // with an even share and the slim key padding, "SCRATCH" fits at 360 dp (63 dp: about 55 dp of word room)
+        assertTrue("Scratch has room for its word (${box("synth-pad").width / d} dp)", box("synth-pad").width / d >= 60f)
         at("synth-new-empty").performClick(); settle()
         assertTrue("one tap puts the synth on pad 17", com.tideclock.messmachine.engine.Project.isSynth(state.project.kit[16]))
         rule.runOnUiThread { state.undo(); state.synthScratch = true }; settle()
@@ -2152,6 +2225,7 @@ class BigTest {
         val xy = state.console.first { it.type == "xy" }
         assertEquals("the throws sit half wide on the left", listOf(0, 6), listOf(t.x, t.w))
         assertEquals("the master XY sits beside them on the right", listOf(6, 6, t.y), listOf(xy.x, xy.w, xy.y))
+        assertEquals("Fix list D17: the XY is as tall as the throws", t.h, xy.h)
         assertEquals("only the picks", ids, com.tideclock.messmachine.throwsOf(t.pad).map { it.first })
         // the piece on the desk: two rows of throws, and they play
         tab("Console")
@@ -2161,6 +2235,14 @@ class BigTest {
         val xyBox = rule.onNodeWithTag("xy").fetchSemanticsNode().boundsInRoot
         val vial = rule.onNodeWithTag("fx-stutter").fetchSemanticsNode().boundsInRoot
         assertTrue("the XY is to the right of the throws", xyBox.left > vial.right)
+        // Fix list D17: the XY pad fills its piece down to the throws' bottom line and is not cut off
+        val xyi = state.console.indexOfFirst { it.type == "xy" }
+        val xyPiece = rule.onNodeWithTag("mod-$xyi").fetchSemanticsNode().boundsInRoot
+        val thPiece = rule.onNodeWithTag("mod-$ti").fetchSemanticsNode().boundsInRoot
+        println("D17 xy pad $xyBox piece $xyPiece throws $thPiece")
+        assertEquals("the two halves end on one line", thPiece.bottom, xyPiece.bottom, 2f)
+        assertTrue("the XY pad is inside its piece", xyBox.bottom <= xyPiece.bottom + 1f)
+        assertTrue("and fills it (no big hole under it)", xyPiece.bottom - xyBox.bottom < 24f * rule.density.density)
         shot("dec22-desk-throws-beside-xy")
         hushEngine()
         at("fx-crush").performTouchInput { down(Offset(width * .5f, height * .4f)) }; settle(); loudest(1024)
@@ -2181,6 +2263,9 @@ class BigTest {
         rule.onNodeWithTag("mod-right-$ti").performClick(); settle()
         assertEquals("Half right", listOf(6, 6), listOf(state.console[ti].x, state.console[ti].w))
         at("mod-$ti")
+        // Fix list D17: in Arrange mode the piece's header does not cover the plate's THROWS title
+        assertTrue("the header is above the THROWS title", rule.onNodeWithTag("mod-head-$ti").fetchSemanticsNode().boundsInRoot.bottom <=
+            rule.onNodeWithTag("cthrows-title", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top + 1f)
         shot("dec22-desk-throws-half-right")
         // kept on the phone with the desk, and a piece reads back as it was written
         val saved = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("mess", 0).getString("desks", "")!!
@@ -2190,6 +2275,7 @@ class BigTest {
     }
 
     /** MM-P192: the Face as a desk piece, under the pads, full width then half. */
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
     @Test fun dec22DeskFaceUnderPads() {
         rule.runOnUiThread { state.newDesk(); while (state.console.isNotEmpty()) state.removeModule(0); state.addModule("pads"); state.addModule("face") }; settle()
         tab("Console")
@@ -2211,6 +2297,27 @@ class BigTest {
         assertTrue("a half face is shorter", state.console[1].h < face.h)
         at("cface")
         shot("dec22-desk-face-half")
+        // Fix list D10: on a half-width face at 360 dp the corner keys shrink with the piece and cover no part; the Face's
+        // own Pads key is not in a desk piece (it only leaves the Play tab's Face)
+        assertTrue("no Pads key in a desk piece", rule.onAllNodesWithTag("face-pads").fetchSemanticsNodes().isEmpty())
+        val ck = listOf("face-skin", "face-edit").map { rule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
+        val fullKey = 40f * rule.density.density
+        println("DESK FACE corner keys $ck, face ${rule.onNodeWithTag("face").fetchSemanticsNode().boundsInRoot}")
+        assertTrue("the corner keys shrink with the half face (${ck.map { it.height }})", ck.all { it.height < fullKey })
+        val n = state.face.teethNotes().size
+        for (z in com.tideclock.messmachine.ui.FaceLayout.zonesFor(state.face.skin, n)) {
+            val c = rule.onNodeWithTag("face-${z.id}").fetchSemanticsNode().boundsInRoot.center
+            assertTrue("half face: ${z.id} is under no corner key", ck.none { it.contains(c) })
+        }
+        // the moved left cheek of Door Mouth and Root Egg too
+        for (sk in listOf("door", "root")) {
+            rule.runOnUiThread { state.face.pickSkin(sk) }; settle()
+            for (z in com.tideclock.messmachine.ui.FaceLayout.zonesFor(sk, n)) {
+                val c = rule.onNodeWithTag("face-${z.id}").fetchSemanticsNode().boundsInRoot.center
+                assertTrue("half face, $sk: ${z.id} is under no corner key", ck.none { it.contains(c) })
+            }
+        }
+        rule.runOnUiThread { state.face.pickSkin("") }; settle()
     }
 
     /* ---------- build D: menus everywhere, the pitch strip, motion recording ---------- */
@@ -4668,6 +4775,22 @@ class BigTest {
         assertEquals("filled, the teeth play it", libPad, f.padOf("teeth-up"))
         at("face-edit").performClick(); settle()
         assertFalse("Done leaves edit mode", f.editing)
+        // Fix list D5: Library closed with no pick lets the pad go (no binding left, the part keeps its own sound)
+        at("face-edit").performClick(); settle()
+        faceTap("eye-r"); assertEquals("eye-r", f.picking)
+        at("face-pick-lib").performClick(); settle()
+        val lib2 = (state.overlay as com.tideclock.messmachine.Overlay.Picker).pad
+        assertEquals("pad:$lib2", state.project.face.get("runny", "eye-r"))
+        rule.runOnUiThread { state.overlay = null }; settle()
+        assertNull("closed with no pick, the eye's binding is gone", state.project.face.get("runny", "eye-r"))
+        assertTrue("and pad ${lib2 + 1} stays empty", state.project.kit[lib2].isEmpty())
+        // Fix list D4: edit mode ends when the Face leaves the screen, so the next Face plays
+        assertTrue(f.editing)
+        rule.runOnUiThread { f.show(false) }; settle()
+        assertFalse("leaving the Face ends edit mode", f.editing)
+        rule.runOnUiThread { f.show(true) }; settle()
+        hushEngine(); faceTap("cheek-r")
+        assertTrue("back on the Face a tap plays again", f.picking == null && loudest(4096) > .0005f)
 
         // skins are templates: Classic keeps its own sounds, Runny its own
         rule.runOnUiThread { f.pickSkin("") }; settle()
@@ -5382,6 +5505,16 @@ class BigTest {
         swipeRepeat("right"); settle()
         assertEquals("time division up: back to 1/16", 1.0, state.live.nrRate, 1e-6)
         assertEquals("the marks follow the remap words", "SLOWER", com.tideclock.messmachine.ui.repeatKeyWords(state)["left"])
+        // Fix list D3: a tap remapped to time division works while Repeat is on (it does not turn it off), and Nothing does nothing
+        swipeRepeat("up"); settle()
+        assertTrue(state.live.nr)
+        rule.runOnUiThread { state.repeatKey.remap("tap", "faster") }; settle()
+        at("repeat-toggle").performClick(); settle()
+        assertTrue("a tap remapped to time division up keeps Repeat on", state.live.nr)
+        assertEquals("and goes to 1/32", .5, state.live.nrRate, 1e-6)
+        rule.runOnUiThread { state.repeatKey.remap("tap", "off") }; settle()
+        at("repeat-toggle").performClick(); settle()
+        assertTrue("a tap remapped to Nothing leaves Repeat on", state.live.nr)
         rule.runOnUiThread { state.repeatKey.reset(); if (state.live.nr) state.setLive { nr = false } }; settle()
         assertEquals("Default puts Tyler's set back", com.tideclock.messmachine.RepeatSwipes.DEFAULTS, state.repeatKey.map)
     }
@@ -5435,6 +5568,11 @@ class BigTest {
         shot("p166-02-strip-counting-in")
         at("pad-$d").performTouchInput { swipeRight() }; settle()
         assertFalse("the same swipe again stops the count", state.beat.counting || state.micOn)
+        // Fix list D6: a swipe-down's "no count" is forgotten when the mic is refused, so the next take counts in as set
+        var counted = false
+        rule.runOnUiThread { state.beat.nextTake(d, 0); state.beat.forgetNextTake(); counted = state.beat.countIn(d) {}; state.beat.cancel() }
+        settle()
+        assertTrue("after a refused swipe down, a take onto the pad counts in as Count-in says", counted)
         while (state.countInBars != 0) state.cycleCountIn()
         // left: a synth on the pad, and the Synth tab showing it
         at("pad-$d").performTouchInput { swipeLeft() }; settle()

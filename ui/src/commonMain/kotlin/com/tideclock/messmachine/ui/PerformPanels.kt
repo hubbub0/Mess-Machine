@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import com.tideclock.messmachine.forceKeyOn
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import com.tideclock.messmachine.AppState
@@ -350,6 +351,7 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
         if (folded) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp, end = 6.dp).tagged("folded-padiano-$pad")) {
             Box(Modifier.weight(1f)) { PadNameChip(name, col, 1, Modifier, "piano-name-$pad") }
+            ForceWord(state, pad)
             FoldTab(state, com.tideclock.messmachine.Folds.PADIANO, "fold-padiano-$pad", width = 40f)
         }
         else BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -387,7 +389,8 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
                     // MM-P144: sing into this Padiano, beside the octopus (MM-P151)
                     SingKey(state, pad)
                     PadianoExtras(state, pad)
-                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                    // Fix list D19: Force into key (Settings, Playing) says so here, so a forgotten setting is not a mystery
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { ForceWord(state, pad) }
                     // a synth's Padiano on the grid: one tap to its knobs
                     if (isSynth && !synthUp) SynthKey(state, pad)
                     // MM-P152 (Dec 19): XY wears the XY pad icon
@@ -408,6 +411,13 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
         if (showXy && !folded) PadXy(state, pad, Modifier.padding(top = 8.dp))
         if (filter) PadFilterStrip(state, pad, Modifier.padding(top = 8.dp))
     }
+}
+
+/** Fix list D19: a small FORCE in the Padiano header while Force into key is on (Settings, Playing). */
+@Composable
+fun ForceWord(state: AppState, pad: Int) {
+    if (!state.forceKeyOn()) return
+    T("FORCE", size = 10.sp, color = C.Yellow, family = Mono, weight = FontWeight.Black, lines = 1, spacing = .06.em, modifier = Modifier.tagged("piano-force-$pad"))
 }
 
 /**

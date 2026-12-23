@@ -23,6 +23,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -107,13 +109,14 @@ fun SynthScreen(state: AppState) {
                         // MM-P19: the short names
                         listOf(-1 to "Scratch synth") + state.synthPads().map { it to "Pad ${it + 1} · ${state.shortOf(P.kit[it])}" },
                         { if (it < 0) state.synthScratch = true else { state.synthScratch = false; state.selectPad(it, false) } },
-                        modifier = Modifier.weight(if (scratch && !wideSynth) .8f else 1f), tag = "synth-pad",
+                        // Fix list D16: on a narrow phone Scratch gets an even share, so its word is not cut to "SCRA..."
+                        modifier = Modifier.weight(1f), tag = "synth-pad", tight = scratch && !wideSynth,
                     )
                     Select(
                         sp.name,
                         sp.kind.presets.map { it.name to it.name },
                         { n -> sp.kind.presets.firstOrNull { it.name == n }?.let { state.loadSynthPreset(pad, it) } },
-                        modifier = Modifier.weight(if (scratch && !wideSynth) 1.2f else 1.5f), tag = if (scratch) "nosynth-preset" else "synth-preset",
+                        modifier = Modifier.weight(if (scratch && !wideSynth) 1f else 1.5f), tag = if (scratch) "nosynth-preset" else "synth-preset", tight = scratch && !wideSynth,
                     )
                     // the same synth as a Padiano on the pad grid, next to your other pads (note #11)
                     if (!scratch) Btn("Pads", { state.padianoOnGrid(pad) }, small = true, tight = true, tag = "synth-to-pads", icon = "Keys")
@@ -425,14 +428,32 @@ fun ScratchToPad(state: AppState, compact: Boolean = false) {
         { if (armed) { if (state.replaceReady()) { state.replaceArmed = -1; state.scratchToPad(sel) } } else state.armReplace(sel) }, "synth-new-here", compact, on = armed)
 }
 
-/** MM-P178: To pad and Over as keys the height of the Simple / Full keys beside them (40 dp), never under 44 dp wide. */
+/**
+ * MM-P178: To pad and Over as keys the height of the Simple / Full keys beside them (40 dp), never under 44 dp wide.
+ * Fix list D16: they are keys, drawn like every key (the bakelite cap of the panel Look, Btn's sticker in Classic): To pad
+ * in the Places purple (it sends the synth to a pad, like the Synth tab's own colour), Over quiet until armed, then lit
+ * red. On a narrow phone the words stack in two short lines on the same cap.
+ */
 @Composable
 private fun ToPadKey(text: String, onClick: () -> Unit, tag: String, compact: Boolean, on: Boolean = false) {
-    if (!compact) { Btn(text, onClick, Modifier.heightIn(min = 40.dp), on = if (on) true else null, onColor = C.Riot, small = true, tight = true, tag = tag); return }
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(7.dp)
-    Box(Modifier.heightIn(min = 40.dp).widthIn(min = 44.dp).background(if (on) C.Riot.copy(alpha = .35f) else C.Card, shape)
-        .border(2.dp, if (on) C.Riot else C.Card2, shape).clickable { onClick() }.tagged(tag).padding(horizontal = 4.dp, vertical = 3.dp),
+    val over = tag == "synth-new-here"
+    val fam = if (over) null else Family.Places
+    val tier = if (over && !on) Tier.Quiet else Tier.Normal
+    if (!compact || !UiLook.panel) {
+        Btn(text.replace("\n", " "), onClick, Modifier.heightIn(min = 40.dp).widthIn(min = 44.dp), on = if (over) on else null, onColor = C.Riot, small = true, tight = true, tag = tag,
+            family = fam, tier = tier)
+        return
+    }
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by src.collectIsPressedAsState()
+    val tint = fam?.color
+    val ink = if (tint != null) capInk(tint) else if (tier == Tier.Quiet) Hw.Engrave.copy(alpha = .6f) else Hw.Engrave
+    Box(Modifier.heightIn(min = (40f.rdp.value * UiLook.big + UiLook.lip.value).dp).widthIn(min = 44.dp)
+        .offset(0.dp, if (pressed) 2.dp else 0.dp)
+        .bakelite(on, lampFor(tag, C.Riot, false), pressed, lamped = over, tint = tint, fill = tint != null)
+        .clickable(src, indication = null) { onClick() }.tagged(tag)
+        .padding(start = 4.dp, end = 4.dp, top = 3.dp, bottom = 3.dp + UiLook.lip),
         contentAlignment = Alignment.Center) {
-        FitT(text, size = 10.sp, color = if (on) C.Cream else C.Yellow, family = Mono, lines = 2, center = true)
+        FitT(text, size = 11.sp, color = ink, family = Block, weight = androidx.compose.ui.text.font.FontWeight.Black, lines = 2, center = true)
     }
 }

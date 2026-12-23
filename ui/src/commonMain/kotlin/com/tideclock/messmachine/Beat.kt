@@ -76,7 +76,7 @@ class Beat internal constructor(private val s: AppState, private val prefs: com.
      * at once. [pad] is the pad the take goes onto, for the pad's own count (-1 for none).
      */
     fun countIn(pad: Int, start: () -> Unit): Boolean {
-        val n = if (nextPad >= 0 && nextPad == pad) nextBars else s.countInBars
+        val n = if (nextPad >= 0 && nextPad == pad && s.nowMillis() - nextAt < NEXT_KEEP_MS) nextBars else s.countInBars
         nextPad = -1
         if (n <= 0) return false
         cancel()
@@ -102,9 +102,16 @@ class Beat internal constructor(private val s: AppState, private val prefs: com.
      * MM-P165: the next take onto [pad] counts in [bars] bars whatever Count-in says (0: none). An empty pad's swipe
      * right records after a count, its swipe down at once.
      */
-    fun nextTake(pad: Int, bars: Int) { nextPad = pad; nextBars = bars.coerceAtLeast(0) }
+    fun nextTake(pad: Int, bars: Int) { nextPad = pad; nextBars = bars.coerceAtLeast(0); nextAt = s.nowMillis() }
     private var nextPad = -1
     private var nextBars = 0
+    private var nextAt = 0L
+
+    /**
+     * Fix list D6: the take [nextTake] was for never started (the mic was refused), so a later take onto that pad uses
+     * Count-in as set. A one-shot older than [NEXT_KEEP_MS] is ignored too.
+     */
+    fun forgetNextTake() { nextPad = -1 }
 
     /** Stop a take's count-in; the take does not start. */
     fun cancel() {
@@ -162,6 +169,8 @@ class Beat internal constructor(private val s: AppState, private val prefs: com.
         private const val NONE = 0
         private const val ENGINE = 1
         private const val RIDE = 2
+        /** Fix list D6: an empty pad's one-shot count waits this long at most (a mic prompt left open, a take never started). */
+        const val NEXT_KEEP_MS = 60_000L
 
         /**
          * A counted take, made to land in time: cut (or padded with quiet) to a whole number of beats at [bpm], at least

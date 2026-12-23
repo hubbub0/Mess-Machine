@@ -147,6 +147,20 @@ private fun DrawScope.songPicture(n: Int, col: Color) {
     }
 }
 
+/**
+ * A level's number in a round yellow badge, as on the map's stops. Fix list D9: the locked keys on the board (ghosts,
+ * the FX jar, the chord key) wear the same badge beside their padlock, so a kid who cannot read matches the key to
+ * the map's stop.
+ */
+@Composable
+internal fun LevelBadge(n: Int, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, back: Color = C.Yellow, tag: String? = null) {
+    val shape = RoundedCornerShape(size / 2)
+    Box(modifier.size(size).clip(shape).background(back).border(if (size < 24.dp) 1.5.dp else 2.dp, C.Ink, shape).then(if (tag != null) Modifier.tagged(tag) else Modifier),
+        contentAlignment = Alignment.Center) {
+        T("$n", size = (size.value * .5f).sp, color = C.Ink, family = Stencil, lines = 1)
+    }
+}
+
 /** A padlock, for a song not reached yet. */
 internal fun DrawScope.padlock(col: Color) {
     val w = size.width; val h = size.height; val s = minOf(w, h); val cx = w / 2f; val cy = h / 2f
@@ -223,26 +237,49 @@ internal fun DrawScope.buddy(has: (Int) -> Boolean) {
     if (has(2)) inset(w * .74f, h * .02f, 0f, h * .6f) { ghostFace(true, false, false, Color(0xFFB98CFF)) }
 }
 
-/** One level's reward, small, for the row under the level count: the thing the buddy gets (index 0 to 7). */
-private fun DrawScope.rewardIcon(i: Int) {
-    val one: (Int) -> Boolean = { it == i + 1 }
+/**
+ * One level's reward: only the thing the buddy gets (index 0 to 7), no body, so it reads at any size (the map's reward
+ * squares, Fix list D18, and the level card's prize, Fix list D14).
+ */
+internal fun DrawScope.rewardIcon(i: Int) {
+    val w = size.width; val h = size.height; val s = minOf(w, h); val cx = w / 2f; val cy = h / 2f
     when (i) {
-        0 -> starSticker(Offset(size.width / 2, size.height / 2), size.minDimension * .45f)
+        0 -> starSticker(Offset(cx, cy), s * .45f)
         1 -> ghostFace(true, false, false, Color(0xFFB98CFF))
-        7 -> crown(Offset(size.width / 2, size.height * .62f), size.minDimension * .9f)
-        else -> buddy(one)
-    }
-}
-
-/** What a level opens, as the board draws it (for the level card). */
-private fun DrawScope.featurePicture(f: String) {
-    when (f) {
-        "ghosts" -> ghostFace(false, false, false, GAME_COLORS[0])
-        "chords" -> songPicture(3, Color.White)
-        "drums" -> drumTip("kick", true, false)
-        "fx" -> fxFace("echo", false, GAME_COLORS[2])
-        "long" -> songPicture(2, Color.White)
-        else -> drawKidLook(KidLook("music", 4), false)
+        2 -> {
+            // a bow tie
+            for (e in listOf(-1f, 1f)) {
+                val p = Path().apply { moveTo(cx, cy); lineTo(cx + e * s * .44f, cy - s * .24f); lineTo(cx + e * s * .44f, cy + s * .24f); close() }
+                drawPath(p, Color(0xFFFF5A5A)); drawPath(p, GAME_INK, style = Stroke(s * .05f))
+            }
+            drawCircle(GAME_INK, s * .1f, Offset(cx, cy))
+        }
+        3 -> for (e in listOf(-1f, 1f)) {
+            // drumsticks, crossed
+            drawLine(GAME_INK, Offset(cx + e * s * .4f, cy - s * .4f), Offset(cx - e * s * .34f, cy + s * .4f), s * .14f, StrokeCap.Round)
+            drawLine(C.Cream, Offset(cx + e * s * .4f, cy - s * .4f), Offset(cx - e * s * .34f, cy + s * .4f), s * .08f, StrokeCap.Round)
+            drawCircle(C.Cream, s * .08f, Offset(cx + e * s * .4f, cy - s * .4f)); drawCircle(GAME_INK, s * .08f, Offset(cx + e * s * .4f, cy - s * .4f), style = Stroke(s * .03f))
+        }
+        4 -> {
+            // shades
+            for (e in listOf(-1f, 1f)) drawRoundRect(GAME_INK, Offset(cx + e * s * .24f - s * .2f, cy - s * .13f), Size(s * .4f, s * .28f), CornerRadius(s * .08f))
+            drawLine(GAME_INK, Offset(cx - s * .08f, cy - s * .05f), Offset(cx + s * .08f, cy - s * .05f), s * .07f)
+            for (e in listOf(-1f, 1f)) drawLine(Color.White.copy(alpha = .5f), Offset(cx + e * s * .24f - s * .1f, cy - s * .06f), Offset(cx + e * s * .24f - s * .02f, cy - s * .1f), s * .04f, StrokeCap.Round)
+        }
+        5 -> {
+            // a mic on its stand
+            drawLine(GAME_INK, Offset(cx, cy + s * .08f), Offset(cx, cy + s * .42f), s * .07f)
+            drawLine(GAME_INK, Offset(cx - s * .2f, cy + s * .42f), Offset(cx + s * .2f, cy + s * .42f), s * .07f, StrokeCap.Round)
+            drawRoundRect(Color(0xFF9A9A9A), Offset(cx - s * .15f, cy - s * .42f), Size(s * .3f, s * .5f), CornerRadius(s * .15f))
+            drawRoundRect(GAME_INK, Offset(cx - s * .15f, cy - s * .42f), Size(s * .3f, s * .5f), CornerRadius(s * .15f), style = Stroke(s * .05f))
+            for (k in 1..3) drawLine(GAME_INK, Offset(cx - s * .1f, cy - s * .42f + k * s * .1f), Offset(cx + s * .1f, cy - s * .42f + k * s * .1f), s * .025f)
+        }
+        6 -> for (e in listOf(-1f, 1f)) {
+            // horns
+            val horn = Path().apply { moveTo(cx + e * s * .1f, cy + s * .3f); lineTo(cx + e * s * .44f, cy - s * .42f); lineTo(cx + e * s * .4f, cy + s * .3f); close() }
+            drawPath(horn, Color(0xFFFF8A3D)); drawPath(horn, GAME_INK, style = Stroke(s * .05f))
+        }
+        else -> crown(Offset(cx, h * .58f), s * .9f)
     }
 }
 
@@ -274,10 +311,11 @@ fun BoxScope.KidsMap(state: AppState) {
                         Canvas(Modifier.size(104.dp).tagged("kids-buddy")) { buddy { kp.done(it) } }
                     }
                     T(if (lv > Kids.LEVELS) "ALL 8 DONE!" else "LEVEL $lv OF ${Kids.LEVELS}", size = 22.sp, color = C.Yellow, family = Stencil, lines = 1, modifier = Modifier.tagged("kids-level-count"))
-                    // the eight rewards: lit when won, a padlock until then
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        for (i in 0 until Kids.LEVELS) Box(Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)).background(if (kp.done(i + 1)) C.Card else C.Ink).tagged("kids-reward-$i")) {
-                            Canvas(Modifier.fillMaxSize().padding(2.dp)) { if (kp.done(i + 1)) rewardIcon(i) else padlock(C.Dim) }
+                    // the eight rewards: lit when won, a padlock until then. Fix list D18: 32 dp squares in two rows of four,
+                    // each drawing only its prize, so a kid can tell the shades from the mic
+                    for (row in 0 until 2) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (i in row * 4 until row * 4 + 4) Box(Modifier.size(32.dp).clip(RoundedCornerShape(7.dp)).background(if (kp.done(i + 1)) C.Card else C.Ink).tagged("kids-reward-$i")) {
+                            Canvas(Modifier.fillMaxSize().padding(3.dp)) { if (kp.done(i + 1)) rewardIcon(i) else padlock(C.Dim) }
                         }
                     }
                 }
@@ -310,10 +348,7 @@ fun BoxScope.KidsMap(state: AppState) {
                             if (done) Canvas(Modifier.fillMaxSize()) { starSticker(Offset(size.width * .8f, size.height * .2f), size.minDimension * .2f) }
                         }
                         // the level's number, always, so "level 4" is something a kid can point at
-                        Box(Modifier.align(Alignment.TopStart).size(28.dp).clip(RoundedCornerShape(14.dp)).background(if (done || next) C.Yellow else C.Dim)
-                            .border(2.dp, C.Ink, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                            T("$n", size = 14.sp, color = C.Ink, family = Stencil, lines = 1)
-                        }
+                        LevelBadge(n, 28.dp, Modifier.align(Alignment.TopStart), if (done || next) C.Yellow else C.Dim)
                     }
                 }
             }
@@ -348,19 +383,24 @@ fun BoxScope.KidsYay(state: AppState) {
         Column(Modifier.widthIn(max = 380.dp).padding(16.dp).background(C.Ink, RoundedCornerShape(20.dp)).border(4.dp, C.Yellow, RoundedCornerShape(20.dp)).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(96.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize()) { starSticker(Offset(size.width / 2, size.height / 2), size.minDimension * (.44f + pulse * .04f)) }
-                    T("$n", size = 26.sp, color = GAME_INK, modifier = Modifier.padding(top = 48.dp))
+                    T("$n", size = 24.sp, color = GAME_INK, modifier = Modifier.padding(top = 38.dp))
                 }
                 // the buddy wearing everything won so far
-                Canvas(Modifier.size(120.dp).tagged("kids-yay-buddy")) { buddy { kp.done(it) } }
+                Canvas(Modifier.size(104.dp).tagged("kids-yay-buddy")) { buddy { kp.done(it) } }
+                // Fix list D14: what was just won, big and breathing, so "you got drumsticks" is plain without words
+                Box(Modifier.size(84.dp).clip(RoundedCornerShape(20.dp)).background(C.Card).border((3f + pulse * 4f).dp, C.Lime, RoundedCornerShape(20.dp))
+                    .tagged("kids-yay-prize"), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize().padding((12f - pulse * 4f).dp)) { rewardIcon(n - 1) }
+                }
             }
             T(if (n == Kids.LEVELS) "ALL 8 LEVELS!" else "LEVEL $n DONE!", size = 26.sp, color = C.Yellow, family = Stencil, lines = 1)
             val opened = kp.opensAfter(n)
             if (kp.yayNew && opened != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(88.dp).clip(RoundedCornerShape(20.dp)).background(GAME_COLORS[(n - 1) % GAME_COLORS.size])
-                    .border((4f + pulse * 4f).dp, C.Lime, RoundedCornerShape(20.dp)).tagged("kids-yay-new"), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.fillMaxSize().padding(10.dp)) { featurePicture(opened) }
+                // Fix list D14: the NEW! tile is the key as the board draws it (BoardKeyPicture), so the kid knows where to tap
+                Box(Modifier.size(88.dp).border((4f + pulse * 4f).dp, C.Lime, RoundedCornerShape(20.dp)).padding(4.dp).tagged("kids-yay-new-$opened")) {
+                    BoardKeyPicture(opened, Modifier.fillMaxSize().tagged("kids-yay-new"))
                 }
                 T("NEW!", size = 26.sp, color = C.Lime, family = Stencil, lines = 1)
             }

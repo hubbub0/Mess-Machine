@@ -624,10 +624,12 @@ fun <V> Select(
     small: Boolean = true, color: Color = C.Ink, tag: String? = null,
     /** MM-P84 (Dec 16): the key's own icon, and each row's (Tyler: "have these in the drop down actually have their icons"). */
     icon: String? = null, rowIcon: ((V) -> org.jetbrains.compose.resources.DrawableResource?)? = null,
+    /** Fix list D16: a key sharing a crowded row by weight, with Btn's slim side padding. */
+    tight: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier, propagateMinConstraints = true) {
-        Btn("$label ▾", { open = true }, small = small, color = color, enabled = !LocalLocked.current, tag = tag, icon = icon)
+        Btn("$label ▾", { open = true }, small = small, color = color, enabled = !LocalLocked.current, tag = tag, icon = icon, tight = tight)
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink).border(2.dp, C.Cream)) {
             for ((v, name) in options) {
                 val res = rowIcon?.invoke(v)

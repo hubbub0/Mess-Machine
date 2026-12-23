@@ -49,6 +49,15 @@ class EmptyPads internal constructor(private val s: AppState) {
         return if (s.opens(Feat.SYNTH)) ALL else NO_SYNTH
     }
 
+    /**
+     * Fix list D7: the word chip's words for an empty pad's tag, only for the swipes it has now (no SYNTH before Cocoon,
+     * where the left swipe does nothing and wears no mark).
+     */
+    fun wordsFor(tag: String): Map<String, String> {
+        val m = marks(padOf(tag)) ?: return emptyMap()
+        return WORDS.filterKeys { it in m }
+    }
+
     /** A quick swipe off grid pad [d] toward [dir]. True when it was an empty pad's (done here, or nothing to do). */
     fun swipe(d: Int, dir: String): Boolean {
         val pad = s.bank * Project.BANK + d

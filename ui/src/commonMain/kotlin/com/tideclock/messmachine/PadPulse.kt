@@ -37,6 +37,16 @@ class PadPulse internal constructor(private val s: AppState) {
         if (lv[pad].floatValue != 1f) lv[pad].floatValue = 1f
     }
 
+    /**
+     * Fix list D22: pad [pad]'s hit was taken back (the press became a swipe): its pulse goes at once, so the swipe's
+     * colour wash is not under a white flash.
+     */
+    fun clear(pad: Int) {
+        if (pad !in 0 until Project.SLOTS || at[pad] == 0L) return
+        at[pad] = 0L; live--
+        if (lv[pad].floatValue != 0f) lv[pad].floatValue = 0f
+    }
+
     /** Every frame, from AppState.tick, after heardStep and heardPat are read. */
     fun tick(now: Long) {
         val st = s.heardStep

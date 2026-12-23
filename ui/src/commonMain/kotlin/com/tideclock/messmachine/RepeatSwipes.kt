@@ -46,10 +46,16 @@ class RepeatSwipes internal constructor(private val s: AppState, private val pre
         e.apply()
     }
 
-    /** A tap on the Repeat key: off when any Repeat is on, else the tap's move (Arp up-down out of the box). */
+    /**
+     * A tap on the Repeat key: the tap's move (Arp up-down out of the box). For an arp or Repeat, a tap while any Repeat
+     * is on turns it off. Fix list D3: a tap remapped to Time division down or up, or to Nothing, does just that, Repeat
+     * on or off.
+     */
     fun tap() {
+        val a = actionOf("tap")
+        if (a in NOT_MODES) { act(a, toggle = false); return }
         if (s.live.nr) { s.setLive { nr = false }; s.notes.trail("repeat off"); return }
-        act(actionOf("tap"), toggle = false)
+        act(a, toggle = false)
     }
 
     /** A swipe on the Repeat key, "up", "down", "left" or "right". */
@@ -95,6 +101,8 @@ class RepeatSwipes internal constructor(private val s: AppState, private val pre
             "updown" to "Arp up-down", "rep" to "Repeat (all)", "up" to "Arp up", "down" to "Arp down", "rand" to "Arp random",
             "slower" to "Time division down", "faster" to "Time division up", "off" to "Nothing",
         )
+        /** Actions that are not a Repeat mode: they never turn Repeat on or off (Fix list D3). */
+        val NOT_MODES = setOf("slower", "faster", "off")
         val DEFAULTS = mapOf("tap" to "updown", "up" to "rep", "down" to "updown", "left" to "up", "right" to "down")
         private val BASES = listOf(4.0, 2.0, 1.0, .5)
         private val MULS = listOf(1.0, 2.0 / 3, 1.5)

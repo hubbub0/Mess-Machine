@@ -43,7 +43,7 @@ internal fun DeskThrows(state: AppState, m: Module) {
     Column(Modifier.fillMaxWidth().masterPlate().padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 10.dp).tagged("cthrows")) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val narrow = maxWidth < 200.dp
-            val title = @Composable { mod: Modifier -> T("THROWS", size = 13.sp, color = Hw.Brass, spacing = .12.em, family = Stencil, weight = FontWeight.Normal, lines = 1, modifier = mod) }
+            val title = @Composable { mod: Modifier -> T("THROWS", size = 13.sp, color = Hw.Brass, spacing = .12.em, family = Stencil, weight = FontWeight.Normal, lines = 1, modifier = mod.tagged("cthrows-title")) }
             val setUp = @Composable { Btn("Set up", { state.throwEdit = !state.throwEdit; if (!state.throwEdit) state.fxEditing = null }, on = state.throwEdit, small = true, tight = true, icon = "Screwdriver", onColor = C.Yellow, tag = "cthrows-edit") }
             if (narrow) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { title(Modifier); setUp() }
             else Row(verticalAlignment = Alignment.CenterVertically) { title(Modifier.weight(1f)); setUp() }
@@ -69,7 +69,7 @@ internal fun DeskThrows(state: AppState, m: Module) {
 /** MM-P192: the Face as a desk piece, as big as the piece (the Face fits itself inside). */
 @Composable
 internal fun DeskFace(state: AppState, m: Module) {
-    Box(Modifier.fillMaxWidth().height((m.h * 24 - 6).dp.coerceAtLeast(120.dp)).tagged("cface")) { FaceScreen(state) }
+    Box(Modifier.fillMaxWidth().height((m.h * 24 - 6).dp.coerceAtLeast(120.dp)).tagged("cface")) { FaceScreen(state, piece = true) }
 }
 
 /** MM-P191: the piece settings' width keys, and a Master throws piece's choice of throws. */

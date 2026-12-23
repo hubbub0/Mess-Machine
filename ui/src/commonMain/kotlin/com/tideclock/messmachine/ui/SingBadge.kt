@@ -43,6 +43,19 @@ class SingBadgeTap {
 /** Is the badge up for this pad: Sing listening on it, its Padiano shut. */
 fun AppState.singBadgeOn(pad: Int): Boolean = vocal.singPad == pad && pad !in keyboards
 
+/**
+ * Fix list D15 (Tyler: the badge sits inside the pad and takes no room outside it): on the pad that wears Sing's badge,
+ * the type icon beside the number gives way so it never runs under the badge. The badge starts 22 dp in from the
+ * content box's right edge; the number takes about 10 dp a digit and 5 dp of gap, and 3 dp are kept clear. The icon
+ * keeps its size when it fits, shrinks to fit down to 12 dp, and below that steps aside (0: not drawn) until Sing stops;
+ * the singing face is that pad's sign meanwhile. Nothing about the pad's size or the rows' gap changes.
+ */
+fun singFitIcon(size: Dp, padDp: Float, number: String, badge: Boolean): Dp {
+    if (!badge) return size
+    val room = padDp - 16f - 22f - number.length * 10f - 5f - 3f
+    return if (room < 12f) 0.dp else minOf(size.value, room).dp
+}
+
 /** Is the badge up anywhere (the dock key wears it then). */
 fun AppState.singBadgeAny(): Boolean = vocal.singPad >= 0 && vocal.singPad !in keyboards
 

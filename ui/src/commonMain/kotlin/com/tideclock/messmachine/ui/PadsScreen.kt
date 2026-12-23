@@ -113,8 +113,7 @@ fun PadsScreen(state: AppState) {
                     }
                 }
             }
-            // MM-P166: while a pad take records, the recording strip slides down over the top of the pads
-            if (!state.stepMode) TakeStripOverlay(state)
+            // MM-P166, Fix list D12: the recording strip now sits at the top of the page, where the recording banner was (App.kt)
         }
         // MM-P145: the Beatbox key sits under the pads, right where its card opens. In the bank row it squeezed the bank
         // numbers to 22 dp on a phone with the dock open (build 396; the same bug as build 80's Sample and Menu)
@@ -765,14 +764,17 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
         // no green square, as big as the corner allows (PadLook.kt)
         Row(Modifier.align(Alignment.TopStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             PadNumber(state, top, if (empty) C.Empty else onTop.copy(alpha = .75f), key, marks = !keys && !lv && !empty)
-            if (!keys && !lv && !empty && padDp >= 56f) TypeBadge(state, key, padIconSize(padDp, state.keysBarOpen || state.tray != null), bare = true)
+            val iconDp = singFitIcon(padIconSize(padDp, state.keysBarOpen || state.tray != null), padDp, top, !keys && !lv && state.singBadgeOn(i))
+            if (!keys && !lv && !empty && padDp >= 56f && iconDp > 0.dp) TypeBadge(state, key, iconDp, bare = true)
         }
         if (state.midiMapOn) {
             // the MIDI map is up: the controller key on this pad, and a ? on the pad the next key lands on
             val here = com.tideclock.messmachine.MidiTarget("pad", d)
             val txt = if (state.midiCursor == here) "♪ ?" else state.midiMappedTo(here).let { if (it.isEmpty()) "" else "♪ $it" }
             if (txt.isNotEmpty()) T(txt, size = 11.sp, color = if (empty) C.Yellow else onTop, family = Mono, weight = FontWeight.Black, modifier = Modifier.align(Alignment.TopEnd))
-        } else if (!keys && !empty && P.edits.containsKey(key)) T("✂", size = 12.sp, color = onTop, modifier = Modifier.align(Alignment.TopEnd))
+        // Fix list D15: while Sing's badge holds the corner the chop mark steps aside (under the badge it ran into the
+        // name on a 360 dp phone); it is back as soon as Sing stops
+        } else if (!keys && !empty && P.edits.containsKey(key) && !(!lv && state.singBadgeOn(i))) T("✂", size = 12.sp, color = onTop, modifier = Modifier.align(Alignment.TopEnd).tagged("pad-chop-$d"))
         if (!keys && !empty && P.opt(i).route > 0) T("B${P.opt(i).route}", size = 10.sp, color = onTop, family = Mono, modifier = Modifier.align(Alignment.TopCenter))
         // held by Hold: an H in the corner, so you can see what is still playing on its own
         // MM-P141: a take counting in onto this pad shows the beats left, big

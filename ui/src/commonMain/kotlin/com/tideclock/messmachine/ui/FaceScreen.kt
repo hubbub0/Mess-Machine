@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -221,10 +222,13 @@ private class FaceTouch(val zone: String, val su: Float, val sv: Float, val t0: 
  * boxes take no touches, so every touch reaches the face underneath.
  */
 @Composable
-fun FaceScreen(state: AppState) {
+fun FaceScreen(state: AppState, piece: Boolean = false) {
     val f = state.face
     LaunchedEffect(state.project) { f.ensure() }
-    DisposableEffect(Unit) { f.wake(4000); onDispose { f.letGoAll() } }
+    // Fix list D4: edit mode ends when the Face leaves the screen, so the next Face (Play tab or desk piece) plays
+    DisposableEffect(Unit) { f.wake(4000); onDispose { f.letGoAll(); if (f.editing) f.switchEdit(false) } }
+    // Fix list D5: a library pick that never landed lets its pad go once the library closes
+    LaunchedEffect(state.overlay) { f.libraryClosed() }
     val n = f.teethNotes().size
     val skin = f.skin
     val zones = remember(n, skin) { FaceLayout.zonesFor(skin, n) }
@@ -419,12 +423,16 @@ fun FaceScreen(state: AppState) {
         }
         // review fix (Dec 19): a small key back to the pads (it was only in Settings), in the empty corner beside the beard
         // MM-P181: the Skin key above it; Edit in the other corner (both corners are empty beside the beard on every skin)
-        Column(Modifier.align(Alignment.BottomStart).padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Fix list D10: in a desk piece the corner keys shrink with the piece (a half-width face is about half a phone wide),
+        // so they stay in the corners and off the cheeks; the Pads key is left out there (it only leaves the Play tab's Face)
+        val k = if (piece) (maxWidth.value / 360f).coerceIn(.55f, 1f) else 1f
+        fun Modifier.corner(o: androidx.compose.ui.graphics.TransformOrigin) = if (k < 1f) this.graphicsLayer { scaleX = k; scaleY = k; transformOrigin = o } else this
+        Column(Modifier.align(Alignment.BottomStart).corner(androidx.compose.ui.graphics.TransformOrigin(0f, 1f)).padding(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Btn("Skin", { skinsOpen = true }, small = true, tight = true, tag = "face-skin", modifier = Modifier.widthIn(min = Floor.KEY.rdp))
-            Btn("Pads", { f.show(false) }, small = true, tight = true, icon = "Pads", tag = "face-pads")
+            if (!piece) Btn("Pads", { f.show(false) }, small = true, tight = true, icon = "Pads", tag = "face-pads")
         }
         Btn(if (f.editing) "Done" else "Edit", { f.switchEdit() }, on = f.editing, onColor = C.Yellow, small = true, tight = true, tag = "face-edit",
-            modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp).widthIn(min = Floor.KEY.rdp))
+            modifier = Modifier.align(Alignment.BottomEnd).corner(androidx.compose.ui.graphics.TransformOrigin(1f, 1f)).padding(6.dp).widthIn(min = Floor.KEY.rdp))
         if (f.editing) Box(Modifier.align(Alignment.TopCenter).padding(top = 4.dp).background(C.Ink.copy(alpha = .85f)).border(2.dp, C.Yellow).padding(horizontal = 10.dp, vertical = 4.dp).tagged("face-edit-banner")) {
             T("EDIT: TAP A PART TO PICK ITS SOUND", size = 11.sp, color = C.Yellow, spacing = .06.em, lines = 1)
         }

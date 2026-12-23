@@ -104,7 +104,8 @@ fun AppState.smashThrowsOntoDesk(mask: Int): Boolean {
     val addXy = console.none { it.type == "xy" }
     if (addXy) {
         val xy = Module("xy", size = 2, half = true)
-        console.add(xy.copy(x = 6, y = y, w = 6, h = defaultH(xy, 6)))
+        // Fix list D17: as tall as the throws beside it, so the two halves end on one line (the pad fills its piece)
+        console.add(xy.copy(x = 6, y = y, w = 6, h = maxOf(defaultH(xy, 6), console.last().h)))
     }
     saveConsole()
     notes.trail("desk smash throws ${throwsOf(mask).size}${if (addXy) " + xy" else ""}")

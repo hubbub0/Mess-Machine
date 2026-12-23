@@ -91,6 +91,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
         // MM-P16: which controls draw swipe washes, on which edges, in which family's colour
         SwipeWash.edges = state::swipeWashFor
         SwipeMarks.emptyPad = state.emptyPads::isEmptyTag
+        SwipeMarks.emptyPadWords = state.emptyPads::wordsFor
         // MM-P16: after HotKeys change, every pad shows its washes for two seconds once the Settings sheet is closed
         LaunchedEffect(state.washAll, state.overlay) { if (state.washAll && state.overlay == null) { delay(2000); state.washAll = false } }
         if (ticker) LaunchedEffect(Unit) {
@@ -143,6 +144,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             // MM-P140: Rec in the Pedal Station, Vox or the live pool asked for it
             else if (pad == com.tideclock.messmachine.MIC_FOR_POOL) state.liveRoom.allowed(ok)
             else if (ok && pad >= 0) { if (state.autoAfterAsk) { state.autoAfterAsk = false; state.autoSampleTo(pad) } else state.recordToPad(pad) }
+            if (!ok) state.beat.forgetNextTake()  // Fix list D6: an empty pad's swipe count is for that take only
             if (!ok) state.say("The mic needs permission. You can allow it in the phone's settings for Mess Machine.")
         }
         LaunchedEffect(state.askMicFor) { if (state.askMicFor != -1) micPerm.ask() }
@@ -164,7 +166,9 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                 Column(Modifier.weight(1f).fillMaxWidth().clipToBounds()) {
                 // Nov 22 review: the strip shows on every page, Perform included (Click, Count, - + 2x live only here)
                 if (state.loopStripOpen) LoopStrip(state)
-                if (state.micOn) RecordingBanner(state)
+                // Fix list D12: on the Pads page the recording strip takes the banner's place (row 1 of the pads stays in view)
+                TakeStripTop(state)
+                if (state.micOn && !state.takeStrip.onPads) RecordingBanner(state)
                 if (state.updater.ready && !state.updater.later || state.updater.busy) UpdateBar(state)
                 if (state.cpuAsk) CpuBanner(state)
                 Row(Modifier.weight(1f).fillMaxWidth().closeStripOnTap(state)) {
@@ -257,7 +261,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             // over every sheet too (the Messes sheet is where a clash is most often seen)
             state.twoPhones?.let { TwoPhonesBanner(state, it, Modifier.align(Alignment.TopCenter).padding(top = 56.dp, start = 8.dp, end = 8.dp)) }
             // MM-P141: a take counting in, over every sheet too (Pedal Station and Vox takes count in there)
-            TakeCountBanner(state, Modifier.align(Alignment.TopCenter).padding(top = 56.dp, start = 8.dp, end = 8.dp))
+            if (!state.takeStrip.onPads) TakeCountBanner(state, Modifier.align(Alignment.TopCenter).padding(top = 56.dp, start = 8.dp, end = 8.dp))
             state.toast?.let { msg ->
                 // above the tabs, and above the bottom dock where it shows, so a message never covers Menu or the dock's Fold
                 val dockUp = state.tab == Tab.Pads || state.tab == Tab.Console || state.tab == Tab.Synth
