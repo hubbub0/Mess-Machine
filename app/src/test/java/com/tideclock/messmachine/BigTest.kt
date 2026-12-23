@@ -1680,6 +1680,43 @@ class BigTest {
         rule.runOnUiThread { while (state.project.snapPitch) state.switchSnap(1); state.switchSnap(1) }; settle()
     }
 
+    /**
+     * MM-P176: Force into key, in Settings, Playing, for the whole mess, with its way (Nearest, Up, Down). On, an out-of-key
+     * Padiano key plays a key note and the wheel lands on the key even with Snap off.
+     */
+    @Test fun dec22ForceIntoKey() {
+        val T = com.tideclock.messmachine.engine.Theory
+        rule.runOnUiThread { state.setScale("Minor"); state.setRoot(0) }; settle()
+        assertFalse("off by default", state.project.forceKey)
+        state.overlay = Overlay.Settings; settle()
+        at("set-forcedir").assertDoesNotExist()
+        at("set-forcekey").performClick(); settle()
+        assertTrue("the switch turns it on for this mess", state.project.forceKey)
+        at("set-forcedir-up").performClick(); settle()
+        assertEquals(com.tideclock.messmachine.engine.Snap.DIR_UP, state.project.forceDir)
+        shot("dec22-force-into-key-settings")
+        state.overlay = null; settle()
+        // the Padiano: C# is outside C minor; up plays D, down plays C, nearest plays C (a tie goes down)
+        rule.runOnUiThread { state.pickChordMode("off"); state.pianoDown(7, 1) }; settle()
+        assertTrue("up: C# plays D (${state.lastChord})", state.lastChord.startsWith(T.noteName(2)))
+        rule.runOnUiThread { state.pianoUp(7, 1); state.setForceDir(com.tideclock.messmachine.engine.Snap.DIR_DOWN); state.pianoDown(7, 1) }; settle()
+        assertTrue("down: C# plays C (${state.lastChord})", state.lastChord.startsWith(T.noteName(0)))
+        rule.runOnUiThread { state.pianoUp(7, 1); state.pianoDown(7, 3) }; settle()
+        assertTrue("a key note stays (${state.lastChord})", state.lastChord.startsWith(T.noteName(3)))
+        rule.runOnUiThread { state.pianoUp(7, 3) }; settle()
+        // the wheel with Snap off still lands on the key: 0.3 of a 2 semitone range is C# (down: C, up: D)
+        rule.runOnUiThread { while (state.project.snapPitch) state.switchSnap(1); state.pitchWheel(.3f, true, snap = true) }; settle()
+        assertEquals("down: the wheel lands on C", 0f, state.wheelAt, 1e-4f)
+        rule.runOnUiThread { state.setForceDir(com.tideclock.messmachine.engine.Snap.DIR_UP); state.pitchWheel(.3f, true, snap = true) }; settle()
+        assertEquals("up: the wheel lands on D", 1f, state.wheelAt, 1e-4f)
+        rule.runOnUiThread { state.pitchWheel(0f, false) }; settle()
+        assertEquals("the Face's bend is forced the same way", 2f, state.forcedBend(1.2f, 2), 1e-4f)
+        // off again: free
+        rule.runOnUiThread { state.switchForceKey(); state.setForceDir(0); state.pitchWheel(.3f, true, snap = false) }; settle()
+        assertEquals("off, the wheel is free", .3f, state.wheelAt, 1e-4f)
+        rule.runOnUiThread { state.pitchWheel(0f, false); state.switchSnap(1) }; settle()
+    }
+
     /** MM-P173: the Padiano's number and name sit in one chip of the pad's colour, no swatch, no space before the number. */
     @Test fun dec22PadianoNameChip() {
         tab("Pads")

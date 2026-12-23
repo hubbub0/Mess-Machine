@@ -40,6 +40,10 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.tideclock.messmachine.AppState
 import com.tideclock.messmachine.SWIPE_ACTIONS
+import com.tideclock.messmachine.forceDir
+import com.tideclock.messmachine.forceKeyOn
+import com.tideclock.messmachine.setForceDir
+import com.tideclock.messmachine.switchForceKey
 import com.tideclock.messmachine.engine.Project
 import kotlin.math.roundToInt
 
@@ -317,6 +321,14 @@ fun PlaySettings(state: AppState) {
         // MM-P111 (Dec 16): Unplay only where the engine plays here (not the web's worker, which keeps no copy yet)
         if (!state.engine.relayed) SwitchLine("Unplay: take the app's own sound out of mic takes", state.unplay, { state.switchUnplay(!state.unplay) }, "set-unplay")
         SwitchLine("Ignore the speaker while recording (experimental: phone echo cancel, can sound thinner)", state.ignoreSpeaker, { state.switchIgnoreSpeaker(!state.ignoreSpeaker) }, "set-ignore-speaker")
+        // MM-P176 (Dec 22): Force into key, for this mess; with it on, which way a note outside the key goes
+        SwitchLine("Force into key: no notes outside the key", state.forceKeyOn(), { state.switchForceKey() }, "set-forcekey")
+        if (state.forceKeyOn()) {
+            SetLabel("A NOTE OUTSIDE THE KEY GOES")
+            val dirs = listOf(com.tideclock.messmachine.engine.Snap.DIR_NEAREST, com.tideclock.messmachine.engine.Snap.DIR_UP, com.tideclock.messmachine.engine.Snap.DIR_DOWN)
+            PickSlider(listOf("Nearest" to null, "Up" to null, "Down" to null), dirs.indexOf(state.forceDir()).coerceAtLeast(0), { state.setForceDir(dirs[it]) },
+                tags = listOf("set-forcedir-nearest", "set-forcedir-up", "set-forcedir-down"), tag = "set-forcedir", icons = false)
+        }
         // Nov 26 (Tyler): every new sound on a pad re-pitched (one note to C, a key into the mess's key), key ones following the key
         SwitchLine("Auto-pitch new sounds", state.autoPitch, { state.switchAutoPitch(!state.autoPitch) }, "set-autopitch")
         // Nov 18 / 21: a quick flick up off a button opens its settings

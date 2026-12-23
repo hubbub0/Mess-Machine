@@ -58,10 +58,52 @@ object Snap {
     /** 1 for a pitch knob, 2 for a speed knob, 0 for any other. */
     @JvmStatic fun kindOf(id: String): Int = if (id in PITCH_IDS) 1 else if (id in SPEED_IDS) 2 else 0
 
-    /** A synth knob's value as Snap would land it, or the value itself when that kind of Snap is off. */
+    /* ---------- MM-P176 (Dec 22): Force into key ---------- */
+
+    /** Which way Force into key moves an out-of-key note: the nearest key note (ties go down), always up, always down. */
+    const val DIR_NEAREST = 0
+    const val DIR_UP = 1
+    const val DIR_DOWN = -1
+
+    private fun inKey(p: Int, root: Int, scale: String): Boolean = scale == "Chromatic" || Theory.inScale(p, scale, root)
+
+    /**
+     * A note (any numbering with pitch class 0 = C: the Padiano's, MIDI) forced into the key: a note in the key stays; one
+     * outside goes to the nearest key note (ties down), or the next one up or down.
+     */
+    @JvmStatic
+    fun forceNote(p: Int, root: Int, scale: String, dir: Int): Int {
+        if (inKey(p, root, scale)) return p
+        for (d in 1..12) {
+            if (dir <= 0 && inKey(p - d, root, scale)) return p - d
+            if (dir >= 0 && inKey(p + d, root, scale)) return p + d
+        }
+        return p
+    }
+
+    /**
+     * A pitch in semitones from the root (a bend, a synth's Semis) forced onto the key, within lo..hi. Nearest: the nearest
+     * key note ([pitch]). Up or down: the whole semitone it is on stays if it is in the key, else the next key note that
+     * way (the other way if that one would leave lo..hi).
+     */
+    @JvmStatic
+    fun force(semis: Double, root: Int, scale: String, dir: Int, lo: Int, hi: Int): Int {
+        if (dir == DIR_NEAREST) return pitch(semis, root, scale, lo, hi)
+        val n = semis.roundToInt().coerceIn(lo, hi)
+        if (inKey(root + n, root, scale)) return n
+        var i = n + dir
+        while (i in lo..hi) { if (inKey(root + i, root, scale)) return i; i += dir }
+        i = n - dir
+        while (i in lo..hi) { if (inKey(root + i, root, scale)) return i; i -= dir }
+        return n
+    }
+
+    /** A synth knob's value as Snap (or Force into key) would land it, or the value itself when that kind of Snap is off. */
     @JvmStatic
     fun synthValue(pm: Synth.Param, v: Double, p: Project): Double = when (kindOf(pm.id)) {
-        1 -> if (p.snapPitch) pitch(v, p.root, p.scale, pm.min.toInt(), pm.max.toInt()).toDouble() else v
+        // MM-P176: Force into key lands a pitch knob on the key even with Snap off, the way its setting says
+        1 -> if (p.forceKey) force(v, p.root, p.scale, p.forceDir, pm.min.toInt(), pm.max.toInt()).toDouble()
+             else if (p.snapPitch) pitch(v, p.root, p.scale, pm.min.toInt(), pm.max.toInt()).toDouble() else v
         2 -> if (p.snapSpeed) pm.clamp(rate(v, p.bpm)) else v
         else -> v
     }

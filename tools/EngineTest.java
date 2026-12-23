@@ -1829,6 +1829,7 @@ public class EngineTest {
     waitDefaultTests(lib);
     snapTests(lib);
     glideTests(lib);
+    forceKeyTests(lib);
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
     mouthTests();
@@ -1966,6 +1967,59 @@ public class EngineTest {
     check(grt.snapPitch && grt.snapGlide && !grt.extra.containsKey("snapGlide"), "glide: Glide survives a save (read, not carried as unknown)");
     check(!Project.starter().snapGlide && !Project.starter().toJson().contains("snapGlide"), "glide: a new mess has Glide off and writes nothing for it");
     check(!Project.fromJson("{\"kit\":[],\"pats\":[{\"steps\":{}}],\"snapPitch\":true}", lib::has).project.snapGlide, "glide: a file from before reads as plain Snap");
+  }
+
+  /** MM-P176: Force into key. Out-of-key notes go nearest (ties down), always up or always down; in-key notes stay. */
+  static void forceKeyTests(Library lib) {
+    // notes, C major: C# is between C and D (a tie: nearest goes down), F# between F and G
+    check(Snap.forceNote(1, 0, "Major", Snap.DIR_NEAREST) == 0 && Snap.forceNote(1, 0, "Major", Snap.DIR_UP) == 2 && Snap.forceNote(1, 0, "Major", Snap.DIR_DOWN) == 0,
+      "force: C# in C major goes to C (nearest, a tie goes down), D (up), C (down)");
+    check(Snap.forceNote(6, 0, "Major", Snap.DIR_UP) == 7 && Snap.forceNote(6, 0, "Major", Snap.DIR_DOWN) == 5 && Snap.forceNote(-11, 0, "Major", Snap.DIR_UP) == -10,
+      "force: F# goes up to G, down to F; low notes too");
+    // C minor pentatonic has gaps: D (2) is 2 from C and 1 from Eb
+    check(Snap.forceNote(2, 0, "Minor pentatonic", Snap.DIR_NEAREST) == 3 && Snap.forceNote(2, 0, "Minor pentatonic", Snap.DIR_DOWN) == 0,
+      "force: in C minor pentatonic D goes to Eb (nearest) or C (down)");
+    // every scale and root: in-key stays, out-of-key lands in key, in the asked direction, and nothing in key is skipped over
+    int bad = 0;
+    for (String sc : Theory.SCALES.keySet()) for (int root = 0; root < 12; root++) for (int p = -30; p <= 30; p++) for (int dir = -1; dir <= 1; dir++) {
+      int q = Snap.forceNote(p, root, sc, dir);
+      boolean inK = sc.equals("Chromatic") || Theory.inScale(p, sc, root);
+      boolean outK = sc.equals("Chromatic") || Theory.inScale(q, sc, root);
+      if (!outK) bad++;
+      else if (inK && q != p) bad++;
+      else if (dir > 0 && q < p || dir < 0 && q > p) bad++;
+      else if (dir != 0) { for (int j = Math.min(p, q) + 1; j < Math.max(p, q); j++) if (Theory.inScale(j, sc, root)) { bad++; break; } }
+      else { for (int j = p - 12; j <= p + 12; j++) if (Theory.inScale(j, sc, root) && Math.abs(j - p) < Math.abs(q - p)) { bad++; break; } }
+    }
+    check(bad == 0, "force: every note, scale, root and way lands on the right key note (" + bad + " wrong)");
+    // bends and knobs (semitones from the root) within a range: up and down keep to the range
+    check(Snap.force(1.2, 0, "Major", Snap.DIR_UP, -2, 2) == 2 && Snap.force(1.2, 0, "Major", Snap.DIR_DOWN, -2, 2) == 0 && Snap.force(1.4, 0, "Major", Snap.DIR_NEAREST, -2, 2) == 2,
+      "force: a bend of 1.2 in C major goes up to 2 or down to 0; 1.4 nearest is 2");
+    check(Snap.force(1.6, 0, "Minor", Snap.DIR_UP, -2, 1) == 0, "force: up that would leave the range turns back down");
+    check(Snap.force(2.2, 0, "Major", Snap.DIR_DOWN, -12, 12) == 2, "force: a bend on a key note stays, whatever the way");
+    // a synth's Semis: Force lands it even with Snap off, the way the setting says
+    Project fp = Project.starter(); fp.scale = "Major"; fp.root = 0; fp.snapPitch = false; fp.forceKey = true; fp.forceDir = Snap.DIR_UP;
+    Synth.Param semi = null; for (Synth.Param pm : Synth.ANALOG.params) if (pm.id.equals("semi2")) semi = pm;
+    check(Snap.synthValue(semi, 6.0, fp) == 7.0, "force: Semis 6 (F#) with Snap off lands up on G");
+    fp.forceDir = Snap.DIR_DOWN;
+    check(Snap.synthValue(semi, 6.0, fp) == 5.0, "force: and down on F");
+    fp.forceKey = false;
+    check(Snap.synthValue(semi, 6.0, fp) == 6.0, "force: off (and Snap off) it is free");
+    // Sing: with Force's way set, a sung F# in C major plays G (up) or F (down); nearest is as before
+    SingEar ear = new SingEar(); ear.root = 0; ear.scale = "Major";
+    check(ear.snap(66.1f, -1) == 65 || ear.snap(66.1f, -1) == 67, "force: Sing's nearest is unchanged");
+    ear.dir = Snap.DIR_UP; check(ear.snap(66.1f, -1) == 67, "force: Sing up plays G for a sung F#");
+    ear.dir = Snap.DIR_DOWN; check(ear.snap(65.9f, -1) == 65, "force: Sing down plays F");
+    check(ear.snap(64.2f, -1) == 64, "force: a sung note in the key stays");
+    // the mess: off by default, writes nothing; on and its way survive a save; a file from before reads as off
+    Project rp = Project.starter();
+    check(!rp.forceKey && rp.forceDir == Snap.DIR_NEAREST && !rp.toJson().contains("force"), "force: a new mess has it off and writes nothing");
+    rp.forceKey = true; rp.forceDir = Snap.DIR_DOWN;
+    Project rr = Project.fromJson(rp.toJson(), lib::has).project;
+    check(rr.forceKey && rr.forceDir == Snap.DIR_DOWN && !rr.extra.containsKey("forceKey") && !rr.extra.containsKey("forceDir"), "force: on and Down survive a save");
+    rp.forceDir = Snap.DIR_UP;
+    check(Project.fromJson(rp.toJson(), lib::has).project.forceDir == Snap.DIR_UP, "force: Up survives a save");
+    check(!Project.fromJson("{\"kit\":[],\"pats\":[{\"steps\":{}}]}", lib::has).project.forceKey, "force: a file from before has it off");
   }
 
   static void repeatPatternTests(int rate) {

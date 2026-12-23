@@ -84,6 +84,12 @@ object Faq {
         Line("tempo-countin", "Count-in", "Clicks this many bars before a recording: Play from a stop with Rec on, and every mic take (pads, Pedal Station, Vox). A counted take starts on the beat and is cut to whole beats, so it plays in time. Tap for Count (off), Count 1 (one bar of clicks) or Count 2 (two bars)."),
         Line("loop-click", "Click", "The metronome, on every beat while the loop plays."),
         Line("loop-countin", "Count-in", "Clicks this many bars before a recording: Play from a stop with Rec on, and every mic take (pads, Pedal Station, Vox). A counted take starts on the beat and is cut to whole beats, so it plays in time. Tap for Count (off), Count 1 (one bar of clicks) or Count 2 (two bars)."),
+        // MM-P176 (Dec 22)
+        Line("set-forcekey", "Force into key", "For this mess: the Padiano, Sing, the Face's bends, a synth's pitch knobs and the pitch wheel can't land on a note outside the key, even with In key or Snap off."),
+        Line("set-forcedir-nearest", "Nearest", "A note outside the key moves to the nearest key note (a tie goes down)."),
+        Line("set-forcedir-up", "Up", "A note outside the key always moves up to the next key note."),
+        Line("set-forcedir-down", "Down", "A note outside the key always moves down to the next key note."),
+        Line("set-forcedir", "Which way", "Where a note outside the key goes: the nearest key note, always up, or always down."),
         // MM-P141 (Dec 19): the visual click and the take count-in
         Line("set-visualclick", "Visual click", "While the loop plays, the picked pad's rim flashes on every beat, brighter on the first of each bar, so you can see the tempo."),
         Line("count-banner", "Count-in", "A mic take is counting in: it starts on the downbeat after the number reaches 1. Tap to stop the count."),

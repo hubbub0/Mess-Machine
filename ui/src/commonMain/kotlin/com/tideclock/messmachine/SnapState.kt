@@ -61,8 +61,8 @@ class SnapGlide(private val s: AppState) {
     /** Glide went off (or the mess changed): nothing settles. */
     fun idle() { wheelG.idle(); knobG.idle(); wheelHeld = false; knobHeld = false; knobPad = -1 }
 
-    /** Where the wheel lands from v (the nearest bend whose note is in the key). */
-    fun wheelTarget(v: Float): Float = s.wheelSnap(v)
+    /** Where the wheel lands from v: the nearest bend whose note is in the key (MM-P176: or Force into key's way). */
+    fun wheelTarget(v: Float): Float = if (s.project.forceKey) s.forcedBend(v * s.wheelRange, s.wheelRange) / s.wheelRange else s.wheelSnap(v)
 
     /**
      * The wheel's new place for a finger at v (on) or a lift from v. [snap]: a finger on the wheel (MIDI bends pass
@@ -71,9 +71,11 @@ class SnapGlide(private val s: AppState) {
     fun wheel(v: Float, on: Boolean, snap: Boolean): Float {
         if (applying) return v
         val glide = s.snapGlideOn()
+        val force = s.project.forceKey
         if (on) {
-            if (!snap || !s.project.snapPitch) return v
-            if (!glide) return wheelTarget(v)
+            // MM-P176: with Force into key the wheel never lands off the key, MIDI bends too (Glide still glides a finger)
+            if (!force && (!snap || !s.project.snapPitch)) return v
+            if (!glide || !snap) return wheelTarget(v)
             wheelG.move(v.toDouble(), clock()); wheelHeld = true
             return v
         }
@@ -117,3 +119,35 @@ class SnapGlide(private val s: AppState) {
 /** A synth knob's value in words; a snapped LFO Rate says its beat length ("1/8") at the mess's tempo. */
 fun AppState.synthShown(pm: Synth.Param, v: Double): String =
     if (Snap.kindOf(pm.id) == 2 && project.snapSpeed) Snap.rateName(v, project.bpm) else pm.show(v)
+
+/* ---------- MM-P176 (Dec 22): Force into key ---------- */
+
+/** Is Force into key on for this mess? */
+fun AppState.forceKeyOn(): Boolean { @Suppress("UNUSED_VARIABLE") val v = version; return project.forceKey }
+
+/** Force into key's way: Snap.DIR_NEAREST, DIR_UP or DIR_DOWN. */
+fun AppState.forceDir(): Int { @Suppress("UNUSED_VARIABLE") val v = version; return project.forceDir }
+
+/** A played note (the Padiano's numbering) moved into the key when Force into key is on; else as it is. */
+fun AppState.forced(p: Int): Int = if (project.forceKey) Snap.forceNote(p, project.root, project.scale, project.forceDir) else p
+
+/** A bend in semitones (within plus or minus range) moved onto the key when Force into key is on; else as it is. */
+fun AppState.forcedBend(semis: Float, range: Int): Float =
+    if (project.forceKey) Snap.force(semis.toDouble(), project.root, project.scale, project.forceDir, -range, range).toFloat() else semis
+
+/**
+ * MM-P176 (Tyler's go, Dec 22: "force into key, so you can't have it out of key"; his note: a setting for which way an
+ * out-of-key note goes): one switch for the whole mess, in Settings, Playing. A pitch knob already set lands on its next
+ * move; a note already sounding keeps its pitch.
+ */
+fun AppState.switchForceKey() {
+    edit { forceKey = !forceKey }
+    notes.trail("force into key ${if (project.forceKey) "on" else "off"}")
+}
+
+/** Where an out-of-key note goes: nearest (0), up (1) or down (-1). */
+fun AppState.setForceDir(d: Int) {
+    if (project.forceDir == d) return
+    edit { forceDir = d.coerceIn(-1, 1) }
+    notes.trail("force into key ${when (d) { 1 -> "up"; -1 -> "down"; else -> "nearest" }}")
+}

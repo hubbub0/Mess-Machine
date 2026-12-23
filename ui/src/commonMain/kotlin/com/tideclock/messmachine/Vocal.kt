@@ -160,6 +160,7 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         if (!mic.running) { stopSing(); s.say("The mic stopped."); return }
         val pad = singPad
         singEar.root = s.project.root; singEar.scale = s.project.scale
+        singEar.dir = if (s.project.forceKey) s.project.forceDir else 0  // MM-P176: Force into key's way
         while (singEar.next()) {
             if (singEar.outOn) {
                 if (singId >= 0) s.engine.up(singId)

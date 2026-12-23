@@ -3585,15 +3585,16 @@ class AppState(
         engine.up(id)
     }
 
-    fun pianoDown(pad: Int, p: Int) {
+    fun pianoDown(pad: Int, key: Int) {
         if (project.kit[pad].isEmpty()) return
-        if (midiMapOn) midiAim(MidiTarget("key", pad, p))
+        if (midiMapOn) midiAim(MidiTarget("key", pad, key))
+        val p = forced(key)  // MM-P176: Force into key moves an out-of-key key's note into the key (the key keeps its own id)
         val ps = if (chordPlay) voiced(pad, chordFor(p)) else chordFor(p)
         val idx = chordIdx(p)
         lastChord = if (ps.size > 1) Theory.chordLabel(p, idx, chordMode, project.scale, project.root) + " · " + Theory.chordNotes(ps) +
             (if (!chordPlay) " (showing)" else "") else Theory.noteName(p)
         notes.trail("piano ${pad + 1} ${Theory.noteName(p)}")
-        melodicDown(pianoId(pad, p), pad, if (chordPlay) ps else intArrayOf(p))
+        melodicDown(pianoId(pad, key), pad, if (chordPlay) ps else intArrayOf(p))
     }
 
     fun pianoUp(pad: Int, p: Int) = melodicUp(pianoId(pad, p))
