@@ -118,6 +118,8 @@ fun ThrowVial(state: AppState, id: String, label: String, color: Color, modifier
     val s = state.fxSet(id)
     var held by remember { mutableStateOf(false) }
     var level by remember { mutableStateOf(0f) }
+    // MM-P190: one pick per touch while picking throws for the desk
+    val pickTouch = remember { booleanArrayOf(false) }
     val lit = held || id in state.fxOn
     val shown = if (held) level else if (id in state.fxOn) (state.fxLive[id] ?: s.amount) else 0f
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -128,6 +130,8 @@ fun ThrowVial(state: AppState, id: String, label: String, color: Color, modifier
             // Dec 16 (critical review CR-8): Edit is one touch: it opens this throw's settings and turns itself off, and a
             // throw already held when Edit went on still lets go
             if (state.throwEdit && !held) { if (on) { state.fxEditing = id; state.throwEdit = false }; return@Vial }
+            // MM-P190: while picking throws for the desk, a touch picks this one or lets it go, and plays nothing
+            if (state.throwSmash.picking && !held) { if (on && !pickTouch[0]) { pickTouch[0] = true; state.throwSmash.pick(id) } else if (!on) pickTouch[0] = false; return@Vial }
             val amt = pos.coerceIn(.05f, 1f)
             if (on && !held) {
                 held = true; level = amt
