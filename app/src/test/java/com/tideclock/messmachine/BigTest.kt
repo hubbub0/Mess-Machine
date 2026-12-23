@@ -4084,10 +4084,14 @@ class BigTest {
             assertTrue("$z plays its sound", pk > .0005f)
         }
         assertTrue("the cheek blushes on its hat", state.face.hitAt.containsKey("cheek-l"))
-        // Tyler (Dec 19): the hat on the left cheek, the snare on the nose tip, the kick on the left nostril
-        assertEquals("the left cheek is the hi-hat", "samples/pot-lid-hat.wav", state.project.kit[state.face.padOf("cheek-l")])
-        assertEquals("the nose tip is the snare", "samples/bw-snare.wav", state.project.kit[state.face.padOf("nose")])
-        assertEquals("the left nostril is the kick", "samples/basement-kick.wav", state.project.kit[state.face.padOf("nostril-l")])
+        // Tyler (Dec 22, finger drumming): the kick on the right cheek from pad 1, the hat on the left cheek from pad 3, the
+        // snare on the nose tip from pad 4 (each its own sample when that pad is empty); the clap and the Sub Drop on the nostrils
+        for ((id, pad, sample) in listOf(Triple("cheek-r", 0, "samples/basement-kick.wav"), Triple("cheek-l", 2, "samples/pot-lid-hat.wav"), Triple("nose", 3, "samples/bw-snare.wav"))) {
+            if (state.project.kit[pad].isNotEmpty()) assertEquals("$id plays pad ${pad + 1}", pad, state.face.padOf(id))
+            else assertEquals("$id falls back to its own sound", sample, state.project.kit[state.face.padOf(id)])
+        }
+        assertEquals("the left nostril is the clap", "samples/wet-clap.wav", state.project.kit[state.face.padOf("nostril-l")])
+        assertEquals("the right nostril is the deep kick", "samples/sub-drop.wav", state.project.kit[state.face.padOf("nostril-r")])
         // Dec 19 review: the nose tip wins where the big nostrils overlap it, all the way to its edge
         run {
             val zs = com.tideclock.messmachine.ui.FaceLayout.zones(state.face.teethNotes().size)
@@ -4108,17 +4112,20 @@ class BigTest {
         // picks made before the swap move with their drum
         assertEquals(mapOf("nostril-l" to "k", "nose" to "s", "cheek-l" to "h", "hair-0" to "x"),
             com.tideclock.messmachine.FaceState.swapPicks(mapOf("cheek-l" to "k", "nostril-l" to "s", "nose" to "h", "hair-0" to "x")))
+        // and with Tyler's Dec 22 layout: the left nostril's kick to the right cheek, the Sub Drop to the right nostril, the clap left
+        assertEquals(mapOf("cheek-r" to "k", "nostril-r" to "d", "nostril-l" to "c", "cheek-l" to "h", "nose" to "s"),
+            com.tideclock.messmachine.FaceState.swapPicks1222(mapOf("nostril-l" to "k", "cheek-r" to "d", "nostril-r" to "c", "cheek-l" to "h", "nose" to "s")))
 
         // review fix (Dec 19): the loop's own hits move the face as it plays back
-        val kickKey = state.project.kit[state.face.padOf("nostril-l")]
+        val kickKey = state.project.kit[state.face.padOf("nostril-r")]
         val upKey = state.project.kit[state.face.padOf("teeth-up")]
         rule.runOnUiThread {
             state.edit { pat().setStep(kickKey, 0, true); pat().notes(upKey).add(com.tideclock.messmachine.engine.Project.Note(0, state.face.teethNotes()[2], 1)) }
-            state.face.hitAt.remove("nostril-l")
+            state.face.hitAt.remove("nostril-r")
             state.face.onStep(state.project.cur, 0)
         }
         settle()
-        assertTrue("a recorded kick flares the nostril", state.face.hitAt.containsKey("nostril-l"))
+        assertTrue("a recorded kick flares the nostril", state.face.hitAt.containsKey("nostril-r"))
         assertTrue("a recorded note sinks its tooth", state.face.hitAt.containsKey("ptooth2"))
         shot("dec19-face-playback-reacts")
         rule.runOnUiThread { state.undo() }; settle()
@@ -4268,7 +4275,7 @@ class BigTest {
         assertEquals("the left cheek plays the nose's pad now", np, state.face.padOf("cheek-l"))
         rule.runOnUiThread { state.face.picking = "cheek-l" }; settle()
         at("face-pick-reset").performClick(); settle()
-        assertEquals("and back to its own hat", state.project.kit.indexOf("samples/pot-lid-hat.wav"), state.face.padOf("cheek-l"))
+        assertEquals("and back to its own hat", if (state.project.kit[2].isNotEmpty()) 2 else state.project.kit.indexOf("samples/pot-lid-hat.wav"), state.face.padOf("cheek-l"))
 
         // the right ear with nothing recorded says so and plays nothing
         faceTap("ear-r")
@@ -4298,6 +4305,127 @@ class BigTest {
         at("face-pads").performClick(); settle()
         assertFalse(state.face.on)
         rule.onNodeWithTag("face-key").assertExists()
+    }
+
+    /**
+     * MM-P180, MM-P181 and Tyler's Dec 22 Face notes, at 360 dp: Face and Beatbox share the bottom row of the pads area;
+     * each of the five skins is drawn (a screenshot each) with every part in a place a finger can hit; the Edit key's mode
+     * picks a part's sound from the pad banks or the library; each skin keeps its own mapping, saved in the mess.
+     */
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    @Test fun dec22FaceSkins() {
+        val f = state.face
+        tab("Pads")
+        rule.runOnUiThread { state.face.show(false) }; settle()
+        // MM-P180: Face at the left of the row under the pads, Beatbox at its right
+        run {
+            val row = rule.onNodeWithTag("face-beat-row").fetchSemanticsNode().boundsInRoot
+            val fk = rule.onNodeWithTag("face-key").fetchSemanticsNode().boundsInRoot
+            val bk = rule.onNodeWithTag("beatbox-key").fetchSemanticsNode().boundsInRoot
+            println("FACE row $row face $fk beatbox $bk")
+            assertTrue("Face sits at the row's left", abs(fk.left - row.left) < 2f)
+            assertTrue("Beatbox sits at the row's right", abs(bk.right - row.right) < 2f)
+            assertTrue("one row", abs(fk.center.y - bk.center.y) < 4f)
+            val pads = rule.onNodeWithTag("pad-row-3").fetchSemanticsNode().boundsInRoot
+            assertTrue("the row is under the pads, as wide as them", row.top >= pads.bottom - 1f && abs(row.left - pads.left) < 2f && abs(row.right - pads.right) < 2f)
+            shot("dec22-face-beatbox-row")
+        }
+        at("face-key").performClick(); settle()
+        waitFor("the face's sounds on pads") { com.tideclock.messmachine.FaceState.SOUNDS.all { f.padOf(it.id) >= 0 } }
+        val d = rule.density.density
+        val faceBox = rule.onNodeWithTag("face").fetchSemanticsNode().boundsInRoot
+        val keys = listOf("face-skin", "face-pads", "face-edit").map { rule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot }
+        val n = f.teethNotes().size
+
+        for ((id, name) in com.tideclock.messmachine.FaceState.SKINS) {
+            // the Skin key's card, then the skin
+            at("face-skin").performClick(); settle()
+            at("face-skins")
+            at("face-skin-${id.ifEmpty { "classic" }}").performClick(); settle()
+            assertEquals("$name is worn", id, f.skin)
+            assertEquals("and saved in the mess", id, state.project.face.skin)
+            // every part a finger can hit: each touch area keeps at least 24 by 24 dp of its own (where no other part
+            // is tried first), its middle is on the face and under none of the corner keys
+            val zs = com.tideclock.messmachine.ui.FaceLayout.zonesFor(id, n)
+            val fit = com.tideclock.messmachine.ui.FaceLayout.fit(faceBox.width, faceBox.height)
+            val own = HashMap<String, Int>()
+            var u = -1f
+            while (u <= 101f) { var v = 0f; while (v <= 154f) { com.tideclock.messmachine.ui.FaceLayout.hit(zs, u, v)?.let { own[it.id] = (own[it.id] ?: 0) + 1 }; v += .5f }; u += .5f }
+            for (z in zs) {
+                val dp2 = (own[z.id] ?: 0) * .25f * (fit.s / d) * (fit.s / d)
+                assertTrue("$name: ${z.id} has room for a finger (${dp2.toInt()} dp2)", dp2 >= 24f * 24f)
+                val c = z.center
+                val at = androidx.compose.ui.geometry.Offset(faceBox.left + fit.x(c.x), faceBox.top + fit.y(c.y))
+                assertTrue("$name: ${z.id} is on the face", faceBox.contains(at))
+                assertTrue("$name: ${z.id} is under no key", keys.none { it.contains(at) })
+                rule.onNodeWithTag("face-${z.id}").assertExists()
+            }
+            // the parts that play: every drum and strand sounds on this skin
+            for (z in listOf("cheek-r", "cheek-l", "nose", "nostril-l", "nostril-r", "hair-2")) {
+                hushEngine(); faceTap(z)
+                assertTrue("$name: $z plays", loudest(4096) > .0005f)
+            }
+            // a tooth sounds while it is held (a synth note ends on the lift)
+            hushEngine()
+            val tp = facePos("teeth-up")
+            rule.onNodeWithTag("face").performTouchInput { down(tp) }; settle()
+            assertTrue("$name: the upper teeth play", loudest(4096) > .0005f)
+            rule.onNodeWithTag("face").performTouchInput { up() }; settle()
+            shot("dec22-face-skin-${id.ifEmpty { "classic" }}")
+        }
+
+        // Tyler: Edit mode. A tap on a part opens its picker: the pad banks first, then Library
+        rule.runOnUiThread { f.pickSkin("runny") }; settle()
+        at("face-edit").performClick(); settle()
+        assertTrue("Edit is on", f.editing)
+        at("face-edit-banner")
+        shot("dec22-face-edit")
+        val recWas = state.live.rec
+        faceTap("rec")
+        assertEquals("in Edit a tap on Rec does not record", recWas, state.live.rec)
+        assertNull("and opens no picker (Rec has no sound)", f.picking)
+        faceTap("cheek-r")
+        assertEquals("a tap on the right cheek opens its picker", "cheek-r", f.picking)
+        val pick = (1 until 16).first { state.project.kit[it].isNotEmpty() && it != 2 && it != 3 }
+        at("face-pick-bank-0").performClick(); settle()
+        shot("dec22-face-edit-picker")
+        at("face-pick-$pick").performClick(); settle()
+        assertEquals("the right cheek plays the picked pad on Runny", pick, f.padOf("cheek-r"))
+        assertEquals("kept in the mess as that pad", "pad:$pick", state.project.face.get("runny", "cheek-r"))
+        hushEngine(); faceTap("cheek-r")
+        assertTrue("in Edit a tap opens the picker and plays nothing", f.picking == "cheek-r" && loudest(2048) < .0005f)
+        rule.runOnUiThread { f.picking = null }; settle()
+        // the teeth rows and the eyes can be given sounds too
+        faceTap("teeth-low"); assertEquals("teeth-low", f.picking); rule.runOnUiThread { f.picking = null }; settle()
+        faceTap("eye-r"); assertEquals("eye-r", f.picking); rule.runOnUiThread { f.picking = null }; settle()
+        faceTap("beard"); assertEquals("the drool strums the upper teeth, so it picks theirs", "teeth-up", f.picking)
+        // Library: the part takes the first free pad past bank 1 and the library opens to fill it
+        at("face-pick-lib").performClick(); settle()
+        val o = state.overlay
+        assertTrue("the library opens for a pad ($o)", o is com.tideclock.messmachine.Overlay.Picker)
+        val libPad = (o as com.tideclock.messmachine.Overlay.Picker).pad
+        assertTrue("a free pad past bank 1 ($libPad)", libPad >= 16 && state.project.kit[libPad].isEmpty())
+        assertEquals("pad:$libPad", state.project.face.get("runny", "teeth-up"))
+        assertTrue("left empty, the teeth keep their own sound", f.padOf("teeth-up") >= 0 && f.padOf("teeth-up") != libPad)
+        rule.runOnUiThread { state.putOnPad(libPad, "samples/glass-harp.wav"); state.overlay = null }; settle()
+        assertEquals("filled, the teeth play it", libPad, f.padOf("teeth-up"))
+        at("face-edit").performClick(); settle()
+        assertFalse("Done leaves edit mode", f.editing)
+
+        // skins are templates: Classic keeps its own sounds, Runny its own
+        rule.runOnUiThread { f.pickSkin("") }; settle()
+        assertEquals("Classic's right cheek is still pad 1's kick", if (state.project.kit[0].isNotEmpty()) 0 else state.project.kit.indexOf("samples/basement-kick.wav"), f.padOf("cheek-r"))
+        assertNotEquals("Classic's upper teeth are not Runny's", libPad, f.padOf("teeth-up"))
+        rule.runOnUiThread { f.pickSkin("runny") }; settle()
+        assertEquals("back on Runny its setup comes back", pick, f.padOf("cheek-r"))
+        assertEquals(libPad, f.padOf("teeth-up"))
+        // and it all survives a save
+        val back = com.tideclock.messmachine.engine.Project.fromJson(state.project.toJson(), state.lib::has).project
+        assertEquals("runny", back.face.skin)
+        assertEquals("pad:$pick", back.face.get("runny", "cheek-r"))
+        assertNull("Classic has no mapping of Runny's", back.face.get("", "cheek-r"))
+        rule.runOnUiThread { state.undo() }; settle()
+        rule.runOnUiThread { f.pickSkin(""); f.show(false) }; settle()
     }
 
     /**
