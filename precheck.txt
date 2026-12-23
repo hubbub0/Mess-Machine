@@ -1,0 +1,2 @@
+precheck: night/b1222 never publishes, guide check skipped
+precheck: all clear
