@@ -45,6 +45,7 @@ import com.tideclock.messmachine.AppState
 import com.tideclock.messmachine.snapOn
 import com.tideclock.messmachine.switchSnap
 import com.tideclock.messmachine.snapGlideOn
+import com.tideclock.messmachine.firstFreePad
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.tideclock.messmachine.synthShown
@@ -104,19 +105,21 @@ fun SynthScreen(state: AppState) {
                         // MM-P19: the short names
                         listOf(-1 to "Scratch synth") + state.synthPads().map { it to "Pad ${it + 1} · ${state.shortOf(P.kit[it])}" },
                         { if (it < 0) state.synthScratch = true else { state.synthScratch = false; state.selectPad(it, false) } },
-                        modifier = Modifier.weight(1f), tag = "synth-pad",
+                        modifier = Modifier.weight(if (scratch && !wideSynth) .8f else 1f), tag = "synth-pad",
                     )
                     Select(
                         sp.name,
                         sp.kind.presets.map { it.name to it.name },
                         { n -> sp.kind.presets.firstOrNull { it.name == n }?.let { state.loadSynthPreset(pad, it) } },
-                        modifier = Modifier.weight(1.5f), tag = if (scratch) "nosynth-preset" else "synth-preset",
+                        modifier = Modifier.weight(if (scratch && !wideSynth) 1.2f else 1.5f), tag = if (scratch) "nosynth-preset" else "synth-preset",
                     )
                     // the same synth as a Padiano on the pad grid, next to your other pads (note #11)
                     if (!scratch) Btn("Pads", { state.padianoOnGrid(pad) }, small = true, tight = true, tag = "synth-to-pads", icon = "Keys")
                     // Nov 24 (Tyler's video: "I absolutely despise this row"): the scratch synth's To pad and Over buttons
-                    // sit up here beside Scratch and the preset, not on a row of their own
-                    if (scratch && wideSynth) ScratchToPad(state)
+                    // sit up here beside Scratch and the preset, not on a row of their own. MM-P178 (Dec 22, Tyler: "over six
+                    // and to the other one available up there, that way we don't lose all this space"): on every phone now,
+                    // the size of the Simple / Full and mode keys; the row they had on a narrow phone went to the creature
+                    if (scratch) ScratchToPad(state, compact = !wideSynth)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val full = state.synthView == "full"
@@ -137,8 +140,6 @@ fun SynthScreen(state: AppState) {
         val kinds = Synth.KINDS.filter { !scratch || it != Synth.GRAIN }
         PickSlider(kinds.map { kindShort(it) to it.name }, kinds.indexOf(sp.kind), { i -> val k = kinds[i]; if (sp.kind != k) state.loadSynthPreset(pad, k.presets.first()) },
             Modifier.padding(bottom = 8.dp, end = 4.dp), tags = kinds.map { if (scratch) "scratchkind-${it.id}" else "synthkind-${it.id}" }, tag = "synthkind-chips", onColor = C.Yellow)
-        if (scratch && !wideSynth) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically) { ScratchToPad(state) }
         // the model choice some kinds have (drums' kit, the plucked string's body)
         sp.kind.params.firstOrNull { it.id == "model" }?.let { mp ->
             Wrap(Modifier.padding(bottom = 10.dp).tagged("synthmodel-chips")) {
@@ -375,16 +376,33 @@ fun Knob(pm: Synth.Param, value: Double, set: (Double, Boolean) -> Unit, modifie
     }
 }
 
-/** The scratch synth onto a pad: an empty one in one tap; a pad with a sound on it takes a second tap (Nov 22). */
+/**
+ * The scratch synth onto a pad (Nov 22). MM-P177 (Dec 22, Tyler: "I almost never want to replace a pad ... if there aren't
+ * any free pads it won't go forward to the next one"): To pad takes the first free pad in the bank on screen, then the
+ * next banks round to it ("To pad 23"), in one tap. Over replaces the picked pad, two taps ("Over 6", then "Replace 6?");
+ * it shows while the picked pad has a sound, and it is the only key once every pad is full. [compact]: a narrow phone's
+ * top row, where the words stack in two short lines.
+ */
 @Composable
-fun ScratchToPad(state: AppState) {
+fun ScratchToPad(state: AppState, compact: Boolean = false) {
     val P = state.project
     val sel = P.sel
-    val empty = state.emptyPadInBank()
-    if (empty >= 0) Btn("To pad ${empty + 1}", { state.scratchToPad(empty) }, small = true, tight = true, tag = "synth-new-empty")
+    val free = state.firstFreePad()
+    if (free >= 0) ToPadKey(if (compact) "TO PAD\n${free + 1}" else "To pad ${free + 1}", { state.scratchToPad(free) }, "synth-new-empty", compact)
     val selFull = P.kit.getOrNull(sel).orEmpty().isNotEmpty()
     val armed = state.replaceArmed == sel
-    if (!selFull) { if (empty != sel) Btn("To pad ${sel + 1}", { state.scratchToPad(sel) }, small = true, tight = true, tag = "synth-new-here") }
-    else Btn(if (armed) "Replace ${sel + 1}?" else "Over ${sel + 1}", { if (armed) { if (state.replaceReady()) { state.replaceArmed = -1; state.scratchToPad(sel) } } else state.armReplace(sel) },
-        on = armed, onColor = C.Riot, small = true, tight = true, tag = "synth-new-here")
+    if (selFull) ToPadKey(if (armed) (if (compact) "REPLACE\n${sel + 1}?" else "Replace ${sel + 1}?") else (if (compact) "OVER\n${sel + 1}" else "Over ${sel + 1}"),
+        { if (armed) { if (state.replaceReady()) { state.replaceArmed = -1; state.scratchToPad(sel) } } else state.armReplace(sel) }, "synth-new-here", compact, on = armed)
+}
+
+/** MM-P178: To pad and Over as keys the height of the Simple / Full keys beside them (40 dp), never under 44 dp wide. */
+@Composable
+private fun ToPadKey(text: String, onClick: () -> Unit, tag: String, compact: Boolean, on: Boolean = false) {
+    if (!compact) { Btn(text, onClick, Modifier.heightIn(min = 40.dp), on = if (on) true else null, onColor = C.Riot, small = true, tight = true, tag = tag); return }
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(7.dp)
+    Box(Modifier.heightIn(min = 40.dp).widthIn(min = 44.dp).background(if (on) C.Riot.copy(alpha = .35f) else C.Card, shape)
+        .border(2.dp, if (on) C.Riot else C.Card2, shape).clickable { onClick() }.tagged(tag).padding(horizontal = 4.dp, vertical = 3.dp),
+        contentAlignment = Alignment.Center) {
+        FitT(text, size = 10.sp, color = if (on) C.Cream else C.Yellow, family = Mono, lines = 2, center = true)
+    }
 }

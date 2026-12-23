@@ -512,10 +512,10 @@ object Faq {
         Line("mic", "Mic", "Records a sound into Your Workbench."),
         Line("import", "Import", "Brings a sound file in from the phone."),
         // Synth
-        Line("synth-new-empty", "Empty pad", "Moves the scratch synth onto the first empty pad, knobs and recorded notes and all. A fresh copy stays here to keep playing.", "synth"),
+        Line("synth-new-empty", "To pad", "Moves the scratch synth onto the first free pad, in this bank or the next ones (the key names it), knobs and recorded notes and all. A fresh copy stays here to keep playing.", "synth"),
         Line("synth-tile", "The synth's pad", "This synth's own pad. Tap to play its note. Swipe it like a pad on the grid (HotKeys): up mutes it, right for its FX vials (Edit there opens its tray), down folds the keys away. The same swipe again closes it.", "synth"),
         Line("scratchkind-*", "Synth kind", "What kind of synth the scratch synth is. Grain reads a sound off a pad, so it starts on a pad."),
-        Line("synth-new-here", "Onto the picked pad", "Moves the scratch synth onto the picked pad. If a sound is there it takes a second tap (Undo brings it back). A fresh copy stays here."),
+        Line("synth-new-here", "Over", "Puts the scratch synth over the picked pad's sound: tap Over, then Replace (Undo brings it back). With every pad full it is the only way. A fresh copy stays here."),
         Line("synth-to-pads", "Pads", "This synth's Padiano on the pad grid."),
         Line("synth-go-*", "A synth", "Shows that pad's synth."),
         Line("synth-pad", "Which synth", "Picks which synth the tab shows: the scratch synth (its own pad, in no bank) or any pad's synth."),

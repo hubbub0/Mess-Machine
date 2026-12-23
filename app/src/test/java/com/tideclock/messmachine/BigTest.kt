@@ -1717,6 +1717,47 @@ class BigTest {
         rule.runOnUiThread { state.pitchWheel(0f, false); state.switchSnap(1) }; settle()
     }
 
+    /**
+     * MM-P177 and MM-P178: the scratch synth's To pad takes the first free pad in this bank, then the next banks, and
+     * names it; with every pad full only Over is left (two taps). Both sit in the top row beside the preset, at 360 dp too,
+     * and the row they had on a narrow phone is gone.
+     */
+    @Config(qualifiers = "w360dp-h780dp-xhdpi")
+    @Test fun dec22ScratchToPadTopRow() {
+        tab("Synth")
+        rule.runOnUiThread { state.synthScratch = true }; settle()
+        val d = rule.density.density
+        fun box(t: String) = rule.onNodeWithTag(t).fetchSemanticsNode().boundsInRoot
+        val keys = state.lib.sounds.map { it.key }.filter { k -> k !in state.project.kit }.toMutableList()
+        // fill the rest of bank 1: To pad goes on to bank 2 and says so
+        rule.runOnUiThread { state.edit { for (i in 0 until 16) if (kit[i].isEmpty()) kit[i] = keys.removeAt(0) } }; settle()
+        assertEquals("the first free pad is in the next bank", 16, state.firstFreePad())
+        val toPad = box("synth-new-empty"); val preset = box("nosynth-preset"); val over = box("synth-new-here")
+        assertTrue("To pad names the pad (${rule.onAllNodesWithText("17", substring = true).fetchSemanticsNodes().size})", rule.onAllNodesWithText("17", substring = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue("To pad and Over sit in the top row beside the preset", abs(toPad.center.y - preset.center.y) < 6f * d && abs(over.center.y - preset.center.y) < 6f * d)
+        assertTrue("they are as tall as the Simple / Full keys (${toPad.height / d} dp) and keep their room (${toPad.width / d}, ${over.width / d} dp)",
+            toPad.height / d >= 39f && toPad.width / d >= 43.5f && over.width / d >= 43.5f)
+        assertTrue("the kinds come right under the top rows: no row of their own any more", box("synthkind-chips").top - box("synthview-chips").bottom < 30f * d)
+        shot("dec22-scratch-to-pad-top-row-360")
+        at("synth-new-empty").performClick(); settle()
+        assertTrue("one tap puts the synth on pad 17", com.tideclock.messmachine.engine.Project.isSynth(state.project.kit[16]))
+        rule.runOnUiThread { state.undo(); state.synthScratch = true }; settle()
+        // every pad full: only Over, and it still takes two taps
+        rule.runOnUiThread { state.edit { for (i in 0 until com.tideclock.messmachine.engine.Project.NPADS) if (kit[i].isEmpty()) kit[i] = keys.removeAt(0) } }; settle()
+        assertEquals(-1, state.firstFreePad())
+        rule.onNodeWithTag("synth-new-empty").assertDoesNotExist()
+        var fakeNow = 10_000L
+        state.guardClock = { fakeNow }
+        val before = state.project.kit[state.project.sel]
+        at("synth-new-here").performClick(); settle()
+        assertEquals("one tap on Over does not replace", before, state.project.kit[state.project.sel])
+        shot("dec22-scratch-over-armed")
+        fakeNow += 700
+        at("synth-new-here").performClick(); settle()
+        assertTrue("the second tap does", state.project.kit[state.project.sel] != before)
+        rule.runOnUiThread { state.undo(); state.undo() }; settle()
+    }
+
     /** MM-P173: the Padiano's number and name sit in one chip of the pad's colour, no swatch, no space before the number. */
     @Test fun dec22PadianoNameChip() {
         tab("Pads")
