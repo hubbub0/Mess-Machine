@@ -43,6 +43,13 @@ class TakeStrip internal constructor(private val s: AppState, plat: com.tidecloc
     /** The strip shows: a pad take records, or counts in (not the Live tab's takes, not Kids mode). */
     val shows: Boolean get() = !s.kidsMode && !s.liveRoom.claims() && ((s.micOn && listening) || (s.beat.takePad >= 0 && s.beat.counting))
 
+    /**
+     * Fix list D12: the strip is on screen (the Pads page, not the Face, not Step mode). Then it takes the old recording
+     * and count-in banners' place at the top of the page and they do not show, so the count is never shown twice; on any
+     * other page the banners show as before.
+     */
+    val onPads: Boolean get() = shows && s.tab == Tab.Pads && !s.face.on && !s.stepMode
+
     // written on the mic thread, read by the strip while it draws
     /** The mic's level now, 0..1 (about -50 dB to -6 dB). */
     @Volatile var level = 0f

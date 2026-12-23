@@ -167,6 +167,13 @@ class BigTest {
         settle()
     }
 
+    /** The words in a tagged node and everything under it. */
+    private fun textOfTag(tag: String): String {
+        fun walk(n: androidx.compose.ui.semantics.SemanticsNode): String =
+            (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString("") { it.text } ?: "") + n.children.joinToString("") { walk(it) }
+        return walk(rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().first())
+    }
+
     /**
      * Scroll a node into view and let the page stop moving, so the next touch lands on it. The bottom dock does not
      * scroll, so for what is on it there is nothing to scroll.
@@ -406,8 +413,17 @@ class BigTest {
         println("MIC started=$started pad=${state.micPad}")
         if (started) {
             assertEquals(3, state.micPad)
-            rule.onNodeWithTag("rec-banner").assertExists()
+            // Fix list D12: on the Pads page the recording strip takes the red banner's place
+            rule.mainClock.advanceTimeBy(400); settle()
+            if (state.micOn) {
+                rule.onNodeWithTag("take-strip").assertExists()
+                assertTrue("no red banner as well", rule.onAllNodesWithTag("rec-banner").fetchSemanticsNodes().isEmpty())
+            }
             shot("22-recording-onto-pad")
+            // on another page the red banner shows (no strip there)
+            tab("Sounds")
+            if (state.micOn) rule.onNodeWithTag("rec-banner").assertExists()
+            tab("Pads")
             // the test phone's mic can run dry by itself; tap the bar if it is still recording
             if (state.micOn) state.recordToPad(3)
         }
@@ -514,15 +530,21 @@ class BigTest {
         rule.runOnUiThread { state.recordToPad(3) }; settle()
         assertTrue("recording onto a pad counts in first", state.beat.counting && !state.micOn)
         assertEquals(3, state.beat.takePad)
-        loudest(2048); state.tick(System.nanoTime()); settle()
-        rule.onNodeWithTag("count-banner").assertExists()
+        loudest(2048); state.tick(System.nanoTime()); rule.mainClock.advanceTimeBy(400); settle()
+        // Fix list D12: the strip shows the count (once), so the yellow count banner does not
+        rule.onNodeWithTag("take-strip").assertExists()
+        assertTrue("no count banner over the strip", rule.onAllNodesWithTag("count-banner").fetchSemanticsNodes().isEmpty())
+        assertTrue("the strip says the count and the pad", textOfTag("take-strip-words").let { it.startsWith("COUNT") && it.endsWith("PAD 4") })
+        // the strip sits above the pads, so the first row stays in view
+        assertTrue("the strip covers no pad", rule.onNodeWithTag("take-strip").fetchSemanticsNode().boundsInRoot.bottom <= rule.onNodeWithTag("pad-row-0").fetchSemanticsNode().boundsInRoot.top + 1f)
         rule.onNodeWithTag("pad-count-3", useUnmergedTree = true).assertExists()
         assertFalse("the loop does not start for a take's count", state.playing)
         shot("p141-02-take-count-in")
         // a second press stops the count
         rule.runOnUiThread { state.recordToPad(3) }; settle()
         assertFalse("a second press stops the count", state.beat.counting || state.micOn)
-        assertTrue("and the banner goes", rule.onAllNodesWithTag("count-banner").fetchSemanticsNodes().isEmpty())
+        rule.mainClock.advanceTimeBy(800); settle()
+        assertTrue("and the strip goes", rule.onAllNodesWithTag("take-strip").fetchSemanticsNodes().isEmpty())
         // counted through: the take starts on the downbeat (the test phone's mic may not open; then the toast says so)
         rule.runOnUiThread { state.recordToPad(3) }; settle()
         var n = 0

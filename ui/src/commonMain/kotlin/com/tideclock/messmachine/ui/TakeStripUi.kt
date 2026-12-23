@@ -8,7 +8,6 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -36,7 +35,7 @@ import com.tideclock.messmachine.AppState
 import com.tideclock.messmachine.engine.TunerHold
 
 /**
- * MM-P166: the recording strip. While a pad take records (or counts in) it slides down over the top of the pads, and
+ * MM-P166: the recording strip. While a pad take records (or counts in) it slides down at the top of the Pads page, and
  * folds back up when the take ends. Left to right: a dot pulsing on the beat at the song's tempo (with the loop's own
  * beat while the loop plays or a count clicks), REC (or COUNT n), the level meter (teal, yellow when hot, red on a
  * clip, with a hair at the take's peak so far), the note the mic hears (the Pedal Station tuner's reading), and the
@@ -44,11 +43,12 @@ import com.tideclock.messmachine.engine.TunerHold
  * stops the take. Only drawn while it shows, so an idle screen never redraws for it.
  */
 @Composable
-fun BoxScope.TakeStripOverlay(state: AppState) {
-    val show = state.takeStrip.shows
+fun TakeStripTop(state: AppState) {
+    // Fix list D12: in the old recording banner's place at the top of the page (that banner and the count-in banner hide
+    // while it shows), so the count shows once and the first row of pads stays in view
     AnimatedVisibility(
-        show,
-        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+        state.takeStrip.onPads,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 3.dp),
         enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
         exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
     ) { TakeStripBody(state) }
@@ -67,7 +67,7 @@ private fun TakeStripBody(state: AppState) {
     // loop on every frame would keep the test's clock from ever going idle
     LaunchedEffect(Unit) {
         if (UiFlags.testing) return@LaunchedEffect
-        while (t.shows) withFrameNanos { ns ->
+        while (t.onPads) withFrameNanos { ns ->
             if (first == 0L) first = ns
             now = ns
             val h = t.hold
@@ -102,7 +102,10 @@ private fun TakeStripBody(state: AppState) {
             drawCircle(C.Riot.copy(alpha = .25f), r)
             drawCircle((if (strong) C.Cream else C.Riot).copy(alpha = .35f + .65f * f), r * (.55f + .45f * f))
         }
-        T(if (counting) "COUNT ${state.beat.takeCount}" else "REC", size = 13.sp, color = if (counting) C.Yellow else C.Riot, family = Mono, weight = FontWeight.Black, lines = 1)
+        // Fix list D12: the old banner's words live here now (the pad it records onto; tapping that pad stops it)
+        val onto = if (counting) state.beat.takePad else state.micPad
+        T((if (counting) "COUNT ${state.beat.takeCount}" else "REC") + (if (onto >= 0) " · PAD ${onto + 1}" else ""), size = 13.sp,
+            color = if (counting) C.Yellow else C.Riot, family = Mono, weight = FontWeight.Black, lines = 1, modifier = Modifier.tagged("take-strip-words"))
         Canvas(Modifier.weight(1f).height(14.dp).tagged("take-strip-meter")) {
             @Suppress("UNUSED_VARIABLE") val tick = now
             val rr = CornerRadius(4.dp.toPx())
