@@ -779,7 +779,10 @@ class Engine(private val rate: Int) {
                 val h = held.remove(c[1] as Int) ?: return
                 // a true fast fade, even for a held synth or a sustained pad (their own release would linger)
                 for (v in h.voices) { val hv = v.hold; v.hold = false; if (v.syn) { v.releasing = false }; startRelease(v, .006f); v.hold = hv }
-                if (h.recPat >= 0) { val re = RecEvent(RecEvent.CANCEL, h.recPat, h.pad.key, h.recAt, null, if (h.recFine) 1 else 0); re.hit = h.recId; recs.add(re) }
+                if (h.recPat >= 0) {
+                    val re = RecEvent(RecEvent.CANCEL, h.recPat, h.pad.key, h.recAt, null, if (h.recFine) 1 else 0); re.hit = h.recId; recs.add(re)
+                    dbl.disarm(h.pad.key, h.recPat, h.recAt, h.recFine)  // Fix list D1: the loop's own hit there plays again
+                }
             }
             "unlatch" -> {
                 val h = held.remove(c[1] as Int)

@@ -2430,6 +2430,18 @@ public class EngineTest {
       r.to(F0 + 3L * pass);
       check(r.closest() > step / 2 && r.e.dbl.count == 0 && !pr.pats[0].notes("imp").isEmpty(), "double hits: a quick Padiano note just before the loop's top sounds once and is kept (closest " + r.closest() + ")");
     }
+    // Fix list D1: a hit just before a step that already has one, then taken back (it became a swipe): the loop's own
+    // hit on that step must still play (the guard is disarmed with the cancel)
+    {
+      Project pr = new Project(); pr.kit[0] = "imp"; pr.bpm = 120; pr.pats[0].setStep("imp", 4, true);
+      Engine.Live lv = new Engine.Live(); lv.rec = true;
+      RecRun r = new RecRun(rate, pr, lv, src);
+      long hf = F0 + Math.round(3.7 * step);
+      r.to(hf); int k = r.id++; r.e.down(k, 0, new int[]{0}, false); r.to(r.n + 128); r.e.cancel(k);
+      r.to(F0 + pass - 256);
+      boolean stepFive = false; for (int o : r.onsets()) if (Math.abs(o - (F0 + 4 * step)) < 8) stepFive = true;
+      check(stepFive && r.e.dbl.skipped == 0 && pr.pats[0].step("imp", 4), "double hits: an early hit taken back (a swipe) leaves the loop's own hit on that step playing (onsets " + r.onsets() + ", skipped " + r.e.dbl.skipped + ")");
+    }
     // the check for the next bug note: the loop then a live hit 0.2 of a step later is reported, with its context
     {
       Project pr = new Project(); pr.kit[0] = "imp"; pr.bpm = 120; pr.pats[0].setStep("imp", 4, true);

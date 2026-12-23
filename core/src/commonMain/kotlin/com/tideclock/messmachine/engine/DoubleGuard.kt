@@ -66,6 +66,14 @@ class DoubleGuard(rate: Int) {
     }
 
     /**
+     * Fix list D1 (Dec 22 review): the live hit on [at] of loop [pat] was taken back (a pad hit that became a swipe), so
+     * the loop must play its own sound there after all. Forgets every guard for that sound at that place.
+     */
+    fun disarm(key: String, pat: Int, at: Int, fine: Boolean) {
+        for (i in 0 until N_GUARD) if (gKey[i] == key && gPat[i] == pat && gAt[i] == at && gFine[i] == fine) gKey[i] = null
+    }
+
+    /**
      * The loop is about to play [key] at step [step] (or at tick [tick] of the finer grid, -1 for the step itself) of
      * loop [pat], heard at frame [at]. True when a live hit already played it within [spb] frames: skip it.
      */
