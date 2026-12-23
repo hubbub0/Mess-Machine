@@ -91,7 +91,7 @@ fun FxPanel(state: AppState, xyHeight: Dp = 180.dp) {
 fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
     val names = com.tideclock.messmachine.FX_NAMES
     // CR-8: leaving the throws never leaves them in Edit
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { state.throwEdit = false } }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { state.throwEdit = false; state.throwSmash.picking = false } }
     Column(Modifier.fillMaxWidth().padding(top = 14.dp).masterPlate().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 14.dp).tagged("master-throws")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("MASTER · THROWS", size = 13.sp, color = Hw.Brass, spacing = .12.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
@@ -103,10 +103,13 @@ fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
         // MM-P99 (Dec 16): more throws; on a phone they sit in two rows (the second one shorter), a wide screen keeps one
         val perRow = if (UiLook.widthDp > 560) names.size else (names.size + 1) / 2
         for ((r, rowItems) in names.withIndex().chunked(perRow).withIndex()) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            for ((i, p) in rowItems) ThrowVial(state, p.first, p.second, C.Letters[i % C.Letters.size], Modifier.weight(1f))
+            // MM-P190: a picked throw wears the chord Smash's lime corner
+            for ((i, p) in rowItems) Box(Modifier.weight(1f)) { ThrowVial(state, p.first, p.second, C.Letters[i % C.Letters.size], Modifier.fillMaxWidth()); PickedCorner(state, p.first, Modifier.matchParentSize()) }
             // the short row keeps the same vial width as the full one
             if (r > 0) repeat(perRow - rowItems.size) { Spacer(Modifier.weight(1f)) }
         }
+        // MM-P190: pick throws, then Smash them onto My Desk
+        ThrowSmashRow(state)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)) {
             T(if (state.xyHP) "THIN\nFILTER" else "MUD\nFILTER", size = 13.sp, color = Hw.Brass, spacing = .1.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
             Btn("Low pass", { state.switchXyHP(false) }, on = !state.xyHP, small = true, onColor = C.Teal)

@@ -95,8 +95,10 @@ val DOCK_FLICK = setOf("pack-toggle", "hold-toggle", "chords-toggle", "repeat-to
 /** Every module you can add, with its name. */
 val CONSOLE_TYPES = listOf(
     "transport" to "Transport", "pads" to "Pads (4 x 4)", "row" to "One row of pads", "piano" to "Padiano for a pad",
-    "pfilt" to "Filter for a pad", "hold" to "Hold", "fx" to "Effects (all nine)", "fx1" to "One effect", "xy" to "Filter pad (everything)",
+    "pfilt" to "Filter for a pad", "hold" to "Hold", "fx" to "Effects (all nine)", "fx1" to "One effect", "xy" to "Master XY (filter pad)",
     "repeat" to "Repeat + arp", "loops" to "Loops A to H", "scale" to "Scale + chords", "beat" to "Beat light", "xyp" to "XY for a pad",
+    // MM-P190, MM-P192 (Dec 22)
+    "mfx" to "Master throws", "face" to "Face",
 )
 
 /** The site's perform effects, in the order the panels show them. */
@@ -368,6 +370,8 @@ class AppState(
         private set
     /** MM-P142, MM-P143: the Face surface and the Padiano's Teeth look (Face.kt). */
     val face = FaceState(this, plat.settings, plat.main)
+    /** MM-P190: the picks for Smashing master throws onto the desk (DeskPieces.kt). */
+    val throwSmash = ThrowSmash(this, plat.settings)
     val xyHold = XyHold(this)
     /** MM-P163, MM-P164: which sheets are folded (Folds.kt). */
     val folds = Folds(this, plat.settings)
@@ -3669,6 +3673,9 @@ class AppState(
         "repeat", "loops", "beat" -> 2
         "scale" -> 4
         "transport" -> 3
+        // MM-P190, MM-P192 (DeskPieces.kt)
+        "mfx" -> throwsPieceH(m, w)
+        "face" -> facePieceH(w)
         else -> 4
     }
 
@@ -3695,7 +3702,7 @@ class AppState(
         return out
     }
 
-    private fun saveConsole() {
+    internal fun saveConsole() {
         if (deskIdx in desks.indices) desks[deskIdx] = desks[deskIdx].copy(mods = console.toList())
         prefs.edit().putString("desks", desks.joinToString("##") { d -> d.name.replace("~", " ").replace("#", " ") + "~" + d.mods.joinToString(";") { it.code() } })
             .putInt("deskIdx", deskIdx).apply()

@@ -1916,6 +1916,89 @@ class BigTest {
         assertEquals("xyp", state.console.last().type)
     }
 
+    /* ---------- Dec 22: the Desk (MM-P190 to MM-P192) ---------- */
+
+    /** MM-P190, MM-P191: pick master throws, Smash them onto a desk beside the master XY, then full and half width. */
+    @Test fun dec22DeskThrowsSmash() {
+        // a desk with only the pads, so the Smash also brings the master XY
+        rule.runOnUiThread { state.newDesk(); while (state.console.isNotEmpty()) state.removeModule(0); state.addModule("pads") }; settle()
+        tab("Perform"); rule.runOnUiThread { state.pickPerformSide(0) }; settle()
+        at("throws-pick").performClick(); settle()
+        assertTrue("Pick throws is on", state.throwSmash.picking)
+        hushEngine()
+        val ids = listOf("stutter", "echo", "crush", "tape", "gate", "dirty")
+        for (id in ids) { at("fx-$id").performTouchInput { down(center); moveBy(Offset(0f, -12f)); up() }; settle() }
+        assertEquals("one pick per touch, in order", ids, state.throwSmash.picks.toList())
+        assertFalse("picking plays nothing", state.engine.fxActive())
+        shot("dec22-throws-picked")
+        at("throws-smash").performClick(); settle()
+        assertFalse("Smash ends picking", state.throwSmash.picking)
+        val ti = state.console.indexOfFirst { it.type == "mfx" }
+        val t = state.console[ti]
+        val xy = state.console.first { it.type == "xy" }
+        assertEquals("the throws sit half wide on the left", listOf(0, 6), listOf(t.x, t.w))
+        assertEquals("the master XY sits beside them on the right", listOf(6, 6, t.y), listOf(xy.x, xy.w, xy.y))
+        assertEquals("only the picks", ids, com.tideclock.messmachine.throwsOf(t.pad).map { it.first })
+        // the piece on the desk: two rows of throws, and they play
+        tab("Console")
+        at("mod-$ti")
+        val tops = ids.map { rule.onNodeWithTag("fx-$it").fetchSemanticsNode().boundsInRoot.top }.distinct()
+        assertEquals("six throws in two rows at half width ($tops)", 2, tops.size)
+        val xyBox = rule.onNodeWithTag("xy").fetchSemanticsNode().boundsInRoot
+        val vial = rule.onNodeWithTag("fx-stutter").fetchSemanticsNode().boundsInRoot
+        assertTrue("the XY is to the right of the throws", xyBox.left > vial.right)
+        shot("dec22-desk-throws-beside-xy")
+        hushEngine()
+        at("fx-crush").performTouchInput { down(Offset(width * .5f, height * .4f)) }; settle(); loudest(1024)
+        assertTrue("a throw on the desk plays", state.engine.fxActive())
+        rule.onNodeWithTag("fx-crush").performTouchInput { up() }; settle()
+        // MM-P191: full width pushes the XY down under it; half left again keeps everything apart
+        rule.onNodeWithTag("console-edit").performScrollTo().performClick(); settle()
+        at("mod-gear-$ti").performClick(); settle()
+        rule.onNodeWithTag("mod-full-$ti").performClick(); settle()
+        val tf = state.console[ti]
+        val xf = state.console.first { it.type == "xy" }
+        assertEquals("Full goes across", listOf(0, 12), listOf(tf.x, tf.w))
+        assertTrue("the XY moved down under it (${xf.y} vs ${tf.y + tf.h})", xf.y >= tf.y + tf.h)
+        at("mod-gear-$ti").performClick(); settle()
+        rule.onNodeWithTag("mod-throw-$ti-gate").performClick(); settle()
+        assertEquals("the screwdriver takes a throw off the piece", 5, com.tideclock.messmachine.throwsOf(state.console[ti].pad).size)
+        at("mod-gear-$ti").performClick(); settle()
+        rule.onNodeWithTag("mod-right-$ti").performClick(); settle()
+        assertEquals("Half right", listOf(6, 6), listOf(state.console[ti].x, state.console[ti].w))
+        at("mod-$ti")
+        shot("dec22-desk-throws-half-right")
+        // kept on the phone with the desk, and a piece reads back as it was written
+        val saved = ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("mess", 0).getString("desks", "")!!
+        assertTrue("the throws piece is saved with its size", "mfx," in saved)
+        for (m in state.console) assertEquals("round trip of ${m.code()}", m, com.tideclock.messmachine.Module.parse(m.code()))
+        rule.onNodeWithTag("console-edit").performScrollTo().performClick(); settle()
+    }
+
+    /** MM-P192: the Face as a desk piece, under the pads, full width then half. */
+    @Test fun dec22DeskFaceUnderPads() {
+        rule.runOnUiThread { state.newDesk(); while (state.console.isNotEmpty()) state.removeModule(0); state.addModule("pads"); state.addModule("face") }; settle()
+        tab("Console")
+        val pads = state.console[0]
+        val face = state.console[1]
+        assertEquals("face", face.type)
+        assertTrue("the Face sits under the pads", face.y >= pads.y + pads.h)
+        at("cface")
+        rule.onNodeWithTag("face").assertExists()
+        waitFor("the face's sounds on pads") { state.face.padOf("nose") >= 0 && state.project.kit.filter { it.isNotEmpty() }.all { state.lib.loaded(it) || com.tideclock.messmachine.engine.Project.isSynth(it) } }
+        at("cface")
+        shot("dec22-desk-face-under-pads")
+        hushEngine()
+        faceTap("nose")
+        val pk = loudest(4096)
+        assertTrue("the Face on the desk plays (peak $pk)", pk > .005f)
+        rule.runOnUiThread { state.setPieceWidth(1, com.tideclock.messmachine.DeskWidth.Left) }; settle()
+        assertEquals("half left", listOf(0, 6), listOf(state.console[1].x, state.console[1].w))
+        assertTrue("a half face is shorter", state.console[1].h < face.h)
+        at("cface")
+        shot("dec22-desk-face-half")
+    }
+
     /* ---------- build D: menus everywhere, the pitch strip, motion recording ---------- */
 
     @Test fun playTabHoldsPadsKeysAndMyDesk() {

@@ -87,7 +87,7 @@ fun ConsoleScreen(state: AppState) {
                 Btn("Save a copy", { state.copyDesk() }, small = true, tag = "desk-copy")
                 Btn("Delete", { state.deleteDesk() }, small = true, enabled = state.desks.size > 1, tier = Tier.Danger, tag = "desk-delete")
             }
-            Help("Drag a piece to move it, drag its pink corner to resize it. 📌 pins it in place, the screwdriver picks its pad and size, ✕ takes it off. Pieces can overlap; the one you touched last sits on top.",
+            Help("Drag a piece to move it, drag its pink corner to resize it. 📌 pins it in place, the screwdriver picks its pad, its size and full or half width, ✕ takes it off. Pieces can overlap; the one you touched last sits on top.",
                 modifier = Modifier.padding(bottom = 10.dp))
         }
         if (state.console.isEmpty()) Note("Nothing here yet.", modifier = Modifier.padding(vertical = 20.dp))
@@ -197,9 +197,14 @@ private fun needsPad(t: String) = t == "piano" || t == "pfilt" || t == "xyp"
 private fun ModuleControls(state: AppState, i: Int, m: Module) {
     val P = state.project
     Column(Modifier.padding(10.dp).widthIn(min = 220.dp)) {
-        T("SIZE INSIDE", size = 10.sp, color = C.Dim, spacing = .08.em)
-        Wrap(Modifier.padding(top = 4.dp, bottom = 8.dp), gap = 6.dp) {
-            for (z in 0..2) Btn("SML"[z].toString(), { state.changeModule(i, m.copy(size = z)) }, on = m.size == z, small = true)
+        // MM-P191: full width or half, left or right (DeskPiecesUi.kt)
+        DeskPieceControls(state, i, m)
+        // the throws and the Face fill their piece, so they have no inside size
+        if (m.type != "mfx" && m.type != "face") {
+            T("SIZE INSIDE", size = 10.sp, color = C.Dim, spacing = .08.em)
+            Wrap(Modifier.padding(top = 4.dp, bottom = 8.dp), gap = 6.dp) {
+                for (z in 0..2) Btn("SML"[z].toString(), { state.changeModule(i, m.copy(size = z)) }, on = m.size == z, small = true)
+            }
         }
         if (needsPad(m.type)) {
             val opts = (0 until Project.NPADS).filter { P.kit[it].isNotEmpty() }.map { it to "Pad ${it + 1} · ${state.lib.titleOf(P.kit[it])}" }
@@ -296,6 +301,9 @@ private fun ModuleBody(state: AppState, m: Module) {
             BeatLight(state, beatPulse(state))
             PositionText(state)
         }
+        // MM-P190, MM-P192: the master throws and the Face (DeskPiecesUi.kt)
+        "mfx" -> DeskThrows(state, m)
+        "face" -> DeskFace(state, m)
         else -> EmptyModule("Unknown piece.")
     }
 }

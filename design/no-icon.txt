@@ -124,3 +124,5 @@ layout-face | beside Pads and My Desk, which have no icons either
 pset-teeth | a look switch beside Squares and Keyboard, which have no icons either
 face-pick-# | a list of pad names in the Face's sound picker
 face-pick-reset | a word key under the Face's sound picker list
+throws-pick | MM-P190 word key, the twin of the chord Smash's Pick chords
+throws-smash | MM-P190 word key, the twin of the chord Smash's Smash
