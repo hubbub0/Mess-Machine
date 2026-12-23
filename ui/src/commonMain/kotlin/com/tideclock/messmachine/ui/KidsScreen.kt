@@ -549,7 +549,8 @@ private fun KidJar(name: String, j: Int, on: Boolean, modifier: Modifier, glow: 
             } else for (b in 0 until 3) drawCircle(KID_COLORS[(j * 3 + b) % 8], w * .14f, Offset(w * (.32f + .18f * b), h * (.78f - .14f * (b % 2))))
             drawRoundRect(if (locked > 0) C.Dim else Hw.Brass, Offset(w * .16f, h * .04f), Size(w * .68f, h * .14f), CornerRadius(4f))
         }
-        if (locked > 0) T("LV $locked", size = 11.sp, color = C.Yellow, family = Stencil, lines = 1)
+        // Fix list D9: the level that opens it in the map's round number badge (the jar is too narrow for "LEVEL 5")
+        if (locked > 0) LevelBadge(locked, 17.dp, tag = "kids-lock-level-$locked")
         else T(name, size = 12.sp, color = if (on) C.Lime else C.Cream, lines = 1)
     }
 }
@@ -658,7 +659,7 @@ private fun ChordSwitch(on: Boolean, glow: Boolean, locked: Int, modifier: Modif
         if (locked > 0) {
             Canvas(Modifier.fillMaxSize().padding(10.dp).graphicsLayer { alpha = .3f }) { chordPicture(false) }
             Canvas(Modifier.size(26.dp).align(Alignment.TopCenter).padding(top = 2.dp)) { padlock(C.Cream) }
-            T("LV $locked", size = 11.sp, color = C.Yellow, family = Stencil, lines = 1, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
+            LevelBadge(locked, 20.dp, Modifier.align(Alignment.BottomCenter).padding(bottom = 3.dp), tag = "kids-lock-level-$locked")
         } else Canvas(Modifier.fillMaxSize().padding(8.dp)) { chordPicture(on) }
     }
 }
@@ -712,7 +713,8 @@ private fun GhostKey(lit: Boolean, glow: Boolean, secs: Int, locked: Int, modifi
         Column(Modifier.fillMaxSize().padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Canvas(Modifier.weight(1f).fillMaxWidth().graphicsLayer { alpha = if (locked > 0) .3f else 1f }) { ghostFace(false, false, false, col) }
             // Dec 22: locked, the level that opens it; open, how long a ghost listens (1 s, then 5 s from level 6)
-            if (locked > 0) T("LEVEL $locked", size = 11.sp, color = C.Yellow, family = Stencil, lines = 1)
+            // Fix list D9: the same round number badge as the FX jar, the chord key and the map's stops
+            if (locked > 0) LevelBadge(locked, 20.dp, tag = "kids-lock-level-$locked")
             else T("GHOSTS", size = 12.sp, color = C.Ink, family = Stencil, lines = 1)
         }
         if (locked > 0) Canvas(Modifier.size(28.dp).align(Alignment.Center)) { padlock(C.Cream) }

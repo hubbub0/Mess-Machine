@@ -147,6 +147,20 @@ private fun DrawScope.songPicture(n: Int, col: Color) {
     }
 }
 
+/**
+ * A level's number in a round yellow badge, as on the map's stops. Fix list D9: the locked keys on the board (ghosts,
+ * the FX jar, the chord key) wear the same badge beside their padlock, so a kid who cannot read matches the key to
+ * the map's stop.
+ */
+@Composable
+internal fun LevelBadge(n: Int, size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier, back: Color = C.Yellow, tag: String? = null) {
+    val shape = RoundedCornerShape(size / 2)
+    Box(modifier.size(size).clip(shape).background(back).border(if (size < 24.dp) 1.5.dp else 2.dp, C.Ink, shape).then(if (tag != null) Modifier.tagged(tag) else Modifier),
+        contentAlignment = Alignment.Center) {
+        T("$n", size = (size.value * .5f).sp, color = C.Ink, family = Stencil, lines = 1)
+    }
+}
+
 /** A padlock, for a song not reached yet. */
 internal fun DrawScope.padlock(col: Color) {
     val w = size.width; val h = size.height; val s = minOf(w, h); val cx = w / 2f; val cy = h / 2f
@@ -310,10 +324,7 @@ fun BoxScope.KidsMap(state: AppState) {
                             if (done) Canvas(Modifier.fillMaxSize()) { starSticker(Offset(size.width * .8f, size.height * .2f), size.minDimension * .2f) }
                         }
                         // the level's number, always, so "level 4" is something a kid can point at
-                        Box(Modifier.align(Alignment.TopStart).size(28.dp).clip(RoundedCornerShape(14.dp)).background(if (done || next) C.Yellow else C.Dim)
-                            .border(2.dp, C.Ink, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
-                            T("$n", size = 14.sp, color = C.Ink, family = Stencil, lines = 1)
-                        }
+                        LevelBadge(n, 28.dp, Modifier.align(Alignment.TopStart), if (done || next) C.Yellow else C.Dim)
                     }
                 }
             }

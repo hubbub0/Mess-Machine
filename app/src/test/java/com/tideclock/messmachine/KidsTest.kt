@@ -101,8 +101,13 @@ class KidsTest {
         // Dec 22: a new kid's ghosts, FX jar and chord key are on the board, greyed and locked, with their level
         assertFalse("a new kid cannot use the ghosts, the FX jar or the chord key yet", has("kids-ghosts") || has("kids-jar-fx") || has("kids-chords"))
         assertTrue("the locked keys still show", has("kids-lock-ghosts") && has("kids-lock-fx") && has("kids-lock-chords"))
-        assertTrue("the FX jar says its level", rule.onAllNodesWithText("LV 5", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-        assertTrue("the ghosts say their level", rule.onAllNodesWithText("LEVEL 2", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        // Fix list D9: each locked key wears its level in the map's round number badge, the same on all three
+        for ((lv, key) in listOf(5 to "fx", 2 to "ghosts", 3 to "chords")) {
+            assertTrue("the $key key wears level $lv's badge", has("kids-lock-level-$lv") &&
+                rule.onAllNodes(androidx.compose.ui.test.hasText("$lv") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("kids-lock-level-$lv")), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+            assertEquals("its level is the one the game opens it at", lv, Kids.levelOf(key))
+        }
+        assertTrue("no short LV spelling is left", rule.onAllNodesWithText("LV", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         waitFor("the kids' sounds to load") { soundsLoaded() }
         shot("kids-01-screen")
         tap("kids-lock-fx")
