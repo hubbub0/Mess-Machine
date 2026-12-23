@@ -101,9 +101,10 @@ object SwipeMarks {
     /** What the chip says for a finger on [tag]: every swipe, or the one it is heading for, or the hold's word. */
     data class Chip(val tag: String, val text: String, val going: Boolean)
 
-    fun chipFor(live: SwipeWash.Live?, undoHeld: Boolean): Chip? {
+    fun chipFor(live: SwipeWash.Live?, undoHeld: Boolean, extra: (String) -> Map<String, String>? = { null }): Chip? {
         val l = live ?: return null
-        val w = words(l.tag) ?: return null
+        // the Repeat key's words follow its remap (RepeatKeyUi.kt), so they come from the state
+        val w = extra(l.tag) ?: words(l.tag) ?: return null
         if (l.tag == "undo" && undoHeld) return Chip(l.tag, "LET GO: ALL SINCE PLAY", true)
         val (dir, far) = SwipeWash.dirOf(l)
         if (far >= .35f) w[dir]?.let { return Chip(l.tag, withArrow(dir, it), true) }
@@ -148,7 +149,9 @@ object SwipeMarks {
 }
 
 /** AppState.swipeWashFor's last case: the keys MM-P161 and MM-P162 gave marks. */
-fun keyMarks(state: AppState, tag: String): Map<String, Family> = SwipeMarks.keyMarks(tag, state.locked) ?: emptyMap()
+fun keyMarks(state: AppState, tag: String): Map<String, Family> =
+    if (tag in com.tideclock.messmachine.RepeatSwipes.TAGS) repeatKeyWords(state).mapValues { Family.Play }
+    else SwipeMarks.keyMarks(tag, state.locked) ?: emptyMap()
 
 /**
  * MM-P161: the hold ring on Undo. It fills over the 0.55 s that makes a press a hold (App.kt `undoGestures`), stays full
@@ -171,7 +174,7 @@ suspend fun fillRing(ring: Animatable<Float, AnimationVector1D>) {
  */
 @Composable
 fun BoxScope.SwipeWordChip(state: AppState) {
-    val chip by remember { derivedStateOf { SwipeMarks.chipFor(SwipeWash.live, state.undoHeld) } }
+    val chip by remember { derivedStateOf { SwipeMarks.chipFor(SwipeWash.live, state.undoHeld) { t -> if (t in com.tideclock.messmachine.RepeatSwipes.TAGS) repeatKeyWords(state) else null } } }
     val tag = chip?.tag
     // keyed on the key, so a new key never borrows the last one's quarter second
     var ripe by remember(tag) { mutableStateOf(false) }

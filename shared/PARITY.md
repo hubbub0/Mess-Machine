@@ -99,8 +99,8 @@ after 20 s over 70 percent load with live grain).
 
 Shown under Play, My Desk and Synth. Keys share one width (44 real dp, widened to the widest word, at most 1.5x),
 down to 38 real dp on a narrow screen; only then do keys go behind More, highest priority number first. Teal rule on
-top (brass in panel). Quick swipe up on Pack, Hold, Chords, Repeat or the key readout opens its settings whatever
-the flick switch says (`DOCK_FLICK`).
+top (brass in panel). Quick swipe up on Pack, Hold, Chords or the key readout opens its settings whatever
+the flick switch says (`DOCK_FLICK`). The Repeat key is not in it (Dec 22): it swipes four ways itself.
 
 | Feature | What it does | Tags | Android file | iOS | Web |
 |---|---|---|---|---|---|
@@ -108,7 +108,7 @@ the flick switch says (`DOCK_FLICK`).
 | Pack | Priority 6. Opens or zips the picked pad's FannyPack under its row (not on Synth). Swipe up: pick its strips. | `pack-toggle` | ui/PadsScreen.kt, AppState.kt `togglePack` | todo | done (shared screens, CMP web) |
 | Hold | Priority 3. On or off. Word shows Hold, Last, or held/count (like 2/3). Swipe up: Hold bar. | `hold-toggle` | ui/PadsScreen.kt, AppState.kt `switchHold` | todo | done (shared screens, CMP web) |
 | Chords | Priority 2. One tap between chords and single notes; remembers the chord type. | `chords-toggle` | ui/PadsScreen.kt, AppState.kt `toggleChords` | todo | done (shared screens, CMP web) |
-| Repeat | Priority 1 (new and side layouts). Note repeat on or off. Swipe up (or Edit, then Repeat): rate, style, pattern tray. | `repeat-toggle`, `tray-repeat`, `tray-repeat-rate`, `tray-repeat-pattern` | ui/PadsScreen.kt, ui/App.kt `RepeatControls` | todo | done (shared screens, CMP web) |
+| Repeat | Priority 1 (new and side layouts). Dec 22 (Tyler): tap Arp up-down (tap again, or tap while any Repeat is on: off); quick swipe (44 dp, mostly one way) up Repeat (every held note), down Arp up-down, left Arp up, right Arp down (a swipe turns Repeat on in that mode, the same swipe while that mode is on turns it off); hold 0.55 s and let go without moving: the Repeat menu (a ring fills while held, as on Undo). Marks on all four edges (the Play pink), words by the finger from the remap. The menu (also Edit, then Repeat) has rate, style, pattern and THE REPEAT KEY: a choice list per move (Tap, swipe up, down, left, right) of Arp up-down, Repeat (all), Arp up, Arp down, Arp random, Time division down (each repeat twice as long, 1/16 to 1/8, keeps a triplet or dot), Time division up (twice as fast), Nothing; Default puts the set back. Kept on the phone (prefs `repeatKey.<move>`). In aRPGio arps wait for their level (plain Repeat until then). Was: tap on/off, swipe up the tray. | `repeat-toggle`, `tray-repeat`, `tray-repeat-rate`, `tray-repeat-pattern`, `repeat-key-map`, `repeat-map-<tap|up|down|left|right>`, `repeat-map-reset` | RepeatSwipes.kt, ui/RepeatKeyUi.kt `repeatKeyGestures` `RepeatKeyMap`, ui/PadsScreen.kt, ui/App.kt `RepeatControls` | not yet | done (shared screens, CMP web) |
 | FX (classic only) | Priority 1, Play tab only. Shows the perform effects panel under the pads. | `fx-toggle` | ui/PadsScreen.kt | todo | done (shared screens, CMP web) |
 | Mute | Priority 4. Hold it and tap pads to mute or unmute; let go to play. Quick tap (under 300 ms): stays on until tapped again. Oxblood lamp. | `mute-key` | ui/PadsScreen.kt `PressKey`, AppState.kt `switchMuteMode` | todo | done (shared screens, CMP web) |
 | Drop | Priority 5. Nov 24: its icon is DROP in block letters on the grey function tile. Held: everything goes quiet but the pads under a finger (and held notes). Let go: all back. Never saved. | `drop-key` | ui/PadsScreen.kt, AppState.kt `drop` | todo | done (shared screens, CMP web) |
@@ -167,7 +167,7 @@ that order). An empty pack shows the strip picker. Saved per pad in the mess (`P
 |---|---|---|---|---|---|
 | Perform row (new layout) | Plate above the bottom dock on every page. Handle: tap flips, swipe up 12 dp opens, down closes; remembered. Keys share one row, each at most 104 dp wide (Nov 24); pitch wheel and filter lie on their sides under them. ⋯ picks what lives in it (`DOCK_TYPES` minus hold, rec, beat). Default items: lock, hold, pitch, filter, repeat, then throws added once. | `performrow`, `perform-handle`, `perform-edit`, `perform-pick-<id>` | ui/Dock.kt `PerformRow` `PerformBody` | todo | done (shared screens, CMP web) |
 | Lock | Tap locks: only playing works, yellow edge round the screen, no tabs, menus or scrolling; Back says how to unlock. Hold 1 s (ring fills) to unlock. Can pin the screen. | `dock-lock`, `lock-edge` | ui/Dock.kt `LockButton`, AppState.kt `lock` | todo | part: no screen pinning in a browser |
-| Repeat key | Note repeat on/off. Swipe up: repeat tray. | `dock-repeat` | ui/Dock.kt | todo | done (shared screens, CMP web) |
+| Repeat key | Dec 22: the same moves as the bottom bar's Repeat (tap Arp up-down, four swipes, hold and let go for the menu; RepeatSwipes.kt). Was: on/off, swipe up the repeat tray. | `dock-repeat` | ui/Dock.kt, ui/RepeatKeyUi.kt | not yet | done (shared screens, CMP web) |
 | Toss (throws) | Shows the master throws panel under the pads. | `dock-throws` | ui/Dock.kt | todo | done (shared screens, CMP web) |
 | Mouth key | Mouth control on/off (reads Wub while it hears you). Swipe up: Mouth sheet. | `dock-mouth` | ui/Dock.kt | todo | done (shared screens, CMP web) |
 | XY key | Cycles the picked pad's XY setup. Swipe up: XY sheet. | `dock-xy` | ui/Dock.kt | todo | done (shared screens, CMP web) |

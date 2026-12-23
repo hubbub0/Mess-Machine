@@ -307,7 +307,9 @@ private fun dockKeys(state: AppState): ArrayList<DockKey> {
         }) }
         // build 107: Repeat sits beside Hold (the throws moved into the perform row); Edit, then Repeat, for its rate
         else if (state.opens(com.tideclock.messmachine.Feat.REPEAT)) keys.add(DockKey("repeat-toggle", 1, listOf("Repeat")) { m ->
-            BarBtn(state, if (state.live.nr) "● Repeat" else "○ Repeat", "Repeat", { state.switchRepeat() }, on = state.live.nr, onColor = C.Pink, tag = "repeat-toggle", word = "Repeat", modifier = m.levelGlow(state, com.tideclock.messmachine.Feat.REPEAT))
+            // Dec 22 (Tyler): tap plays Arp up-down; swipes up, down, left and right and a hold are RepeatSwipes.kt's
+            BarBtn(state, if (state.live.nr) "● Repeat" else "○ Repeat", "Repeat", { state.repeatKey.tap() }, on = state.live.nr, onColor = C.Pink, tag = "repeat-toggle", word = "Repeat",
+                modifier = m.levelGlow(state, com.tideclock.messmachine.Feat.REPEAT).repeatKeyGestures(state, "repeat-toggle"))
         })
         // Nov 21 (second video): MUTE turns the pads into mute switches (hold it, or tap it to stay on); DROP, held,
         // leaves only the pads you touch

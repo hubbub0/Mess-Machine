@@ -144,7 +144,7 @@ private fun PerformKey(state: AppState, t: String) {
     val pad = state.project.sel
     when (t) {
         "lock" -> Column(horizontalAlignment = Alignment.CenterHorizontally) { LockButton(state) }
-        "repeat" -> Btn("Repeat", { state.setLive { nr = !nr } }, small = true, tight = true, on = state.live.nr, onColor = C.Pink, tag = "dock-repeat", icon = "Repeat", modifier = Modifier.fillMaxWidth())
+        "repeat" -> Btn("Repeat", { state.repeatKey.tap() }, small = true, tight = true, on = state.live.nr, onColor = C.Pink, tag = "dock-repeat", icon = "Repeat", modifier = Modifier.fillMaxWidth().repeatKeyGestures(state, "dock-repeat"))
         "throws" -> Btn("Toss", { state.showFx = !state.showFx }, small = true, tight = true, on = state.showFx, onColor = C.Pink, tag = "dock-throws", icon = "FX", modifier = Modifier.fillMaxWidth())
         "mouth" -> Btn(if (state.mouthOn && state.mouthHeard) "Wub" else "Mouth", { state.switchMouth() }, small = true, tight = true, on = state.mouthOn, onColor = C.Pink, tag = "dock-mouth", icon = "Mouth", modifier = Modifier.fillMaxWidth())
         "xy" -> Btn(state.xyOf(pad).name.take(7), { if (state.project.kit[pad].isNotEmpty()) state.cycleXy(pad) }, small = true, tight = true, tag = "dock-xy", icon = "XY square", modifier = Modifier.fillMaxWidth())
@@ -372,7 +372,7 @@ private fun DockItem(state: AppState, t: String) {
             // Repeat's one home: tap RPT to turn it on, tap the rate under it for 1/8, 1/16, 1/32 or an arp
             var rates by remember { mutableStateOf(false) }
             var pats by remember { mutableStateOf(false) }
-            DockBtn("RPT", { state.setLive { nr = !nr } }, tag = "dock-repeat", on = state.live.nr, onColor = C.Pink)
+            DockBtn("RPT", { state.repeatKey.tap() }, tag = "dock-repeat", on = state.live.nr, onColor = C.Pink, modifier = Modifier.repeatKeyGestures(state, "dock-repeat"))
             // two words under RPT: the rate (how fast) and the pattern (up, down, gallop...), each its own menu
             Box {
                 DockWord(rateName(state.live.nrRate) + styleShort(state.live.nrStyle), if (state.live.nr) C.Pink else C.Dim, "dock-rate") { rates = true }

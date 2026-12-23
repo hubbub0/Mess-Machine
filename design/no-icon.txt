@@ -124,3 +124,4 @@ layout-face | beside Pads and My Desk, which have no icons either
 pset-teeth | a look switch beside Squares and Keyboard, which have no icons either
 face-pick-# | a list of pad names in the Face's sound picker
 face-pick-reset | a word key under the Face's sound picker list
+repeat-map-* | the Repeat key's moves in its menu: each row is a choice list named by its word
