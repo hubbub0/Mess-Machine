@@ -46,6 +46,8 @@ import com.tideclock.messmachine.snapOn
 import com.tideclock.messmachine.switchSnap
 import com.tideclock.messmachine.snapGlideOn
 import com.tideclock.messmachine.firstFreePad
+import com.tideclock.messmachine.grainChoices
+import com.tideclock.messmachine.grainScratchFrom
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import com.tideclock.messmachine.synthShown
@@ -136,10 +138,15 @@ fun SynthScreen(state: AppState) {
             }
         }
         // what kind of synth, as one slider (Nov 22). Switching starts from that kind's first preset; Undo brings the
-        // old one back. Grain reads a sound off a pad, so scratch has no Grain.
-        val kinds = Synth.KINDS.filter { !scratch || it != Synth.GRAIN }
-        PickSlider(kinds.map { kindShort(it) to it.name }, kinds.indexOf(sp.kind), { i -> val k = kinds[i]; if (sp.kind != k) state.loadSynthPreset(pad, k.presets.first()) },
+        // old one back. MM-P179 (Dec 22): Grain is always there; on Scratch it first asks which sound to read
+        val kinds = Synth.KINDS.toList()
+        var grainAsk by remember { mutableStateOf(false) }
+        if (!scratch && grainAsk) grainAsk = false
+        PickSlider(kinds.map { kindShort(it) to it.name }, kinds.indexOf(sp.kind), { i -> val k = kinds[i]
+                if (scratch && k == Synth.GRAIN) { if (sp.kind != k) grainAsk = true }
+                else { grainAsk = false; if (sp.kind != k) state.loadSynthPreset(pad, k.presets.first()) } },
             Modifier.padding(bottom = 8.dp, end = 4.dp), tags = kinds.map { if (scratch) "scratchkind-${it.id}" else "synthkind-${it.id}" }, tag = "synthkind-chips", onColor = C.Yellow)
+        if (grainAsk) GrainAsk(state, { grainAsk = false })
         // the model choice some kinds have (drums' kit, the plucked string's body)
         sp.kind.params.firstOrNull { it.id == "model" }?.let { mp ->
             Wrap(Modifier.padding(bottom = 10.dp).tagged("synthmodel-chips")) {
@@ -148,7 +155,7 @@ fun SynthScreen(state: AppState) {
         }
         // SE-15: a granular synth reads one of the mess's sounds
         if (sp.kind == Synth.GRAIN) {
-            val srcs = state.grainSources()
+            val srcs = state.grainChoices().map { it.first }
             Row(Modifier.fillMaxWidth().padding(bottom = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 T("GRAINS OF", size = 11.sp, color = C.Dim, spacing = .1.em)
                 if (srcs.isEmpty()) Note("No sounds on pads yet.", modifier = Modifier.weight(1f))
@@ -230,6 +237,27 @@ private fun SynthPadTile(state: AppState, pad: Int, sp: Synth.Patch, small: Bool
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icons.named(sp.kind.name)?.let { InlayIcon(it, if (small) 34.rdp else 52.rdp, true, sp.kind.name) }
             if (muted && !small) T("MUTED", size = 9.sp, color = C.Pink, lines = 1, family = Stencil)
+        }
+    }
+}
+
+/**
+ * MM-P179: "Grain which sound?" under the kinds on the scratch synth: your pads' sounds, then your takes. A pick turns
+ * the scratch synth into a Grain reading it; Cancel keeps the synth as it was.
+ */
+@Composable
+private fun GrainAsk(state: AppState, close: () -> Unit) {
+    val choices = state.grainChoices()
+    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp, end = 4.dp).background(C.Card, androidx.compose.foundation.shape.RoundedCornerShape(8.dp))
+        .border(2.dp, C.Yellow, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(8.dp).tagged("grain-ask"),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            T("GRAIN WHICH SOUND?", size = 12.sp, color = C.Yellow, spacing = .08.em, lines = 1, modifier = Modifier.weight(1f))
+            Btn("Cancel", close, small = true, tight = true, tier = Tier.Quiet, tag = "grain-ask-cancel")
+        }
+        if (choices.isEmpty()) Note("No sounds on pads and no takes yet. Put a sound on a pad or record one first.")
+        else Wrap(Modifier.tagged("grain-ask-chips"), gap = 6.dp) {
+            for ((i, c) in choices.withIndex()) Btn(c.second, { state.grainScratchFrom(c.first); close() }, small = true, tight = true, tag = "grain-ask-$i")
         }
     }
 }

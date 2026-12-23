@@ -1758,6 +1758,36 @@ class BigTest {
         rule.runOnUiThread { state.undo(); state.undo() }; settle()
     }
 
+    /** MM-P179: Grain is always a synth kind; on Scratch it first asks which sound (pads, then takes); Cancel keeps the synth. */
+    @Test fun dec22ScratchGrainAsks() {
+        tab("Synth")
+        rule.runOnUiThread { state.synthScratch = true }; settle()
+        val SC = com.tideclock.messmachine.engine.Project.SCRATCH
+        val G = com.tideclock.messmachine.engine.Synth.GRAIN
+        val was = state.synthOn(SC)!!.kind
+        at("scratchkind-grain").performClick(); settle()
+        at("grain-ask").assertExists()
+        assertEquals("asking changes nothing yet", was, state.synthOn(SC)!!.kind)
+        shot("dec22-scratch-grain-asks")
+        at("grain-ask-cancel").performClick(); settle()
+        rule.onNodeWithTag("grain-ask").assertDoesNotExist()
+        assertEquals("Cancel keeps the synth as it was", was, state.synthOn(SC)!!.kind)
+        at("scratchkind-grain").performClick(); settle()
+        val pick = state.grainChoices()[1]
+        at("grain-ask-1").performClick(); settle()
+        assertEquals("a pick makes the scratch synth a Grain", G, state.synthOn(SC)!!.kind)
+        assertEquals("reading the picked sound (${pick.second})", pick.first, state.synthOn(SC)!!.src)
+        rule.onNodeWithTag("grain-ask").assertDoesNotExist()
+        at("grain-src").assertExists()
+        waitFor("the picked sound to load") { state.lib.loaded(pick.first) }
+        rule.runOnUiThread { state.pianoDown(SC, 0) }
+        assertTrue("and it sounds", loudest(16384) > .001f)
+        rule.runOnUiThread { state.pianoUp(SC, 0) }
+        shot("dec22-scratch-grain")
+        // on a pad Grain needs no question: it reads a sound as before
+        rule.runOnUiThread { state.undo() }; settle()
+    }
+
     /** MM-P173: the Padiano's number and name sit in one chip of the pad's colour, no swatch, no space before the number. */
     @Test fun dec22PadianoNameChip() {
         tab("Pads")

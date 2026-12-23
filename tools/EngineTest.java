@@ -1830,6 +1830,7 @@ public class EngineTest {
     snapTests(lib);
     glideTests(lib);
     forceKeyTests(lib);
+    grainScratchTests(lib);
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
     mouthTests();
@@ -2020,6 +2021,41 @@ public class EngineTest {
     rp.forceDir = Snap.DIR_UP;
     check(Project.fromJson(rp.toJson(), lib::has).project.forceDir == Snap.DIR_UP, "force: Up survives a save");
     check(!Project.fromJson("{\"kit\":[],\"pats\":[{\"steps\":{}}]}", lib::has).project.forceKey, "force: a file from before has it off");
+  }
+
+  /**
+   * MM-P179: Grain on the scratch synth (slot 64) reads the sound picked for it: the snapshot hands the voice the decoded
+   * sound, so the audio thread only points at it, and rendering it allocates nothing.
+   */
+  static void grainScratchTests(Library lib) {
+    int rate = 44100;
+    float[] tone = new float[44100]; for (int i = 0; i < tone.length; i++) tone[i] = (float) (.5 * Math.sin(2 * Math.PI * 440 * i / 44100.0));
+    Sample ts = new Sample("bn:take1", tone, 44100);
+    Project gq = Project.starter();
+    Synth.Patch gp = Synth.GRAIN.presets.get(0).copy(); gp.src = "bn:take1";
+    String sk = gq.kit[Project.SCRATCH].isEmpty() ? "synth:99" : gq.kit[Project.SCRATCH];
+    gq.kit[Project.SCRATCH] = sk; gq.synths.put(sk, gp);
+    Engine.SampleSource src = k -> k.equals("bn:take1") ? ts : new Sample(k, new float[64], 44100);
+    Engine.Snapshot snap = Engine.Snapshot.build(gq, src, new Engine.Live());
+    check(snap.sounds().get("bn:take1") == ts, "grain scratch: the snapshot carries the picked take for the scratch Grain");
+    Engine ge = new Engine(rate); ge.setSnapshot(snap);
+    ge.down(1, Project.SCRATCH, new int[]{0}, true);
+    float[] buf = new float[1024];
+    for (int i = 0; i < 40; i++) ge.render(buf, 512);
+    double pk = 0; for (int i = 0; i < 40; i++) { ge.render(buf, 512); for (float f : buf) pk = Math.max(pk, Math.abs(f)); }
+    check(pk > .01, "grain scratch: the scratch Grain plays the picked sound (peak " + String.format("%.3f", pk) + ")");
+    java.lang.management.ThreadMXBean tm = java.lang.management.ManagementFactory.getThreadMXBean();
+    if (tm instanceof com.sun.management.ThreadMXBean) {
+      com.sun.management.ThreadMXBean st = (com.sun.management.ThreadMXBean) tm;
+      long id = Thread.currentThread().getId();
+      long before = st.getThreadAllocatedBytes(id);
+      for (int i = 0; i < 200; i++) ge.render(buf, 512);
+      long used = st.getThreadAllocatedBytes(id) - before;
+      check(used < 1024, "grain scratch: two seconds of the scratch Grain allocate nothing on the audio path (" + used + " bytes)");
+    }
+    ge.up(1);
+    // the mess keeps the picked take as the scratch synth's source
+    check("bn:take1".equals(Project.fromJson(gq.toJson(), null).project.synth(sk).src), "grain scratch: the picked sound survives a save");
   }
 
   static void repeatPatternTests(int rate) {

@@ -514,7 +514,11 @@ object Faq {
         // Synth
         Line("synth-new-empty", "To pad", "Moves the scratch synth onto the first free pad, in this bank or the next ones (the key names it), knobs and recorded notes and all. A fresh copy stays here to keep playing.", "synth"),
         Line("synth-tile", "The synth's pad", "This synth's own pad. Tap to play its note. Swipe it like a pad on the grid (HotKeys): up mutes it, right for its FX vials (Edit there opens its tray), down folds the keys away. The same swipe again closes it.", "synth"),
-        Line("scratchkind-*", "Synth kind", "What kind of synth the scratch synth is. Grain reads a sound off a pad, so it starts on a pad."),
+        Line("scratchkind-*", "Synth kind", "What kind of synth the scratch synth is. Grain first asks which sound to read: one of your pads or takes."),
+        // MM-P179 (Dec 22)
+        Line("grain-ask-cancel", "Cancel", "Keeps the scratch synth as it was."),
+        Line("grain-ask-*", "Grain which sound?", "Pick the sound the scratch Grain reads: a pad's sound or one of your takes. It plays it as a cloud of tiny grains."),
+        Line("grain-ask", "Grain which sound?", "Pick the sound the scratch Grain reads: a pad's sound or one of your takes."),
         Line("synth-new-here", "Over", "Puts the scratch synth over the picked pad's sound: tap Over, then Replace (Undo brings it back). With every pad full it is the only way. A fresh copy stays here."),
         Line("synth-to-pads", "Pads", "This synth's Padiano on the pad grid."),
         Line("synth-go-*", "A synth", "Shows that pad's synth."),
@@ -671,7 +675,7 @@ object Faq {
         Line("obj-fa", "Left of the page: filter Attack", "Drag up for a slower filter sweep at the start of each note. Double tap puts it back."),
         Line("obj-fr", "Right of the page: filter Release", "Drag up and the filter closes more slowly after you let go. Double tap puts it back."),
         Line("knob-*", "A knob", "Drag up or down; double tap to put it back. In the MIDI map, touch it to give it a knob."),
-        Line("grain-src", "Grains of", "Which sound the granular synth reads."),
+        Line("grain-src", "Grains of", "Which sound the granular synth reads: any pad's sound or one of your takes."),
         // the MIDI map
         Line("midimap-skip", "Skip", "Passes over the next place."),
         Line("midimap-clear", "Clear", "Empties the whole map."),
