@@ -1801,7 +1801,11 @@ class BigTest {
         assertTrue("they are as tall as the Simple / Full keys (${toPad.height / d} dp) and keep their room (${toPad.width / d}, ${over.width / d} dp)",
             toPad.height / d >= 39f && toPad.width / d >= 43.5f && over.width / d >= 43.5f)
         assertTrue("the kinds come right under the top rows: no row of their own any more", box("synthkind-chips").top - box("synthview-chips").bottom < 30f * d)
+        // Fix list D16: Scratch keeps room for its word at 360 dp, and To pad is a key in the Places colour
+        println("D16 scratch ${box("synth-pad").width / d} preset ${preset.width / d} toPad ${toPad.width / d} over ${over.width / d} dp")
         shot("dec22-scratch-to-pad-top-row-360")
+        // with an even share and the slim key padding, "SCRATCH" fits at 360 dp (63 dp: about 55 dp of word room)
+        assertTrue("Scratch has room for its word (${box("synth-pad").width / d} dp)", box("synth-pad").width / d >= 60f)
         at("synth-new-empty").performClick(); settle()
         assertTrue("one tap puts the synth on pad 17", com.tideclock.messmachine.engine.Project.isSynth(state.project.kit[16]))
         rule.runOnUiThread { state.undo(); state.synthScratch = true }; settle()
