@@ -152,12 +152,14 @@ object Kids {
     const val MINE0 = 24
     const val MINE = 7
     const val DRUM_MAKER = 50
-    const val DRUM_MS = 8000L
+    /** Fix list D11: a noise slot moves on this long after its hit is heard, or after DRUM_WAIT_MS with nothing heard. */
+    const val DRUM_SETTLE_MS = 900L
+    const val DRUM_WAIT_MS = 4000L
     /** The longest one drum can be, in seconds. */
     const val DRUM_LONGEST = 1.5
     fun isMine(pad: Int): Boolean = pad in MINE0 until MINE0 + MINE
     /**
-     * The noises the drum maker shows, one after another while it listens (each for DRUM_CUE_MS): kick, hi-hat, snare,
+     * The noises the drum maker shows, one slot each while it listens (KidsDrums, Fix list D11): kick, hi-hat, snare,
      * shaker, clap. The snare (Tyler: "if you can dream up the right kind of objects to make a snare noise"): a plastic
      * tub with a little dry rice in it, slapped on the lid: the lid thumps like a drum head and the rice buzzes like
      * snare wires.
@@ -165,7 +167,10 @@ object Kids {
     val DRUM_TIPS: List<Pair<String, String>> = listOf(
         "kick" to "Tap a box", "hat" to "Tap metal softly", "snare" to "Slap a rice tub", "shaker" to "Shake keys", "clap" to "Clap!",
     )
-    const val DRUM_CUE_MS = 1500L
+    /** Fix list D11: the kid's last two drums take any noise (a plain "+" until they have one). */
+    val ANY_TIP: Pair<String, String> = "any" to "Any noise!"
+    /** The noise the kid's drum [i] (0 until MINE) stands for: its slot's picture and word. */
+    fun tipFor(i: Int): Pair<String, String> = DRUM_TIPS.getOrElse(i) { ANY_TIP }
 
     /**
      * The Padiano's old sound (bank 4, pad 1, still there in kids' messes made before MM-P124, so their notes keep

@@ -4469,7 +4469,7 @@ class AppState(
         if (kidsMode && pad == Kids.VOICE_PAD) main.postDelayed({ if (gen == takeGen && kidsVoiceRecording) bench.stopMic() }, Kids.VOICE_MS)
         // MM-P125: a ghost listens for its limit at most (Dec 22: 1 s until level 6, then 5 s); the drum maker its own way
         if (kidsMode && Kids.isGhost(pad)) main.postDelayed({ if (gen == takeGen && micOn && micPad == pad) bench.stopMic() }, kidsPlus.ghostListenMs())
-        if (kidsMode && pad == Kids.DRUM_MAKER) main.postDelayed({ if (gen == takeGen && micOn && micPad == pad) bench.stopMic() }, Kids.DRUM_MS)
+        if (kidsMode && pad == Kids.DRUM_MAKER) main.postDelayed({ if (gen == takeGen && micOn && micPad == pad) bench.stopMic() }, kidsPlus.drums.maxMs())
     }
 
     /** Fix list D2: counts mic takes, so a take's timers can tell it from a later one. */
@@ -4698,8 +4698,11 @@ class AppState(
         notes.trail(if (pad >= 0) "record onto pad ${pad + 1}" else "mic on")
         tapForTake()
         if (!kidsMode) takeStrip.begin()
+        // Fix list D11: the drum maker listens in noise slots, cut by where they start in the take (so nothing is trimmed)
+        val drumSlots = kidsMode && pad == Kids.DRUM_MAKER
+        if (drumSlots) kidsPlus.drums.begin()
         // MM-P141: a counted take keeps its front, which is the downbeat (trimming the quiet there would move it off the beat)
-        bench.startMic(autoTrim && !beat.lastTakeCounted) { take -> main.post { takeArrived(take, pad) } }
+        bench.startMic(autoTrim && !beat.lastTakeCounted && !drumSlots) { take -> main.post { takeArrived(take, pad) } }
     }
 
     /** A mic take is in: keep it in Your Workbench and put it on its pad (or the first empty one). */
@@ -4707,6 +4710,7 @@ class AppState(
         micOn = false
         micPad = -1
         val heard = takeStrip.end()
+        val drumPlan = if (kidsMode && pad == Kids.DRUM_MAKER) kidsPlus.drums.end() else null
         // MM-P141: a counted take (the count-in ended on its downbeat) is cut to whole beats below
         val counted = beat.lastTakeCounted
         beat.lastTakeCounted = false
@@ -4733,7 +4737,7 @@ class AppState(
             val ghost = kid && Kids.isGhost(pad)
             if (ghost) take = kidsPlus.chop(take) ?: run { main.post { busy = null; say("No sound came in. Tap the ghost and make a noise!") }; return@execute }
             // Dec 22: the drum maker's take is cut into one drum per noise (HitChop), on the kid's own page
-            if (kid && pad == Kids.DRUM_MAKER) { val keys = kidsPlus.drumTake(take); main.post { busy = null; kidsPlus.drumSetIn(keys) }; return@execute }
+            if (kid && pad == Kids.DRUM_MAKER) { val keys = kidsPlus.drumTake(take, drumPlan); main.post { busy = null; kidsPlus.drumSetIn(keys) }; return@execute }
             val key = if (kid) bench.addSample("kid", if (ghost) "Kids ghost" else "Kids voice", take, project.bpm.toDouble(), 0)
                 else bench.addSample("mic", "Mic take ${bench.count("mic") + 1}", take, project.bpm.toDouble(), beats)
             if (!kid) { types.guessNow(key, take); liveRoom.rememberLine(key, un.line); takeStrip.keep(key, heard) }

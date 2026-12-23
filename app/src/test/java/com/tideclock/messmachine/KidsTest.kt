@@ -508,13 +508,83 @@ class KidsTest {
         for (h in 0 until 2) { val a = (.3 + h * .9) * rate; for (k in 0 until rate / 10) two[a.toInt() + k] += (.6 * (r.nextDouble() * 2 - 1) * kotlin.math.exp(-k / (rate * .02))).toFloat() }
         state.takeArrived(Sample("mic", two, rate), Kids.DRUM_MAKER)
         waitFor("the second set to land") { kp.drumSets > 1 }
-        assertEquals(2, (0 until Kids.MINE).count { state.project.kit[Kids.MINE0 + it].isNotEmpty() })
+        // Fix list D11: each new drum takes its own pad's place; the drums it made no noise for stay
+        val after = (0 until Kids.MINE).map { state.project.kit[Kids.MINE0 + it] }
+        assertTrue("two new drums on the first two pads: $after", after[0] != mine[0] && after[1] != mine[1] && after[0].isNotEmpty() && after[1].isNotEmpty())
+        assertEquals("the others stay", mine.drop(2), after.drop(2))
         tap("kids-oops")
         assertEquals("Oops brings the four back", mine, (0 until Kids.MINE).map { state.project.kit[Kids.MINE0 + it] })
         // a quiet take makes nothing and says so
         state.takeArrived(Sample("mic", FloatArray(rate), rate), Kids.DRUM_MAKER)
         waitFor("the quiet take to settle") { state.busy == null }
         assertEquals(mine, (0 until Kids.MINE).map { state.project.kit[Kids.MINE0 + it] })
+    }
+
+    /**
+     * Fix list D11 (Dec 22 usability review): the drum maker listens in slots, one per noise. A heard hit moves the picture
+     * on (a moment later); a slot that hears nothing moves on after its wait. Each slot keeps one noise, so the soft
+     * hi-hat is not thrown away for louder ones, and slot n's noise lands on pad n, which wears noise n's picture.
+     */
+    @Test fun kidsDrumMakerSlots() {
+        state.switchKids(true); settle()
+        waitFor("the kids' sounds to load") { soundsLoaded() }
+        val kp = state.kidsPlus
+        kp.openEverything(); settle()
+        val d = kp.drums
+        val rate = com.tideclock.messmachine.KidsDrums.RATE
+        val rnd = java.util.Random(7)
+        // the noise for each slot: a box thud, a very soft pot tap, a rice slap, nothing for the keys, a loud clap
+        val amp = doubleArrayOf(.9, .02, .5, 0.0, .95)
+        fun noise(k: Int, t: Int): Float {
+            val tt = t / rate.toDouble()
+            return (amp[k] * when (k) {
+                0 -> Math.sin(2 * Math.PI * 70 * tt) * Math.exp(-tt / .05)
+                1 -> Math.sin(2 * Math.PI * 2400 * tt) * Math.exp(-tt / .08)
+                else -> (rnd.nextDouble() * 2 - 1) * Math.exp(-tt / .03)
+            }).toFloat()
+        }
+        rule.runOnUiThread { d.want = -1; d.begin(poll = false) }
+        assertEquals("the drum maker asks for the five noises", 5, d.pads.size)
+        val take = ArrayList<Float>()
+        val slotAt = IntArray(5) { -1 }; slotAt[0] = 0
+        val heardAt = IntArray(5) { -1 }
+        var noiseAt = (.4 * rate).toInt()
+        var lastSlot = 0
+        while (take.size < rate * 40) {
+            val chunk = FloatArray(2048) { j ->
+                val t = take.size + j
+                ((rnd.nextDouble() * 2 - 1) * .001).toFloat() + (if (t >= noiseAt && t - noiseAt < rate / 2) noise(lastSlot, t - noiseAt) else 0f)
+            }
+            for (v in chunk) take.add(v)
+            d.ear.hear(chunk)
+            rule.runOnUiThread { d.step(take.size.toLong()) }
+            if (d.heard && heardAt[d.slot] < 0) heardAt[d.slot] = take.size
+            if (d.slot != lastSlot) { lastSlot = d.slot; slotAt[lastSlot] = take.size; noiseAt = take.size + (.5 * rate).toInt() }
+            if (lastSlot == 4 && (d.heard && take.size > heardAt[4] + rate * Kids.DRUM_SETTLE_MS / 1000 + 4096)) break
+        }
+        println("D11 slots start at ${slotAt.toList()} heard at ${heardAt.toList()}")
+        assertTrue("every slot was reached", slotAt.all { it >= 0 })
+        assertTrue("the box was heard and the next picture came a moment later", heardAt[0] in 0 until rate && slotAt[1] - heardAt[0] < rate * 1.3)
+        assertTrue("the soft pot tap was heard too", heardAt[1] >= 0)
+        assertTrue("the keys' slot heard nothing and moved on after its wait", heardAt[3] < 0 && slotAt[4] - slotAt[3] >= rate * Kids.DRUM_WAIT_MS / 1000 - 4096)
+        // the take lands: one drum per slot that heard a noise, on its own pad
+        val before = (0 until Kids.MINE).map { state.project.kit[Kids.MINE0 + it] }
+        state.takeArrived(Sample("mic", take.toFloatArray(), rate), Kids.DRUM_MAKER)
+        waitFor("the drums to land") { kp.drumSets > 0 }
+        val mine = (0 until Kids.MINE).map { state.project.kit[Kids.MINE0 + it] }
+        for (i in listOf(0, 1, 2, 4)) assertTrue("pad ${i + 1} (${Kids.tipFor(i).first}) has its noise: $mine", mine[i].isNotEmpty() && mine[i] != before[i])
+        assertEquals("the shaker pad heard nothing and keeps what it had", before[3], mine[3])
+        assertEquals("the last two pads are not the drum maker's", before.drop(5), mine.drop(5))
+        // the soft hi-hat kept its own slot: its drum is the quiet pot, not a louder neighbour
+        fun peak(k: String) = state.lib.load(k)!!.data.maxOf { Math.abs(it) }
+        val hat = peak(mine[1])
+        assertTrue("the hi-hat pad holds the soft tap (peak $hat), the clap pad the clap (${peak(mine[4])})", hat < .05f && peak(mine[4]) > .3f)
+        assertEquals("the pad's picture is its slot's noise", "hat", Kids.tipFor(1).first)
+        // a tap on an empty drum listens for that one noise only
+        rule.runOnUiThread { state.edit { kit[Kids.MINE0 + 6] = "" }; d.want = 6; d.begin(poll = false) }
+        assertEquals("one slot, pad 7 (any noise)", listOf(6), d.pads.toList())
+        assertEquals("any", Kids.tipFor(6).first)
+        rule.runOnUiThread { d.end() }
     }
 
     /** Dec 22: the four songs an install made before become levels 1, 2, 3 and 5; what they opened stays open. */

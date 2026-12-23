@@ -110,7 +110,7 @@ internal fun DrawScope.drawKidLook(look: KidLook, squish: Boolean, filled: Boole
         "music" -> musicFace(Kids.MUSIC[look.i].look, look.i, squish, look.color)
         "ghost" -> ghostFace(filled, false, squish, look.color)
         "fx" -> fxFace(Kids.FX[look.i].first, squish, look.color)
-        "mine" -> drumTip(Kids.DRUM_TIPS[look.i % Kids.DRUM_TIPS.size].first, true, squish)
+        "mine" -> drumTip(Kids.tipFor(look.i).first, true, squish)
         else -> creatureFace(look.i, squish)
     }
 }
@@ -919,25 +919,21 @@ private fun MineCell(state: AppState, i: Int, dropper: KidDropper, modifier: Mod
         .onGloballyPositioned { bounds = it.boundsInRoot() }
         .then(if (filled) Modifier.kidTouch("m$i", dropper, { look }, { pad }, { bounds },
             onDown = { kp.mineDown(i) }, onUp = { kp.mineUp(i) }, onCancel = { state.cancelPadHit(pad % 16); kp.mineUp(i) }, setDown = { down = it })
-            else Modifier.clickable { kp.drumMaker() })
+            else Modifier.clickable { kp.drumMaker(i) })
         .tagged("kids-mine-$i"), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize().padding(10.dp).graphicsLayer { alpha = if (filled) 1f else .3f }) {
-            drumTip(Kids.DRUM_TIPS[i % Kids.DRUM_TIPS.size].first, filled, down)
+            drumTip(Kids.tipFor(i).first, filled, down)
         }
     }
 }
 
-/** The drum maker: a microphone over a drum. Tap to listen (8 seconds at most), tap again to stop sooner. */
+/** The drum maker: a microphone over a drum. Tap to listen for each noise in turn, tap again to stop sooner. */
 @Composable
 private fun DrumMakerKey(state: AppState, listening: Boolean, modifier: Modifier) {
     val kp = state.kidsPlus
-    var prog by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(listening) {
-        prog = 0f
-        if (!listening || UiFlags.testing) return@LaunchedEffect
-        val t0 = state.nowMs()
-        while (prog < 1f) { prog = ((state.nowMs() - t0) / Kids.DRUM_MS.toFloat()).coerceIn(0f, 1f); delay(80) }
-    }
+    // Fix list D11: the ring shows how many noise slots are left
+    val d = kp.drums
+    val prog = if (listening && d.pads.isNotEmpty()) d.slot.toFloat() / d.pads.size else 0f
     Box(modifier.clip(RoundedCornerShape(18.dp)).background(if (listening) Color(0xFFE53935) else Color(0xFFFF8A3D))
         .border(if (listening) 5.dp else 3.dp, if (listening) C.Cream else C.Ink, RoundedCornerShape(18.dp))
         .freshGlow(!listening && "drums" in kp.fresh, 18.dp)
@@ -957,26 +953,32 @@ private fun DrumMakerKey(state: AppState, listening: Boolean, modifier: Modifier
     }
 }
 
-/** While the drum maker listens: the noise to make now, big, with its word, the five in a row under it, and the key to stop. */
+/**
+ * While the drum maker listens: the noise to make now, big, with its word (Fix list D11: it waits for that noise, flashes
+ * when it is heard, then shows the next), the slots in a row under it (done ones ticked), and the key to stop.
+ */
 @Composable
 private fun DrumListening(state: AppState) {
     val kp = state.kidsPlus
-    var now by remember { mutableStateOf(state.nowMs()) }
-    LaunchedEffect(Unit) { if (!UiFlags.testing) while (true) { now = state.nowMs(); delay(100) } }
-    val cue = kp.drumCue(now)
+    val d = kp.drums
+    val pads = d.pads
+    if (pads.isEmpty()) return
+    val cue = d.slot.coerceIn(0, pads.size - 1)
+    val tip = Kids.tipFor(pads[cue])
     Column(Modifier.fillMaxSize().tagged("kids-drum-cues"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(KID_COLORS[(cue + 5) % 8]).border(5.dp, C.Lime, RoundedCornerShape(18.dp)).padding(8.dp),
+            Column(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(KID_COLORS[(pads[cue] + 5) % 8])
+                .border(if (d.heard) 9.dp else 5.dp, if (d.heard) C.Cream else C.Lime, RoundedCornerShape(18.dp)).padding(8.dp).tagged("kids-drum-cue-${pads[cue]}"),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Canvas(Modifier.weight(1f).fillMaxWidth()) { drumTip(Kids.DRUM_TIPS[cue].first, true, false) }
-                T(Kids.DRUM_TIPS[cue].second.uppercase(), size = 18.sp, color = KID_INK, family = Stencil, lines = 1, modifier = Modifier.tagged("kids-drum-word"))
+                Canvas(Modifier.weight(1f).fillMaxWidth()) { drumTip(tip.first, d.heard, false) }
+                T(if (d.heard) "YES!" else tip.second.uppercase(), size = 18.sp, color = KID_INK, family = Stencil, lines = 1, modifier = Modifier.tagged("kids-drum-word"))
             }
             DrumMakerKey(state, true, Modifier.width(96.dp).fillMaxHeight())
         }
-        Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for ((k, tip) in Kids.DRUM_TIPS.withIndex()) Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
-                .background(if (k == cue) KID_COLORS[(k + 5) % 8] else C.Ink).border(if (k == cue) 3.dp else 2.dp, if (k == cue) C.Cream else C.Dim, RoundedCornerShape(12.dp))) {
-                Canvas(Modifier.fillMaxSize().padding(6.dp).graphicsLayer { alpha = if (k < cue) .45f else 1f }) { drumTip(tip.first, false, false) }
+        if (pads.size > 1) Row(Modifier.fillMaxWidth().height(64.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for ((k, p) in pads.withIndex()) Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(12.dp))
+                .background(if (k == cue) KID_COLORS[(p + 5) % 8] else C.Ink).border(if (k == cue) 3.dp else 2.dp, if (k == cue) C.Cream else C.Dim, RoundedCornerShape(12.dp))) {
+                Canvas(Modifier.fillMaxSize().padding(6.dp).graphicsLayer { alpha = if (k < cue) .45f else 1f }) { drumTip(Kids.tipFor(p).first, false, false) }
             }
         }
     }
@@ -1045,6 +1047,25 @@ internal fun DrawScope.drumTip(id: String, eyes: Boolean, squish: Boolean) {
             }
             // shake lines
             for (k in 0 until 3) drawLine(KID_INK, Offset(w * .12f, cy + (k - 1) * s * .12f), Offset(w * .22f, cy + (k - 1) * s * .12f - s * .04f), s * .03f, StrokeCap.Round)
+        }
+        "any" -> {
+            // Fix list D11: any noise. Empty, a plain plus; made, a splash with eyes
+            if (!eyes) {
+                drawLine(KID_INK, Offset(cx - s * .26f, cy), Offset(cx + s * .26f, cy), s * .1f, StrokeCap.Round)
+                drawLine(KID_INK, Offset(cx, cy - s * .26f), Offset(cx, cy + s * .26f), s * .1f, StrokeCap.Round)
+                drawLine(C.Cream, Offset(cx - s * .26f, cy), Offset(cx + s * .26f, cy), s * .06f, StrokeCap.Round)
+                drawLine(C.Cream, Offset(cx, cy - s * .26f), Offset(cx, cy + s * .26f), s * .06f, StrokeCap.Round)
+                return
+            }
+            val p = Path()
+            for (k in 0 until 16) {
+                val a = k * kotlin.math.PI.toFloat() / 8
+                val r = (if (k % 2 == 0) .4f else .24f) * s * sq
+                val pt = Offset(cx + kotlin.math.cos(a) * r, cy + kotlin.math.sin(a) * r)
+                if (k == 0) p.moveTo(pt.x, pt.y) else p.lineTo(pt.x, pt.y)
+            }
+            p.close()
+            drawPath(p, KID_COLORS[3]); drawPath(p, KID_INK, style = st)
         }
         else -> {
             // two hands meeting, with the clap between them
