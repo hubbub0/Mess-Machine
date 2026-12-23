@@ -4462,12 +4462,19 @@ class AppState(
         if (micOn) { stopAnyTake(); return }
         micPad = pad
         startMic()
+        // Fix list D2: each timer belongs to this take only (kids takes never count in, so startMicNow has run and
+        // takeGen is this take's); an old timer must not stop a newer take on the same pad
+        val gen = takeGen
         // MM-P69: the voice pad's take is a few seconds at most, held or not (the mic may have just been allowed)
-        if (kidsMode && pad == Kids.VOICE_PAD) main.postDelayed({ if (kidsVoiceRecording) bench.stopMic() }, Kids.VOICE_MS)
-        // MM-P125: a ghost listens for its limit at most (Dec 22: 1 s until level 6, then 5 s); the drum maker for 8 s
-        if (kidsMode && Kids.isGhost(pad)) main.postDelayed({ if (micOn && micPad == pad) bench.stopMic() }, kidsPlus.ghostListenMs())
-        if (kidsMode && pad == Kids.DRUM_MAKER) main.postDelayed({ if (micOn && micPad == pad) bench.stopMic() }, Kids.DRUM_MS)
+        if (kidsMode && pad == Kids.VOICE_PAD) main.postDelayed({ if (gen == takeGen && kidsVoiceRecording) bench.stopMic() }, Kids.VOICE_MS)
+        // MM-P125: a ghost listens for its limit at most (Dec 22: 1 s until level 6, then 5 s); the drum maker its own way
+        if (kidsMode && Kids.isGhost(pad)) main.postDelayed({ if (gen == takeGen && micOn && micPad == pad) bench.stopMic() }, kidsPlus.ghostListenMs())
+        if (kidsMode && pad == Kids.DRUM_MAKER) main.postDelayed({ if (gen == takeGen && micOn && micPad == pad) bench.stopMic() }, Kids.DRUM_MS)
     }
+
+    /** Fix list D2: counts mic takes, so a take's timers can tell it from a later one. */
+    var takeGen = 0
+        private set
 
     /* ---------------- MM-P100: the Pedal Station ---------------- */
 
@@ -4686,6 +4693,7 @@ class AppState(
         stopTuner()
         vocal.yieldMic()
         micOn = true
+        takeGen++
         val pad = micPad
         notes.trail(if (pad >= 0) "record onto pad ${pad + 1}" else "mic on")
         tapForTake()
