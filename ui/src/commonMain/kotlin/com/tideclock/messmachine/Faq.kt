@@ -320,6 +320,8 @@ object Faq {
         Line("pkeys-octdown-*", "Oct−", "The keyboard an octave down."),
         Line("pkeys-octup-*", "Oct+", "The keyboard an octave up."),
         Line("piano-set-*", "Padiano settings", "Squares or keyboard, how many notes, size and rows."),
+        // MM-P173 (Dec 22)
+        Line("piano-name-*", "Which pad", "The pad this keyboard plays: its number and name, in the pad's colour."),
         // MM-P144 (Dec 19): Sing
         Line("piano-sing-*", "Sing", "Sing into the mic and this pad plays your notes, each one snapped to the key. Loud is louder. With Rec on, notes land where you sang them. Headphones on, so it never hears itself."),
         Line("sing-heard-*", "What Sing hears", "The note your voice is on, and the note of the key it plays. Two seconds too quiet and it says so."),

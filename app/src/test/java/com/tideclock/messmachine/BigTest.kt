@@ -1599,6 +1599,31 @@ class BigTest {
         state.switchDockOpen(false); settle()
     }
 
+    /* ---------- Dec 22, Padiano, Synth and Snap (MM-P173 to MM-P179) ---------- */
+
+    /** MM-P173: the Padiano's number and name sit in one chip of the pad's colour, no swatch, no space before the number. */
+    @Test fun dec22PadianoNameChip() {
+        tab("Pads")
+        val pad = 7
+        rule.runOnUiThread { if (pad !in state.keyboards) state.toggleKeyboard(pad) }; settle()
+        val chip = at("piano-name-$pad").fetchSemanticsNode()
+        val words = chip.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString("").orEmpty() +
+            rule.onAllNodes(androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("piano-name-$pad"))).fetchSemanticsNodes()
+                .joinToString("") { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString("").orEmpty() }
+        assertTrue("the chip starts with the number, no space before it ($words)", words.startsWith("${pad + 1} "))
+        val d = rule.density.density
+        val b = chip.boundsInRoot
+        val pr = rule.onNodeWithTag("piano-$pad").fetchSemanticsNode().boundsInRoot
+        assertTrue("the chip is inside the Padiano", b.left >= pr.left - 1f && b.right <= pr.right + 1f)
+        assertTrue("the chip is a real chip, not a dot (${b.width / d} x ${b.height / d} dp)", b.width / d > 40f && b.height / d >= 14f)
+        shot("dec22-padiano-name-chip")
+        // folded, the slim line keeps the chip
+        rule.runOnUiThread { state.folds.switch(com.tideclock.messmachine.Folds.PADIANO) }; settle()
+        at("piano-name-$pad").assertExists()
+        shot("dec22-padiano-name-chip-folded")
+        rule.runOnUiThread { state.folds.switch(com.tideclock.messmachine.Folds.PADIANO); state.toggleKeyboard(pad) }; settle()
+    }
+
     /**
      * Note #11 and what came with it: the Synth tab has Hold's settings (a held note plus single notes on top),
      * a synth's Padiano opens on the pad grid, the Padiano has XL and extra rows, Repeat has patterns, and

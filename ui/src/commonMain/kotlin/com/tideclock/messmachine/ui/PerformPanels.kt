@@ -1,6 +1,8 @@
 package com.tideclock.messmachine.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -340,11 +342,11 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
         // MM-P163 (Dec 20, Tyler: "the padiano menu ... could really use a fold option"): folded, the header is one slim
         // line, the sound's name and the fold tab; the keys take the space it gave up
         val folded = state.folds.folded(com.tideclock.messmachine.Folds.PADIANO)
-        val name = if (pad == com.tideclock.messmachine.engine.Project.SCRATCH) " SCRATCH ${state.synthOn(pad)?.name?.uppercase().orEmpty()}" else " ${pad + 1} ${state.shortOf(k).uppercase()}"
+        // MM-P173 (Dec 22): no leading space; the number and name share one chip of the pad's colour
+        val name = if (pad == com.tideclock.messmachine.engine.Project.SCRATCH) "SCRATCH ${state.synthOn(pad)?.name?.uppercase().orEmpty()}" else "${pad + 1} ${state.shortOf(k).uppercase()}"
         if (folded) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
             modifier = Modifier.fillMaxWidth().padding(bottom = 2.dp, end = 6.dp).tagged("folded-padiano-$pad")) {
-            Swatch(col)
-            FitT(name, size = 11.sp, color = C.Yellow, lines = 1, spacing = .04.em, modifier = Modifier.weight(1f))
+            Box(Modifier.weight(1f)) { PadNameChip(name, col, 1, Modifier, "piano-name-$pad") }
             FoldTab(state, com.tideclock.messmachine.Folds.PADIANO, "fold-padiano-$pad", width = 40f)
         }
         else BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -360,10 +362,11 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
             val closeUp = close && (keyRowW - (if (synthUp) 47.dp else 0.dp)) > maxWidth
             Column(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp, end = 6.dp)) {
-                    Swatch(col)
                     // MM-P19 (Dec 7): the short name, dropping a size step before it would be cut off
                     // (a little narrower since the fold tab came, so Notes / In key / Chords keeps its room)
-                    FitT(name, size = 11.sp, color = C.Yellow, lines = 2, spacing = .04.em, modifier = Modifier.weight(.8f))
+                    // MM-P173 (Dec 22, Tyler: "rather than have the little purple dot there ... inside of a purple rectangle"):
+                    // the swatch dot is gone; the chip is only as wide as its words, at most the name's old share
+                    Box(Modifier.weight(.8f)) { PadNameChip(name, col, 2, Modifier, "piano-name-$pad") }
                     if (synthUp) SynthKey(state, pad)
                     if (closeUp) CloseKey(state, pad)
                     // MM-P25 (Dec 7): Notes / In key / Chords, one setting shared with the Roll and every other Padiano
@@ -401,6 +404,20 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
         else PadianoKeys(state, pad, col, (if (keysHeight != 132.dp) keysHeight else listOf(96.dp, 132.dp, 176.dp, 236.dp, 300.dp)[state.padianoSize]).let { if (folded) foldedKeys(it) else it })
         if (showXy && !folded) PadXy(state, pad, Modifier.padding(top = 8.dp))
         if (filter) PadFilterStrip(state, pad, Modifier.padding(top = 8.dp))
+    }
+}
+
+/**
+ * MM-P173 (Dec 22): the Padiano's pad number and name ("8 WOBBLE CHORD") in one rounded rectangle filled with the pad's
+ * colour, words in whichever of the skin's dark or light reads on it. Replaces the small swatch and the gap before the
+ * number. As wide as its words (a long name wraps to [lines] lines, dropping a size step before it is cut).
+ */
+@Composable
+fun PadNameChip(text: String, col: Color, lines: Int, modifier: Modifier, tag: String) {
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(6.dp)
+    Box(modifier.background(col, shape).border(1.dp, C.Black.copy(alpha = .45f), shape).padding(horizontal = 6.dp, vertical = 2.dp).tagged(tag),
+        contentAlignment = Alignment.CenterStart) {
+        FitT(text, size = 11.sp, color = ink(col), lines = lines, spacing = .04.em)
     }
 }
 
