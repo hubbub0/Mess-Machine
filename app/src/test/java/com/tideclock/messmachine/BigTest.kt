@@ -5382,6 +5382,16 @@ class BigTest {
         swipeRepeat("right"); settle()
         assertEquals("time division up: back to 1/16", 1.0, state.live.nrRate, 1e-6)
         assertEquals("the marks follow the remap words", "SLOWER", com.tideclock.messmachine.ui.repeatKeyWords(state)["left"])
+        // Fix list D3: a tap remapped to time division works while Repeat is on (it does not turn it off), and Nothing does nothing
+        swipeRepeat("up"); settle()
+        assertTrue(state.live.nr)
+        rule.runOnUiThread { state.repeatKey.remap("tap", "faster") }; settle()
+        at("repeat-toggle").performClick(); settle()
+        assertTrue("a tap remapped to time division up keeps Repeat on", state.live.nr)
+        assertEquals("and goes to 1/32", .5, state.live.nrRate, 1e-6)
+        rule.runOnUiThread { state.repeatKey.remap("tap", "off") }; settle()
+        at("repeat-toggle").performClick(); settle()
+        assertTrue("a tap remapped to Nothing leaves Repeat on", state.live.nr)
         rule.runOnUiThread { state.repeatKey.reset(); if (state.live.nr) state.setLive { nr = false } }; settle()
         assertEquals("Default puts Tyler's set back", com.tideclock.messmachine.RepeatSwipes.DEFAULTS, state.repeatKey.map)
     }
