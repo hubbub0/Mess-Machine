@@ -43,14 +43,15 @@ import com.tideclock.messmachine.engine.Library
  * sound (only for your own and pack sounds; library sounds keep their set type). A guessed type wears a small "?".
  */
 @Composable
-fun TypeBadge(state: AppState, key: String?, size: Dp, modifier: Modifier = Modifier, fixable: Boolean = false) {
+fun TypeBadge(state: AppState, key: String?, size: Dp, modifier: Modifier = Modifier, fixable: Boolean = false, bare: Boolean = false) {
     val t = state.types.typeOf(key)
     val icon = SoundTypes.icon(t)
     val canFix = fixable && state.types.canFix(key)
     var open by remember(key) { mutableStateOf(false) }
     if (icon == null && !canFix) return
     Box(modifier.size(size).then(if (canFix) Modifier.clickable { open = true }.tagged("type-fix-$key") else Modifier.tagged("type-icon")), contentAlignment = Alignment.Center) {
-        if (icon != null) PixIcon(icon, size)
+        // MM-P170: on a pad the icon is bare, with no family tile behind it
+        if (icon != null) PixIcon(icon, size, tile = if (bare) Color.Transparent else null)
         else T("?", size = (size.value * .6f).sp, color = C.Dim, lines = 1, family = Mono)
         if (icon != null && key != null && state.types.guessed(key)) {
             // a guess: a little ? in the corner, so you know one tap can put it right
