@@ -126,3 +126,4 @@ face-pick-# | a list of pad names in the Face's sound picker
 face-pick-reset | a word key under the Face's sound picker list
 throws-pick | MM-P190 word key, the twin of the chord Smash's Pick chords
 throws-smash | MM-P190 word key, the twin of the chord Smash's Smash
+repeat-map-* | the Repeat key's moves in its menu: each row is a choice list named by its word

@@ -2618,24 +2618,24 @@ class BigTest {
         // Nov 22: + adds an empty bar, 2x doubles, - drops the last bar (any 1 to 8 bars)
         val k0 = state.project.kit[0]
         state.edit { pats[cur].setStep(k0, 0, true) }; settle()
-        // Dec 9 (MM-P38): the loop key's swipes do + (up), - (down) and 2x (left since MM-P135)
-        loopSwipe("up")
+        // MM-P172 (Dec 22): + Bar and - Bar are keys in the loop strip; the loop key's left swipe still doubles
+        at("loop-bar-add").performClick(); settle()
         assertEquals("+ adds a bar", 32, state.project.pat().len)
         assertFalse("the new bar is empty", state.project.pat().step(k0, 16))
         assertEquals("+ shows the new bar", 1, state.page)
-        loopSwipe("up")
+        at("loop-bar-add").performClick(); settle()
         assertEquals("three bars", 48, state.project.pat().len)
         loopSwipe("left")
         assertEquals("2x doubles", 96, state.project.pat().len)
         assertTrue("2x copies", state.project.pat().step(k0, 48))
-        loopSwipe("up"); loopSwipe("up")
+        repeat(2) { strip(); at("loop-bar-add").performClick(); settle() }
         assertEquals("up to 8 bars", 128, state.project.pat().len)
         at("page-8").performClick()
         settle()
         assertEquals(7, state.page)
         rule.onNodeWithTag(gone("seq", "where")).assertDoesNotExist()
         shot("47-steps-eight-bars")
-        repeat(7) { loopSwipe("down") }
+        repeat(7) { strip(); at("loop-bar-drop").performClick(); settle() }
         assertEquals(16, state.project.pat().len)
         // the click and the count-in live on the Play page (Nov 22, Tyler), and the count shows in the loop readout
         tab("Pads")
@@ -3351,11 +3351,12 @@ class BigTest {
         assertEquals("a tap on the strip's loop key flips Now and Wait", !wait0, state.loopAtBar)
         at("loop-key").performClick(); settle()
         assertEquals(wait0, state.loopAtBar)
-        val len0 = state.project.pat().len
+        // MM-P172 (Dec 22): up is the next loop, down the one before
+        rule.runOnUiThread { state.selectSlot(0) }; settle()
         rule.onNodeWithTag("loop-open").performTouchInput { swipeUp() }; settle()
-        assertEquals("a swipe up on the top bar's key adds a bar", len0 + 16, state.project.pat().len)
+        assertEquals("a swipe up on the top bar's key goes to the next loop", 1, state.project.cur)
         rule.onNodeWithTag("loop-open").performTouchInput { swipeDown() }; settle()
-        assertEquals("and down takes it off", len0, state.project.pat().len)
+        assertEquals("and down comes back", 0, state.project.cur)
         strip()
         for (t in listOf("loop-0", "loop-7", "loop-key", "loop-clone", "loop-close", "loop-song", "bottle", "moves-open")) at(t).assertExists()
         at("loop-clone").performClick(); settle()
@@ -3821,7 +3822,7 @@ class BigTest {
 
         // the other keys: held a moment, each shows its words
         val bpm0 = state.project.bpm
-        for ((tag, word) in listOf("menu" to "▼ QUICK NOTE", "bpm" to "◀ SLOWER   FASTER ▶", "rec" to "▼ AUTOMATION", "loop-open" to "◀ 2×   ▲ + BAR   ▼ − BAR   CLONE ▶")) {
+        for ((tag, word) in listOf("menu" to "▼ QUICK NOTE", "bpm" to "◀ SLOWER   FASTER ▶", "rec" to "▼ AUTOMATION", "loop-open" to "◀ 2×   ▲ NEXT LOOP   ▼ LOOP BACK   CLONE ▶")) {
             rule.mainClock.autoAdvance = false
             rule.onNodeWithTag(tag).performTouchInput { down(center) }
             rule.mainClock.advanceTimeBy(300); settle(); rule.mainClock.advanceTimeBy(100); settle()
@@ -5036,5 +5037,96 @@ class BigTest {
         rule.onNodeWithTag("piano-keys-1").assertExists()
         assertTrue("every fold opened again", foldsKept().isEmpty())
         rule.runOnUiThread { state.toggleKeyboard(1) }; settle()
+    }
+
+    /** Dec 22 (MM-P168 to P172 and Tyler's Repeat key): pads pulse, the red dot, bare big icons, the soft band, loop key, Repeat. */
+    @Test fun dec22PadsLoopKeyRepeat() {
+        tab("Pads")
+        rule.runOnUiThread { state.bank = 0; state.selectSlot(0); state.edit { pats[0].clear() } }; settle()
+        val k0 = state.project.kit[0]
+        // MM-P168: a tap pulses the pad, and the pulse falls back to nothing on its own
+        assertEquals("a still pad is not lit", 0f, state.pulse.level(0), 0f)
+        rule.onNodeWithTag("pad-0").performTouchInput { down(center) }; settle()
+        assertEquals("a tap lights the pad", 1f, state.pulse.level(0), 0f)
+        shot("d22-01-pad-pulse")
+        rule.onNodeWithTag("pad-0").performTouchInput { up() }; settle()
+        rule.runOnUiThread { state.pulse.tick(state.nanoTime() + 400_000_000L) }; settle()
+        assertEquals("and falls back", 0f, state.pulse.level(0), 0f)
+        // the loop pulses the pads it plays: hits on every step of pad 3's sound, then play
+        val k2 = state.project.kit[2]
+        rule.runOnUiThread { state.edit { for (j in 0 until 16) pats[0].setStep(k2, j, true) } }; settle()
+        rule.runOnUiThread { state.togglePlay(); repeat(3) { state.engine.render(FloatArray(512), 256) }; state.tick(state.nanoTime()) }; settle()
+        if (state.heardStep >= 0) assertTrue("the loop lights the pad it plays", state.pulse.level(2) > 0f)
+        assertEquals("and not a pad it does not play", 0f, state.pulse.level(1), 0f)
+        rule.runOnUiThread { state.stop(); state.engine.render(FloatArray(512), 256); state.tick(state.nanoTime()) }; settle()
+        // MM-P169: the red dot shows on a pad with hits in the loop, and goes when they are cleared
+        assertTrue("pad 3 has hits: its dot shows", com.tideclock.messmachine.ui.padRecorded(state, k2))
+        assertFalse("pad 1 has none", com.tideclock.messmachine.ui.padRecorded(state, k0))
+        shot("d22-02-red-dot-big-icons-soft-band")
+        rule.runOnUiThread { state.edit { pats[0].clear() } }; settle()
+        assertFalse("cleared: the dot goes", com.tideclock.messmachine.ui.padRecorded(state, k2))
+        // MM-P170: the type icon is bare and about twice its old 15 dp; the row of pads keeps its height
+        val icon = rule.onAllNodesWithTag("type-icon").fetchSemanticsNodes().first()
+        assertTrue("the icon is bigger (${icon.size.width / rule.density.density} dp)", icon.size.width / rule.density.density > 19f)
+        val p0 = rule.onNodeWithTag("pad-0").fetchSemanticsNode().boundsInRoot
+        val p4 = rule.onNodeWithTag("pad-4").fetchSemanticsNode().boundsInRoot
+        assertTrue("the icon sits inside its pad", icon.boundsInRoot.right <= p0.right && icon.boundsInRoot.bottom <= p0.bottom)
+        assertTrue("rows of pads stay square and close (${p4.top - p0.bottom})", p4.top - p0.bottom < 20f * rule.density.density && kotlin.math.abs(p0.width - p0.height) < 2f)
+        assertEquals("MM-P171: the band is half see-through", .5f, com.tideclock.messmachine.ui.PRINT_SOFT, 0f)
+
+        // MM-P172: the loop key's up and down step through the loops; + Bar and - Bar sit in the strip
+        rule.onNodeWithTag("loop-open").performTouchInput { swipeDown() }; settle()
+        assertEquals("loop A is the first: down stays", 0, state.project.cur)
+        rule.onNodeWithTag("loop-open").performTouchInput { swipeUp() }; settle()
+        assertEquals("up: loop B", 1, state.project.cur)
+        rule.onNodeWithTag("loop-open").performTouchInput { swipeDown() }; settle()
+        assertEquals("down: back to A", 0, state.project.cur)
+        strip()
+        for (t in listOf("loop-bar-add", "loop-bar-drop", "loop-word-up", "loop-word-down")) at(t).assertExists()
+        val len0 = state.project.pat().len
+        at("loop-bar-add").performClick(); settle()
+        assertEquals("+ Bar adds a bar", len0 + 16, state.project.pat().len)
+        shot("d22-03-loop-strip-bar-keys")
+        at("loop-bar-drop").performClick(); settle()
+        assertEquals("- Bar takes it off", len0, state.project.pat().len)
+        rule.runOnUiThread { state.loopStripOpen = false }; settle()
+
+        // Tyler's Repeat key: tap Arp up-down, swipes up Repeat, down Arp up-down, left Arp up, right Arp down
+        rule.runOnUiThread { state.repeatKey.reset(); if (state.live.nr) state.setLive { nr = false } }; settle()
+        assertEquals("the Repeat key swipes four ways", setOf("up", "down", "left", "right"), state.swipeWashFor("repeat-toggle").keys)
+        at("repeat-toggle").performClick(); settle()
+        assertTrue("a tap turns Repeat on", state.live.nr)
+        assertEquals("as Arp up-down", "updown", state.live.arp)
+        at("repeat-toggle").performClick(); settle()
+        assertFalse("a tap turns it off", state.live.nr)
+        // a finger's swipe runs past the small key's edge: 80 dp each way
+        fun swipeRepeat(dir: String) = at("repeat-toggle").performTouchInput {
+            val far = 80.dp.toPx()
+            swipe(center, center + when (dir) { "up" -> Offset(0f, -far); "down" -> Offset(0f, far); "right" -> Offset(far, 0f); else -> Offset(-far, 0f) }, 200)
+        }
+        for ((dir, arp) in listOf("up" to "rep", "left" to "up", "right" to "down", "down" to "updown")) {
+            swipeRepeat(dir); settle()
+            assertTrue("a swipe $dir turns Repeat on", state.live.nr)
+            assertEquals("swipe $dir", arp, state.live.arp)
+            assertNull("a swipe opens no settings", state.tray)
+        }
+        swipeRepeat("down"); settle()
+        assertFalse("the same swipe again turns it off", state.live.nr)
+        // hold and let go: the Repeat menu, with the remap rows
+        at("repeat-toggle").performTouchInput { down(center); advanceEventTime(800); up() }; settle()
+        assertEquals("a hold opens the Repeat menu", "repeat", state.tray)
+        assertFalse("and does not turn Repeat on", state.live.nr)
+        for (m in listOf("tap", "up", "down", "left", "right")) at("repeat-map-$m").assertExists()
+        shot("d22-04-repeat-menu")
+        // remap: left becomes time division down (each repeat twice as long)
+        rule.runOnUiThread { state.tray = null; state.setLive { nrRate = 1.0 }; state.repeatKey.remap("left", "slower") }; settle()
+        swipeRepeat("left"); settle()
+        assertEquals("time division down: 1/16 to 1/8", 2.0, state.live.nrRate, 1e-6)
+        rule.runOnUiThread { state.repeatKey.remap("right", "faster") }; settle()
+        swipeRepeat("right"); settle()
+        assertEquals("time division up: back to 1/16", 1.0, state.live.nrRate, 1e-6)
+        assertEquals("the marks follow the remap words", "SLOWER", com.tideclock.messmachine.ui.repeatKeyWords(state)["left"])
+        rule.runOnUiThread { state.repeatKey.reset(); if (state.live.nr) state.setLive { nr = false } }; settle()
+        assertEquals("Default puts Tyler's set back", com.tideclock.messmachine.RepeatSwipes.DEFAULTS, state.repeatKey.map)
     }
 }

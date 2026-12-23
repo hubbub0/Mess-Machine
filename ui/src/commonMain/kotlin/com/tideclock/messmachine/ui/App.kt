@@ -909,6 +909,9 @@ private fun LoopSide(state: AppState, bars: Int) {
             // Clone to is a full key with the two sheep
             LoopKey(state, Modifier.widthIn(min = 250.dp), wide = true)
             CloneKey(state)
+            // MM-P172: + bar and - bar left the loop key's swipes and live here, in the loop sheet
+            Btn("− Bar", { state.dropBar() }, small = true, tight = true, enabled = P.pat().len > 16, tag = "loop-bar-drop", icon = "Bar minus")
+            Btn("+ Bar", { state.addBar() }, small = true, tight = true, enabled = P.pat().len < 128, tag = "loop-bar-add", icon = "Bar plus")
             Btn("Clear loop", { state.clearSlot() }, small = true, tight = true, enabled = P.pat().used(), tier = Tier.Danger, tag = "loop-clear", icon = "Clear loop")
             Btn("Auto", { state.movesOpen = !state.movesOpen }, on = state.movesOpen, onColor = C.Teal, small = true, tight = true, tag = "moves-open", icon = "Auto")
             if (P.pat().hasMotion()) Btn("Clear auto", { state.clearMoves() }, small = true, tight = true, tier = Tier.Danger, icon = "Clear auto", tag = "clear-moves")
@@ -989,7 +992,7 @@ fun Modifier.watchTouches(state: AppState): Modifier = composed {
                         val dir = dirOf(t.at, c.position)
                         // Nov 22 (second video, Tyler: "I would just swipe up on these and they would give me my settings"): the bottom
                         // bar's and the perform row's keys always flick up; other buttons only with the Settings switch
-                        if ((state.flickOn || t.tag in com.tideclock.messmachine.DOCK_FLICK) && t.tag != null && !t.tag.startsWith("pad-") && quick && dir == "up") state.openSettingsFor(t.tag)
+                        if ((state.flickOn || t.tag in com.tideclock.messmachine.DOCK_FLICK) && t.tag != null && !t.tag.startsWith("pad-") && t.tag !in com.tideclock.messmachine.RepeatSwipes.TAGS && quick && dir == "up") state.openSettingsFor(t.tag)
                         // Nov 21: a quick swipe off a pad does what HotKeys (Settings) says for that direction:
                         // up the Edit tray, down the Padiano, left Sample, right FX, out of the box
                         else if (state.padFlick && (t.tag?.startsWith("pad-") == true || t.tag == "synth-tile") && quick && dir != null) {
@@ -1087,7 +1090,11 @@ fun SettingsTray(state: AppState, kind: String, modifier: Modifier = Modifier) {
                 "pack" -> PackTray(state, pad)
                 "edit" -> EditTray(state, pad)
                 "hold" -> HoldBar(state)
-                "repeat" -> Wrap(gap = 6.dp) { RepeatControls(state, "tray-repeat") }
+                "repeat" -> Column {
+                    Wrap(gap = 6.dp) { RepeatControls(state, "tray-repeat") }
+                    // Dec 22: what a tap and each swipe on the Repeat key does, remappable
+                    RepeatKeyMap(state)
+                }
                 "wheel" -> Wrap(gap = 6.dp) {
                     Btn("Range ±${state.wheelRange}", { state.cycleWheelRange() }, small = true, tag = "tray-wheel-range")
                     Btn(if (state.wheelAll) "Bends every pad" else "Bends the picked pad", { state.switchWheelAll() }, small = true, tag = "tray-wheel-what")

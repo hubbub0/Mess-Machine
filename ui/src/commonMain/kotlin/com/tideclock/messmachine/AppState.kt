@@ -90,7 +90,8 @@ val DOCK_TYPES = listOf(
 val PERFORM_SKIP = setOf("hold", "rec", "beat", "repeat")
 
 /** Nov 22: keys on the bottom bar and the perform row whose settings a quick swipe up opens, whatever Settings says. */
-val DOCK_FLICK = setOf("pack-toggle", "hold-toggle", "chords-toggle", "repeat-toggle", "keysbar-open", "dock-repeat", "dock-mouth", "dock-xy")
+// Dec 22: the Repeat key left this set: it swipes four ways itself, and a hold opens its menu (RepeatSwipes.kt)
+val DOCK_FLICK = setOf("pack-toggle", "hold-toggle", "chords-toggle", "keysbar-open", "dock-mouth", "dock-xy")
 
 /** Every module you can add, with its name. */
 val CONSOLE_TYPES = listOf(
@@ -1181,18 +1182,32 @@ class AppState(
     fun openClonePicker(at: String = "key") { if (!opens(Feat.LOOP_SWIPES)) return; notes.trail("clone picker $at"); clonePickerAt = at; clonePickerOpen = true }
 
     /**
-     * The loop key's swipes, from any page: up adds a bar, down drops one, left doubles, right clones this loop into the
+     * The loop key's swipes, from any page: up the next loop, down the one before (MM-P172), left doubles, right clones this loop into the
      * next one and moves you there (MM-P135, Dec 18). Now and Wait moved to a tap on the strip's loop key.
      */
     fun loopKeySwipe(dir: String) {
         if (locked || !opens(Feat.LOOP_SWIPES)) return
         notes.trail("loop key $dir")
         when (dir) {
-            "up" -> { val n = project.pat().len; addBar(); if (project.pat().len != n) sayTop("Loop ${Project.LETTERS[project.cur]}: ${project.pat().len / 16} bars.") }
-            "down" -> { val n = project.pat().len; dropBar(); if (project.pat().len != n) sayTop("Loop ${Project.LETTERS[project.cur]}: ${project.pat().len / 16} bar${if (project.pat().len > 16) "s" else ""}.") }
+            // MM-P172 (Dec 22): up and down step through the loops; + bar and - bar stay in the loop sheet
+            "up" -> loopKeyStep(1)
+            "down" -> loopKeyStep(-1)
             "left" -> { val n = project.pat().len; doubleLoop(); if (project.pat().len != n) sayTop("Doubled: ${project.pat().len / 16} bars, the first half copied.") }
             "right" -> cloneToNext()
         }
+    }
+
+    /**
+     * MM-P172 (Tyler, Dec 22: "up rather than plus bar and down rather than minus bar should be move forward one, move
+     * back one"): the next or the last loop, from the one you are on (or the one waiting for the bar line). Wait and Now
+     * work as for a tap on a loop.
+     */
+    fun loopKeyStep(by: Int) {
+        val from = if (pendingSlot >= 0) pendingSlot else project.cur
+        val to = from + by
+        if (to !in 0 until Project.NSLOTS) { sayTop(if (by > 0) "Loop ${Project.LETTERS[from]} is the last loop." else "Loop A is the first loop."); return }
+        pickLoop(to)
+        sayTop("Loop ${Project.LETTERS[to]}" + (if (pendingSlot == to) ": it plays at the bar line." else if (project.pats[to].used()) "." else ": empty."))
     }
 
     /** MM-P135 (Tyler: "pushes you over to the right one loop and clones what you have"): loop A onto B, and you are on B. */
@@ -1331,6 +1346,7 @@ class AppState(
         if (heardStep != st) { heardStep = st; if (recHold.isNotEmpty() && st != recStep) { writeMoves(); if (sync != null) changed(false) else rebuild() }; undoMarkStep(st) }
         if (heardPat != p.pat) heardPat = p.pat
         beat.tick(now)  // MM-P141: the visual click and a take's count-in
+        pulse.tick(now)  // MM-P168: pads pulse as the loop plays them
         // a loop picked while playing changes on the last step of the bar, so the next bar starts on it
         if (pendingSlot >= 0 && (!p.playing || (st >= 0 && st % 16 == 15))) { val k = pendingSlot; pendingSlot = -1; selectSlot(k) }
         if (heardSong != p.songPos) heardSong = p.songPos
@@ -1399,6 +1415,10 @@ class AppState(
         sayTop(if (countInBars == 0) "No count-in." else "Recordings count in ${countInBars} bar${if (countInBars > 1) "s" else ""} first: the loop with Rec on, and mic takes.") }
     /** MM-P141: the visual click and the count-in for every recording. */
     val beat by lazy { Beat(this, prefs) }
+    /** MM-P168: pads pulse when they sound (PadPulse.kt). */
+    val pulse by lazy { PadPulse(this) }
+    /** Tyler's Repeat key, Dec 22: tap, four swipes and a hold, each remappable (RepeatSwipes.kt). */
+    val repeatKey by lazy { RepeatSwipes(this, prefs) }
     /** The metronome. On out of the box (Tyler, Nov 22) and remembered. */
     fun switchClick() { if (!live.click && huntLocked(Hunt.Gate.CLICK)) return; setLive { click = !click }; prefs.edit().putBoolean("click", live.click).apply() }
 
@@ -1508,6 +1528,7 @@ class AppState(
         // Hold latches grid pads too, under their own ids (1000 + pad), so a latch survives a bank switch
         if (holdOn) { val id = 1000 + i; downIds[d] = id; melodicDown(id, i, intArrayOf(0), mel = false); return }
         downIds[d] = d
+        pulse.hit(i)
         engine.down(d, i, intArrayOf(0), false, false, hitVel)
     }
 
@@ -3570,11 +3591,13 @@ class AppState(
             for (o in latched) engine.unlatch(o)
             latched.clear()
             latched.add(id)
+            pulse.hit(pad)
             engine.down(id, pad, ps, mel, true, hitVel)
             return
         }
         val latch = latched.size < holdSlots
         if (latch) latched.add(id)
+        pulse.hit(pad)
         engine.down(id, pad, ps, mel, latch, hitVel)
     }
 

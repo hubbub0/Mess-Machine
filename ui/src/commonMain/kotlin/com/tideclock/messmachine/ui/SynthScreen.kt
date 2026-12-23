@@ -199,6 +199,8 @@ private fun SynthPadTile(state: AppState, pad: Int, sp: Synth.Patch, small: Bool
     Box(
         Modifier
             .size(((if (small) 48 else 76) * UiLook.big).dp)
+            // MM-P168: it pulses when it sounds, like every pad
+            .padPulse(state, pad)
             .bakelite(on = down, lamp = col, pressed = down, tint = col.copy(alpha = if (down) .9f else .55f))
             .tagged("synth-tile")
             // tap plays the synth's own note; a quick swipe is read by the app's touch watcher (watchTouches), the same

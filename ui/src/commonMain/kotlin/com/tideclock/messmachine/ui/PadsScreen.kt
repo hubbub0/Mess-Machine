@@ -310,7 +310,9 @@ private fun dockKeys(state: AppState): ArrayList<DockKey> {
         }) }
         // build 107: Repeat sits beside Hold (the throws moved into the perform row); Edit, then Repeat, for its rate
         else if (state.opens(com.tideclock.messmachine.Feat.REPEAT)) keys.add(DockKey("repeat-toggle", 1, listOf("Repeat")) { m ->
-            BarBtn(state, if (state.live.nr) "● Repeat" else "○ Repeat", "Repeat", { state.switchRepeat() }, on = state.live.nr, onColor = C.Pink, tag = "repeat-toggle", word = "Repeat", modifier = m.levelGlow(state, com.tideclock.messmachine.Feat.REPEAT))
+            // Dec 22 (Tyler): tap plays Arp up-down; swipes up, down, left and right and a hold are RepeatSwipes.kt's
+            BarBtn(state, if (state.live.nr) "● Repeat" else "○ Repeat", "Repeat", { state.repeatKey.tap() }, on = state.live.nr, onColor = C.Pink, tag = "repeat-toggle", word = "Repeat",
+                modifier = m.levelGlow(state, com.tideclock.messmachine.Feat.REPEAT).repeatKeyGestures(state, "repeat-toggle"))
         })
         // Nov 21 (second video): MUTE turns the pads into mute switches (hold it, or tap it to stay on); DROP, held,
         // leaves only the pads you touch
@@ -618,6 +620,8 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
     Box(
         modifier
             .aspectRatio(1f)
+            // MM-P168: a pad swells and brightens for a moment each time it sounds (PadLook.kt)
+            .then(if (!keys && !lv && !empty) Modifier.padPulse(state, i) else Modifier)
             .scale(if (pressed) .93f else 1f)
             .drawWithContent {
                 drawContent()
@@ -751,9 +755,11 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
             .padding(8.dp),
     ) {
         // MM-P139 (Dec 18): the sound's type icon beside its number (kick, snare, hat...), guessed for your own sounds
-        Row(Modifier.align(Alignment.TopStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            T(top, size = 11.sp, color = if (empty) C.Empty else onTop.copy(alpha = .75f))
-            if (!keys && !lv && !empty && padDp >= 56f) TypeBadge(state, key, 15.dp)
+        // MM-P169: a red dot on a ring round the number when the pad has hits in the playing loop; MM-P170: the icon with
+        // no green square, as big as the corner allows (PadLook.kt)
+        Row(Modifier.align(Alignment.TopStart), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            PadNumber(state, top, if (empty) C.Empty else onTop.copy(alpha = .75f), key, marks = !keys && !lv && !empty)
+            if (!keys && !lv && !empty && padDp >= 56f) TypeBadge(state, key, padIconSize(padDp, state.keysBarOpen || state.tray != null), bare = true)
         }
         if (state.midiMapOn) {
             // the MIDI map is up: the controller key on this pad, and a ? on the pad the next key lands on

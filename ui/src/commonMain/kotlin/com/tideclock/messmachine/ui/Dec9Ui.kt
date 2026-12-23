@@ -142,8 +142,9 @@ fun LoopKey(state: AppState, modifier: Modifier, wide: Boolean, free: Boolean = 
         if (wide) {
             // MM-P162: the words take the swipe marks' colour (the Transport family's), so the loop key reads as one of them
             val word = Family.Transport.color
-            T("▲ + BAR", size = 13.sp, color = word, lines = 1, family = Mono, weight = FontWeight.Black, modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp).tagged("loop-word-up"))
-            T("▼ − BAR", size = 13.sp, color = word, lines = 1, family = Mono, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp).tagged("loop-word-down"))
+            // MM-P172: up and down step through the loops now
+            T("▲ NEXT", size = 13.sp, color = word, lines = 1, family = Mono, weight = FontWeight.Black, modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp).tagged("loop-word-up"))
+            T("▼ BACK", size = 13.sp, color = word, lines = 1, family = Mono, weight = FontWeight.Black, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp).tagged("loop-word-down"))
             Column(Modifier.align(Alignment.CenterStart).padding(start = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 T("◀", size = 11.sp, color = word, lines = 1, family = Mono)
                 T("2×", size = 17.sp, color = word, lines = 1, family = Mono, weight = FontWeight.Black, modifier = Modifier.tagged("loop-word-left"))

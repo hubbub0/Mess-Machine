@@ -277,7 +277,8 @@ private fun KidPad(state: AppState, i: Int, dropper: KidDropper, modifier: Modif
     val pad = view * 16 + i
     val look = kidLookOf(state, pad)
     val col = look.color
-    Box(modifier.clip(RoundedCornerShape(18.dp)).background(col.copy(alpha = if (down) 1f else if (look.kind == "music" && Kids.MUSIC[i].look == "pad") .62f else .82f))
+    // MM-P168: the kids' pads pulse when they sound too (PadLook.kt)
+    Box(modifier.padPulse(state, pad, 18.dp).clip(RoundedCornerShape(18.dp)).background(col.copy(alpha = if (down) 1f else if (look.kind == "music" && Kids.MUSIC[i].look == "pad") .62f else .82f))
         .border(if (down) 5.dp else 3.dp, if (down) C.Cream else C.Ink, RoundedCornerShape(18.dp))
         .onGloballyPositioned { bounds = it.boundsInRoot() }
         .kidTouch(i to view, dropper, { look }, { pad }, { bounds },

@@ -9,7 +9,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import com.tideclock.messmachine.AppState
@@ -47,24 +46,23 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPrint(seconds: 
 }
 
 /**
- * MM-P138 (Tyler's go, Dec 18: "coloration to indicate length and... what spectrum"): on a pad the fingerprint is the
- * pad's whole bottom band, not a hairline. The band takes the length colour (red short to green long); inside it a solid
- * bar as long as the sound is long (a short sound, a short bar), sitting low left to high right by where its sound sits.
- * [band] is the band's height; [corner] the pad's own corner, so the band follows the pad's rounded bottom.
+ * MM-P138 (Tyler's go, Dec 18: "coloration to indicate length and... what spectrum"): on a pad the fingerprint sits in
+ * the pad's bottom band. Its colour is the length colour (red short to green long), as long as the sound is long (a
+ * short sound, a short bar), sitting low left to high right by where its sound sits. [band] is the band's height.
+ * MM-P171 (Tyler, Dec 22: "the hard line feels a little bit weird... it maybe should be a little transparent"): only the
+ * soft bar now, about half see-through, with no dark strip and no edge line behind it. Same colours, same place.
  */
+@Suppress("UNUSED_PARAMETER")
 fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPrintBand(seconds: Double, centroid: Double, band: Float, corner: CornerRadius) {
     val (lenF, cenF) = printFractions(seconds, centroid)
     val col = printColor(lenF)
     val top = size.height - band
-    val pad = androidx.compose.ui.graphics.Path().apply { addRoundRect(androidx.compose.ui.geometry.RoundRect(0f, 0f, size.width, size.height, corner)) }
-    clipPath(pad) {
-        drawRect(Color.Black.copy(alpha = .55f), topLeft = Offset(0f, top), size = Size(size.width, band))
-        drawRect(col.copy(alpha = .3f), topLeft = Offset(0f, top), size = Size(size.width, band))
-        // a hairline above it, so the band reads as its own strip on any pad colour
-        drawRect(Color.Black.copy(alpha = .7f), topLeft = Offset(0f, top - 1.dp.toPx()), size = Size(size.width, 1.dp.toPx()))
-        val inset = band * .2f
-        val w = (size.width - inset * 2) * (.14f + .56f * lenF)
-        val x0 = (inset + (size.width - inset * 2) * cenF - w / 2).coerceIn(inset, size.width - inset - w)
-        drawRoundRect(col, topLeft = Offset(x0, top + inset), size = Size(w, band - inset * 2), cornerRadius = CornerRadius((band - inset * 2) / 2))
-    }
+    val inset = band * .2f
+    val w = (size.width - inset * 2) * (.14f + .56f * lenF)
+    val x0 = (inset + (size.width - inset * 2) * cenF - w / 2).coerceIn(inset, size.width - inset - w)
+    val h = band - inset * 2
+    drawRoundRect(col.copy(alpha = PRINT_SOFT), topLeft = Offset(x0, top + inset), size = Size(w, h), cornerRadius = CornerRadius(h / 2))
 }
+
+/** MM-P171: how solid the pad's length/tone bar is (half see-through). */
+const val PRINT_SOFT = .5f
