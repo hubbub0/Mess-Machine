@@ -713,6 +713,7 @@ object Faq {
         // MM-P145 (Dec 19): Beatbox
         Line("xyhold-*", "XY hold", "Tap it to keep the XY where your finger leaves it: the sound and the dot stay put when you let go, even on a setup that springs back. Tap again to let go. Only a clean tap on it counts: a slide that starts on it plays the XY, and sliding over it while you play never switches it."),
         Line("face-key", "Face", "Opens the Face: a face you play with your fingers. Its Pads key in the corner comes back here. It does not change Settings, Play tab shows, which picks the one the Play tab starts on."),
+        Line("face-beat-row", "Face and Beatbox", "Under the pads: Face on the left opens the face you play, Beatbox on the right plays pads with your mouth."),
         Line("beatbox-key", "Beatbox", "Opens the Beatbox card: teach it your kick, snare and hi-hat noises, then beatbox the pads. A noise it is not sure of flashes its guess here, like kick?, and plays nothing."),
         Line("beatbox-card", "Beatbox", "Train each mouth drum with five noises, then Listen. Each noise plays its pad; one it is not sure about plays nothing."),
         Line("beatbox-listen", "Listen", "Your mouth noises play the trained pads. With Rec on while playing, the hits land where you made them. It ignores the app's own sound coming back through the speaker."),

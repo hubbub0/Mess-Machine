@@ -118,7 +118,10 @@ fun PadsScreen(state: AppState) {
         // numbers to 22 dp on a phone with the dock open (build 396; the same bug as build 80's Sample and Menu)
         // MM-P150 (Dec 19, Tyler: "I want face to be able to be accessible from in here ... maybe we put face right there"):
         // the Face key beside Beatbox; the Face's Pads key comes back. Settings, Play tab shows still picks which opens first
-        if (!state.stepMode) Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+        // MM-P180 (Dec 22, Tyler: "face on this side and beatbox on this side"): the bottom row of the pads area, where the
+        // Face screen's own Pads key sits: Face on the left, Beatbox on the right
+        if (!state.stepMode) Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = padW).fillMaxWidth().padding(top = 10.dp).tagged("face-beat-row"),
+            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Btn("Face", { state.face.show(true) }, small = true, tight = true, icon = "Face", tag = "face-key", modifier = Modifier.widthIn(min = Floor.KEY.rdp))
             BeatboxKey(state)
         }
