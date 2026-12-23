@@ -1662,7 +1662,7 @@ class BigTest {
         rule.runOnUiThread { while (!state.snapGlideOn()) state.switchSnap(1) }; settle()
         var fake = 10_000L
         state.snapper.clock = { fake }
-        // Semis is whole semitones: 6 is F#, outside C minor (plain Snap would put it on F or G at once)
+        // Semis is whole semitones: 6 is F#, outside C minor (plain Snap would put it on F at once)
         rule.runOnUiThread { state.setScale("Minor"); state.setRoot(0); state.setSynth(pad, "semi2", 6.0, false) }; settle()
         assertEquals("while turning, Semis is free", 6.0, state.synthOn(pad)!!.get("semi2"), 1e-9)
         rule.runOnUiThread { state.setSynth(pad, "semi2", 6.0, true) }
@@ -1670,7 +1670,7 @@ class BigTest {
         fake += 50; rule.runOnUiThread { state.tick(System.nanoTime()) }
         fake += 60; rule.runOnUiThread { state.tick(System.nanoTime()) }; settle()
         val semi = state.synthOn(pad)!!.get("semi2")
-        assertEquals("0.1 s after the lift it has settled on G, the nearest key note", 7.0, semi, 1e-9)
+        assertEquals("0.1 s after the lift it has settled on F, the nearest key note (a tie goes down)", 5.0, semi, 1e-9)
         assertTrue("a key note ($semi in ${state.project.scale})", semi == Math.rint(semi) &&
             com.tideclock.messmachine.engine.Theory.inScale(state.project.root + semi.toInt(), state.project.scale, state.project.root))
         at("synthview-full").performClick(); settle()
