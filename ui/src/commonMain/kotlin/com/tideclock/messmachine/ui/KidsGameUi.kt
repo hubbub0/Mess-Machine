@@ -311,10 +311,11 @@ fun BoxScope.KidsMap(state: AppState) {
                         Canvas(Modifier.size(104.dp).tagged("kids-buddy")) { buddy { kp.done(it) } }
                     }
                     T(if (lv > Kids.LEVELS) "ALL 8 DONE!" else "LEVEL $lv OF ${Kids.LEVELS}", size = 22.sp, color = C.Yellow, family = Stencil, lines = 1, modifier = Modifier.tagged("kids-level-count"))
-                    // the eight rewards: lit when won, a padlock until then
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        for (i in 0 until Kids.LEVELS) Box(Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)).background(if (kp.done(i + 1)) C.Card else C.Ink).tagged("kids-reward-$i")) {
-                            Canvas(Modifier.fillMaxSize().padding(2.dp)) { if (kp.done(i + 1)) rewardIcon(i) else padlock(C.Dim) }
+                    // the eight rewards: lit when won, a padlock until then. Fix list D18: 32 dp squares in two rows of four,
+                    // each drawing only its prize, so a kid can tell the shades from the mic
+                    for (row in 0 until 2) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (i in row * 4 until row * 4 + 4) Box(Modifier.size(32.dp).clip(RoundedCornerShape(7.dp)).background(if (kp.done(i + 1)) C.Card else C.Ink).tagged("kids-reward-$i")) {
+                            Canvas(Modifier.fillMaxSize().padding(3.dp)) { if (kp.done(i + 1)) rewardIcon(i) else padlock(C.Dim) }
                         }
                     }
                 }

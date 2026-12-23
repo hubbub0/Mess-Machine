@@ -22,6 +22,7 @@ import com.tideclock.messmachine.ui.UiFlags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -308,6 +309,10 @@ class KidsTest {
         assertTrue("the start screen shows", has("kids-map-screen"))
         assertEquals("LEVEL 1 OF 8", textOf("kids-level-count"))
         for (n in 1..8) assertTrue("level $n is on the path", has("kids-song-$n"))
+        // Fix list D18: the reward squares are big enough to read (32 dp), in two rows of four
+        val rw = (0 until 8).map { rule.onNodeWithTag("kids-reward-$it").fetchSemanticsNode().boundsInRoot }
+        assertTrue("reward squares are 32 dp", rw.all { it.width / rule.density.density >= 31f })
+        assertEquals("two rows", 2, rw.map { it.top.toInt() }.distinct().size)
         shot("kids-12-map")
         tap("kids-song-3")
         assertEquals("levels open in order", null, state.tut)
@@ -320,7 +325,8 @@ class KidsTest {
         }
         fun start(n: Int) {
             if (kp.yay > 0) tap("kids-yay-ok")
-            kp.openMap(); settle(); tap("kids-song-$n")
+            // the map scrolls (its reward rows grew with Fix list D18): bring the stop into view first
+            kp.openMap(); settle(); rule.onNodeWithTag("kids-song-$n").performScrollTo(); settle(); tap("kids-song-$n")
             assertEquals("level $n runs", if (n == 1) "kids" else "kids-$n", state.tut?.id)
             assertEquals("the card says which level", "LEVEL $n OF 8: " + state.tut!!.title.uppercase(), textOf("tut-title"))
             // Fix list D13: game words on a kids card, and the steps as dots (no second count in words)
@@ -339,6 +345,7 @@ class KidsTest {
             assertTrue("the level card shows the prize just won", has("kids-yay-prize"))
             if (opens != null) { assertTrue("level $n opened $opens", kp.isOpen(opens) && has("kids-yay-new") && has("kids-yay-new-$opens")); assertTrue(opens in kp.fresh) }
             if (n < 8) assertEquals("NEXT: LEVEL ${n + 1}", textOf("kids-yay-next"))
+            assertNull("Fix list D18: no level message lingers behind the card", state.toast)
             shot("kids-lv$n-made")
             assertTrue(kp.onShelf(n))
         }
@@ -492,6 +499,13 @@ class KidsTest {
         assertTrue("now it does", kp.onMine)
         for (i in 0 until Kids.MINE) assertTrue(has("kids-mine-$i"))
         assertTrue(has("kids-drum-maker"))
+        // Fix list D18: five noises' pictures and then two plain "+" pads (no picture repeats)
+        assertEquals(listOf("kick", "hat", "snare", "shaker", "clap", "any", "any"), (0 until Kids.MINE).map { Kids.tipFor(it).first })
+        // the ghosts key's 1s / 5s chip sits inside the key's edge
+        rule.onAllNodesWithTag("kids-ghost-secs", useUnmergedTree = true).fetchSemanticsNodes().firstOrNull()?.let { chip ->
+            val key = rule.onNodeWithTag("kids-ghosts").fetchSemanticsNode().boundsInRoot
+            assertTrue("the ghosts key's chip is inside its border", chip.boundsInRoot.top >= key.top + 4f * rule.density.density && chip.boundsInRoot.right <= key.right - 4f * rule.density.density)
+        }
         shot("kids-15-drums-empty")
         val rate = 44100
         state.takeArrived(Sample("mic", fourHits(rate), rate), Kids.DRUM_MAKER)

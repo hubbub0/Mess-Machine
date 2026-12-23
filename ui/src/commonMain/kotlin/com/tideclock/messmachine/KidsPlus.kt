@@ -163,7 +163,8 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
         // review fix (Dec 19): no Press Stop, Press Play at the end; the finished song plays by itself under the card
         if (!s.playing) s.togglePlay()
         s.notes.trail("kids level $n made")
-        s.say(if (n == Kids.LEVELS) "You made all 8 levels!" else "Level $n done! Your song is on your shelf.")
+        // Fix list D18: the level card says it, so no message lingers behind the card (and into the next level)
+        s.toast = null
         s.saveNow()
     }
     fun closeYay() { yay = 0 }

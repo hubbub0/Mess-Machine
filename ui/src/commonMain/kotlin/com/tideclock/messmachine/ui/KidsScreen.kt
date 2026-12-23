@@ -53,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -745,7 +746,7 @@ private fun GhostKey(lit: Boolean, glow: Boolean, secs: Int, locked: Int, modifi
         }
         if (locked > 0) Canvas(Modifier.size(28.dp).align(Alignment.Center)) { padlock(C.Cream) }
         else if (secs > 0) T("${secs}s", size = 11.sp, color = C.Cream, family = Stencil, lines = 1,
-            modifier = Modifier.align(Alignment.TopEnd).padding(3.dp).background(C.Ink, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp).tagged("kids-ghost-secs"))
+            modifier = Modifier.align(Alignment.TopEnd).padding(top = 7.dp, end = 7.dp).background(C.Ink, RoundedCornerShape(6.dp)).padding(horizontal = 4.dp).tagged("kids-ghost-secs"))
     }
 }
 
@@ -940,14 +941,19 @@ private fun MineCell(state: AppState, i: Int, dropper: KidDropper, modifier: Mod
     val look = KidLook("mine", i)
     val col = KID_COLORS[(i + 5) % 8]
     // Fix list D8: the kid's own drums pulse when they sound, like every other pad (MM-P168)
+    // Fix list D18: an empty drum shows clearly what to make (its picture at 60%, a dashed cream edge)
     Box(modifier.padPulse(state, pad, 18.dp).clip(RoundedCornerShape(18.dp)).background(if (filled) col.copy(alpha = if (down) 1f else .82f) else C.Ink)
-        .border(if (down) 5.dp else 3.dp, if (down) C.Cream else if (filled) C.Ink else C.Dim, RoundedCornerShape(18.dp))
+        .then(if (filled) Modifier.border(if (down) 5.dp else 3.dp, if (down) C.Cream else C.Ink, RoundedCornerShape(18.dp)) else Modifier.drawBehind {
+            val w = 3.dp.toPx()
+            drawRoundRect(C.Cream.copy(alpha = .7f), Offset(w / 2, w / 2), Size(size.width - w, size.height - w), CornerRadius(18.dp.toPx()),
+                style = Stroke(w, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10.dp.toPx(), 7.dp.toPx()))))
+        })
         .onGloballyPositioned { bounds = it.boundsInRoot() }
         .then(if (filled) Modifier.kidTouch("m$i", dropper, { look }, { pad }, { bounds },
             onDown = { kp.mineDown(i) }, onUp = { kp.mineUp(i) }, onCancel = { state.cancelPadHit(pad % 16); kp.mineUp(i) }, setDown = { down = it })
             else Modifier.clickable { kp.drumMaker(i) })
         .tagged("kids-mine-$i"), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize().padding(10.dp).graphicsLayer { alpha = if (filled) 1f else .3f }) {
+        Canvas(Modifier.fillMaxSize().padding(10.dp).graphicsLayer { alpha = if (filled) 1f else .6f }) {
             drumTip(Kids.tipFor(i).first, filled, down)
         }
     }
@@ -1094,15 +1100,30 @@ internal fun DrawScope.drumTip(id: String, eyes: Boolean, squish: Boolean) {
             drawPath(p, KID_COLORS[3]); drawPath(p, KID_INK, style = st)
         }
         else -> {
-            // two hands meeting, with the clap between them
+            // Fix list D18: two open hands, fingers up, palms toward each other, the clap's bang lines between them
+            val skin = KID_COLORS[0]
             for (side in listOf(-1f, 1f)) {
-                val hx = cx + side * s * (if (squish) .12f else .17f)
-                drawOval(KID_COLORS[0], Offset(hx - s * .12f, cy - s * .2f), Size(s * .24f, s * .4f))
-                drawOval(KID_INK, Offset(hx - s * .12f, cy - s * .2f), Size(s * .24f, s * .4f), style = Stroke(s * .03f))
-                drawLine(KID_INK, Offset(hx + side * s * .06f, cy + s * .1f), Offset(hx + side * s * .2f, cy + s * .02f), s * .06f, StrokeCap.Round)
+                val hx = cx + side * s * (if (squish) .16f else .22f)
+                val palmTop = cy - s * .06f
+                // four fingers, leaning in a little toward the clap
+                for (f in 0 until 4) {
+                    val fx = hx - side * s * .02f + (f - 1.5f) * s * .055f
+                    val lean = -side * s * .02f
+                    val top = palmTop - s * (if (f == 1 || f == 2) .22f else .18f)
+                    drawLine(KID_INK, Offset(fx, palmTop + s * .02f), Offset(fx + lean, top), s * .065f, StrokeCap.Round)
+                    drawLine(skin, Offset(fx, palmTop + s * .02f), Offset(fx + lean, top), s * .04f, StrokeCap.Round)
+                }
+                // the thumb, toward the middle
+                drawLine(KID_INK, Offset(hx - side * s * .08f, palmTop + s * .1f), Offset(hx - side * s * .17f, palmTop - s * .02f), s * .065f, StrokeCap.Round)
+                drawLine(skin, Offset(hx - side * s * .08f, palmTop + s * .1f), Offset(hx - side * s * .17f, palmTop - s * .02f), s * .04f, StrokeCap.Round)
+                // the palm and the wrist
+                drawRoundRect(skin, Offset(hx - s * .11f, palmTop), Size(s * .22f, s * .22f), CornerRadius(s * .07f))
+                drawRoundRect(KID_INK, Offset(hx - s * .11f, palmTop), Size(s * .22f, s * .22f), CornerRadius(s * .07f), style = Stroke(s * .025f))
+                drawLine(KID_INK, Offset(hx, palmTop + s * .22f), Offset(hx, palmTop + s * .36f), s * .09f, StrokeCap.Round)
+                drawLine(skin, Offset(hx, palmTop + s * .22f), Offset(hx, palmTop + s * .36f), s * .06f, StrokeCap.Round)
             }
-            bang(cx, cy - s * .24f)
-            ex = cx; ey = cy - s * .04f
+            bang(cx, cy - s * .1f)
+            ex = cx; ey = cy + s * .1f
         }
     }
     if (eyes) kidEyes(ex, ey, s * .16f, s * .055f)
