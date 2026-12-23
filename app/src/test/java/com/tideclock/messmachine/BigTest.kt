@@ -4668,6 +4668,14 @@ class BigTest {
         assertEquals("filled, the teeth play it", libPad, f.padOf("teeth-up"))
         at("face-edit").performClick(); settle()
         assertFalse("Done leaves edit mode", f.editing)
+        at("face-edit").performClick(); settle()
+        // Fix list D4: edit mode ends when the Face leaves the screen, so the next Face plays
+        assertTrue(f.editing)
+        rule.runOnUiThread { f.show(false) }; settle()
+        assertFalse("leaving the Face ends edit mode", f.editing)
+        rule.runOnUiThread { f.show(true) }; settle()
+        hushEngine(); faceTap("cheek-r")
+        assertTrue("back on the Face a tap plays again", f.picking == null && loudest(4096) > .0005f)
 
         // skins are templates: Classic keeps its own sounds, Runny its own
         rule.runOnUiThread { f.pickSkin("") }; settle()

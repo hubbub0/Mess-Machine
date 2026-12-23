@@ -224,7 +224,8 @@ private class FaceTouch(val zone: String, val su: Float, val sv: Float, val t0: 
 fun FaceScreen(state: AppState) {
     val f = state.face
     LaunchedEffect(state.project) { f.ensure() }
-    DisposableEffect(Unit) { f.wake(4000); onDispose { f.letGoAll() } }
+    // Fix list D4: edit mode ends when the Face leaves the screen, so the next Face (Play tab or desk piece) plays
+    DisposableEffect(Unit) { f.wake(4000); onDispose { f.letGoAll(); if (f.editing) f.switchEdit(false) } }
     val n = f.teethNotes().size
     val skin = f.skin
     val zones = remember(n, skin) { FaceLayout.zonesFor(skin, n) }
