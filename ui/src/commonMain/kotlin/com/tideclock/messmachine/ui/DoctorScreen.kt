@@ -116,6 +116,9 @@ fun DoctorScreen(state: AppState, key: String) {
         // MM-P122: a mic take says what Unplay did to it
         @Suppress("UNUSED_VARIABLE") val lv = state.liveRoom.linesV
         state.liveRoom.takeLine(key)?.let { T(it, size = 12.sp, color = C.Teal, weight = FontWeight.Medium, modifier = Modifier.padding(bottom = 8.dp).tagged("doc-unplay")) }
+        // MM-P166: what the recording strip heard while this take recorded (key, peak, notes)
+        @Suppress("UNUSED_VARIABLE") val hv = state.takeStrip.keptV
+        state.takeStrip.heardLine(key)?.let { T(it, size = 12.sp, color = C.Lime, weight = FontWeight.Medium, modifier = Modifier.padding(bottom = 8.dp).tagged("doc-heard")) }
         } else androidx.compose.foundation.layout.Spacer(Modifier.height(6.dp))
         var dragging by remember { mutableStateOf(0) }
         fun toFrac(x: Float, w: Int) = (v0 + (x / w) * (v1 - v0)).coerceIn(0.0, 1.0)

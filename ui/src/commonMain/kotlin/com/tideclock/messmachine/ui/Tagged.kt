@@ -70,7 +70,7 @@ object SwipeWash {
         val l = live?.takeIf { it.tag == tag }
         val dl = if (l != null) dirOf(l) else null
         // MM-P161: a key's marks are dim until a finger is on it (pads keep their full glow)
-        val rest = if (l == null && SwipeMarks.quiet(tag)) SwipeMarks.REST else 1f
+        val rest = if (l == null && SwipeMarks.quiet(tag)) SwipeMarks.rest(tag) else 1f
         clipRect {
             for ((dir, fam) in e) {
                 val mine = dl != null && dir == dl.first

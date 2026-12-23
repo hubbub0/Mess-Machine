@@ -113,6 +113,8 @@ fun PadsScreen(state: AppState) {
                     }
                 }
             }
+            // MM-P166: while a pad take records, the recording strip slides down over the top of the pads
+            if (!state.stepMode) TakeStripOverlay(state)
         }
         // MM-P145: the Beatbox key sits under the pads, right where its card opens. In the bank row it squeezed the bank
         // numbers to 22 dp on a phone with the dock open (build 396; the same bug as build 80's Sample and Menu)
@@ -132,7 +134,7 @@ fun PadsScreen(state: AppState) {
         if (CARD_SHELF_SHOWN && state.cardShelf && !state.keysMode && !state.stepMode && !state.showFx && state.keyboards.isEmpty()) CardShelf(state)
         if (!state.keysMode && state.keyboards.isEmpty()) {
             Help(
-                "Tap a pad to play it. On an empty pad, the top corner records and the bottom corner picks a sound. Swipe a pad up to mute it, down for its Padiano, right for its FX (Edit there opens everything about it). " +
+                "Tap a pad to play it. On an empty pad, the top corner records and the bottom corner picks a sound; or swipe it left for a synth, up for the library, right to record after a count, down to record now. Swipe a pad with a sound up to mute it, down for its Padiano, right for its FX (Edit there opens everything about it). " +
                     "The key, by the bank numbers, sets the scale and chords. Repeat rolls whatever you hold, and with Rec on while playing, every hit lands in the loop.",
                 modifier = Modifier.padding(top = 14.dp),
             )
