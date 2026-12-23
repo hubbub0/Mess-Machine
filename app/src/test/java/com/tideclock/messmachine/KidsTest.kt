@@ -491,7 +491,9 @@ class KidsTest {
         assertTrue("each drum is short", mine.take(4).all { state.lib.load(it)!!.seconds() <= Kids.DRUM_LONGEST + .01 })
         assertEquals("nothing goes on the drum maker's pad", "", state.project.kit[Kids.DRUM_MAKER])
         val t0 = state.engine.triggers
-        kp.mineDown(1); render(4); kp.mineUp(1); render(2)
+        kp.mineDown(1); render(4)
+        assertTrue("your drum pulses as it sounds (Fix list D8)", state.pulse.level(Kids.MINE0 + 1) > 0f)
+        kp.mineUp(1); render(2)
         assertTrue("your drum plays", state.engine.triggers > t0)
         shot("kids-16-drums-made")
         // a drum cannot go on the keys (it wiggles back)

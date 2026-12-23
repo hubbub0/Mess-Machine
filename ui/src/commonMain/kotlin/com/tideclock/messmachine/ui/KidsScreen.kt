@@ -911,7 +911,8 @@ private fun MineCell(state: AppState, i: Int, dropper: KidDropper, modifier: Mod
     var bounds by remember { mutableStateOf(Rect.Zero) }
     val look = KidLook("mine", i)
     val col = KID_COLORS[(i + 5) % 8]
-    Box(modifier.clip(RoundedCornerShape(18.dp)).background(if (filled) col.copy(alpha = if (down) 1f else .82f) else C.Ink)
+    // Fix list D8: the kid's own drums pulse when they sound, like every other pad (MM-P168)
+    Box(modifier.padPulse(state, pad, 18.dp).clip(RoundedCornerShape(18.dp)).background(if (filled) col.copy(alpha = if (down) 1f else .82f) else C.Ink)
         .border(if (down) 5.dp else 3.dp, if (down) C.Cream else if (filled) C.Ink else C.Dim, RoundedCornerShape(18.dp))
         .onGloballyPositioned { bounds = it.boundsInRoot() }
         .then(if (filled) Modifier.kidTouch("m$i", dropper, { look }, { pad }, { bounds },
