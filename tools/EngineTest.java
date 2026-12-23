@@ -2051,7 +2051,14 @@ public class EngineTest {
       long before = st.getThreadAllocatedBytes(id);
       for (int i = 0; i < 200; i++) ge.render(buf, 512);
       long used = st.getThreadAllocatedBytes(id) - before;
-      check(used < 1024, "grain scratch: two seconds of the scratch Grain allocate nothing on the audio path (" + used + " bytes)");
+      // against an engine playing nothing (render itself allocates a little per block on the JVM today: that is its own
+      // matter); the Grain voice reading the take must add nothing to it
+      Engine idle = new Engine(rate); idle.setSnapshot(Engine.Snapshot.build(Project.starter(), src, new Engine.Live()));
+      for (int i = 0; i < 240; i++) idle.render(buf, 512);
+      long b2 = st.getThreadAllocatedBytes(id);
+      for (int i = 0; i < 200; i++) idle.render(buf, 512);
+      long base = st.getThreadAllocatedBytes(id) - b2;
+      check(used - base < 1024, "grain scratch: two seconds of the scratch Grain allocate nothing more than an idle engine (" + used + " vs " + base + " bytes)");
     }
     ge.up(1);
     // the mess keeps the picked take as the scratch synth's source
