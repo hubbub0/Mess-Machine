@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,12 +58,53 @@ import kotlin.math.sin
  * MM-P128 (Tyler: "I think these guys should probably be in the kid mode too"): one synth creature at a time, full
  * size, drawn by the synth's own body (SynthObjects.kt) exactly as on the Synth tab.
  * Built for a small child: pictures and numbers do the work, the words are short, the FAQ guy says the song steps.
+ * Dec 22 (Tyler: "make that game mode clear, that it's not just a tutorial... definitely have some rewards... leveling up
+ * your account, your character"): eight levels on the path, "LEVEL 3 OF 8" in big letters, and the kid's buddy, who
+ * gets one thing per level made (a star, a ghost pal, a bow tie, drumsticks, shades, a mic, horns, a crown).
  */
 
 private val GAME_INK = Color(0xFF1A1414)
 private val GAME_COLORS = listOf(Color(0xFFFF8A3D), Color(0xFF4FD8C4), Color(0xFFB98CFF), Color(0xFFFFD447))
 
-/** One song's picture: 1 a drum, 2 one note, 3 a chord (three notes on a stem), 4 a creature with a crown. */
+/**
+ * One level's picture: 1 a drum, 2 a ghost, 3 a chord, 4 a box to drum on, 5 a lightning bolt (FX), 6 one long note,
+ * 7 a creature with horns, 8 a crown.
+ */
+private fun DrawScope.levelPicture(n: Int, col: Color) {
+    val w = size.width; val h = size.height; val s = minOf(w, h); val cx = w / 2f; val cy = h / 2f
+    when (n) {
+        1 -> songPicture(1, col)
+        2 -> ghostFace(false, false, false, col)
+        3 -> songPicture(3, col)
+        4 -> drumTip("kick", false, false)
+        5 -> {
+            val bolt = Path().apply { moveTo(cx + s * .08f, cy - s * .42f); lineTo(cx - s * .22f, cy + s * .06f); lineTo(cx - s * .02f, cy + s * .06f); lineTo(cx - s * .12f, cy + s * .44f); lineTo(cx + s * .24f, cy - s * .08f); lineTo(cx + s * .04f, cy - s * .08f); close() }
+            drawPath(bolt, C.Yellow); drawPath(bolt, GAME_INK, style = Stroke(s * .035f))
+        }
+        6 -> songPicture(2, col)
+        7 -> {
+            for (e in listOf(-1f, 1f)) drawPath(Path().apply { moveTo(cx + e * s * .2f, cy - s * .12f); lineTo(cx + e * s * .3f, cy - s * .44f); lineTo(cx + e * s * .06f, cy - s * .2f); close() }, GAME_INK)
+            drawCircle(col, s * .3f, Offset(cx, cy + s * .08f)); drawCircle(GAME_INK, s * .3f, Offset(cx, cy + s * .08f), style = Stroke(s * .035f))
+            for (e in listOf(-1f, 1f)) { drawCircle(Color.White, s * .07f, Offset(cx + e * s * .11f, cy + s * .02f)); drawCircle(GAME_INK, s * .032f, Offset(cx + e * s * .11f + s * .01f, cy + s * .03f)) }
+            drawArc(GAME_INK, 0f, 180f, true, Offset(cx - s * .12f, cy + s * .14f), Size(s * .24f, s * .14f))
+        }
+        else -> crown(Offset(cx, cy + s * .1f), s * .8f)
+    }
+}
+
+/** A gold crown, [wid] wide, its band's middle at [c]. */
+private fun DrawScope.crown(c: Offset, wid: Float) {
+    val s = wid
+    val p = Path().apply {
+        moveTo(c.x - s * .4f, c.y + s * .12f); lineTo(c.x - s * .46f, c.y - s * .3f); lineTo(c.x - s * .2f, c.y - s * .08f); lineTo(c.x, c.y - s * .38f)
+        lineTo(c.x + s * .2f, c.y - s * .08f); lineTo(c.x + s * .46f, c.y - s * .3f); lineTo(c.x + s * .4f, c.y + s * .12f); close()
+    }
+    drawPath(p, Color(0xFFFFD447)); drawPath(p, GAME_INK, style = Stroke(s * .05f))
+    for (k in -1..1) drawCircle(KID_GEMS[k + 1], s * .05f, Offset(c.x + k * s * .2f, c.y + s * .02f))
+}
+private val KID_GEMS = listOf(Color(0xFFFF5A5A), Color(0xFF4FD8C4), Color(0xFFB98CFF))
+
+/** The old four song pictures (1 a drum, 2 one note, 3 a chord, 4 a creature with a crown), used by the level pictures. */
 private fun DrawScope.songPicture(n: Int, col: Color) {
     val w = size.width; val h = size.height; val s = minOf(w, h); val cx = w / 2f; val cy = h / 2f
     when (n) {
@@ -106,7 +148,7 @@ private fun DrawScope.songPicture(n: Int, col: Color) {
 }
 
 /** A padlock, for a song not reached yet. */
-private fun DrawScope.padlock(col: Color) {
+internal fun DrawScope.padlock(col: Color) {
     val w = size.width; val h = size.height; val s = minOf(w, h); val cx = w / 2f; val cy = h / 2f
     drawArc(col, 180f, 180f, false, Offset(cx - s * .16f, cy - s * .3f), Size(s * .32f, s * .36f), style = Stroke(s * .06f))
     drawRoundRect(col, Offset(cx - s * .24f, cy - s * .1f), Size(s * .48f, s * .36f), CornerRadius(s * .06f))
@@ -142,13 +184,78 @@ private fun DrawScope.record(col: Color, back: Boolean) {
 }
 
 /**
- * MM-P127: the start screen. The FAQ guy's face, four songs on a winding path (made songs wear a star, the next one
- * breathes, later ones are locked), and the shelf of songs made so far. A song made already can be played again.
+ * The kid's buddy: a round creature who wears one thing for each level made (Kids.REWARDS): 1 a star on its chest, 2 a
+ * ghost pal, 3 a bow tie, 4 drumsticks, 5 shades, 6 a mic, 7 horns, 8 a crown. [has] says which levels are made.
+ */
+internal fun DrawScope.buddy(has: (Int) -> Boolean) {
+    val w = size.width; val h = size.height; val s = minOf(w, h); val cx = w / 2f
+    val c = Offset(cx, h * .6f); val r = s * .3f
+    if (has(4)) for (e in listOf(-1f, 1f)) {
+        // light wood, so they show on the dark page
+        drawLine(C.Cream, Offset(cx + e * s * .44f, h * .14f), Offset(cx - e * s * .16f, h * .7f), s * .045f, StrokeCap.Round)
+        drawCircle(C.Cream, s * .045f, Offset(cx + e * s * .44f, h * .14f))
+    }
+    if (has(7)) for (e in listOf(-1f, 1f)) {
+        val horn = Path().apply { moveTo(c.x + e * r * .5f, c.y - r * .7f); lineTo(c.x + e * r * .95f, c.y - r * 1.5f); lineTo(c.x + e * r * .1f, c.y - r * .9f); close() }
+        drawPath(horn, Color(0xFFFF8A3D)); drawPath(horn, GAME_INK, style = Stroke(s * .025f))
+    }
+    drawCircle(Color(0xFFB6F04A), r, c)
+    drawCircle(GAME_INK, r, c, style = Stroke(s * .03f))
+    val ey = c.y - r * .22f
+    for (e in listOf(-1f, 1f)) { drawCircle(Color.White, r * .2f, Offset(c.x + e * r * .36f, ey)); drawCircle(GAME_INK, r * .09f, Offset(c.x + e * r * .36f + r * .04f, ey + r * .03f)) }
+    if (has(5)) {
+        for (e in listOf(-1f, 1f)) drawRoundRect(GAME_INK, Offset(c.x + e * r * .36f - r * .26f, ey - r * .17f), Size(r * .52f, r * .32f), CornerRadius(r * .1f))
+        drawLine(GAME_INK, Offset(c.x - r * .12f, ey - r * .06f), Offset(c.x + r * .12f, ey - r * .06f), r * .08f)
+    }
+    drawArc(GAME_INK, 0f, 180f, true, Offset(c.x - r * .3f, c.y + r * .12f), Size(r * .6f, r * .36f))
+    if (has(3)) {
+        val by = c.y + r * .82f
+        drawPath(Path().apply { moveTo(c.x, by); lineTo(c.x - r * .4f, by - r * .2f); lineTo(c.x - r * .4f, by + r * .2f); close() }, Color(0xFFFF5A5A))
+        drawPath(Path().apply { moveTo(c.x, by); lineTo(c.x + r * .4f, by - r * .2f); lineTo(c.x + r * .4f, by + r * .2f); close() }, Color(0xFFFF5A5A))
+        drawCircle(GAME_INK, r * .09f, Offset(c.x, by))
+    }
+    if (has(1)) starSticker(Offset(c.x + r * .55f, c.y + r * .5f), r * .26f)
+    if (has(6)) {
+        drawLine(GAME_INK, Offset(c.x - r * 1.1f, c.y + r * .5f), Offset(c.x - r * .95f, c.y + r * .05f), s * .03f)
+        drawRoundRect(GAME_INK, Offset(c.x - r * 1.08f, c.y - r * .4f), Size(r * .3f, r * .48f), CornerRadius(r * .15f))
+    }
+    if (has(8)) crown(Offset(c.x, c.y - r * 1.12f), r * 1.2f)
+    if (has(2)) inset(w * .74f, h * .02f, 0f, h * .6f) { ghostFace(true, false, false, Color(0xFFB98CFF)) }
+}
+
+/** One level's reward, small, for the row under the level count: the thing the buddy gets (index 0 to 7). */
+private fun DrawScope.rewardIcon(i: Int) {
+    val one: (Int) -> Boolean = { it == i + 1 }
+    when (i) {
+        0 -> starSticker(Offset(size.width / 2, size.height / 2), size.minDimension * .45f)
+        1 -> ghostFace(true, false, false, Color(0xFFB98CFF))
+        7 -> crown(Offset(size.width / 2, size.height * .62f), size.minDimension * .9f)
+        else -> buddy(one)
+    }
+}
+
+/** What a level opens, as the board draws it (for the level card). */
+private fun DrawScope.featurePicture(f: String) {
+    when (f) {
+        "ghosts" -> ghostFace(false, false, false, GAME_COLORS[0])
+        "chords" -> songPicture(3, Color.White)
+        "drums" -> drumTip("kick", true, false)
+        "fx" -> fxFace("echo", false, GAME_COLORS[2])
+        "long" -> songPicture(2, Color.White)
+        else -> drawKidLook(KidLook("music", 4), false)
+    }
+}
+
+/**
+ * MM-P127, Dec 22: the start screen. The FAQ guy and the kid's buddy, LEVEL n OF 8 and the eight rewards, eight levels
+ * on a winding path (made ones wear a star, the next one breathes, later ones are locked, each with its number), and
+ * the shelf of songs made so far. A level made already can be played again.
  */
 @Composable
 fun BoxScope.KidsMap(state: AppState) {
     val kp = state.kidsPlus
     val pulse by rememberInfiniteTransition(label = "map").animateFloat(0f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "mapp")
+    val lv = kp.level
     Box(Modifier.fillMaxSize().background(C.Paper).pointerInput(Unit) { detectTapGestures { } }.tagged("kids-map-screen")) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -161,17 +268,26 @@ fun BoxScope.KidsMap(state: AppState) {
                         for (r in 0 until 2) for (k in 0 until 4) drawRoundRect(GAME_COLORS[(r * 4 + k) % 4], Offset(k * c + 2f, r * c * 1.6f + size.height * .14f), Size(c - 4f, c * 1.4f), CornerRadius(4f))
                     }
                 }
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    FaqGuy(kp.songsDone, size = 120.dp)
-                    T("MAKE 4 SONGS", size = 22.sp, color = C.Yellow, family = Stencil, lines = 1)
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FaqGuy(lv, size = 64.dp)
+                        Canvas(Modifier.size(104.dp).tagged("kids-buddy")) { buddy { kp.done(it) } }
+                    }
+                    T(if (lv > Kids.LEVELS) "ALL 8 DONE!" else "LEVEL $lv OF ${Kids.LEVELS}", size = 22.sp, color = C.Yellow, family = Stencil, lines = 1, modifier = Modifier.tagged("kids-level-count"))
+                    // the eight rewards: lit when won, a padlock until then
+                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        for (i in 0 until Kids.LEVELS) Box(Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)).background(if (kp.done(i + 1)) C.Card else C.Ink).tagged("kids-reward-$i")) {
+                            Canvas(Modifier.fillMaxSize().padding(2.dp)) { if (kp.done(i + 1)) rewardIcon(i) else padlock(C.Dim) }
+                        }
+                    }
                 }
                 Box(Modifier.size(64.dp))
             }
-            // the path: four stops winding down the page
-            BoxWithConstraints(Modifier.fillMaxWidth().height(380.dp)) {
-                val stop = 92.dp
-                val xs = listOf(.24f, .74f, .28f, .72f)
-                val ys = listOf(.12f, .37f, .62f, .87f)
+            // the path: eight stops winding down the page
+            BoxWithConstraints(Modifier.fillMaxWidth().height(780.dp)) {
+                val stop = 84.dp
+                val xs = listOf(.22f, .72f, .3f, .78f, .24f, .7f, .32f, .74f)
+                val ys = List(Kids.LEVELS) { (it + .5f) / Kids.LEVELS }
                 val wPx = constraints.maxWidth.toFloat(); val hPx = constraints.maxHeight.toFloat()
                 Canvas(Modifier.fillMaxSize()) {
                     val pts = xs.indices.map { Offset(wPx * xs[it], hPx * ys[it]) }
@@ -181,32 +297,37 @@ fun BoxScope.KidsMap(state: AppState) {
                     }
                     drawPath(p, C.Dim, style = Stroke(6.dp.toPx(), cap = StrokeCap.Round, pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 14f))))
                 }
-                for (k in 0 until 4) {
+                for (k in 0 until Kids.LEVELS) {
                     val n = k + 1
-                    val done = n <= kp.songsDone
+                    val done = kp.done(n)
                     val next = !done && kp.canPlay(n)
-                    val col = GAME_COLORS[k]
-                    Column(Modifier.offset(x = maxWidth * xs[k] - stop / 2, y = maxHeight * ys[k] - stop / 2).width(stop), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(stop).clip(RoundedCornerShape(46.dp)).background(if (done || next) col else C.Ink)
-                            .border(if (next) (4f + pulse * 4f).dp else 3.dp, if (next) C.Lime else C.Ink, RoundedCornerShape(46.dp))
+                    val col = GAME_COLORS[k % GAME_COLORS.size]
+                    Box(Modifier.offset(x = maxWidth * xs[k] - stop / 2, y = maxHeight * ys[k] - stop / 2).size(stop)) {
+                        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(42.dp)).background(if (done || next) col else C.Ink)
+                            .border(if (next) (4f + pulse * 4f).dp else 3.dp, if (next) C.Lime else C.Ink, RoundedCornerShape(42.dp))
                             .clickable { kp.startSong(n) }.tagged("kids-song-$n"), contentAlignment = Alignment.Center) {
-                            Canvas(Modifier.fillMaxSize().padding(14.dp)) { if (done || next) songPicture(n, androidx.compose.ui.graphics.lerp(col, Color.White, .4f)) else padlock(C.Dim) }
+                            Canvas(Modifier.fillMaxSize().padding(14.dp)) { if (done || next) levelPicture(n, androidx.compose.ui.graphics.lerp(col, Color.White, .4f)) else padlock(C.Dim) }
                             if (done) Canvas(Modifier.fillMaxSize()) { starSticker(Offset(size.width * .8f, size.height * .2f), size.minDimension * .2f) }
+                        }
+                        // the level's number, always, so "level 4" is something a kid can point at
+                        Box(Modifier.align(Alignment.TopStart).size(28.dp).clip(RoundedCornerShape(14.dp)).background(if (done || next) C.Yellow else C.Dim)
+                            .border(2.dp, C.Ink, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                            T("$n", size = 14.sp, color = C.Ink, family = Stencil, lines = 1)
                         }
                     }
                 }
             }
-            // the shelf: each song made is kept; tap one to hear it
-            if ((0..4).any { kp.onShelf(it) }) {
+            // the shelf: each level's song is kept; tap one to hear it
+            if ((0..Kids.LEVELS).any { kp.onShelf(it) }) {
                 T("YOUR SONGS", size = 14.sp, color = C.Cream, family = Stencil, lines = 1)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    for (n in 1..4) if (kp.onShelf(n)) Box(Modifier.size(64.dp).clickable { kp.playShelf(n) }.tagged("kids-shelf-$n")) {
-                        Canvas(Modifier.fillMaxSize()) { record(GAME_COLORS[n - 1], false) }
+                for (row in listOf(1..4, 5..8)) if (row.any { kp.onShelf(it) }) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    for (n in row) if (kp.onShelf(n)) Box(Modifier.size(64.dp).clickable { kp.playShelf(n) }.tagged("kids-shelf-$n")) {
+                        Canvas(Modifier.fillMaxSize()) { record(GAME_COLORS[(n - 1) % GAME_COLORS.size], false) }
                         T("$n", size = 12.sp, color = GAME_INK, modifier = Modifier.align(Alignment.Center))
                     }
-                    if (kp.onShelf(0)) Box(Modifier.size(52.dp).clickable { kp.playShelf(0) }.tagged("kids-shelf-back")) {
-                        Canvas(Modifier.fillMaxSize()) { record(C.Cream, true) }
-                    }
+                }
+                if (kp.onShelf(0)) Box(Modifier.size(52.dp).clickable { kp.playShelf(0) }.tagged("kids-shelf-back")) {
+                    Canvas(Modifier.fillMaxSize()) { record(C.Cream, true) }
                 }
             }
             T(" ", size = 20.sp)
@@ -214,7 +335,10 @@ fun BoxScope.KidsMap(state: AppState) {
     }
 }
 
-/** MM-P127: a song is made. A star sticker, the song's number, and (the first time) what it opened, glowing. */
+/**
+ * MM-P127, Dec 22: a level is made. A star with the level's number, the buddy wearing what it just got, what the level
+ * opened (glowing, it glows on the board too until touched), and which level is next.
+ */
 @Composable
 fun BoxScope.KidsYay(state: AppState) {
     val kp = state.kidsPlus
@@ -223,28 +347,25 @@ fun BoxScope.KidsYay(state: AppState) {
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .78f)).pointerInput(Unit) { detectTapGestures { } }.tagged("kids-yay"), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 380.dp).padding(16.dp).background(C.Ink, RoundedCornerShape(20.dp)).border(4.dp, C.Yellow, RoundedCornerShape(20.dp)).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(150.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    starSticker(Offset(size.width / 2, size.height / 2), size.minDimension * (.44f + pulse * .04f))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(120.dp), contentAlignment = Alignment.Center) {
+                    Canvas(Modifier.fillMaxSize()) { starSticker(Offset(size.width / 2, size.height / 2), size.minDimension * (.44f + pulse * .04f)) }
+                    T("$n", size = 26.sp, color = GAME_INK, modifier = Modifier.padding(top = 48.dp))
                 }
-                T("$n", size = 30.sp, color = GAME_INK, modifier = Modifier.padding(top = 60.dp))
+                // the buddy wearing everything won so far
+                Canvas(Modifier.size(120.dp).tagged("kids-yay-buddy")) { buddy { kp.done(it) } }
             }
-            T("SONG $n!", size = 28.sp, color = C.Yellow, family = Stencil, lines = 1)
-            if (kp.yayNew && n in 1..4) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.size(96.dp).clip(RoundedCornerShape(20.dp)).background(GAME_COLORS[n - 1])
+            T(if (n == Kids.LEVELS) "ALL 8 LEVELS!" else "LEVEL $n DONE!", size = 26.sp, color = C.Yellow, family = Stencil, lines = 1)
+            val opened = kp.opensAfter(n)
+            if (kp.yayNew && opened != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(88.dp).clip(RoundedCornerShape(20.dp)).background(GAME_COLORS[(n - 1) % GAME_COLORS.size])
                     .border((4f + pulse * 4f).dp, C.Lime, RoundedCornerShape(20.dp)).tagged("kids-yay-new"), contentAlignment = Alignment.Center) {
-                    Canvas(Modifier.fillMaxSize().padding(10.dp)) {
-                        when (n) {
-                            1 -> ghostFace(false, false, false, GAME_COLORS[0])
-                            2 -> songPicture(3, Color.White)
-                            3 -> fxFace("echo", false, GAME_COLORS[2])
-                            else -> drawKidLook(KidLook("music", 4), false)
-                        }
-                    }
+                    Canvas(Modifier.fillMaxSize().padding(10.dp)) { featurePicture(opened) }
                 }
                 T("NEW!", size = 26.sp, color = C.Lime, family = Stencil, lines = 1)
             }
-            FaqGuy("yay$n", size = 72.dp)
+            if (n < Kids.LEVELS) T("NEXT: LEVEL ${n + 1}", size = 14.sp, color = C.Cream, family = Stencil, lines = 1, modifier = Modifier.tagged("kids-yay-next"))
+            FaqGuy("yay$n", size = 56.dp)
             // OK: a big green tick
             Box(Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF34E06A)).border(3.dp, GAME_INK, RoundedCornerShape(18.dp))
                 .clickable { kp.closeYay() }.tagged("kids-yay-ok"), contentAlignment = Alignment.Center) {

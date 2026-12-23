@@ -6,8 +6,10 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.core.view.drawToBitmap
@@ -96,9 +98,17 @@ class KidsTest {
         assertTrue("the laser zap moved to Silly", "samples/laser-zap.wav" in state.project.kit.drop(32).take(8))
         assertEquals("the keys play a Music creature", 0, state.kidsPlus.piano())
         assertEquals("Major pentatonic", state.project.scale)
-        assertFalse("a new kid starts without the ghosts, the FX jar or the chord key", has("kids-ghosts") || has("kids-jar-fx") || has("kids-chords"))
+        // Dec 22: a new kid's ghosts, FX jar and chord key are on the board, greyed and locked, with their level
+        assertFalse("a new kid cannot use the ghosts, the FX jar or the chord key yet", has("kids-ghosts") || has("kids-jar-fx") || has("kids-chords"))
+        assertTrue("the locked keys still show", has("kids-lock-ghosts") && has("kids-lock-fx") && has("kids-lock-chords"))
+        assertTrue("the FX jar says its level", rule.onAllNodesWithText("LV 5", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue("the ghosts say their level", rule.onAllNodesWithText("LEVEL 2", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         waitFor("the kids' sounds to load") { soundsLoaded() }
         shot("kids-01-screen")
+        tap("kids-lock-fx")
+        assertEquals("a locked key says which level opens it", null, state.tut)
+        assertTrue(state.toast?.contains("Level 5") == true)
+        assertEquals("a locked key opens nothing", 0, state.kidsPlus.view)
 
         // jars, speeds, pads, keys
         tap("kids-jar-1")
@@ -223,7 +233,7 @@ class KidsTest {
         assertEquals("drums cannot go on the keys", 4, kp.piano())
         assertFalse("the drag is over", has("kids-dragging"))
 
-        // MM-P125: ghosts, opened by the first song
+        // MM-P125: ghosts, opened by level 1
         kp.openEverything(); settle()
         tap("kids-ghosts")
         assertEquals(Kids.VIEW_GHOSTS, kp.view)
@@ -280,89 +290,153 @@ class KidsTest {
         assertFalse(kp.creatureOpen)
     }
 
-    /** MM-P127: four songs, each opening a part of Kids mode, kept on the shelf, and still made after a restart. */
-    @Test fun kidsFourSongsOpenKidsMode() {
+    /**
+     * MM-P127, Dec 22: eight levels, each opening a part of Kids mode and giving the buddy a reward, each card saying
+     * LEVEL n OF 8, every song kept on the shelf, and all of it still made after a restart.
+     */
+    @Test fun kidsEightLevels() {
         state.switchKids(true); settle()
         waitFor("the kids' sounds to load") { soundsLoaded() }
         val kp = state.kidsPlus
+        assertEquals(1, kp.level)
         tap("kids-map")
         assertTrue("the start screen shows", has("kids-map-screen"))
+        assertEquals("LEVEL 1 OF 8", textOf("kids-level-count"))
+        for (n in 1..8) assertTrue("level $n is on the path", has("kids-song-$n"))
         shot("kids-12-map")
         tap("kids-song-3")
-        assertEquals("songs open in order", null, state.tut)
+        assertEquals("levels open in order", null, state.tut)
         fun tick() { state.tutTick(); settle() }
-        // review fix (Dec 19): a song ends on its recording; no Press Stop, Press Play: the finished song plays by itself
+        // review fix (Dec 19): a level ends on its recording and the finished song plays by itself
         fun recordAndPlay() {
             tap("kids-rec"); tick()
             tap("kids-rec"); tick()
             assertTrue("the finished song plays by itself", state.playing)
         }
+        fun start(n: Int) {
+            if (kp.yay > 0) tap("kids-yay-ok")
+            kp.openMap(); settle(); tap("kids-song-$n")
+            assertEquals("level $n runs", if (n == 1) "kids" else "kids-$n", state.tut?.id)
+            assertEquals("the card says which level", "LEVEL $n OF 8: " + state.tut!!.title.uppercase(), textOf("tut-title"))
+            shot("kids-lv$n-start")
+        }
+        fun made(n: Int, opens: String?) {
+            assertEquals("level $n is made", null, state.tut)
+            assertTrue(kp.done(n))
+            assertEquals(n + 1, kp.level)
+            assertTrue("the level card shows", has("kids-yay") && has("kids-yay-buddy"))
+            if (opens != null) { assertTrue("level $n opened $opens", kp.isOpen(opens) && has("kids-yay-new")); assertTrue(opens in kp.fresh) }
+            if (n < 8) assertEquals("NEXT: LEVEL ${n + 1}", textOf("kids-yay-next"))
+            shot("kids-lv$n-made")
+            assertTrue(kp.onShelf(n))
+        }
+        val rate = 44100
+        fun sing(secs: Double): FloatArray = FloatArray((rate * secs).toInt()) { i -> (kotlin.math.sin(i * 2 * Math.PI * 220 / rate) * .5).toFloat() }
 
-        // song 1: a beat
-        tap("kids-song-1")
-        assertEquals("kids", state.tut?.id)
-        assertTrue(has("tut-card"))
+        // level 1: a beat. Stop while it records ends the take too
+        start(1)
         tap("kids-jar-1"); tick()
         repeat(3) { state.kidsPadDown(0); render(2); state.kidsPadUp(0) }; render(2); tick()
-        assertEquals("song 1 is on its recording step", 2, state.tutStep)
-        // Stop while it records ends the take too; the made song then starts playing on its own under the sticker
+        assertEquals("level 1 is on its recording step", 2, state.tutStep)
         tap("kids-rec"); tick()
         tap("kids-play"); tick()
-        assertEquals("song 1 is made", null, state.tut)
-        assertTrue("the finished song plays by itself", state.playing)
-        assertEquals(1, kp.songsDone)
-        assertTrue("the sticker shows", has("kids-yay") && has("kids-yay-new"))
-        shot("kids-13-song-1-made")
+        assertTrue(state.playing)
+        made(1, "ghosts")
         tap("kids-yay-ok")
-        assertTrue("song 1 opened the ghosts", has("kids-ghosts"))
-        assertTrue(kp.onShelf(1))
+        assertTrue("level 1 opened the ghosts", has("kids-ghosts") && !has("kids-lock-ghosts"))
 
-        // song 2 (review fix, Dec 19): the ghosts song 1 opened. Sing into one, drag it onto the keys, play your own voice
-        kp.openMap(); settle(); tap("kids-song-2")
-        assertEquals("kids-2", state.tut?.id)
+        // level 2: one short note in a ghost (1 second at most), onto the keys
+        start(2)
         tap("kids-ghosts"); tick(); tick()
-        assertEquals("song 2 points at an empty ghost", 1, state.tutStep)
-        val rate = 44100
-        val sung = FloatArray(rate * 2) { i -> (kotlin.math.sin(i * 2 * Math.PI * 220 / rate) * .5).toFloat() }
-        state.takeArrived(Sample("mic", sung, rate), Kids.GHOST0)
+        assertEquals("level 2 points at an empty ghost", 1, state.tutStep)
+        assertTrue("the level says short sounds work best", state.tut!!.steps[1].text.contains("short"))
+        assertEquals("ghosts keep 1 second until level 6", 1000L, kp.ghostMs())
+        state.takeArrived(Sample("mic", sing(3.0), rate), Kids.GHOST0)
         waitFor("the ghost to come alive") { state.project.kit[Kids.GHOST0].isNotEmpty() }
+        assertTrue("a short ghost keeps 1 second", state.lib.load(state.project.kit[Kids.GHOST0])!!.seconds() <= 1.01)
         tick(); tick()
-        assertEquals("song 2 is on its drag step", 2, state.tutStep)
-        shot("kids-13b-song-2-drag-hand")
+        assertEquals("level 2 is on its drag step", 2, state.tutStep)
+        shot("kids-lv2-drag")
         kp.setPiano(Kids.GHOST0); tick(); tick()
         repeat(4) { state.kidsKeyDown(it); render(2); state.kidsKeyUp(it) }; tick()
-        assertEquals("song 2 is on its recording step", 4, state.tutStep)
+        assertEquals("level 2 is on its recording step", 4, state.tutStep)
         recordAndPlay()
-        assertEquals(2, kp.songsDone)
-        tap("kids-yay-ok")
-        assertTrue("song 2 opened the chord key", has("kids-chords"))
+        made(2, "chords")
 
-        // song 3: chords
-        kp.openMap(); settle(); tap("kids-song-3")
+        // level 3: chords
+        start(3)
         tap("kids-chords"); tick()
         state.kidsChordDown(1); render(4); state.kidsChordUp(1); tick()
         recordAndPlay()
-        assertEquals(3, kp.songsDone)
-        tap("kids-yay-ok")
-        assertTrue("song 3 opened the FX jar", has("kids-jar-fx"))
+        made(3, "drums")
 
-        // song 4: the whole song, with a change
-        kp.openMap(); settle(); tap("kids-song-4")
-        assertEquals("kids-4", state.tut?.id)
+        // level 4: make a drum set. The drum maker's take is four noises; they land on four of the kid's own pads
+        start(4)
+        tap("kids-jar-1"); tick()
+        tap("kids-jar-1"); tick()
+        assertTrue("the Drums jar tapped again shows your own drums", kp.onMine && has("kids-drum-maker"))
+        assertEquals(2, state.tutStep)
+        tick()
+        state.takeArrived(Sample("mic", fourHits(rate), rate), Kids.DRUM_MAKER)
+        waitFor("the drum set to land") { kp.drumSets > 0 }
+        tick(); tick()
+        assertEquals("level 4 is on its drums step", 3, state.tutStep)
+        repeat(3) { kp.mineDown(it); render(2); kp.mineUp(it) }; render(2); tick()
+        recordAndPlay()
+        made(4, "fx")
+
+        // level 5: the FX jar
+        start(5)
         if (!state.playing) tap("kids-play"); tick()
         tap("kids-jar-fx"); tick(); tick()
         rule.onNodeWithTag("kids-fx-0").performTouchInput { down(center) }; settle()
         rule.onNodeWithTag("kids-fx-0").performTouchInput { up() }; tick()
         tap("kids-jar-1"); tick()
         recordAndPlay()
-        assertEquals(4, kp.songsDone)
-        assertTrue(kp.creaturesOpen)
+        made(5, "long")
+        assertEquals("level 5 made: ghosts keep 5 seconds", 5000L, kp.ghostMs())
+
+        // level 6: a longer ghost tune
+        start(6)
+        tap("kids-ghosts"); tick(); tick()
+        state.takeArrived(Sample("mic", sing(3.0), rate), Kids.GHOST0 + 1)
+        waitFor("the long ghost to come alive") { state.project.kit[Kids.GHOST0 + 1].isNotEmpty() }
+        assertTrue("a long ghost keeps its 3 seconds", state.lib.load(state.project.kit[Kids.GHOST0 + 1])!!.seconds() > 2.5)
+        tick(); tick()
+        kp.setPiano(Kids.GHOST0 + 1); tick(); tick()
+        repeat(4) { state.kidsKeyDown(it); render(2); state.kidsKeyUp(it) }; tick()
+        recordAndPlay()
+        made(6, "creature")
+
+        // level 7: the keys' creature
+        start(7)
+        tap("kids-piano-head"); tick(); tick()
+        assertTrue(kp.creatureOpen)
+        repeat(4) { state.kidsKeyDown(it); render(2); state.kidsKeyUp(it) }; tick()
+        recordAndPlay()
+        made(7, null)
+
+        // level 8: the big show
+        start(8)
+        if (!state.playing) tap("kids-play"); tick()
+        tap("kids-jar-1"); tick()
+        repeat(4) { state.kidsPadDown(0); render(2); state.kidsPadUp(0) }; render(2); tick()
+        tap("kids-jar-fx"); tick()
+        rule.onNodeWithTag("kids-fx-1").performTouchInput { down(center) }; settle()
+        rule.onNodeWithTag("kids-fx-1").performTouchInput { up() }; tick()
+        recordAndPlay()
+        made(8, null)
+        assertEquals(9, kp.level)
         tap("kids-yay-ok")
         kp.openMap(); settle()
-        for (n in 1..4) assertTrue("song $n is on the shelf", has("kids-shelf-$n"))
-        shot("kids-14-all-songs")
+        assertEquals("ALL 8 DONE!", textOf("kids-level-count"))
+        for (n in 1..8) assertTrue("level $n's song is on the shelf", has("kids-shelf-$n"))
+        for (i in 0 until 8) assertTrue("reward $i is won", kp.done(i + 1))
+        shot("kids-14-all-levels")
         // a shelf song plays, and the mess before it is kept
-        tap("kids-shelf-1")
+        // the shelf sits under the eight levels: scroll down to it
+        rule.onNodeWithTag("kids-shelf-1").performScrollTo().performClick(); rule.mainClock.advanceTimeBy(400); settle()
+        shot("kids-14b-shelf")
         assertTrue(state.playing)
         assertTrue(kp.onShelf(0))
         state.kidsPlayStop(); settle()
@@ -370,8 +444,92 @@ class KidsTest {
         // saved progress survives a restart
         state.saveNow(); Thread.sleep(300); settle()
         val again = AppState(ctx)
-        assertEquals(4, again.kidsPlus.songsDone)
-        assertTrue(again.kidsPlus.creaturesOpen && again.kidsPlus.onShelf(4))
+        assertEquals(8, again.kidsPlus.levelsDone)
+        assertTrue(again.kidsPlus.creaturesOpen && again.kidsPlus.longGhosts && again.kidsPlus.onShelf(8))
+    }
+
+    /** Four noises (a thud, a ringing pot, a snap, a soft tap) in one 4 second take over a little room hiss. */
+    private fun fourHits(rate: Int): FloatArray {
+        val r = java.util.Random(4)
+        val take = FloatArray(rate * 4) { ((r.nextDouble() * 2 - 1) * .002).toFloat() }
+        val at = doubleArrayOf(.4, 1.3, 2.2, 3.1); val amp = doubleArrayOf(.9, .3, .6, .15)
+        for (h in 0 until 4) {
+            val a = (at[h] * rate).toInt()
+            for (k in 0 until rate / 2) {
+                if (a + k >= take.size) break
+                val t = k / rate.toDouble()
+                val v = when (h) { 0 -> kotlin.math.sin(2 * Math.PI * 70 * t) * kotlin.math.exp(-t / .05); 1 -> kotlin.math.sin(2 * Math.PI * 2200 * t) * kotlin.math.exp(-t / .12); else -> (r.nextDouble() * 2 - 1) * kotlin.math.exp(-t / .03) }
+                take[a + k] += (amp[h] * v).toFloat()
+            }
+        }
+        return take
+    }
+
+    /**
+     * Dec 22, make a drum set: the drum maker cuts one take of four noises onto four of the kid's own pads (the Drums
+     * jar's second page), each a kids' sound that plays; a new set takes the old one's place and Oops brings it back.
+     */
+    @Test fun kidsDrumSet() {
+        state.switchKids(true); settle()
+        waitFor("the kids' sounds to load") { soundsLoaded() }
+        val kp = state.kidsPlus
+        tap("kids-jar-1"); tap("kids-jar-1")
+        assertFalse("the Drums jar has no second page before level 4", kp.onMine)
+        kp.openEverything(); settle()
+        tap("kids-jar-1")
+        assertTrue("now it does", kp.onMine)
+        for (i in 0 until Kids.MINE) assertTrue(has("kids-mine-$i"))
+        assertTrue(has("kids-drum-maker"))
+        shot("kids-15-drums-empty")
+        val rate = 44100
+        state.takeArrived(Sample("mic", fourHits(rate), rate), Kids.DRUM_MAKER)
+        waitFor("the drum set to land") { kp.drumSets > 0 }
+        val mine = (0 until Kids.MINE).map { state.project.kit[Kids.MINE0 + it] }
+        assertEquals("four noises, four pads: $mine", 4, mine.count { it.isNotEmpty() })
+        assertTrue("in order from the first pad", mine.take(4).all { it.isNotEmpty() })
+        for (k in mine.take(4)) assertEquals("a kids' sound", "kid", state.bench.item(k)?.kind)
+        assertTrue("each drum is short", mine.take(4).all { state.lib.load(it)!!.seconds() <= Kids.DRUM_LONGEST + .01 })
+        assertEquals("nothing goes on the drum maker's pad", "", state.project.kit[Kids.DRUM_MAKER])
+        val t0 = state.engine.triggers
+        kp.mineDown(1); render(4); kp.mineUp(1); render(2)
+        assertTrue("your drum plays", state.engine.triggers > t0)
+        shot("kids-16-drums-made")
+        // a drum cannot go on the keys (it wiggles back)
+        assertFalse(kp.canPiano(Kids.MINE0))
+        // a second set of two noises takes the first one's place; Oops brings the four back
+        val two = FloatArray(rate * 2); val r = java.util.Random(9)
+        for (h in 0 until 2) { val a = (.3 + h * .9) * rate; for (k in 0 until rate / 10) two[a.toInt() + k] += (.6 * (r.nextDouble() * 2 - 1) * kotlin.math.exp(-k / (rate * .02))).toFloat() }
+        state.takeArrived(Sample("mic", two, rate), Kids.DRUM_MAKER)
+        waitFor("the second set to land") { kp.drumSets > 1 }
+        assertEquals(2, (0 until Kids.MINE).count { state.project.kit[Kids.MINE0 + it].isNotEmpty() })
+        tap("kids-oops")
+        assertEquals("Oops brings the four back", mine, (0 until Kids.MINE).map { state.project.kit[Kids.MINE0 + it] })
+        // a quiet take makes nothing and says so
+        state.takeArrived(Sample("mic", FloatArray(rate), rate), Kids.DRUM_MAKER)
+        waitFor("the quiet take to settle") { state.busy == null }
+        assertEquals(mine, (0 until Kids.MINE).map { state.project.kit[Kids.MINE0 + it] })
+    }
+
+    /** Dec 22: the four songs an install made before become levels 1, 2, 3 and 5; what they opened stays open. */
+    @Test fun oldSongProgressMovesToLevels() {
+        state.switchKids(true); settle()
+        state.saveNow(); Thread.sleep(300); settle()
+        File(ctx.filesDir, "kids").mkdirs()
+        File(ctx.filesDir, "kids/shelf-4.json").writeText(state.project.toJson())
+        ctx.getSharedPreferences("mess", 0).edit().putInt("kidsGameV", 1).putInt("kidsSongs", 4).remove("kidsLevels").commit()
+        val again = AppState(ctx)
+        val kp = again.kidsPlus
+        assertEquals("songs 1 to 4 are levels 1, 2, 3 and 5", listOf(1, 2, 3, 5), (1..8).filter { kp.done(it) })
+        assertEquals("the kid is on the new drum set level", 4, kp.level)
+        assertTrue("the FX jar and the creatures stay open", kp.fxOpen && kp.creaturesOpen && kp.ghostsOpen && kp.chordsOpen)
+        assertTrue("the whole song's record moved to level 5", kp.onShelf(5) && !kp.onShelf(4))
+        assertTrue(File(ctx.filesDir, "kids/shelf-5.json").exists())
+        // two songs made: levels 1 and 2, nothing more open
+        ctx.getSharedPreferences("mess", 0).edit().putInt("kidsGameV", 1).putInt("kidsSongs", 2).commit()
+        val two = AppState(ctx).kidsPlus
+        assertEquals(listOf(1, 2), (1..8).filter { two.done(it) })
+        assertTrue(two.chordsOpen)
+        assertFalse(two.fxOpen || two.drumsOpen || two.creaturesOpen)
     }
 
     /** MM-P123: a kids' mess made before the Music jar changed gets the eight synths, and its hits stay with the pads. */

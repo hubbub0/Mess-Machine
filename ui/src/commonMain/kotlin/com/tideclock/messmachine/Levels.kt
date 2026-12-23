@@ -121,11 +121,51 @@ object Kids {
     const val VIEW_FX = 3
     const val VIEW_GHOSTS = 4
 
-    /** MM-P125: the eight ghosts are pads 9 to 16 of bank 4; the longest a ghost listens. */
+    /**
+     * MM-P125: the eight ghosts are pads 9 to 16 of bank 4; the longest a ghost keeps. Dec 22 (Tyler: "kids really like
+     * to just talk a lot into the mic, so maybe lower the record duration to like 1 second"): 1 second of sound until
+     * level 6 opens long ghosts (5 seconds). A ghost listens 0.4 s past its limit so a late start still gets the noise.
+     */
     const val GHOST0 = 56
     const val GHOSTS = 8
     const val GHOST_MS = 5000L
+    const val GHOST_SHORT_MS = 1000L
+    const val GHOST_LEAD_MS = 400L
     fun isGhost(pad: Int): Boolean = pad in GHOST0 until GHOST0 + GHOSTS
+
+    /*
+     * Dec 22, Kids levels (Tyler: "it'd be fun to get up to like 8 levels for the kid mode... earning things and leveling
+     * up your character"). Each level teaches one thing and the next level's thing opens when it is made.
+     */
+    const val LEVELS = 8
+    /** What opens, and the level that teaches it (a locked key shows that number). */
+    val OPENS: List<Pair<String, Int>> = listOf("ghosts" to 2, "chords" to 3, "drums" to 4, "fx" to 5, "long" to 6, "creature" to 7)
+    fun levelOf(feature: String): Int = OPENS.firstOrNull { it.first == feature }?.second ?: 1
+    /** What each level gives the kid's buddy, in order (drawn on the buddy in KidsGameUi). */
+    val REWARDS: List<String> = listOf("star", "ghost pal", "bow tie", "drumsticks", "shades", "mic", "horns", "crown")
+
+    /**
+     * Dec 22, make a drum set: the kid's own drums are the Drums jar's second page (bank 2, pads 9 to 15), made by the drum
+     * maker from one take of several noises (HitChop). DRUM_MAKER is the pad number the take is recorded for; nothing is
+     * ever put on it.
+     */
+    const val MINE0 = 24
+    const val MINE = 7
+    const val DRUM_MAKER = 50
+    const val DRUM_MS = 8000L
+    /** The longest one drum can be, in seconds. */
+    const val DRUM_LONGEST = 1.5
+    fun isMine(pad: Int): Boolean = pad in MINE0 until MINE0 + MINE
+    /**
+     * The noises the drum maker shows, one after another while it listens (each for DRUM_CUE_MS): kick, hi-hat, snare,
+     * shaker, clap. The snare (Tyler: "if you can dream up the right kind of objects to make a snare noise"): a plastic
+     * tub with a little dry rice in it, slapped on the lid: the lid thumps like a drum head and the rice buzzes like
+     * snare wires.
+     */
+    val DRUM_TIPS: List<Pair<String, String>> = listOf(
+        "kick" to "Tap a box", "hat" to "Tap metal softly", "snare" to "Slap a rice tub", "shaker" to "Shake keys", "clap" to "Clap!",
+    )
+    const val DRUM_CUE_MS = 1500L
 
     /**
      * The Padiano's old sound (bank 4, pad 1, still there in kids' messes made before MM-P124, so their notes keep

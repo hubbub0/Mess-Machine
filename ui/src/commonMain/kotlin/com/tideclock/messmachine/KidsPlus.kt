@@ -30,12 +30,32 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
     /** The last sound jar shown, where the ghosts key goes back to. */
     var lastJar = 0
         private set
+    /** Dec 22: the Drums jar's page: 0 its eight drums, 1 the kid's own drums (once level 4 is open). */
+    var page by mutableIntStateOf(0)
+    /** The kid's own drums show on the pads. */
+    val onMine: Boolean get() = view == 1 && page == 1 && drumsOpen
 
-    /* ---------------- MM-P127: the game ---------------- */
+    /** A jar key tapped: the Drums jar tapped again turns to the other page (the kid's own drums). */
+    fun jarTap(j: Int) {
+        if (j == 1 && view == 1 && !creatureOpen && drumsOpen) {
+            page = 1 - page
+            touched("drums")
+            s.notes.trail("kids drums page $page")
+            return
+        }
+        s.kidsJar(j)
+    }
 
-    /** Songs made, 0 to 4, in order. Kept on the phone, so it survives a restart. */
-    var songsDone by mutableIntStateOf(prefs.getInt("kidsSongs", 0).coerceIn(0, 4))
-        private set
+    /* ---------------- MM-P127, Dec 22: the levels ---------------- */
+
+    /*
+     * Dec 22 (Tyler: "make that game mode clear, that it's not just a tutorial. You're earning things and leveling up"):
+     * eight levels in place of the four songs. Levels made are kept as bits (level n is bit n-1), so a level made out of
+     * order (an old install moved over) still counts.
+     */
+    private var doneBits by mutableIntStateOf(0)
+    /** What an old install had opened that its new level would not open yet ("fx", "creature"): never taken away. */
+    private var kept by mutableStateOf(emptySet<String>())
     /** A grown-up opened everything (the grown-ups' card). */
     var allOpen by mutableStateOf(prefs.getBoolean("kidsAllOpen", false))
         private set
@@ -46,24 +66,63 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
             prefs.edit().putInt("kidsGameV", 1).putBoolean("kidsOldChords", prefs.getBoolean("kidsLessonSeen", false)).apply()
         }
         oldChords = prefs.getBoolean("kidsOldChords", false)
+        if (prefs.getInt("kidsGameV", 0) < 2) migrateSongs()
+        doneBits = prefs.getInt("kidsLevels", 0)
+        kept = (prefs.getString("kidsKept", "") ?: "").split(",").filter { it.isNotEmpty() }.toSet()
     }
 
-    /** What each song opens: 1 the ghosts, 2 the chord key, 3 the FX jar, 4 the synth creatures. */
-    val ghostsOpen: Boolean get() = allOpen || songsDone >= 1
-    val chordsOpen: Boolean get() = allOpen || oldChords || songsDone >= 2
-    val fxOpen: Boolean get() = allOpen || songsDone >= 3
-    val creaturesOpen: Boolean get() = allOpen || songsDone >= 4
+    /**
+     * Dec 22: the four songs become levels 1, 2, 3 and 5 (Boom beat, the ghost tune, Big chords, the whole song with FX),
+     * and the whole song's shelf record moves to level 5's place. What the old songs opened stays open.
+     */
+    private fun migrateSongs() {
+        val old = prefs.getInt("kidsSongs", 0).coerceIn(0, 4)
+        var bits = 0
+        for ((song, level) in listOf(1 to 1, 2 to 2, 3 to 3, 4 to 5)) if (old >= song) bits = bits or (1 shl (level - 1))
+        val keep = ArrayList<String>()
+        if (old >= 3) keep.add("fx")
+        if (old >= 4) keep.add("creature")
+        try {
+            val s4 = shelfFile(4); val s5 = shelfFile(5)
+            if (s4.exists() && !s5.exists()) { s5.writeText(s4.readText()); s4.delete() }
+        } catch (_: Exception) {}
+        prefs.edit().putInt("kidsGameV", 2).putInt("kidsLevels", bits).putString("kidsKept", keep.joinToString(",")).apply()
+    }
 
-    /** The start screen (the FAQ guy's face, the four songs and the shelf). */
+    /** Level n is made. */
+    fun done(n: Int): Boolean = n in 1..Kids.LEVELS && (doneBits shr (n - 1)) and 1 == 1
+    /** How many levels are made. */
+    val levelsDone: Int get() = (1..Kids.LEVELS).count { done(it) }
+    /** The level the kid is on: the first one not made yet (LEVELS + 1 once all are made). */
+    val level: Int get() = (1..Kids.LEVELS).firstOrNull { !done(it) } ?: (Kids.LEVELS + 1)
+
+    /** A part of Kids mode is open: the level before the one that teaches it is made (or a grown-up opened it all). */
+    fun isOpen(feature: String): Boolean = allOpen || feature in kept || done(Kids.levelOf(feature) - 1)
+    val ghostsOpen: Boolean get() = isOpen("ghosts")
+    val chordsOpen: Boolean get() = oldChords || isOpen("chords")
+    val drumsOpen: Boolean get() = isOpen("drums")
+    val fxOpen: Boolean get() = isOpen("fx")
+    /** Level 6 lets ghosts listen 5 seconds instead of 1. */
+    val longGhosts: Boolean get() = isOpen("long")
+    val creaturesOpen: Boolean get() = isOpen("creature")
+
+    /** A locked key was tapped: say which level opens it (the key shows the number too). */
+    fun lockedTap(feature: String) {
+        val n = Kids.levelOf(feature)
+        s.notes.trail("kids locked $feature")
+        s.say("Level $n opens this! Tap the FAQ guy to play.")
+    }
+
+    /** The start screen (the FAQ guy's face, the eight levels and the shelf). */
     var mapOpen by mutableStateOf(false)
     val mapSeen: Boolean get() = prefs.getBoolean("kidsMapSeen", false)
-    /** A song was just made: its number (1 to 4) for the sticker card, 0 when none shows. */
+    /** A level was just made: its number for the level card, 0 when none shows. */
     var yay by mutableIntStateOf(0)
         private set
-    /** Whether that song opened something new (a song made again opens nothing). */
+    /** Whether that level was made for the first time (made again it gives nothing new). */
     var yayNew by mutableStateOf(false)
         private set
-    /** Features opened but not touched yet: they glow until the first touch ("ghosts", "chords", "fx", "creature"). */
+    /** Features opened but not touched yet: they glow until the first touch ("ghosts", "chords", "drums", "fx", "long", "creature"). */
     val fresh = mutableStateListOf<String>().also { l -> l.addAll((prefs.getString("kidsFresh", "") ?: "").split(",").filter { it.isNotEmpty() }) }
 
     fun openMap() {
@@ -74,8 +133,8 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
     }
     fun closeMap() { mapOpen = false }
 
-    /** Song n (1 to 4) can be played: made already, or the next one. */
-    fun canPlay(n: Int): Boolean = n in 1..4 && (n <= songsDone + 1 || allOpen)
+    /** Level n can be played: made already, or the one the kid is on. */
+    fun canPlay(n: Int): Boolean = n in 1..Kids.LEVELS && (done(n) || n == level || allOpen)
 
     fun startSong(n: Int) {
         if (!s.kidsMode || !canPlay(n) || s.tut != null) return
@@ -83,25 +142,28 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
         allFxUp()
         prefs.edit().putBoolean("kidsLessonSeen", true).apply()
         s.startTutorial(KidsSongs.songs[n - 1])
-        view = 0
+        view = 0; page = 0
     }
 
-    /** A song's lesson ended (AppState.endKidsLesson): keep the song on the shelf, open what it opens, show the sticker. */
+    /** What making level n opens (the part the next level teaches), or null. */
+    fun opensAfter(n: Int): String? = Kids.OPENS.firstOrNull { it.second == n + 1 }?.first
+
+    /** A level's lesson ended (AppState.endKidsLesson): keep the song on the shelf, open what it opens, show the level card. */
     fun songEnded(id: String, finished: Boolean) {
         val n = KidsSongs.number(id)
         if (!finished || n == 0) { s.say("Stopped. Your song is still here."); s.saveNow(); return }
         try { File(filesDir, "kids").mkdirs(); shelfFile(n).writeText(s.project.toJson()); shelved(n) } catch (_: Exception) {}
-        yayNew = n == songsDone + 1
+        yayNew = !done(n)
         if (yayNew) {
-            songsDone = n
-            prefs.edit().putInt("kidsSongs", n).apply()
-            markFresh(KidsSongs.opens[n - 1])
+            doneBits = doneBits or (1 shl (n - 1))
+            prefs.edit().putInt("kidsLevels", doneBits).apply()
+            opensAfter(n)?.let { markFresh(it) }
         }
         yay = n
-        // review fix (Dec 19): no Press Stop, Press Play at the end; the finished song plays by itself under the sticker
+        // review fix (Dec 19): no Press Stop, Press Play at the end; the finished song plays by itself under the card
         if (!s.playing) s.togglePlay()
-        s.notes.trail("kids song $n made")
-        s.say("You made song $n! It is on your shelf.")
+        s.notes.trail("kids level $n made")
+        s.say(if (n == Kids.LEVELS) "You made all 8 levels!" else "Level $n done! Your song is on your shelf.")
         s.saveNow()
     }
     fun closeYay() { yay = 0 }
@@ -111,7 +173,7 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
     fun touched(f: String) { if (fresh.remove(f)) saveFresh() }
     private fun saveFresh() { prefs.edit().putString("kidsFresh", fresh.joinToString(",")).apply() }
 
-    /** The grown-ups' card: everything in Kids mode opens at once (the songs stay to play). */
+    /** The grown-ups' card: everything in Kids mode opens at once (the levels stay to play). */
     fun openEverything() {
         allOpen = true
         prefs.edit().putBoolean("kidsAllOpen", true).apply()
@@ -122,11 +184,11 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
     /* ---------------- the song shelf ---------------- */
 
     private fun shelfFile(n: Int) = File(filesDir, if (n == 0) "kids/shelf-back.json" else "kids/shelf-$n.json")
-    /** What is on the shelf: songs 1 to 4, and 0 for the mess kept from before a shelf song was opened. */
-    private val shelf = mutableStateListOf<Int>().also { l -> for (n in 0..4) if (try { shelfFile(n).exists() } catch (_: Exception) { false }) l.add(n) }
+    /** What is on the shelf: levels 1 to 8, and 0 for the mess kept from before a shelf song was opened. */
+    private val shelf = mutableStateListOf<Int>().also { l -> for (n in 0..Kids.LEVELS) if (try { shelfFile(n).exists() } catch (_: Exception) { false }) l.add(n) }
     fun onShelf(n: Int): Boolean = n in shelf
     /** A sound some song on the shelf (or the mess kept from before one) still plays. */
-    private fun shelfUses(key: String): Boolean = (0..4).any { n -> try { shelfFile(n).exists() && shelfFile(n).readText().contains("\"" + key + "\"") } catch (_: Exception) { true } }
+    private fun shelfUses(key: String): Boolean = (0..Kids.LEVELS).any { n -> try { shelfFile(n).exists() && shelfFile(n).readText().contains("\"" + key + "\"") } catch (_: Exception) { true } }
     private fun shelved(n: Int) { if (n !in shelf) shelf.add(n) }
 
     /** Play a song from the shelf: the mess on the board is kept first (the curled arrow brings it back). */
@@ -245,10 +307,14 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
         private set
 
     fun ghostPad(i: Int) = Kids.GHOST0 + i
+    /** The most sound a ghost keeps: 1 second until level 6 opens long ghosts, then 5. */
+    fun ghostMs(): Long = if (longGhosts) Kids.GHOST_MS else Kids.GHOST_SHORT_MS
+    /** How long a ghost listens: its limit and a little more, so a late start still gets the whole noise. */
+    fun ghostListenMs(): Long = ghostMs() + Kids.GHOST_LEAD_MS
     fun ghostRecording(i: Int): Boolean = s.micOn && s.micPad == ghostPad(i)
 
     /**
-     * An empty ghost (or a creature's small red dot): listen for up to 5 seconds. A tap while it listens stops it. The
+     * An empty ghost (or a creature's small red dot): listen (1 second, or 5 once long ghosts open). A tap while it listens stops it. The
      * mic does one thing at a time: if something else is using it, the tap waits (the same as the voice pad).
      */
     fun ghostRecord(i: Int) {
@@ -259,10 +325,14 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
         s.askRecord(pad)
     }
 
-    /** AppState.takeArrived: keep only the sound (quiet cut off both ends), never more than 5 seconds. */
+    /**
+     * AppState.takeArrived: keep only the sound, never more than the ghost's limit. Dec 22 (Tyler: "make sure that auto
+     * chop is on there"): this cut is always on for ghosts, with no switch: the quiet goes off both ends (the
+     * Workbench's trimSilence), then it is cut to 1 second (5 with long ghosts).
+     */
     fun chop(take: Sample): Sample? {
         val t = s.bench.trimSilence(take) ?: return null
-        val most = (t.rate * Kids.GHOST_MS / 1000L).toInt()
+        val most = (t.rate * ghostMs() / 1000L).toInt()
         return if (t.data.size <= most) t else Sample(t.key, t.data.copyOf(most), t.rate)
     }
 
@@ -287,6 +357,53 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
     fun ghostDown(i: Int) { s.bank = Kids.GHOST0 / Project.BANK; s.padDown(Kids.GHOST0 % Project.BANK + i) }
     fun ghostUp(i: Int) { s.padUp(Kids.GHOST0 % Project.BANK + i) }
 
+    /* ---------------- Dec 22: make a drum set ---------------- */
+
+    /** Drum sets made since the app started (the drum set level watches it). */
+    var drumSets by mutableIntStateOf(0)
+        private set
+    /** When the drum maker started listening (for the pictures it shows one after another), 0 when it is not. */
+    var drumStart = 0L
+        private set
+    fun drumRecording(): Boolean = s.micOn && s.micPad == Kids.DRUM_MAKER
+
+    /** The drum maker: listen for up to 8 seconds while it shows each noise to make; a tap stops it sooner. */
+    fun drumMaker() {
+        touched("drums")
+        if (s.micOn) { if (s.micPad == Kids.DRUM_MAKER) s.stopAnyTake() else s.say(s.micBusy(s.micHolder())); return }
+        s.notes.trail("kids drum maker listens")
+        drumStart = s.nowMs()
+        s.askRecord(Kids.DRUM_MAKER)
+    }
+
+    /** The picture the drum maker shows now (an index into Kids.DRUM_TIPS), while it listens. */
+    fun drumCue(now: Long): Int = (((now - drumStart).coerceAtLeast(0L)) / Kids.DRUM_CUE_MS).toInt().coerceIn(0, Kids.DRUM_TIPS.size - 1)
+
+    /**
+     * AppState.takeArrived, on the worker: the take cut into one sound per noise (HitChop), at most seven, each kept
+     * as a kids' sound (kind "kid", deleted with Leave and clear). The keys come back in time order.
+     */
+    fun drumTake(take: Sample): List<String> {
+        val parts = com.tideclock.messmachine.engine.HitChop.cut(take, Kids.MINE, Kids.DRUM_LONGEST)
+        return parts.mapIndexed { k, p -> s.bench.addSample("kid", "Kids drum ${k + 1}", p, s.project.bpm.toDouble(), 0) }
+    }
+
+    /** On the main thread: the new drums go on the kid's own page, in order, in place of the old set (Oops brings it back). */
+    fun drumSetIn(keys: List<String>) {
+        if (keys.isEmpty()) { s.say("No noises came in. Tap the drum maker and make some noises!"); return }
+        val old = (0 until Kids.MINE).map { s.project.kit[Kids.MINE0 + it] }
+        s.edit { for (k in 0 until Kids.MINE) kit[Kids.MINE0 + k] = keys.getOrElse(k) { "" } }
+        for (o in old) if (o.isNotEmpty() && o !in keys && s.bench.item(o)?.kind == "kid" && !shelfUses(o) && !s.undoUses(o)) try { s.bench.remove(o) } catch (_: Exception) {}
+        drumSets++
+        view = 1; page = 1; s.bank = 1; creatureOpen = false
+        s.notes.trail("kids drum set ${keys.size}")
+        s.say(if (keys.size == 1) "One drum! Make more noises next time." else "${keys.size} drums! Tap them.")
+    }
+
+    /** One of the kid's own drums: Drums jar's bank, so its hits land in the song like any pad's. */
+    fun mineDown(i: Int) { s.bank = Kids.MINE0 / Project.BANK; s.padDown(Kids.MINE0 % Project.BANK + i) }
+    fun mineUp(i: Int) { s.padUp(Kids.MINE0 % Project.BANK + i) }
+
     /* ---------------- MM-P123: kids' messes made before the Music jar changed ---------------- */
 
     /**
@@ -310,22 +427,23 @@ class KidsPlus(private val s: AppState, plat: com.tideclock.messmachine.platform
     /* ---------------- leaving ---------------- */
 
     /** Kids mode closes: nothing stays held. */
-    fun leave() { allFxUp(); creatureOpen = false; mapOpen = false; yay = 0; keyPad.clear(); view = 0 }
+    fun leave() { allFxUp(); creatureOpen = false; mapOpen = false; yay = 0; keyPad.clear(); view = 0; page = 0 }
 
     /** Leave and clear: the game starts over too (the shelf went with the kids' folder). */
     fun clear() {
         leave()
-        songsDone = 0; allOpen = false; pianoPad = 0; fresh.clear(); shelf.clear()
-        prefs.edit().putInt("kidsSongs", 0).putBoolean("kidsAllOpen", false).putInt("kidsPiano", 0).putString("kidsFresh", "")
-            .putBoolean("kidsMapSeen", false).putBoolean("kidsOldChords", false).apply()
+        doneBits = 0; kept = emptySet(); allOpen = false; pianoPad = 0; fresh.clear(); shelf.clear()
+        prefs.edit().putInt("kidsSongs", 0).putInt("kidsLevels", 0).putString("kidsKept", "").putBoolean("kidsAllOpen", false).putInt("kidsPiano", 0)
+            .putString("kidsFresh", "").putBoolean("kidsMapSeen", false).putBoolean("kidsOldChords", false).apply()
     }
 }
 
 /**
- * MM-P127: the four songs. Each is a lesson on the kids' own mess, so the song grows: a beat, a tune on top, chords,
- * then the whole song with changes. Lines the FAQ guy already says out loud are used where they fit ("Press Play.",
- * "Tap a few pads.", "Play a few keys."); the ring round the control shows a kid who cannot read where to touch.
- * The first song is the old Make a song lesson, so it keeps the id "kids".
+ * MM-P127, Dec 22: the eight levels. Each is a lesson on the kids' own mess, so one song grows level by level: a beat,
+ * a ghost tune, chords, the kid's own drums, FX, a longer ghost tune, the creature, then the big show. Every level ends
+ * on its recording. Lines the FAQ guy already says out loud are used where they fit ("Press Play.", "Tap a few
+ * pads.", "Play a few keys."); the others show as text, and the yellow ring shows a kid who cannot read where to touch.
+ * Level 1 is the old Make a song lesson, so it keeps the id "kids"; the others are "kids-<n>".
  */
 object KidsSongs {
     private fun t(tag: String): (AppState) -> String? = { tag }
@@ -339,45 +457,80 @@ object KidsSongs {
     private fun record(key: String) = TutStep("Tap the big red key, then play! It records four bars.", t("kids-rec")) { s, c ->
         if (s.kidsRecEnd > 0L) c.seen.add(key); key in c.seen && s.kidsRecEnd == 0L
     }
-    /** Review fix (Dec 19): the second song's ghost to sing into: the first empty one, or the first one's red dot. */
+    /** Review fix (Dec 19): the ghost to sing into: the first empty one, or the first one's red dot. */
     private fun singGhost(s: AppState): String {
         val e = (0 until Kids.GHOSTS).firstOrNull { s.project.kit[Kids.GHOST0 + it].isEmpty() }
         return if (e != null) "kids-ghost-$e" else "kids-ghost-redo-0"
     }
+    private fun ghostsStep() = TutStep("Tap the ghosts.", t("kids-ghosts")) { s, _ -> s.kidsPlus.view == Kids.VIEW_GHOSTS }
+    private fun drumJar() = TutStep("Tap the drum jar.", t("kids-jar-1")) { s, _ -> s.kidsPlus.view == 1 }
+    private fun fxHold(key: String) = TutStep("Hold a creature: the whole song changes!", { s -> if (s.kidsPlus.view == Kids.VIEW_FX) "kids-fx-0" else "kids-jar-fx" }) { s, c ->
+        since(c, key, s.kidsPlus.fxPresses) > 0 && s.kidsPlus.fxHeld.isEmpty()
+    }
+    private fun level(n: Int, title: String, blurb: String, steps: List<TutStep>) =
+        Tutorial(if (n == 1) "kids" else "kids-$n", "Kids", title, blurb, steps, setup = { s -> s.kidsLessonSetup() })
 
     val songs: List<Tutorial> = listOf(
-        Tutorial("kids", "Kids", "Boom beat", "A beat on the drums.", listOf(
-            TutStep("Tap the drum jar.", t("kids-jar-1")) { s, _ -> s.kidsPlus.view == 1 },
+        level(1, "Boom beat", "A beat on the drums.", listOf(
+            drumJar(),
             TutStep("Tap a few pads.", t("kids-pad-0")) { s, c -> played(s, c, 3) },
-            record("s1rec"),
-        ), setup = { s -> s.kidsLessonSetup() }),
-        // review fix (Dec 19): the ghosts open after song 1, so song 2 uses them: the kid's own noise becomes the tune
-        Tutorial("kids-2", "Kids", "Hum a tune", "Your own voice on the keys.", listOf(
-            TutStep("Tap the ghosts.", t("kids-ghosts")) { s, _ -> s.kidsPlus.view == Kids.VIEW_GHOSTS },
-            TutStep("Tap a ghost and sing!", { s -> singGhost(s) }) { s, c -> since(c, "s2ghost", s.kidsPlus.ghostsMade) > 0 },
-            TutStep("Drag your ghost onto the keys.", t("kids-piano"), drag = { s -> "kids-ghost-${s.kidsPlus.lastGhost}" }) { s, c ->
-                since(c, "s2drag", s.kidsPlus.pianoSets) > 0 && Kids.isGhost(s.kidsPlus.pianoPad)
+            record("l1rec"),
+        )),
+        // Dec 22 (Tyler: "these work best if you make a short noise, like a melodic single note, and then you can put
+        // them on the piano and play them"): said in the level itself; ghosts keep 1 second until level 6
+        level(2, "Ghost note", "One short sound on the keys.", listOf(
+            ghostsStep(),
+            TutStep("Tap a ghost. Sing one short note, like ooo!", { s -> singGhost(s) }) { s, c -> since(c, "l2ghost", s.kidsPlus.ghostsMade) > 0 },
+            TutStep("Drag your ghost onto the keys.", t("kids-piano")) { s, c ->
+                since(c, "l2drag", s.kidsPlus.pianoSets) > 0 && Kids.isGhost(s.kidsPlus.pianoPad)
             },
-            TutStep("Play the keys: that's you singing!", t("kids-key-2")) { s, c -> since(c, "s2keys", s.kidsPlus.keyTaps) >= 4 },
-            record("s2rec"),
-        ), setup = { s -> s.kidsLessonSetup() }),
-        Tutorial("kids-3", "Kids", "Big chords", "Three notes at once.", listOf(
+            TutStep("Play the keys: that's you singing!", t("kids-key-2")) { s, c -> since(c, "l2keys", s.kidsPlus.keyTaps) >= 4 },
+            record("l2rec"),
+        )),
+        level(3, "Big chords", "Three notes at once.", listOf(
             TutStep("Tap the chord key.", t("kids-chords")) { s, _ -> s.kidsChords },
             TutStep("Hold a big key: three notes at once!", t("kids-chord-0")) { s, c -> s.kidsChordTaps > c.taps0 },
-            record("s3rec"),
-        ), setup = { s -> s.kidsLessonSetup() }),
-        Tutorial("kids-4", "Kids", "The whole song", "Play it and change it.", listOf(
+            record("l3rec"),
+        )),
+        // Dec 22 (Tyler: "make a drum set... it'll cut those, and so we kind of teach them to make a bass noise")
+        level(4, "Drum set", "Make your own drums.", listOf(
+            drumJar(),
+            TutStep("Tap it again: your own drums!", t("kids-jar-1")) { s, _ -> s.kidsPlus.onMine },
+            TutStep("Tap the drum maker. Make each noise in the pictures!", t("kids-drum-maker")) { s, c -> since(c, "l4set", s.kidsPlus.drumSets) > 0 },
+            TutStep("Tap your drums!", t("kids-mine-0")) { s, c -> played(s, c, 3) },
+            record("l4rec"),
+        )),
+        level(5, "Wild FX", "Play it and change it.", listOf(
             TutStep("Press Play.", t("kids-play")) { s, _ -> s.playing },
             TutStep("Tap the FX jar.", t("kids-jar-fx")) { s, _ -> s.kidsPlus.view == Kids.VIEW_FX },
-            TutStep("Hold a creature: the whole song changes!", t("kids-fx-0")) { s, c -> since(c, "s4fx", s.kidsPlus.fxPresses) > 0 && s.kidsPlus.fxHeld.isEmpty() },
-            TutStep("Tap the drum jar.", t("kids-jar-1")) { s, _ -> s.kidsPlus.view == 1 },
-            record("s4rec"),
-        ), setup = { s -> s.kidsLessonSetup() }),
+            fxHold("l5fx"),
+            drumJar(),
+            record("l5rec"),
+        )),
+        // Dec 22 (Tyler: "until they do some melodies with that, and then they can eventually unlock... 5 second")
+        level(6, "Long ghost", "Sing a little tune.", listOf(
+            ghostsStep(),
+            TutStep("Ghosts listen longer now. Sing a little tune!", { s -> singGhost(s) }) { s, c -> since(c, "l6ghost", s.kidsPlus.ghostsMade) > 0 },
+            TutStep("Drag your ghost onto the keys.", t("kids-piano")) { s, c ->
+                since(c, "l6drag", s.kidsPlus.pianoSets) > 0 && Kids.isGhost(s.kidsPlus.pianoPad)
+            },
+            TutStep("Play a few keys.", t("kids-key-0")) { s, c -> since(c, "l6keys", s.kidsPlus.keyTaps) >= 4 },
+            record("l6rec"),
+        )),
+        level(7, "Creature", "Change the keys' creature.", listOf(
+            TutStep("Tap the keys' creature.", t("kids-piano-head")) { s, _ -> s.kidsPlus.creatureOpen },
+            TutStep("Drag a part. Then play the keys!", t("kids-creature")) { s, c -> since(c, "l7keys", s.kidsPlus.keyTaps) >= 4 },
+            record("l7rec"),
+        )),
+        level(8, "Big show", "Everything at once!", listOf(
+            TutStep("Press Play.", t("kids-play")) { s, _ -> s.playing },
+            drumJar(),
+            TutStep("Tap a few pads.", { s -> if (s.kidsPlus.onMine) "kids-mine-0" else "kids-pad-0" }) { s, c -> played(s, c, 4) },
+            fxHold("l8fx"),
+            record("l8rec"),
+        )),
     )
 
-    /** What each song opens, in order. */
-    val opens = listOf("ghosts", "chords", "fx", "creature")
-
-    /** A song's number (1 to 4) from its lesson id, 0 for anything else. */
+    /** A level's number (1 to 8) from its lesson id, 0 for anything else. */
     fun number(id: String): Int = songs.indexOfFirst { it.id == id } + 1
 }

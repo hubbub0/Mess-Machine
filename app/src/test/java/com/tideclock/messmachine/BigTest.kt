@@ -4221,6 +4221,48 @@ class BigTest {
         state.switchKids(false); settle()
     }
 
+    /**
+     * Dec 22 kids levels: the board with the ghosts, the FX jar and the chord key locked (greyed, with their level), the
+     * eight levels with LEVEL 1 OF 8 and the buddy, a level's card, the kid's own drums with the drum maker, and every
+     * kids control on them with its FAQ line. The level flows themselves are in KidsTest.
+     */
+    @Test fun kidsLevelsDec22() {
+        state.switchKids(true); settle()
+        waitFor("the kids' sounds to load") { state.project.kit.filter { it.isNotEmpty() && !Project.isSynth(it) }.all { state.lib.loaded(it) } }
+        val missing = LinkedHashSet<String>()
+        fun sweep(where: String) {
+            settle()
+            for (n in rule.onAllNodes(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes()) {
+                val tag = generateSequence(n) { it.parent }.mapNotNull { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.TestTag) }.firstOrNull() ?: continue
+                if (com.tideclock.messmachine.Faq.lineFor(tag) == null) missing.add("$tag ($where)")
+            }
+        }
+        for (t in listOf("kids-lock-ghosts", "kids-lock-fx", "kids-lock-chords", "kids-level-badge")) assertTrue("$t shows", rule.onAllNodesWithTag(t, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        shot("kids-dec22-01-locked"); sweep("kids locked")
+        rule.onNodeWithTag("kids-lock-ghosts").performClick(); settle()
+        assertTrue("a locked key says its level", state.toast?.contains("Level 2") == true)
+        rule.onNodeWithTag("kids-map").performClick(); settle()
+        for (n in 1..8) assertTrue("level $n", rule.onAllNodesWithTag("kids-song-$n", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue(rule.onAllNodesWithText("LEVEL 1 OF 8", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        shot("kids-dec22-02-levels"); sweep("kids levels")
+        rule.onNodeWithTag("kids-song-1").performClick(); settle()
+        assertTrue("the level card says LEVEL 1 OF 8", rule.onAllNodesWithText("LEVEL 1 OF 8", substring = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        shot("kids-dec22-03-level-card")
+        state.endTutorial(false); settle()
+        state.kidsPlus.openEverything(); settle()
+        rule.onNodeWithTag("kids-jar-1").performClick(); settle()
+        rule.onNodeWithTag("kids-jar-1").performClick(); settle()
+        assertTrue("the Drums jar tapped again shows your own drums", state.kidsPlus.onMine)
+        assertTrue(rule.onAllNodesWithTag("kids-drum-maker", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        shot("kids-dec22-04-my-drums"); sweep("kids my drums")
+        rule.onNodeWithTag("kids-ghosts").performClick(); settle()
+        assertTrue("open ghosts say how long they listen", rule.onAllNodesWithTag("kids-ghost-secs", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        shot("kids-dec22-05-ghosts-open")
+        println("KIDS DEC22 FAQ MISSING: $missing")
+        assertTrue("kids controls with no FAQ line: $missing", missing.isEmpty())
+        state.switchKids(false); settle()
+    }
+
     @Test fun hushStopsEverything() {
         state.togglePlay()
         loudest(4800)
