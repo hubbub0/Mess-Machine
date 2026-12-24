@@ -536,9 +536,12 @@ class Engine(private val rate: Int) {
     @JvmField val hitLog = HitLog()
     @Volatile private var captured: ArrayList<RecEvent>? = null
     /** MM-P226: Capture. The last 8 bars of presses go into the loop as Rec would have written them; read with [takeCaptured]. */
-    fun capture() { send(arrayOf<Any?>("capture")) }
+    fun capture() { capTok++; send(arrayOf<Any?>("capture", capTok)) }
+    /** Fix list F5: which Capture asked last; an answer to an older one (one that timed out) is dropped. */
+    @Volatile private var capTok = 0
+    @Volatile private var capturedTok = -1
     /** MM-P226: what the last Capture made (once), or null while it has not run yet. */
-    fun takeCaptured(): List<RecEvent>? { val c = captured; if (c != null) captured = null; return c }
+    fun takeCaptured(): List<RecEvent>? { val c = captured ?: return null; val t = capturedTok; captured = null; return if (t == capTok) c else null }
     /** MM-P201: how far behind the render the speaker is now, in frames (what Rec and the playhead go by). */
     fun latencyFrames(): Int = latencyFrames
     /**
@@ -888,7 +891,7 @@ class Engine(private val rate: Int) {
                 if (held.isEmpty()) { arpI = 0; freeOn = false }
             }
             "up" -> padUp(S!!, c[1] as Int, c[2] as Long, renderNanos)
-            "capture" -> { val cs = S ?: return; val cp = if (playing) playingPat(cs).let { if (it < 0) cs.cur else it } else cs.cur; captured = hitLog.capture(frame - latencyFrames, spb(cs), 8, cp, lenOf(cs, cp), cs.live.recExact, if (playing) nowStep(cs, renderNanos, renderNanos) else 0.0) }
+            "capture" -> { val cs = S ?: return; capturedTok = if (c.size > 1) c[1] as Int else capTok; val cp = if (playing) playingPat(cs).let { if (it < 0) cs.cur else it } else cs.cur; captured = hitLog.capture(frame - latencyFrames, spb(cs), 8, cp, lenOf(cs, cp), cs.live.recExact, if (playing) nowStep(cs, renderNanos, renderNanos) else 0.0) }
             "preview" -> {
                 val s = c[1] as Sample
                 if (c.size > 5) { lastHitWaitNanos = renderNanos - (c[5] as Long); hits++ }
