@@ -21,6 +21,12 @@ static _Atomic int32_t target = 512;   /* how full the writer keeps the ring */
 static _Atomic int32_t dry = 0;        /* callbacks that found the ring short: a click */
 static _Atomic int32_t dead = 0;       /* the stream died (headphones out, device change): Java falls back and restarts */
 static _Atomic int32_t primed = 0;     /* no clicks counted before the first full ring */
+/*
+ * MM-P198: the output's device id, kept when the stream opens and cleared before it closes. LiveMic.route() asks for it
+ * from another thread while the writer may be closing the stream (headphones in or out), so it must never read the stream
+ * itself: a close between the check and AAudioStream_getDeviceId was a use after free (a native crash).
+ */
+static _Atomic int32_t devId = 0;
 
 static aaudio_data_callback_result_t onData(AAudioStream *s, void *user, void *data, int32_t n) {
     (void) s; (void) user;
@@ -83,6 +89,7 @@ JNIEXPORT jint JNICALL Java_com_tideclock_messmachine_NativeOut_open(JNIEnv *env
     /* two bursts in AAudio's own buffer: the usual low-latency setting */
     AAudioStream_setBufferSizeInFrames(st, burst * 2);
     if (AAudioStream_requestStart(st) != AAUDIO_OK) { AAudioStream_close(st); return -1; }
+    atomic_store(&devId, AAudioStream_getDeviceId(st));
     stream = st;
     return burst;
 }
@@ -170,7 +177,7 @@ JNIEXPORT jint JNICALL Java_com_tideclock_messmachine_NativeOut_parts(JNIEnv *en
     o[6] = AAudioStream_getXRunCount(stream);
     o[7] = AAudioStream_getSharingMode(stream) == AAUDIO_SHARING_MODE_EXCLUSIVE;
     o[8] = AAudioStream_getPerformanceMode(stream) == AAUDIO_PERFORMANCE_MODE_LOW_LATENCY;
-    o[9] = AAudioStream_getDeviceId(stream);
+    o[9] = atomic_load(&devId);
     (*env)->SetLongArrayRegion(env, arr, 0, 10, o);
     return 0;
 }
@@ -195,15 +202,20 @@ JNIEXPORT jint JNICALL Java_com_tideclock_messmachine_NativeOut_deviceBuffer(JNI
 JNIEXPORT void JNICALL Java_com_tideclock_messmachine_NativeOut_close(JNIEnv *env, jobject thiz) {
     (void) env; (void) thiz;
     if (!stream) return;
-    AAudioStream_requestStop(stream);
-    AAudioStream_close(stream);
+    atomic_store(&devId, 0); /* MM-P198: before the close, so nobody reads a closing stream's id */
+    AAudioStream *st = stream;
     stream = NULL;
+    AAudioStream_requestStop(st);
+    AAudioStream_close(st);
 }
 
-/* The output's device, so the app can tell wired headphones from Bluetooth or the speaker (MM-P119); 0 when closed. */
+/*
+ * The output's device, so the app can tell wired headphones from Bluetooth or the speaker (MM-P119); 0 when closed.
+ * MM-P198: any thread may ask; it reads only the id kept at open, never the stream.
+ */
 JNIEXPORT jint JNICALL Java_com_tideclock_messmachine_NativeOut_deviceId(JNIEnv *env, jobject thiz) {
     (void) env; (void) thiz;
-    return stream ? AAudioStream_getDeviceId(stream) : 0;
+    return atomic_load(&devId);
 }
 
 /*
@@ -251,7 +263,9 @@ static AAudioStream *buildIn(int32_t rate, aaudio_sharing_mode_t share) {
     AAudioStreamBuilder_setChannelCount(b, 1);
     AAudioStreamBuilder_setSampleRate(b, rate);
     /* Android 10 and up: the preset made for singing into headphones (no noise suppression, lowest delay) */
+#if defined(__ANDROID__) /* tools/native-test.sh builds this file on Linux against a stand-in AAudio */
     if (__builtin_available(android 29, *)) AAudioStreamBuilder_setInputPreset(b, AAUDIO_INPUT_PRESET_VOICE_PERFORMANCE);
+#endif
     AAudioStreamBuilder_setDataCallback(b, onInput, NULL);
     AAudioStreamBuilder_setErrorCallback(b, onInputError, NULL);
     AAudioStream *st = NULL;

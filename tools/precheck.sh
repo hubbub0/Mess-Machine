@@ -112,6 +112,9 @@ for k, v in bad.items(): print(f'PRECHECK settings key "{k}" is stored as {" and
 sys.exit(1 if bad else 0)
 EOF
 
+# MM-P198, MM-P202: the AAudio ring and device id, built on Linux against a stand-in AAudio (a few seconds)
+NATIVE_QUICK=1 bash tools/native-test.sh >/tmp/mm-native-test.txt 2>&1 || { tail -20 /tmp/mm-native-test.txt; echo "PRECHECK tools/native-test.sh failed"; fail=1; }
+
 # MM-P72A: the tutorial and tester guide pages are made from docs/launch/*.md; they must match
 python3 tools/launch-pages.py --check || fail=1
 
