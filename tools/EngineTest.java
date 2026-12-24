@@ -1959,7 +1959,9 @@ public class EngineTest {
     for (String fx : new String[]{"dirty", "formant", "radio"}) for (int src = 0; src < 2; src++) {
       Sample[] pads = src == 0 ? new Sample[]{kick, snare, hat} : new Sample[]{new Sample("chord", chord, rate)};
       int[][] st = src == 0 ? new int[][]{{0, 4, 8, 12}, {4, 12}, {0, 2, 4, 6, 8, 10, 12, 14}} : new int[][]{{0}};
-      SoundEdit[] eds = src == 0 ? null : new SoundEdit[]{lp};
+      // the drums 6 dB down, so the peak limiter at the end stays out of it: this measures the throw's own level
+      SoundEdit half = new SoundEdit(); half.vol = .5;
+      SoundEdit[] eds = src == 0 ? new SoundEdit[]{half, half, half} : new SoundEdit[]{lp};
       // Squash off, so the throw's own level is what is measured (the master would even it out anyway)
       float[] dry = loopRun(rate, 120, 0, pads, st, eds, rate * 6, null, null);
       final String ff = fx;
