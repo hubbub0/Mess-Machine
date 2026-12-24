@@ -175,6 +175,10 @@ object Pedals {
         private val aps = Array(2) { FloatArray((aBase[it] * maxSc).toInt() + 2) }; private val aLen = IntArray(2) { 8 }; private val aI = IntArray(2)
         private var vType = 0; private var vFb = .8f; private var vDamp = .3f; private var vMix = 0f; private var vShimFb = 0f
         private val shimmer = Shifter(rate, .06); private var shimLp = 0f
+        // MM-P194 (Dec 23): a DC blocker (one-pole high pass at 40 Hz) on the octave-up feedback, so the loop can never
+        // build a stuck offset (Shimmer at Size .8 and up used to grow into DC and pin the output)
+        private val dcR = exp(-2 * PI * 40.0 / rate).toFloat(); private var shimX = 0f; private var shimY = 0f
+        private var fzX = 0f; private var fzY = 0f
         private val sDisp = Array(6) { FloatArray((intArrayOf(13, 19, 29, 41, 53, 67)[it] * rate / 44100.0).toInt() + 2) }; private val sDI = IntArray(6)
         private val sLoop = FloatArray((.07 * rate).toInt() + 4); private var sW = 0; private var sLen = 1; private var sFb = 0f; private var sLp = 0f; private var sHp = 0f
         private val sHpA = (1 - exp(-2 * PI * 220.0 / rate)).toFloat(); private val sLpA = (1 - exp(-2 * PI * 3800.0 / rate)).toFloat()
@@ -223,7 +227,8 @@ object Pedals {
             vFb = if (vType == 2) (.84f + size * .12f).coerceAtMost(.955f) else (.7f + size * .25f).coerceAtMost(.95f)
             vDamp = if (vType == 2) .18f else .32f
             vMix = kn[VERB][2]
-            vShimFb = if (vType == 2) .55f else 0f
+            // MM-P194: the shimmer's own loop gain (4 combs x 1 / (1 - feedback) x 0.03 x this) kept under 0.6 at every Size
+            vShimFb = if (vType == 2) minOf(.55f, .6f * (1 - vFb) / .12f) else 0f
             sLen = ((.03 + size * .035) * rate).toInt().coerceIn(8, sLoop.size - 2)
             sFb = .6f + size * .3f
             // Chorus: 0.1 to 3 wobbles a second, the delay swinging up to 12 ms either side of 14 ms
@@ -270,7 +275,11 @@ object Pedals {
         /** A hard clip: a fuzz. Octave folds the wave over itself, an octave up. */
         private fun fuzz(v0: Float): Float {
             var v = v0
-            if (fzOct > .05f) v = v * (1 - fzOct) + abs(v) * 2 * fzOct
+            if (fzOct > .05f) {
+                v = v * (1 - fzOct) + abs(v) * 2 * fzOct
+                // MM-P194: folding the wave (abs) leaves an offset; take it out before the clip
+                val y = v - fzX + dcR * fzY; fzX = v; fzY = y; v = y
+            }
             return (v * fzPre).coerceIn(-1f, 1f) * .5f
         }
 
@@ -330,7 +339,7 @@ object Pedals {
                 y = o - y
                 aI[a]++; if (aI[a] >= aLen[a]) aI[a] = 0
             }
-            if (vShimFb > 0f) { val up = shimmer.next(y, 2.0); shimLp += (up - shimLp) * .35f }
+            if (vShimFb > 0f) { val up = shimmer.next(y, 2.0); val hp = up - shimX + dcR * shimY; shimX = up; shimY = hp; shimLp += (hp - shimLp) * .35f }
             return v * (1 - vMix * .5f) + y * vMix * 3f
         }
 
@@ -401,7 +410,7 @@ object Pedals {
         fun reset() {
             sqEnv = 0f; drZ = 0f; wEnv = 0f; wx1 = 0.0; wx2 = 0.0; wy1 = 0.0; wy2 = 0.0; wN = 0
             dBuf.fill(0f); dW = 0; dLp = 0f
-            for (b in combs) b.fill(0f); for (b in aps) b.fill(0f); cI.fill(0); aI.fill(0); cZ.fill(0f); shimmer.reset(); shimLp = 0f
+            for (b in combs) b.fill(0f); for (b in aps) b.fill(0f); cI.fill(0); aI.fill(0); cZ.fill(0f); shimmer.reset(); shimLp = 0f; shimX = 0f; shimY = 0f; fzX = 0f; fzY = 0f
             for (b in sDisp) b.fill(0f); sDI.fill(0); sLoop.fill(0f); sW = 0; sLp = 0f; sHp = 0f
             chBuf.fill(0f); chW = 0; chPh = 0.0; trPh = 0.0
             oct.reset(); ocLp1 = 0f; ocLp2 = 0f; crN = 0; crHeld = 0f

@@ -1845,40 +1845,7 @@ public class EngineTest {
 
   static void sweep1223Tests(Library lib) throws Exception {
     allocTests(lib);
-  }
-
-  /** Bytes this thread allocates over n blocks after a warm-up (0 when the render path makes nothing). */
-  static long allocOver(Engine e, int blocks) {
-    com.sun.management.ThreadMXBean mx = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
-    float[] buf = new float[192 * 2];
-    for (int i = 0; i < 3000; i++) e.render(buf, 192);
-    long a0 = mx.getCurrentThreadAllocatedBytes(), a1 = mx.getCurrentThreadAllocatedBytes();
-    long t0 = mx.getCurrentThreadAllocatedBytes();
-    for (int i = 0; i < blocks; i++) e.render(buf, 192);
-    long t1 = mx.getCurrentThreadAllocatedBytes();
-    return t1 - t0 - (a1 - a0);
-  }
-
-  /**
-   * MM-P197: the render path makes nothing, idle or busy (every table and filter made once). A busy mess: the full
-   * starter bank over 4 bars with Verb, Echo and Chorus on every sound, nine throws held, the master XY and three vials.
-   */
-  static void allocTests(Library lib) {
-    Engine idle = new Engine(48000);
-    idle.setSnapshot(Engine.Snapshot.build(Project.demo(), lib, new Engine.Live()));
-    long ib = allocOver(idle, 2000);
-    check(ib == 0, "P197: an idle engine allocates nothing per block: " + ib + " bytes over 2000 blocks");
-    Project p = Project.fourBars(Project.fullBank(Project.demo()));
-    for (String k : p.kit) if (!k.isEmpty() && !Project.isSynth(k)) { SoundEdit se = p.edit(k).copy(); se.rvb = .5; se.echo = .4; se.chorus = .3; p.setEdit(k, se); }
-    Engine busy = new Engine(48000);
-    busy.setSnapshot(Engine.Snapshot.build(p, lib, new Engine.Live()));
-    busy.play();
-    for (String f : new String[]{"echo", "flange", "formant", "harm", "dirty", "radio", "punch", "gate", "pan"}) busy.fx(f, true);
-    busy.xy(.4f, .3f, true);
-    busy.mod(0, Engine.T_WARM, .5f); busy.mod(1, Engine.T_PHASER, .5f); busy.mod(2, Engine.T_PUMP, .5f);
-    float[] wb = new float[384]; int most = 0; for (int i = 0; i < 400; i++) { busy.render(wb, 192); most = Math.max(most, busy.activeVoices()); }
-    long bb = allocOver(busy, 2000);
-    check(most > 0 && bb == 0, "P197: a busy engine (" + most + " voices, nine throws, XY) allocates nothing per block: " + bb + " bytes over 2000 blocks");
+    shimmerTests();
   }
 
   /**

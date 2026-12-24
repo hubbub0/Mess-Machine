@@ -102,6 +102,7 @@ class LiveRig(@JvmField val rate: Int) {
     private val inBuf = FloatArray(8192)
     private var primed = false
     private var last = 0f
+    private val micR = exp(-2 * PI * 20.0 / rate).toFloat(); private var micX = 0f; private var micY = 0f
 
     /** Every pedal, as a running chain (MM-P117). Configured from the screen's thread, run here. */
     private val board = Pedals.Board(rate)
@@ -161,7 +162,7 @@ class LiveRig(@JvmField val rate: Int) {
         // a new mic, or the same one opened again: start fresh, so the last sample and old echoes from before are gone
         if (src !== seenSrc || gen != seenGen) {
             seenSrc = src; seenGen = gen
-            primed = false; last = 0f
+            primed = false; last = 0f; micX = 0f; micY = 0f
             board.reset(); resetOrgans()
         }
         blocks++
@@ -192,6 +193,8 @@ class LiveRig(@JvmField val rate: Int) {
         for (i in 0 until want) { ear[(ew and (EAR - 1).toLong()).toInt()] = inBuf[i]; ew++ }
         earW = ew
         if (!on) { level = 0f; return }
+        // MM-P194: a DC blocker on the mic before the chain (a phone mic's small offset fed the shimmer's runaway)
+        for (i in 0 until want) { val x = inBuf[i]; val y = x - micX + micR * micY; micX = x; micY = y; inBuf[i] = y }
         val a = p
         if (a[TH] > 0) throat(a, inBuf, want)
         board.process(inBuf, 0, want)
