@@ -2970,8 +2970,10 @@ class BigTest {
         at("loop-click").performClick(); settle()
         assertEquals("Click switches the metronome", !clickWas, state.live.click)
         val cWas = state.countInBars
-        at("loop-countin").performClick(); settle()
+        // MM-P206: under 560 dp the count-in is a swipe up on the one Click key
+        at("loop-click").performTouchInput { swipeUp(durationMillis = 150) }; settle()
         assertEquals("Count-in steps through off, 1, 2", (cWas + 1) % 3, state.countInBars)
+        assertEquals("and the swipe left the click alone", !clickWas, state.live.click)
         // a saved copy of a desk
         tab("Console")
         val n = state.desks.size
@@ -3792,7 +3794,7 @@ class BigTest {
         // Click and Count are on the Play page (Nov 22, Tyler), as wide as their words
         tab("Pads")
         assertTrue("Click and Count are not in the strip", rule.onAllNodes(androidx.compose.ui.test.hasTestTag("loop-click") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("loopstrip"))).fetchSemanticsNodes().isEmpty())
-        for (t in listOf("loop-click", "loop-countin")) {
+        for (t in listOf("loop-click")) {  // MM-P206: one key under 560 dp
             val w = rule.onNodeWithTag(t).fetchSemanticsNode().boundsInRoot.width
             assertTrue("$t is sized to what is on it ($w of $wide)", w < wide * .3f)
         }
@@ -4958,17 +4960,16 @@ class BigTest {
             println("BANK ${b + 1} is $w dp wide")
             assertTrue("bank ${b + 1} is at least 44 dp wide at 360 dp with the sidebar open ($w)", w >= 44f)
         }
+        // MM-P206 (Dec 23): Click and Count are one key here, at least 44 dp each way
         val c = rule.onNodeWithTag("loop-click").fetchSemanticsNode().boundsInRoot
-        val n = rule.onNodeWithTag("loop-countin").fetchSemanticsNode().boundsInRoot
-        assertTrue("Count sits under Click", n.top >= c.bottom - 1f && abs(n.left - c.left) < 2f)
-        assertTrue("each is half a key tall (${c.height / d} dp)", c.height / d in 20f..30f && n.height / d in 20f..30f)
-        assertTrue("each is at least 44 dp wide", c.width / d >= 44f)
+        assertTrue("one Click key, no Count key", rule.onAllNodesWithTag(listOf("loop", "countin").joinToString("-")).fetchSemanticsNodes().isEmpty())
+        assertTrue("the Click key is at least 44 x 44 dp (${c.width / d} x ${c.height / d})", c.width / d >= 44f && c.height / d >= 44f)
         shot("dec19-bank-worm-360")
         val was = state.live.click
         at("loop-click").performClick(); settle()
         assertEquals("Click still switches the click", !was, state.live.click)
-        at("loop-countin").performClick(); settle()
-        assertEquals("Count still steps the count-in", 1, state.countInBars)
+        at("loop-click").performTouchInput { swipeUp(durationMillis = 150) }; settle()
+        assertEquals("a swipe up steps the count-in", 1, state.countInBars)
         at("bank-2").performClick(); settle()
         assertEquals("the worm still picks a bank", 2, state.bank)
         shot("dec19-bank-worm-360-on")

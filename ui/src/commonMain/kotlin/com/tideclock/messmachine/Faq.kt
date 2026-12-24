@@ -87,7 +87,8 @@ object Faq {
         Line("top-toast", "Message", "What just changed. Tap to put it away."),
         Line("tempo-click", "Click", "The metronome, on every beat while the loop plays."),
         Line("tempo-countin", "Count-in", "Clicks this many bars before a recording: Play from a stop with Rec on, and every mic take (pads, Pedal Station, Vox). A counted take starts on the beat and is cut to whole beats, so it plays in time. Tap for Count (off), Count 1 (one bar of clicks) or Count 2 (two bars)."),
-        Line("loop-click", "Click", "The metronome, on every beat while the loop plays."),
+        // MM-P206 (Dec 23): under 560 dp Click and Count are one key
+        Line("loop-click", "Click", "The metronome, on every beat while the loop plays: tap it on or off. On a narrow screen it is also the count-in: swipe up for more count-in, down for less (Off, 1 bar, 2 bars), shown by the number in its corner and on Play. The marks on its top and bottom edges are those swipes."),
         Line("loop-countin", "Count-in", "Clicks this many bars before a recording: Play from a stop with Rec on, and every mic take (pads, Pedal Station, Vox). A counted take starts on the beat and is cut to whole beats, so it plays in time. Tap for Count (off), Count 1 (one bar of clicks) or Count 2 (two bars)."),
         // MM-P176 (Dec 22)
         Line("set-forcekey", "Force into key", "For this mess: the Padiano, Sing, the Face's bends, a synth's pitch knobs and the pitch wheel can't land on a note outside the key, even with In key or Snap off."),

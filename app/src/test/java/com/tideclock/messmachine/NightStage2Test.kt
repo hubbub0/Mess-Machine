@@ -278,13 +278,13 @@ class NightStage2Test {
         assertTrue("the icon shows (${gIcon.height / dens} dp)", gIcon.height / dens >= 19f)
         shot("n2-07-long-key")
         rule.runOnUiThread { if (0 in state.keyboards) state.toggleKeyboard(0) }; settle()
-        // MM-P149 (Dec 19): Click is a half key by the bank worm, its icon beside the word
+        // MM-P206 (Dec 23): Click and Count are one whole key by the bank worm, its icon over the word
         at("loop-click")
         val ck = rule.onNodeWithTag("loop-click").fetchSemanticsNode()
-        assertTrue("Click is a half key, wider than tall (${ck.size})", ck.size.width >= ck.size.height * 1.9f)
+        assertTrue("Click is a whole key, at least 44 dp tall (${ck.size})", ck.size.height / dens >= 43.5f)
         val cIcon = rule.onNode(hasContentDescription("Click") and hasAnyAncestor(hasTestTag("loop-click")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val cWord = rule.onNode(hasText("CLICK") and hasAnyAncestor(hasTestTag("loop-click")), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
-        assertTrue("a half key: the icon left of the word", cIcon.right <= cWord.left + 2f)
+        assertTrue("the icon over the word", cIcon.bottom <= cWord.top + 2f)
         assertTrue("the icon shows (${cIcon.height / dens} dp)", cIcon.height / dens >= 14f)
         shot("n2-08-square-key")
 

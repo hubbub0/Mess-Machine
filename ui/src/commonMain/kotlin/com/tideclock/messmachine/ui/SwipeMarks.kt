@@ -88,6 +88,8 @@ object SwipeMarks {
         "menu" -> MENU
         "bpm" -> if (locked) null else TEMPO
         "clean-strip" -> BARS_UP
+        // MM-P206: the one Click key under 560 dp steps the count-in up and down
+        "loop-click" -> if (locked || !clickCountFolded()) null else CLICK_COUNT_MARKS
         // MM-P207: Bail's swipe moved onto the Play tab
         "tab-Pads" -> if (locked) null else BAIL
         else -> null
@@ -192,7 +194,7 @@ suspend fun fillRing(ring: Animatable<Float, AnimationVector1D>) {
  */
 @Composable
 fun BoxScope.SwipeWordChip(state: AppState) {
-    val chip by remember { derivedStateOf { SwipeMarks.chipFor(SwipeWash.live, state.undoHeld) { t -> if (t in com.tideclock.messmachine.RepeatSwipes.TAGS) repeatKeyWords(state) else null } } }
+    val chip by remember { derivedStateOf { SwipeMarks.chipFor(SwipeWash.live, state.undoHeld) { t -> if (t in com.tideclock.messmachine.RepeatSwipes.TAGS) repeatKeyWords(state) else if (t == "loop-click" && clickCountFolded()) clickCountWords(state) else null } } }
     val tag = chip?.tag
     // keyed on the key, so a new key never borrows the last one's quarter second
     var ripe by remember(tag) { mutableStateOf(false) }

@@ -183,7 +183,7 @@ fun StepPad(state: AppState, d: Int, modifier: Modifier) {
     }
 }
 
-/** The bank worm, taking whatever width the row has left, and the Click and Count pair stacked beside it. */
+/** The bank worm, taking whatever width the row has left, and the one Click key beside it (MM-P206). */
 @Composable
 private fun RowScope.BankButtons(state: AppState) {
     // Nov 23 (Tyler: "tapping Click isn't working most of the time"): the live settings are not Compose state; reading
@@ -201,53 +201,9 @@ private fun RowScope.BankButtons(state: AppState) {
     // Nov 22 (Tyler: "click and count should be just on the main screen"): in the room the Sample key left
     // Nov 24: on a wide screen they moved up to the top bar, on every page
     if (!topClick()) {
-        // MM-P149: Click on top, Count under it, each half a key tall (Tyler: "the count can just have count in underneath
-        // ... like click does")
-        Column(Modifier.width(STACK_W).tagged("bank-stack"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            HalfKey("Click", "Click", state.live.click, { state.switchClick() }, "loop-click")
-            HalfKey(countKeyLabel(state.countInBars), "Count in", state.countInBars > 0, { state.cycleCountIn() }, "loop-countin")
-        }
-    }
-}
-
-/** MM-P149: how wide the Click and Count pair is, and how tall each of its keys (half a key). */
-// Dec 19 review (CI 403's audit at 70 percent view: 38 x 17 real dp): in real dp, so they keep the floor (44 wide, 24 tall)
-// at every view size, like the bar keys
-private val STACK_W: Dp get() = 54f.rdp
-internal val HALF_KEY_H: Dp get() = 24f.rdp
-
-/**
- * MM-P149: a key half as tall as a key: a small icon beside its word, in the key's family colour, lit when on. Used for
- * the Click and Count pair stacked by the bank worm.
- */
-@Composable
-fun HalfKey(text: String, icon: String, on: Boolean, onClick: () -> Unit, tag: String, modifier: Modifier = Modifier) {
-    val src = remember { MutableInteractionSource() }
-    val pressed by src.collectIsPressedAsState()
-    val fam = keyFamily(null, tag, icon, text)
-    val res = Icons.named(icon)
-    if (UiFlags.testing && res == null) UiFlags.noIcon.add(tag)
-    val tile = fam?.color
-    val panel = UiLook.panel
-    val bg = if (on) C.Yellow else C.Ink
-    val look = if (panel) Modifier.bakelite(on, lampFor(tag, C.Yellow, false), pressed, tint = tile, fill = tile != null, lamped = false)
-        else Modifier.sticker(bg, shadow = 2.dp, border = 2.dp, borderColor = C.Cream, shadowColor = C.Black)
-    val wordColor = if (panel) (if (tile != null) capInk(tile) else if (on) lerp(Hw.Engrave, C.Yellow, .35f) else Hw.Engrave) else ink(bg)
-    Row(
-        modifier.fillMaxWidth().height(HALF_KEY_H)
-            .offset(0.dp, if (pressed) 1.dp else 0.dp)
-            .then(look)
-            // lit: a thin bright edge, since a key this short has no room for a lamp under it
-            .then(if (on) Modifier.drawBehind { drawRoundRect(C.Yellow, cornerRadius = CornerRadius(6.dp.toPx()), style = Stroke(2.dp.toPx())) } else Modifier)
-            .clickable(src, indication = null) { onClick() }
-            .tagged(tag)
-            .semantics { selected = on }
-            .padding(start = 3.dp, end = 3.dp, bottom = if (panel) 3.dp else 0.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
-    ) {
-        if (res != null) InlayIcon(res, 15.dp, true, text)
-        T(text.uppercase(), size = 9.5.sp, color = wordColor, lines = 1, spacing = 0.em, family = Block, weight = FontWeight.Black)
+        // MM-P206 (Dec 23, Tyler's go): Click and Count are one key here, a whole key tall: tap the click, swipe up or
+        // down the count-in (ClickCountKey.kt). MM-P149's two half keys gave the app's smallest word and a cut COUNT 1
+        ClickCountKey(state, Modifier.tagged("bank-stack"))
     }
 }
 
