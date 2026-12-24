@@ -2,6 +2,9 @@ package com.tideclock.messmachine
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -77,8 +80,32 @@ class AuditTest {
     private fun shot(name: String) {
         settle()
         val dir = File("build/screens").also { it.mkdirs() }
-        val bmp = rule.activity.window.decorView.rootView.drawToBitmap(Bitmap.Config.ARGB_8888)
+        val bmp = screenBitmap()
         File(dir, "$name.png").outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /**
+     * MM-P231 (Dec 23): the screen as a person sees it, popups included. A dropdown such as the top Menu opens in its own
+     * window, which the activity's own picture leaves out (the audit's "Top menu" shot showed the menu shut), so every
+     * window that belongs to this activity is drawn on top, where it sits on the screen.
+     */
+    private fun screenBitmap(): Bitmap {
+        val decor = rule.activity.window.decorView.rootView
+        val bmp = decor.drawToBitmap(Bitmap.Config.ARGB_8888)
+        val views = try {
+            val g = Class.forName("android.view.WindowManagerGlobal")
+            val f = g.getDeclaredField("mViews").apply { isAccessible = true }
+            (f.get(g.getMethod("getInstance").invoke(null)) as List<*>).filterIsInstance<View>()
+        } catch (_: Throwable) { emptyList() }
+        val base = IntArray(2).also { decor.getLocationOnScreen(it) }
+        val canvas = Canvas(bmp)
+        for (v in views) {
+            if (v === decor || !v.isAttachedToWindow || v.width <= 0 || v.height <= 0) continue
+            if ((v.layoutParams as? WindowManager.LayoutParams)?.token != decor.applicationWindowToken) continue
+            val at = IntArray(2).also { v.getLocationOnScreen(it) }
+            canvas.save(); canvas.translate((at[0] - base[0]).toFloat(), (at[1] - base[1]).toFloat()); v.draw(canvas); canvas.restore()
+        }
+        return bmp
     }
 
     private fun tagsOf(n: SemanticsNode): List<String> =
@@ -208,8 +235,24 @@ class AuditTest {
         state.overlay = Overlay.Doctor(state.project.kit[0]); settle()
         for (dt in listOf("play", "chop", "shape")) { go("dtab-$dt"); audit(width, "Sheet Sample $dt", "sheet") }
         state.overlay = null; settle()
-        // the top menu
-        rule.onNodeWithTag("menu").performClick(); settle(); audit(width, "Top menu", "topmenu")
+        // MM-P231 (Dec 23): the Live room (the pool, its live panel, the Pedal Station with a take and with a pedal's knobs,
+        // Vox with an organ's knobs) and the Perform tab, which the audit never visited
+        rule.runOnUiThread { state.liveRoom.openView("pool") }; settle(); audit(width, "Live pool")
+        rule.runOnUiThread { state.liveRoom.liveFoldOpen = true }; settle(); audit(width, "Live pool with the live panel")
+        rule.runOnUiThread { state.liveRoom.liveFoldOpen = false; state.liveRoom.openView("pedals") }; settle(); audit(width, "Live pedals")
+        val sr = 44100
+        val tone = FloatArray(sr) { (0.2 * Math.sin(2 * Math.PI * 110 * it / sr) * Math.exp(-it / 20000.0)).toFloat() }
+        rule.runOnUiThread { state.liveRoom.keep("pedals", com.tideclock.messmachine.engine.Sample("audit", tone, sr), "Unplay: the app was quiet, so there was nothing to take out.") }
+        settle(); audit(width, "Live pedals with a take")
+        rule.runOnUiThread { state.pedalOpen = "verb" }; settle(); audit(width, "Live pedals knobs open")
+        rule.runOnUiThread { state.pedalOpen = null; state.liveRoom.openView("vox") }; settle(); audit(width, "Live vox")
+        rule.runOnUiThread { state.voxOpen = "skull" }; settle(); audit(width, "Live vox knobs open")
+        rule.runOnUiThread { state.voxOpen = null; state.tab = Tab.Perform }; settle(); audit(width, "Perform")
+        rule.runOnUiThread { state.tab = Tab.Pads }; settle()
+        // the top menu, open (MM-P231: checked open, and its own window is in the picture)
+        rule.onNodeWithTag("menu").performClick(); settle()
+        rule.onNodeWithTag("topmenu").assertExists()
+        audit(width, "Top menu", "topmenu")
 
         val out = StringBuilder("# Usability audit at $width\n\n")
         out.append("Buttons under ${smallDp.toInt()} dp in either direction (outside the playing surfaces), text that is cut off, text under ${tinySp.toInt()} sp, and controls that run off the right edge.\n\n")
