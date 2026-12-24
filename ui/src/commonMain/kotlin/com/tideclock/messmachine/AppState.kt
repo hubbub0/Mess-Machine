@@ -2839,7 +2839,7 @@ class AppState(
         val spk = if (speakerMs >= 0) "${fmt(speakerMs, 0)} ms" else "not run"
         val along = if (tapAlongMs >= 0) "$tapAlongMs ms" else "not run"
         val buf = fmt(audio.ms(audio.bufferFrames), 1)
-        return "output $out by Android's clock, buffer $buf ms, last hit waited $wait for a block, touch to app $touch, speaker test $spk, tap along $along, buffer grown ${audio.grown} and given back ${audio.shrunk}" + (if (audio.grown > 0) " (up to ${audio.growVoices} voices sounding at a growth)" else "") + ", voices cut at the limit ${engine.stolen}, steady CPU ${audio.cpuHint}, out through ${audio.path}, fast path ${audio.fastPath}, screen ${if (smoothScreen) "smooth" else "60"}"
+        return "output $out by Android's clock, buffer $buf ms, last hit waited $wait for a block, touch to app $touch, speaker test $spk, tap along $along, buffer grown ${audio.grown} and given back ${audio.shrunk}, ${latency.line()}" + (if (audio.grown > 0) " (up to ${audio.growVoices} voices sounding at a growth)" else "") + ", voices cut at the limit ${engine.stolen}, steady CPU ${audio.cpuHint}, out through ${audio.path}, fast path ${audio.fastPath}, screen ${if (smoothScreen) "smooth" else "60"}"
     }
 
     /** A short click for the tap pad and the speaker test: 3 ms of 2 kHz, loud enough for the mic. */
@@ -2859,6 +2859,7 @@ class AppState(
             main.post {
                 speakerMs = r.first
                 speakerNote = r.second
+                latency.speakerDone(r.first)
                 notes.trail("speaker test ${r.second}")
             }
         }
@@ -4650,6 +4651,8 @@ class AppState(
     val liveRoom = LiveRoom(this, plat)
     /** MM-P226: Capture, the last 8 bars of pad and Padiano hits into the loop, Rec or not (Capture.kt). */
     val capture = Capture(this)
+    /** MM-P201: the measured delays kept per route, the Rec trim, and what each recording lines up by (Latency.kt). */
+    val latency = Latency(this, prefs)
     /** MM-P166: the recording strip's ears (level, peak, note, key) for pad takes. MM-P165: an empty pad's four swipes. */
     val takeStrip = TakeStrip(this, plat)
     val emptyPads = EmptyPads(this)
@@ -4723,6 +4726,7 @@ class AppState(
         // MM-P141: a counted take (the count-in ended on its downbeat) is cut to whole beats below
         val counted = beat.lastTakeCounted
         beat.lastTakeCounted = false
+        val ride = beat.lastTakeRide; val latAtStart = beat.lastTakeLatency
         // MM-P105: what the app played while the mic listened (empty when Unplay is off or nothing was kept)
         val played = engine.tapStop()
         // MM-P113, MM-P140: the Pedal Station's, Vox's and the pool's takes are the Live room's
@@ -4732,13 +4736,14 @@ class AppState(
         val engRate = engine.rate()
         worker.execute {
             // MM-P122: Unplay, and one line on what it did, for every mic take (shown now and kept with the sound)
-            val un = liveRoom.unplay(take0, played, engRate, false)
+            val un = liveRoom.unplay(take0, played, engRate, counted && !kidsMode)
             var take: Sample = un.take
             val unplayed = " " + un.line
             // MM-P141: a counted take started on the beat: cut to whole beats at this tempo, it lands in time and follows
             // the tempo like a loop (Beat.fitTake); other takes keep their length and do not follow tempo
             var beats = 0
-            if (counted && !kidsMode) { val f = Beat.fitTake(take, project.bpm.toDouble()); take = f.first; beats = f.second }
+            // MM-P201: first moved so its front is the beat you heard (Unplay's match, else the measured delay)
+            if (counted && !kidsMode) { take = Latency.shiftFront(take, latency.countedShift(ride, latAtStart, engRate, take.rate, un.matched, un.delay)); val f = Beat.fitTake(take, project.bpm.toDouble()); take = f.first; beats = f.second }
             // a take remembers the tempo the mess was at (shown with the sound; it does not make the take follow tempo)
             // MM-P69: a take in Kids mode is the voice pad's, kept apart (kind "kid") and deleted when Kids mode is cleared
             val kid = kidsMode

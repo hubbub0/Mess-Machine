@@ -37,9 +37,12 @@ import kotlinx.coroutines.delay
 fun AudioCheckScreen(state: AppState) {
     var live by remember { mutableStateOf("") }
     var taps by remember { mutableIntStateOf(0) }
+    var chain by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
         do {
             val a = state.audio
+            // MM-P202: the whole chain line (what the notes carry), read here so the sheet shows the same words
+            chain = (a as? com.tideclock.messmachine.platform.AudioChain)?.chainText() ?: ""
             live = "Buffer: ${a.bufferFrames} frames, ${fmt(a.ms(a.bufferFrames), 1)} ms at ${state.rate} Hz\n" + // format-ok: numbers only
                 "Output (Android's clock): " + (if (a.outputMs >= 0) "${fmt(a.outputMs, 0)} ms" else "measuring") + "\n" +
                 "Sound engine: ${a.loadText()}\n" +
@@ -65,6 +68,7 @@ fun AudioCheckScreen(state: AppState) {
                 } else T(live, size = 14.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
             }
         }
+        ChainCard(state, chain)
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
             Column {
                 PanelHeading("1. TAP")
@@ -95,6 +99,8 @@ fun AudioCheckScreen(state: AppState) {
                     else mic.ask()
                 }, small = true, tag = "check-speaker", enabled = state.speakerNote != "Listening...")
                 if (state.speakerNote.isNotEmpty()) T(state.speakerNote, size = 15.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
+                // MM-P201: a good result is kept for the route it ran on, and the pool lines takes up by it
+                if (state.speakerMs > 0 && state.speakerNote != "Listening...") Note("Kept for " + state.latency.lastSpeakerRoute.ifEmpty { "this output" } + ": the pool lines takes up by it.", modifier = Modifier.padding(top = 4.dp))
                 val t = state.touchMs()
                 if (state.speakerMs >= 0 && t >= 0) T("Tap to sound, about ${t + state.speakerMs.toInt()} ms (plus the screen's own scan, which no app can see).",
                     size = 15.sp, color = C.Teal, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
@@ -170,6 +176,11 @@ private fun TapAlongCard(state: AppState) {
             ) { T(if (running) "TAP  ${beat + 1} / 8" else if (state.tapAlongMs >= 0) "AGAIN" else "START", size = 22.sp, color = if (UiLook.panel) Hw.Engrave else C.Cream, family = if (UiLook.panel) Stencil else Archivo) }
             if (state.tapAlongMs >= 0) T("Tap to sound: about ${state.tapAlongMs} ms. Under 50 feels instant; over 100 feels late.",
                 size = 15.sp, color = C.Teal, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
+            // MM-P201: offered as the Rec trim (Settings, Sound and speed)
+            state.latency.suggestedTrim()?.let { sug ->
+                if (sug != state.latency.trimMs) Btn("Use $sug ms as the Rec trim", { state.latency.setTrim(sug); state.say("Rec trim set to $sug ms. Change it in Settings, Sound and speed.") }, small = true, tag = "check-trim")
+                else Note("Rec trim is $sug ms (Settings, Sound and speed).", modifier = Modifier.padding(top = 4.dp))
+            }
         }
     }
 }

@@ -3059,11 +3059,42 @@ class BigTest {
         assertTrue("the notes carry the lag line", state.noteDetails().contains("**Lag:**"))
         assertTrue("MM-P147: and the delay chain on the Audio line", state.noteDetails().contains("delay chain:"))
         shot("50-audio-check")
+        // MM-P202: the sheet shows the chain line; MM-P201: what Rec goes by, the trim and the kept speaker tests
+        rule.onNodeWithTag("check-chain").assertExists()
+        assertTrue("MM-P201: the notes say what Rec goes by", state.noteDetails().contains("Rec goes by"))
+        state.tapAlongMs = 70; settle()
+        val sug = state.latency.suggestedTrim()
+        assertNotNull("tap along offers a trim", sug)
+        rule.onNodeWithTag("check-trim").performScrollTo().performClick(); settle()
+        assertEquals("the sheet's key sets it", sug, state.latency.trimMs)
+        assertEquals("and moves played hits earlier by it", sug!! * 1_000_000L, state.engine.touchLeadNanos)
+        shot("p201-audio-check-trim")
+        // the speaker test is kept for the route it ran on, and the pool lines takes up by it before anything else
+        state.latency.speakerDone(41.0)
+        assertEquals(41.0, state.latency.speakerMsFor(state.latency.route()), .5)
+        val pd = state.latency.poolDelay(false)
+        assertTrue("the pool goes by the saved speaker test: ${pd.how}", pd.measured && pd.ms == 41 && pd.how.startsWith("the speaker test"))
+        // MM-P201: a counted take that rode the loop moves by Unplay's match minus the delay already in its start
+        assertEquals(441 - 0, state.latency.countedShift(true, 1920, 48000, 44100, true, -(1764 + 441)))
+        assertEquals("a counted take on its own count, no match: one measured delay", 1764, state.latency.countedShift(false, 1920, 48000, 44100, false, 0))
+        assertEquals("riding the loop with no match: it already starts on the heard bar", 0, state.latency.countedShift(true, 1920, 48000, 44100, false, 0))
         val before = state.notes.notes.size
         rule.onNodeWithTag("check-save").performScrollTo().performClick()
         settle()
         assertEquals(Overlay.Notes, state.overlay)
         assertEquals(before + 1, state.notes.notes.size)
+        // MM-P201: Settings, Sound and speed: the Rec trim row steps and offers tap along
+        state.latency.setTrim(0)
+        state.overlay = Overlay.Settings; settle()
+        rule.onNodeWithTag("set-rectrim").performScrollTo()
+        rule.onNodeWithTag("rectrim-earlier").performClick(); settle()
+        assertEquals(5, state.latency.trimMs)
+        if (state.latency.suggestedTrim() != 5) {
+            rule.onNodeWithTag("rectrim-along").performScrollTo().performClick(); settle()
+            assertEquals("Use tap along sets the suggestion", state.latency.suggestedTrim(), state.latency.trimMs)
+        }
+        shot("p201-settings-rectrim")
+        state.latency.setTrim(0); state.overlay = null; settle()
     }
 
     @Test fun playingKeepsGoingInTheBackgroundUntilStopped() {

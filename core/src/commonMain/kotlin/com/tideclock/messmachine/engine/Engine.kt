@@ -478,6 +478,13 @@ class Engine(private val rate: Int) {
     fun capture() { send(arrayOf<Any?>("capture")) }
     /** MM-P226: what the last Capture made (once), or null while it has not run yet. */
     fun takeCaptured(): List<RecEvent>? { val c = captured; if (c != null) captured = null; return c }
+    /** MM-P201: how far behind the render the speaker is now, in frames (what Rec and the playhead go by). */
+    fun latencyFrames(): Int = latencyFrames
+    /**
+     * MM-P201: the Rec trim. A pad or key press is timed this many nanoseconds before it reached the app (the touch
+     * screen's own delay), so what Rec writes moves earlier; the playhead does not move.
+     */
+    @Volatile @JvmField var touchLeadNanos = 0L
 
     fun play() { send(arrayOf<Any?>("play")) }
     /** Nov 22 (Tyler: a count-in): from a stop, this many steps of click come first, then the loop starts at its top. */
@@ -498,7 +505,7 @@ class Engine(private val rate: Int) {
     /** latch = keep sounding (and repeating) after the finger lifts, until unlatch(id). */
     fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean, latch: Boolean) { down(id, pad, pitches, mel, latch, -1f) }
     /** Build 108: vel 0..1 is how hard it was hit (a MIDI key, a 16 Levels pad); below 0 = a plain tap, played as before. */
-    fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean, latch: Boolean, vel: Float) { send(arrayOf<Any?>("down", id, pad, pitches, mel, nanoTime(), latch, vel)) }
+    fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean, latch: Boolean, vel: Float) { send(arrayOf<Any?>("down", id, pad, pitches, mel, nanoTime() - touchLeadNanos, latch, vel)) }
 
     /**
      * MM-P144/P145: a note or hit heard from the mic. It sounds now, but Rec writes it at atNanos (when it was sung, from
@@ -516,7 +523,7 @@ class Engine(private val rate: Int) {
     @Volatile @JvmField var echoClock = -1L
 
     fun unlatch(id: Int) { send(arrayOf<Any?>("unlatch", id)) }
-    fun up(id: Int) { send(arrayOf<Any?>("up", id, nanoTime())) }
+    fun up(id: Int) { send(arrayOf<Any?>("up", id, nanoTime() - touchLeadNanos)) }
     /** Nov 22 (Tyler: a swipe cancels its own hit): the press under this id fades out at once and its recorded hit goes. */
     fun cancel(id: Int) { send(arrayOf<Any?>("cancel", id)) }
 
@@ -783,7 +790,7 @@ class Engine(private val rate: Int) {
                 restHomes(S)
                 held.clear(); freeOn = false; beatOn = false
             }
-            "down" -> { if (c.size <= 8) lastHitWaitNanos = renderNanos - (c[5] as Long); hits++; padDown(S!!, c[1] as Int, c[2] as Int, c[3] as IntArray, c[4] as Boolean, c[5] as Long, renderNanos, c.size > 6 && (c[6] as Boolean), if (c.size > 7) c[7] as Float else -1f) }
+            "down" -> { if (c.size <= 8) lastHitWaitNanos = renderNanos - (c[5] as Long) - touchLeadNanos; hits++; padDown(S!!, c[1] as Int, c[2] as Int, c[3] as IntArray, c[4] as Boolean, c[5] as Long, renderNanos, c.size > 6 && (c[6] as Boolean), if (c.size > 7) c[7] as Float else -1f) }
             "cancel" -> {
                 val h = held.remove(c[1] as Int) ?: return
                 // a true fast fade, even for a held synth or a sustained pad (their own release would linger)
