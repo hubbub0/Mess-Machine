@@ -177,6 +177,9 @@ object Pedals {
         private val shimmer = Shifter(rate, .06); private var shimLp = 0f
         private val sDisp = Array(6) { FloatArray((intArrayOf(13, 19, 29, 41, 53, 67)[it] * rate / 44100.0).toInt() + 2) }; private val sDI = IntArray(6)
         private val sLoop = FloatArray((.07 * rate).toInt() + 4); private var sW = 0; private var sLen = 1; private var sFb = 0f; private var sLp = 0f; private var sHp = 0f
+        // MM-P196 (Dec 23): the spring's loop length glides to a new Size over about 30 ms (read between two samples), so
+        // turning Size live bends the tail a little instead of clicking; -1 until the first sample
+        private var sLenF = -1f; private val sGl = 1f / (.03f * rate)
         private val sHpA = (1 - exp(-2 * PI * 220.0 / rate)).toFloat(); private val sLpA = (1 - exp(-2 * PI * 3800.0 / rate)).toFloat()
         // Chorus
         private val chBuf = FloatArray((.06 * rate).toInt() + 4); private var chW = 0; private var chPh = 0.0; private var chInc = 0.0; private var chDepth = 0.0; private var chMix = 0f
@@ -308,8 +311,10 @@ object Pedals {
                     s = o - s * .65f
                     sDI[k]++; if (sDI[k] >= len) sDI[k] = 0
                 }
-                var r = sW - sLen; if (r < 0) r += sLoop.size
-                val back = sLoop[r]
+                sLenF = if (sLenF < 0f) sLen.toFloat() else sLenF + (sLen - sLenF) * sGl
+                var rf = sW - sLenF; if (rf < 0f) rf += sLoop.size
+                val ri = rf.toInt(); val fr = rf - ri; val r2 = if (ri + 1 >= sLoop.size) 0 else ri + 1
+                val back = sLoop[ri] + (sLoop[r2] - sLoop[ri]) * fr
                 sLp += (back - sLp) * sLpA
                 sLoop[sW] = s * .5f + sLp * sFb
                 sW++; if (sW == sLoop.size) sW = 0
@@ -405,6 +410,7 @@ object Pedals {
             for (b in sDisp) b.fill(0f); sDI.fill(0); sLoop.fill(0f); sW = 0; sLp = 0f; sHp = 0f
             chBuf.fill(0f); chW = 0; chPh = 0.0; trPh = 0.0
             oct.reset(); ocLp1 = 0f; ocLp2 = 0f; crN = 0; crHeld = 0f
+            sLenF = -1f
             tracker.reset(); syHz = 0.0; syF = 0.0; syQuiet = 0; syEnv = 0f; syAmp = 0f; syPh1 = 0.0; syPh2 = 0.0; syL1 = 0f; syL2 = 0f
         }
     }
