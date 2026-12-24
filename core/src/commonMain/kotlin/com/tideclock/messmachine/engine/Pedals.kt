@@ -141,6 +141,8 @@ object Pedals {
         fun reset() { buf.fill(0f); w = 0; ph = 0.0 }
     }
 
+    /** MM-P218: the new reverb's wet level against the old room's at the same Mix. */
+    private const val VERB_WET = 1f
     private const val TUNER = 0; private const val SQUASH = 1; private const val DRIVE = 2; private const val FUZZ = 3
     private const val WAH = 4; private const val DELAY = 5; private const val VERB = 6; private const val CHORUS = 7
     private const val TREM = 8; private const val OCT = 9; private const val CRUSH = 10; private const val SYNTH = 11
@@ -175,6 +177,8 @@ object Pedals {
         private val aps = Array(2) { FloatArray((aBase[it] * maxSc).toInt() + 2) }; private val aLen = IntArray(2) { 8 }; private val aI = IntArray(2)
         private var vType = 0; private var vFb = .8f; private var vDamp = .3f; private var vMix = 0f; private var vShimFb = 0f
         private val shimmer = Shifter(rate, .06); private var shimLp = 0f
+        // MM-P218 (Dec 23): room and shimmer on the one app reverb (Verb.kt); the combs above are Settings' Old reverb
+        private val rv = Verb(rate); private var side = 0f
         // MM-P194 (Dec 23): a DC blocker (one-pole high pass at 40 Hz) on the octave-up feedback, so the loop can never
         // build a stuck offset (Shimmer at Size .8 and up used to grow into DC and pin the output)
         private val dcR = exp(-2 * PI * 40.0 / rate).toFloat(); private var shimX = 0f; private var shimY = 0f
@@ -229,6 +233,7 @@ object Pedals {
             vMix = kn[VERB][2]
             // MM-P194: the shimmer's own loop gain (4 combs x 1 / (1 - feedback) x 0.03 x this) kept under 0.6 at every Size
             vShimFb = if (vType == 2) minOf(.55f, .6f * (1 - vFb) / .12f) else 0f
+            run { val sh = vType == 2; rv.set(Verb.t60(size, if (sh) Verb.SHIMMER else Verb.ROOM), if (sh) 12000f else 8000f, .004f + .02f * size, if (sh) .6f else 0f) }
             sLen = ((.03 + size * .035) * rate).toInt().coerceIn(8, sLoop.size - 2)
             sFb = .6f + size * .3f
             // Chorus: 0.1 to 3 wobbles a second, the delay swinging up to 12 ms either side of 14 ms
@@ -247,15 +252,23 @@ object Pedals {
         fun anyOn(): Boolean { for (i in 1 until on.size) if (on[i]) return true; return false }
 
         /** Run [n] samples of [x] from [off] through the chain, in place. Allocates nothing. */
-        fun process(x: FloatArray, off: Int, n: Int) {
-            if (!anyOn()) return
+        fun process(x: FloatArray, off: Int, n: Int) = process(x, off, n, null)
+
+        /**
+         * MM-P218: the same, and the reverb's width into [sideOut] (sample i - off; left = x + side, right = x - side) for
+         * live play, which is stereo. A take stays mono.
+         */
+        fun process(x: FloatArray, off: Int, n: Int, sideOut: FloatArray?) {
+            if (!anyOn()) { if (sideOut != null) sideOut.fill(0f, 0, n); return }
             for (i in off until off + n) {
+                side = 0f
                 var v = x[i]
                 for (c in chain) if (on[c]) v = when (c) {
                     SQUASH -> squash(v); OCT -> octave(v); SYNTH -> synth(v); DRIVE -> drive(v); FUZZ -> fuzz(v); WAH -> wah(v)
                     CRUSH -> crush(v); CHORUS -> chorus(v); TREM -> trem(v); DELAY -> delay(v); VERB -> verb(v); else -> v
                 }
                 x[i] = v
+                if (sideOut != null) sideOut[i - off] = side
             }
         }
 
@@ -323,6 +336,11 @@ object Pedals {
                 sLoop[sW] = s * .5f + sLp * sFb
                 sW++; if (sW == sLoop.size) sW = 0
                 return v * (1 - vMix * .4f) + (sLp * 1.8f + back * .4f) * vMix
+            }
+            if (!Verb.useOld) {
+                val y = rv.processMono(v)
+                side = (rv.outL - rv.outR) * .5f * vMix * VERB_WET
+                return v * (1 - vMix * .5f) + y * vMix * VERB_WET
             }
             val inp = v * .03f + shimLp * vShimFb * .03f
             var y = 0f
@@ -410,7 +428,7 @@ object Pedals {
         fun reset() {
             sqEnv = 0f; drZ = 0f; wEnv = 0f; wx1 = 0.0; wx2 = 0.0; wy1 = 0.0; wy2 = 0.0; wN = 0
             dBuf.fill(0f); dW = 0; dLp = 0f
-            for (b in combs) b.fill(0f); for (b in aps) b.fill(0f); cI.fill(0); aI.fill(0); cZ.fill(0f); shimmer.reset(); shimLp = 0f; shimX = 0f; shimY = 0f; fzX = 0f; fzY = 0f
+            for (b in combs) b.fill(0f); for (b in aps) b.fill(0f); rv.clear(); side = 0f; cI.fill(0); aI.fill(0); cZ.fill(0f); shimmer.reset(); shimLp = 0f; shimX = 0f; shimY = 0f; fzX = 0f; fzY = 0f
             for (b in sDisp) b.fill(0f); sDI.fill(0); sLoop.fill(0f); sW = 0; sLp = 0f; sHp = 0f
             chBuf.fill(0f); chW = 0; chPh = 0.0; trPh = 0.0
             oct.reset(); ocLp1 = 0f; ocLp2 = 0f; crN = 0; crHeld = 0f

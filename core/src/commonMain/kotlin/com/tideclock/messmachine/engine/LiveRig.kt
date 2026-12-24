@@ -106,6 +106,9 @@ class LiveRig(@JvmField val rate: Int) {
 
     /** Every pedal, as a running chain (MM-P117). Configured from the screen's thread, run here. */
     private val board = Pedals.Board(rate)
+    /** MM-P218: the reverbs' width for this block (the Verb pedal's, then the Skull's), and the Skull on the app reverb. */
+    private val sideBuf = FloatArray(8192)
+    private val skullVerb = Verb(rate)
 
     // organ state
     private var moLp = 0f
@@ -197,7 +200,7 @@ class LiveRig(@JvmField val rate: Int) {
         for (i in 0 until want) { val x = inBuf[i]; val y = x - micX + micR * micY; micX = x; micY = y; inBuf[i] = y }
         val a = p
         if (a[TH] > 0) throat(a, inBuf, want)
-        board.process(inBuf, 0, want)
+        board.process(inBuf, 0, want, sideBuf)
         process(a, inBuf, want)
         val vol = a[VOL]
         var pk = 0f
@@ -205,8 +208,10 @@ class LiveRig(@JvmField val rate: Int) {
             // a soft ceiling, so a shout through Fuzz never clips the whole mix
             var v = inBuf[i] * vol
             if (v > .9f || v < -.9f) v = (tanh(v.toDouble()) * .95).toFloat()
-            out[i * 2] += v; out[i * 2 + 1] += v
-            val av = abs(v); if (av > pk) pk = av
+            // MM-P218: the reverbs are stereo live (left = mid + side, right = mid - side)
+            val sd = (sideBuf[i] * vol).coerceIn(-.5f, .5f)
+            out[i * 2] += v + sd; out[i * 2 + 1] += v - sd
+            val av = abs(v) + abs(sd); if (av > pk) pk = av
         }
         level = pk
     }
@@ -234,7 +239,7 @@ class LiveRig(@JvmField val rate: Int) {
     private fun resetOrgans() {
         moLp = 0f; vz.fill(0.0); luEnv = 0f; brLp = 0f
         for (b in combs) b.fill(0f); for (b in aps) b.fill(0f); ci.fill(0); ai.fill(0); cz.fill(0f)
-        thTr.reset(); thShift.reset(); thCur = 1.0
+        thTr.reset(); thShift.reset(); thCur = 1.0; skullVerb.clear(); sideBuf.fill(0f)
     }
 
     private fun process(a: FloatArray, x: FloatArray, n: Int) {
@@ -277,7 +282,16 @@ class LiveRig(@JvmField val rate: Int) {
                 x[i] = v
             }
         }
-        if (a[SK] > 0) {
+        if (a[SK] > 0 && !Verb.useOld) {
+            // MM-P218: the app reverb; Space moves its decay, never its lengths, so turning it while it rings is smooth
+            val mix = a[SK + 2]
+            Vox.skullSet(skullVerb, a[SK + 1])
+            for (i in 0 until n) {
+                val y = skullVerb.processMono(x[i])
+                sideBuf[i] += (skullVerb.outL - skullVerb.outR) * .5f * mix * Vox.SKULL_WET
+                x[i] = x[i] * (1 - mix * .5f) + y * mix * Vox.SKULL_WET
+            }
+        } else if (a[SK] > 0) {
             val space = a[SK + 1]; val mix = a[SK + 2]
             val sc = rate / 44100.0 * (.6 + space * .9)
             val fb = .7f + space * .26f; val damp = .3f

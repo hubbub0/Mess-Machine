@@ -3413,6 +3413,8 @@ class AppState(
     val mouthMic: com.tideclock.messmachine.platform.MouthIn = plat.mouthIn()
     /** MM-P144 Sing, MM-P145 Beatbox and MM-P119 live play (Vocal.kt): they share the mic above, one at a time. */
     val vocal = Vocal(this, plat, prefs)
+    /** Dec 23 sweep: Old reverb, Throws reach my voice, live Duck (EngineFx.kt). */
+    val engineFx = EngineFx(this, prefs)
     /** MM-P119: a take kept from the live mic lands like any take (Rec set micOn when it started). */
     fun liveTakeDone(take: Sample?, pad: Int) = takeArrived(take, pad)
     /** MM-P119 with MM-P113: a Live room Rec started keeping the live mic (the take banner shows, a second Rec stops it). */

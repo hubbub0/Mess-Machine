@@ -376,6 +376,11 @@ class Engine(private val rate: Int) {
     /** Which effects are held right now, for the UI and tests. */
     fun fxActive(): Boolean = fxStut || fxTape || fxOct || fxRev || fxCrush || fxDirt || fxRing || fxGate || fxEcho || fxFlange || fxPan || fxForm || fxHarm || fxPunch || fxRadio || xyOn
 
+    /** MM-P225 (Dec 23, Settings "Throws reach my voice"): the live mic joins the mix before the master throws and squash. */
+    @Volatile @JvmField var throwsReachVoice = false
+    /** MM-P228 (Dec 23): Duck on the live chain, 0..1: its echo and reverb tails sink while the mic is loud. */
+    @Volatile @JvmField var liveDuck = 0f
+
     // master bus
     private var compEnv = 0f
     private val compAtk: Float
@@ -1865,6 +1870,8 @@ class Engine(private val rate: Int) {
     private var busLevel = 0f
     /** MM-P195: frames the spaces keep running after the last send, so nothing that went in is left trapped. */
     private var busHold = 0
+    /** MM-P218: the pads' shared reverb, the new design (the four combs above stay for Settings' Old reverb). */
+    private val verb = Verb(rate)
 
     private fun soundBuses(out: FloatArray, frames: Int) {
         var peak = 0f
@@ -1873,19 +1880,24 @@ class Engine(private val rate: Int) {
         val dt = minOf((sEchoL.size - 1).toLong(), jRound(spbNow * div)).toInt()
         // MM-P195 (Dec 23): after the last send the spaces keep running until their longest delay has had time to give
         // back what went in (a 10 ms click used to go in and get trapped: the space switched off before its first echo)
-        if (peak >= 1e-7f) busHold = maxOf(combR[3].size, dt) + frames
+        val old = Verb.useOld
+        if (peak >= 1e-7f) busHold = maxOf(if (old) combR[3].size else verb.longest(), dt) + frames
         else if (busHold > 0) busHold -= frames
         if (peak < 1e-7f && busHold <= 0 && busLevel < 1e-6f) return
         busLevel = 0f
         // MM-P219: one Size for the mess (was the last hit's own)
         rvbSize += (fxp[FxParams.VERB_SIZE] - rvbSize) * .1f
         val fb = .72f + rvbSize * .26f; val damp = fxp[FxParams.VERB_DAMP].coerceIn(0f, .95f); val wet = .9f
+        // MM-P218: the new reverb (Verb.kt) unless Settings asks for the old one; same Size and Damp knobs
+        if (!old) verb.set(Verb.t60(rvbSize, Verb.PAD), Verb.dampHz(damp), .008f, 0f)
         // MM-P99: the echo's Feedback and Tone reach the pads' echo too (its time stays each sound's own)
         val eFb = minOf(.9f, .45f * FxParams.echoFbMul(fxp[FxParams.ECHO_FB])); val eTone = fxp[FxParams.ECHO_TONE]
         val eA = if (eTone > .97f) 1f else (1 - exp(-2 * PI * FxParams.toneHz(eTone) / rate)).toFloat()
         for (k in 0 until frames) {
-            val inp = (rvbIn[k * 2] + rvbIn[k * 2 + 1]) * .03f
             var yl = 0f; var yr = 0f
+            if (!old) { verb.process(rvbIn[k * 2], rvbIn[k * 2 + 1]); yl = verb.outL; yr = verb.outR }
+            else {
+            val inp = (rvbIn[k * 2] + rvbIn[k * 2 + 1]) * .03f
             for (c in 0 until 4) {
                 val bl = combL[c]; val br = combR[c]
                 val i = combI[c]
@@ -1905,6 +1917,8 @@ class Engine(private val rate: Int) {
                 yl = bo - yl; yr = bro - yr
                 apI[a] = (i + 1) % bl.size
             }
+            yl *= wet; yr *= wet
+            }
             // the echo: tempo-timed, a little darker each repeat
             val r = (sEchoW - dt).mod(sEchoL.size)
             val el = sEchoL[r]; val er = sEchoR[r]
@@ -1912,7 +1926,7 @@ class Engine(private val rate: Int) {
             sEchoL[sEchoW] = echoIn[k * 2] + sbL * eFb
             sEchoR[sEchoW] = echoIn[k * 2 + 1] + sbR * eFb
             sEchoW = (sEchoW + 1) % sEchoL.size
-            val l = yl * wet + el; val rr = yr * wet + er
+            val l = yl + el; val rr = yr + er
             out[k * 2] += l; out[k * 2 + 1] += rr
             busLevel = maxOf(busLevel, abs(l) + abs(rr))
         }

@@ -355,6 +355,8 @@ fun PlaySettings(state: AppState) {
         SwitchLine("Steady buffer (off: tight, lower latency)", state.steadyBuffer, { state.switchSteadyBuffer(!state.steadyBuffer) }, "set-buffer")
         // Nov 21 (L4): AAudio is Android's fast path; the older one is there for a phone where it misbehaves
         SwitchLine("Fast sound path, AAudio (now: ${state.audio.path})", state.aaudio, { state.switchAAudio(!state.aaudio) }, "set-aaudio")
+        // MM-P218 (Dec 23): the old reverb back, for an A/B until Tyler picks one
+        SwitchLine("Old reverb (as it was before Dec 23)", state.engineFx.oldReverb, { state.engineFx.switchOldReverb(!state.engineFx.oldReverb) }, "set-oldverb")
         SetLabel("BEAT GLOW")
         Wrap(Modifier.tagged("glow-chips"), gap = 6.dp) {
             for ((v, n) in listOf(0 to "Off", 1 to "Soft", 2 to "Full")) Btn(n, { state.setPulse(v) }, on = state.pulseLevel == v, small = true, tight = true, tag = "set-pulse-$v")
