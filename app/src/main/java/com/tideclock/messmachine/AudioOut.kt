@@ -198,6 +198,8 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
     @Volatile private var devStartFrames = 0
     @Volatile private var devGrown = 0
     @Volatile private var devShrunk = 0
+    /** Fix list F15: the device buffer size that last ran dry in this stream (never given back down to it), 0 = none yet. */
+    @Volatile private var devFloorFrames = 0
     /* MM-P202: how the writer woke this stream: the callback's signal or the backstop timer; the ring's own short reads */
     @Volatile private var wokeSignal = 0L
     @Volatile private var wokeTimer = 0L
@@ -227,7 +229,7 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
         val wokeAll = wokeSignal + wokeTimer
         val woke = if (wokeAll > 0) "writer woken by the speaker ${wokeSignal * 100 / wokeAll}%, by its timer ${wokeTimer * 100 / wokeAll}%" else "writer not woken yet"
         return "out $out ms = app ring ${f(ringMs)} + device buffer ${f(devBufMs)} + phone ${f(halMs)} ms (timestamps); " +
-            "device buffer $devBufFrames of $devCapFrames frames (started at $devStart, grown $devGrown given back $devShrunk on device underruns), its burst $devBurst; " +
+            "device buffer $devBufFrames of $devCapFrames frames (started at $devStart, grown $devGrown given back $devShrunk on device underruns${if (devFloorFrames > 0) ", kept over $devFloorFrames after it ran dry there" else ""}), its burst $devBurst; " +
             "ring ${if (extraFrames > 0) "+$extraFrames frames over its start" else "at its start"} (one block plus one burst), grown $grown given back $shrunk, $ringDry short reads; $woke; " +
             "recording clock $recClock; " +
             "${if (exclusive) "exclusive (MMAP)" else "shared"}, ${if (lowLatency) "low latency" else "slower path"}; opened $opens times, $reopened; " +
@@ -255,6 +257,10 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
         devStartFrames = devBuf
         val devStart = devBuf
         var devLastXrun = System.nanoTime()
+        // fix list F15 (Dec 23): the biggest device buffer that still ran dry in this stream; it is never given back down to
+        // that size again, so a phone that is marginal at the smaller size settles instead of clicking every 20 to 40 s
+        var devFailedAt = 0
+        devFloorFrames = 0
         var xrunSeen = 0L
         var drySeen = 0L
         halFrames = -1
@@ -318,12 +324,13 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
                     val xrunNow = if (ok) partsBuf[6] else xrunSeen
                     if (ok) { wokeSignal = partsBuf[11]; wokeTimer = partsBuf[12]; ringDry = dryNow }
                     if (dryNow > drySeen && fill < startFill + burst * growCap) { fill += burst; grown++; growVoices = maxOf(growVoices, engine.activeVoices()); NativeOut.setFill(fill); latency() }
+                    if (xrunNow > xrunSeen) { devFailedAt = maxOf(devFailedAt, devBuf); devFloorFrames = devFailedAt }
                     if (xrunNow > xrunSeen && devBuf < devStart + dev * growCap) {
                         val got = NativeOut.setDeviceBuffer(devBuf + dev)
                         if (got > devBuf) { devBuf = got; devGrown++; growVoices = maxOf(growVoices, engine.activeVoices()); latency() }
                     }
                     if (xrunNow > xrunSeen) devLastXrun = now
-                    else if (devBuf > devStart && now - devLastXrun > 20_000_000_000L) {
+                    else if (devBuf > devStart && devBuf - dev > devFailedAt && now - devLastXrun > 20_000_000_000L) {
                         // twenty clean seconds: give a burst of AAudio's buffer back
                         val got = NativeOut.setDeviceBuffer(devBuf - dev)
                         if (got in devStart until devBuf) { devBuf = got; devShrunk++; latency() }

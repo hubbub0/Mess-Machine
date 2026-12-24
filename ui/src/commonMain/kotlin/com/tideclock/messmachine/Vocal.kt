@@ -84,7 +84,7 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         if (pendingUps.isNotEmpty()) {
             val now = nanoTime()
             var i = 0
-            while (i < pendingUps.size) { if (now >= pendingAt[i]) { s.engine.up(pendingUps[i]); pendingUps.removeAt(i); pendingAt.removeAt(i) } else i++ }
+            while (i < pendingUps.size) { if (now >= pendingAt[i]) { s.engine.upAt(pendingUps[i], now); pendingUps.removeAt(i); pendingAt.removeAt(i) } else i++ }
         }
     }
     private val pendingUps = ArrayList<Int>()
@@ -137,7 +137,8 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
 
     fun stopSing() {
         if (singPad < 0) return
-        if (singId >= 0) { s.engine.up(singId); singId = -1 }
+        // fix list F6: Sing's note ends go by the clock like its starts (the Rec trim is the touch screen's, not the mic's)
+        if (singId >= 0) { s.engine.upAt(singId, nanoTime()); singId = -1 }
         tr.singEar = null
         tr.wantPitch = false
         if (!s.mouthOn) mic.stop()
@@ -163,7 +164,7 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         singEar.dir = if (s.project.forceKey) s.project.forceDir else 0  // MM-P176: Force into key's way
         while (singEar.next()) {
             if (singEar.outOn) {
-                if (singId >= 0) s.engine.up(singId)
+                if (singId >= 0) s.engine.upAt(singId, singEar.outNanos)
                 val p = Theory.foldP(singEar.outNote - 60)
                 singId = newId(SING_ID)
                 s.engine.downAt(singId, pad, intArrayOf(p), true, singEar.outVel, singEar.outNanos)
@@ -191,7 +192,7 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
     /** Tests: a sung note as if the ear had heard it, started at atNanos (on) or ended there (off). */
     fun singNote(pad: Int, midi: Int, on: Boolean, atNanos: Long, vel: Float = .8f) {
         if (on) {
-            if (singId >= 0) s.engine.up(singId)
+            if (singId >= 0) s.engine.upAt(singId, atNanos)
             singId = newId(SING_ID)
             s.engine.downAt(singId, pad, intArrayOf(Theory.foldP(midi - 60)), true, vel, atNanos)
         } else if (singId >= 0) { s.engine.upAt(singId, atNanos); singId = -1 }

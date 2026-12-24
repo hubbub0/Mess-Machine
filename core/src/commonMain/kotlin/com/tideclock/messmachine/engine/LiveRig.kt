@@ -135,6 +135,14 @@ class LiveRig(@JvmField val rate: Int) {
     private var dEnv = 0f; private var dGain = 1f
     private val dA = (1 - exp(-1.0 / (.005 * rate))).toFloat(); private val dR = (1 - exp(-1.0 / (.05 * rate))).toFloat(); private val dS = (1 - exp(-1.0 / (.01 * rate))).toFloat()
     private val skullVerb = Verb(rate)
+    /*
+     * Fix list F4 (Dec 23): the Skull (the organs' only tail) fades out over 30 ms when live play switches away from Vox,
+     * on the Space and Mix it had, and is emptied when it comes back on after fading out, so no old tail replays. F10:
+     * switching Old reverb empties the design switched to.
+     */
+    private var skG = 0f; private var skSpace = .45f; private var skMix = .25f; private var skStale = false
+    private val skStep = 1f / (.03f * rate)
+    private var skOld = Verb.useOld
 
     // organ state
     private var moLp = 0f
@@ -306,6 +314,7 @@ class LiveRig(@JvmField val rate: Int) {
         moLp = 0f; vz.fill(0.0); luEnv = 0f; brLp = 0f
         for (b in combs) b.fill(0f); for (b in aps) b.fill(0f); ci.fill(0); ai.fill(0); cz.fill(0f)
         thTr.reset(); thShift.reset(); thCur = 1.0; skullVerb.clear(); sideBuf.fill(0f)
+        skG = if (p[SK] > 0) 1f else 0f; skStale = false
     }
 
     private fun process(a: FloatArray, x: FloatArray, n: Int) {
@@ -348,17 +357,31 @@ class LiveRig(@JvmField val rate: Int) {
                 x[i] = v
             }
         }
-        if (a[SK] > 0 && !Verb.useOld) {
+        val old = Verb.useOld
+        if (old != skOld) { skOld = old; if (old) clearOldSkull() else skullVerb.clear() }
+        val skOn = a[SK] > 0
+        if (skOn) {
+            skSpace = a[SK + 1]; skMix = a[SK + 2]
+            if (skStale) { skullVerb.clear(); clearOldSkull(); skStale = false }
+        }
+        if (!skOn && skG <= 0f) return
+        // the fade for this block (one line through it)
+        val g0 = skG
+        skG = if (skOn) minOf(1f, skG + skStep * n) else maxOf(0f, skG - skStep * n)
+        if (!skOn && skG <= 0f) skStale = true
+        val g1 = skG
+        if (!old) {
             // MM-P218: the app reverb; Space moves its decay, never its lengths, so turning it while it rings is smooth
-            val mix = a[SK + 2]
-            Vox.skullSet(skullVerb, a[SK + 1])
+            val mix = skMix
+            Vox.skullSet(skullVerb, skSpace)
             for (i in 0 until n) {
+                val f = g0 + (g1 - g0) * (i + 1) / n
                 val y = skullVerb.processMono(x[i])
-                sideBuf[i] += (skullVerb.outL - skullVerb.outR) * .5f * mix * Vox.SKULL_WET * duckBuf[i]
-                x[i] = x[i] * (1 - mix * .5f) + y * mix * Vox.SKULL_WET * duckBuf[i]
+                sideBuf[i] += (skullVerb.outL - skullVerb.outR) * .5f * mix * Vox.SKULL_WET * duckBuf[i] * f
+                x[i] = x[i] + (x[i] * (1 - mix * .5f) + y * mix * Vox.SKULL_WET * duckBuf[i] - x[i]) * f
             }
-        } else if (a[SK] > 0) {
-            val space = a[SK + 1]; val mix = a[SK + 2]
+        } else {
+            val space = skSpace; val mix = skMix
             val sc = rate / 44100.0 * (.6 + space * .9)
             val fb = .7f + space * .26f; val damp = .3f
             for (i in 0 until n) {
@@ -381,10 +404,13 @@ class LiveRig(@JvmField val rate: Int) {
                     y = o - y
                     ai[q]++
                 }
-                x[i] = x[i] * (1 - mix * .5f) + y * mix * 3f
+                val f = g0 + (g1 - g0) * (i + 1) / n
+                x[i] = x[i] + (x[i] * (1 - mix * .5f) + y * mix * 3f - x[i]) * f
             }
         }
     }
+
+    private fun clearOldSkull() { for (b in combs) b.fill(0f); for (b in aps) b.fill(0f); ci.fill(0); ai.fill(0); cz.fill(0f) }
 
     /** The two vowel peaks of the Mouth, as band-pass filters (the same vowels as Vox). Called only when the vowel changes. */
     private fun vowelCoefs(vi: Int) {

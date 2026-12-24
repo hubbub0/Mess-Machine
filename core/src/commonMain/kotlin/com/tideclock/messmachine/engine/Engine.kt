@@ -336,7 +336,9 @@ class Engine(private val rate: Int) {
     private var hpL = 0f; private var hpR = 0f; private var hpXL = 0f; private var hpXR = 0f
     private var filtFreq = 20000.0; private var filtTarget = 20000.0; private var filtQ = .7; private var qTarget = .7
     private var fzL = FloatArray(4); private var fzR = FloatArray(4)
-    private var dryBuf = FloatArray(0)
+    /** Fix list F14 (Dec 23): the same XY filter's own state on the pads' returned reverb and echo (they come back after the throws). */
+    private val fbL = FloatArray(4); private val fbR = FloatArray(4)
+    private var dryBuf = FloatArray(BLOCK_MAX * 2)
     private var bypassMaster = false
 
     // live filter per pad (the strip under each piano): cutoff and resonance glide per block
@@ -371,7 +373,14 @@ class Engine(private val rate: Int) {
             "punch" -> fxPunch = on
             "radio" -> fxRadio = on
             // MM-P224 (Dec 23): hold and the pads' reverb keeps ringing what it has; let go and it fades from there
-            "freeze" -> fxFreeze = on
+            "freeze" -> {
+                // fix list F16 (Dec 23): Freeze with nothing in the reverb grabs the mix first: for 100 ms the pads' sound
+                // goes into the reverb at half level, then it holds that (with a reverb already ringing over about -50 dB it holds
+                // what it has)
+                if (on && !fxFreeze && rvbLev < 3e-3f) { grabLeft = GRAB_N; grabAt = 0 }
+                if (!on) grabLeft = 0
+                fxFreeze = on
+            }
         }
     }
 
@@ -379,11 +388,26 @@ class Engine(private val rate: Int) {
     fun fxActive(): Boolean = fxStut || fxTape || fxOct || fxRev || fxCrush || fxDirt || fxRing || fxGate || fxEcho || fxFlange || fxPan || fxForm || fxHarm || fxPunch || fxRadio || fxFreeze || xyOn
     /** MM-P224: the Freeze throw is held. */
     private var fxFreeze = false
+    /** Fix list F16: frames of the Freeze grab still to go, how far it has come, and the reverb's own last level. */
+    private var grabLeft = 0; private var grabAt = 0; private var rvbLev = 0f
+    private val GRAB_N = (.1 * rate).toInt(); private val GRAB_EDGE = (.01 * rate).toInt()
+    /** Fix list F10: the reverb design the pads' bus last ran, so a switch empties the one it goes to. */
+    private var busOld = false
 
     /** MM-P225 (Dec 23, Settings "Throws reach my voice"): the live mic joins the mix before the master throws and squash. */
     @Volatile @JvmField var throwsReachVoice = false
     /** MM-P228 (Dec 23): Duck on the live chain, 0..1: its echo and reverb tails sink while the mic is loud. */
     @Volatile @JvmField var liveDuck = 0f
+    /**
+     * Fix list F8 (Dec 23): the phone's sound settings (Old reverb, Throws reach my voice, live Duck) as a command, so
+     * they reach the copy that plays wherever it is (the web's sound thread too). Set here at once as well.
+     */
+    fun opts(oldReverb: Boolean, throwsVoice: Boolean, duck: Float) {
+        Verb.useOld = oldReverb; throwsReachVoice = throwsVoice; liveDuck = duck
+        send(arrayOf<Any?>("opt", oldReverb, throwsVoice, duck))
+    }
+    /** The web: send the settings again to a sound thread that just started. */
+    fun resendOpts() { send(arrayOf<Any?>("opt", Verb.useOld, throwsReachVoice, liveDuck)) }
 
     // master bus
     private var compEnv = 0f
@@ -391,7 +415,7 @@ class Engine(private val rate: Int) {
     private var limEnv = 0f
     private val limRel: Float
     private val limAtk = (1 - exp(-1.0 / (.001 * rate))).toFloat()
-    private var busBuf = FloatArray(0)
+    private var busBuf = FloatArray(BLOCK_MAX * 2)
     private val compAtk: Float
     private val compRel: Float
 
@@ -536,9 +560,12 @@ class Engine(private val rate: Int) {
     @JvmField val hitLog = HitLog()
     @Volatile private var captured: ArrayList<RecEvent>? = null
     /** MM-P226: Capture. The last 8 bars of presses go into the loop as Rec would have written them; read with [takeCaptured]. */
-    fun capture() { send(arrayOf<Any?>("capture")) }
+    fun capture() { capTok++; send(arrayOf<Any?>("capture", capTok)) }
+    /** Fix list F5: which Capture asked last; an answer to an older one (one that timed out) is dropped. */
+    @Volatile private var capTok = 0
+    @Volatile private var capturedTok = -1
     /** MM-P226: what the last Capture made (once), or null while it has not run yet. */
-    fun takeCaptured(): List<RecEvent>? { val c = captured; if (c != null) captured = null; return c }
+    fun takeCaptured(): List<RecEvent>? { val c = captured ?: return null; val t = capturedTok; captured = null; return if (t == capTok) c else null }
     /** MM-P201: how far behind the render the speaker is now, in frames (what Rec and the playhead go by). */
     fun latencyFrames(): Int = latencyFrames
     /**
@@ -566,7 +593,13 @@ class Engine(private val rate: Int) {
     /** latch = keep sounding (and repeating) after the finger lifts, until unlatch(id). */
     fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean, latch: Boolean) { down(id, pad, pitches, mel, latch, -1f) }
     /** Build 108: vel 0..1 is how hard it was hit (a MIDI key, a 16 Levels pad); below 0 = a plain tap, played as before. */
-    fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean, latch: Boolean, vel: Float) { send(arrayOf<Any?>("down", id, pad, pitches, mel, nanoTime() - touchLeadNanos, latch, vel)) }
+    fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean, latch: Boolean, vel: Float) { if (trimOff) send(arrayOf<Any?>("down", id, pad, pitches, mel, nanoTime(), latch, vel, false)) else send(arrayOf<Any?>("down", id, pad, pitches, mel, nanoTime() - touchLeadNanos, latch, vel)) }
+    /**
+     * Fix list F6 (Dec 23): true while a press comes from MIDI (set around it by the caller, on the same thread): MIDI has
+     * no touch screen delay, so the Rec trim leaves it alone.
+     */
+    @JvmField var trimOff = false
+    private fun lead(): Long = if (trimOff) 0L else touchLeadNanos
 
     /**
      * MM-P144/P145: a note or hit heard from the mic. It sounds now, but Rec writes it at atNanos (when it was sung, from
@@ -584,7 +617,7 @@ class Engine(private val rate: Int) {
     @Volatile @JvmField var echoClock = -1L
 
     fun unlatch(id: Int) { send(arrayOf<Any?>("unlatch", id)) }
-    fun up(id: Int) { send(arrayOf<Any?>("up", id, nanoTime() - touchLeadNanos)) }
+    fun up(id: Int) { send(arrayOf<Any?>("up", id, nanoTime() - lead())) }
     /** Nov 22 (Tyler: a swipe cancels its own hit): the press under this id fades out at once and its recorded hit goes. */
     fun cancel(id: Int) { send(arrayOf<Any?>("cancel", id)) }
 
@@ -697,7 +730,7 @@ class Engine(private val rate: Int) {
         if (busBuf.size < frames * 2) busBuf = FloatArray(frames * 2)
         busBuf.fill(0f, 0, frames * 2)
         duckBlock(out, frames)
-        soundBuses(busBuf, frames)
+        soundBuses(busBuf, out, frames)
         // MM-P225 (Dec 23, Settings "Throws reach my voice"): the live mic joins here, before the throws and the squash.
         // Unplay's copy and Beatbox's loudness are taken first, from the app's own sound, so they stay mic-free
         val lr = live
@@ -709,7 +742,7 @@ class Engine(private val rate: Int) {
             lr.duck = liveDuck
             lr.mixInto(out, frames)
         }
-        effects(N, out, frames)
+        effects(N, out, busBuf, frames)
         for (k in 0 until frames * 2) out[k] += dryBuf[k]
         if (!bypassMaster) master(out, frames)
         for (k in 0 until frames * 2) out[k] += busBuf[k]
@@ -871,7 +904,7 @@ class Engine(private val rate: Int) {
                 restHomes(S)
                 held.clear(); freeOn = false; beatOn = false
             }
-            "down" -> { if (c.size <= 8) lastHitWaitNanos = renderNanos - (c[5] as Long) - touchLeadNanos; hits++; padDown(S!!, c[1] as Int, c[2] as Int, c[3] as IntArray, c[4] as Boolean, c[5] as Long, renderNanos, c.size > 6 && (c[6] as Boolean), if (c.size > 7) c[7] as Float else -1f) }
+            "down" -> { if (c.size <= 8) lastHitWaitNanos = renderNanos - (c[5] as Long) - touchLeadNanos else if (c[8] == false) lastHitWaitNanos = renderNanos - (c[5] as Long); hits++; padDown(S!!, c[1] as Int, c[2] as Int, c[3] as IntArray, c[4] as Boolean, c[5] as Long, renderNanos, c.size > 6 && (c[6] as Boolean), if (c.size > 7) c[7] as Float else -1f) }
             "cancel" -> {
                 val h = held.remove(c[1] as Int) ?: return
                 // a true fast fade, even for a held synth or a sustained pad (their own release would linger)
@@ -888,7 +921,7 @@ class Engine(private val rate: Int) {
                 if (held.isEmpty()) { arpI = 0; freeOn = false }
             }
             "up" -> padUp(S!!, c[1] as Int, c[2] as Long, renderNanos)
-            "capture" -> { val cs = S ?: return; val cp = if (playing) playingPat(cs).let { if (it < 0) cs.cur else it } else cs.cur; captured = hitLog.capture(frame - latencyFrames, spb(cs), 8, cp, lenOf(cs, cp), cs.live.recExact, if (playing) nowStep(cs, renderNanos, renderNanos) else 0.0) }
+            "capture" -> { val cs = S ?: return; capturedTok = if (c.size > 1) c[1] as Int else capTok; val cp = if (playing) playingPat(cs).let { if (it < 0) cs.cur else it } else cs.cur; captured = hitLog.capture(frame - latencyFrames, spb(cs), 8, cp, lenOf(cs, cp), cs.live.recExact, if (playing) nowStep(cs, renderNanos, renderNanos) else 0.0) }
             "preview" -> {
                 val s = c[1] as Sample
                 if (c.size > 5) { lastHitWaitNanos = renderNanos - (c[5] as Long); hits++ }
@@ -927,10 +960,14 @@ class Engine(private val rate: Int) {
                 val nl = maxOf(.5f, minOf(8f, c[1] as Float))
                 // a new length while held: loop the new length from where it is now, so it never jumps or speeds up on its own
                 if (fxStut && stutSteps() != maxOf(1, nl.toInt())) { val L = maxOf(1, nl.toInt()); stutA = lastStep - (lastStep % L); stutB = step }
-                // MM-P223: a new length while held loops the new length from the moment playing now
-                if (fxStut) { stutFrom = stutRead(frame); stutLenF = maxOf(.5f, nl) * spbNow }
+                // MM-P223, fix list F1 (Dec 23): only a real change of length moves the repeat (the vial resends the same
+                // length on every wobble of the finger); the new length lines up to its own grid on the real mix, like a
+                // fresh press, and cross-fades over from the old repeat
+                val changed = nl != stutLen
                 stutLen = nl
+                if (fxStut && changed) stutterStart()
             }
+            "opt" -> { Verb.useOld = c[1] as Boolean; throwsReachVoice = c[2] as Boolean; liveDuck = c[3] as Float }
             "famt" -> { val k = fxIndex(c[1] as String); if (k >= 0) mixAmt[k] = maxOf(0f, minOf(1f, c[2] as Float)) }
             "gatelen" -> {}
             "nmod" -> {
@@ -957,7 +994,7 @@ class Engine(private val rate: Int) {
                 handOn[pd][T_FILTER] = on; handOn[pd][T_RES] = on
                 combine(pd, T_FILTER); combine(pd, T_RES)
             }
-            "xyhp" -> { xyHP = c[1] as Boolean; filtTarget = if (xyHP) 10.0 else 20000.0; filtFreq = filtTarget; qTarget = .7; filtQ = qTarget; fzL = FloatArray(4); fzR = FloatArray(4) }
+            "xyhp" -> { xyHP = c[1] as Boolean; filtTarget = if (xyHP) 10.0 else 20000.0; filtFreq = filtTarget; qTarget = .7; filtQ = qTarget; fzL.fill(0f); fzR.fill(0f); fbL.fill(0f); fbR.fill(0f) }
         }
     }
 
@@ -1675,7 +1712,11 @@ class Engine(private val rate: Int) {
             val pump = if (p >= 0) padPump[p] else 0f; val warm = if (p >= 0) warmS[p] else 0f; val phaser = if (p >= 0) phasS[p] else 0f
             val warm0 = if (p >= 0) warmZ[p] else 0f; val phaser0 = if (p >= 0) phasZ[p] else 0f
             // Dirt and Crush are worked out at the most they will reach and blended in, so they fade in and out smoothly
-            val dirtM = minOf(1f, maxOf(maxOf(dirt, dirt0), v.fxDirt + (if (p >= 0) dirtTop[p] else 0f)))
+            // fix list F3 (Dec 23): the top glides back down once the fader settles, so the drive at a fader value no longer
+            // depends on the way the fader came; Dirt's drive runs on a line from the block's start top to its end top
+            val dirtM1 = minOf(1f, maxOf(dirt, v.fxDirt + (if (p >= 0) dirtTop[p] else 0f)))
+            val dirtM0 = minOf(1f, maxOf(dirt0, v.fxDirt + (if (p >= 0) dirtTopZ[p] else 0f)))
+            val dirtM = maxOf(dirtM0, dirtM1)
             val crushM = minOf(1f, maxOf(maxOf(crush, crush0), v.fxCrush + (if (p >= 0) crushTop[p] else 0f)))
             val freeze = p >= 0 && padFreeze[p] > .5f
             if (!freeze) v.frzA = -1.0
@@ -1686,7 +1727,8 @@ class Engine(private val rate: Int) {
             var phC = 0f
             if (phaser > 0 || phaser0 > 0) { phC = (.55 + .4 * sin(v.phPh)).toFloat(); v.phPh += 2 * PI * .35 * (n - k) / rate }
             val beat0 = if (playing) (this.step - countLeft - (nextStepAt - (frame + k)) / spbV) else (frame + k) / spbV
-            val drive = 1 + dirtM * 9 * driveMul; val driveN = (1 / tanh(drive.toDouble())).toFloat()
+            val drive1 = 1 + dirtM1 * 9 * driveMul; val driveN1 = (1 / tanh(drive1.toDouble())).toFloat()
+            val drive0 = 1 + dirtM0 * 9 * driveMul; val driveN0 = (1 / tanh(drive0.toDouble())).toFloat()
             val hold = maxOf(1, ((1 + crushM * 11) * holdMul).toInt())
             val step = if (crushM > 0) 2.0.pow((-maxOf(1f, 15 - crushM * 12 + bitShift * crushM)).toDouble()).toFloat() else 0f
             val glideOn = p >= 0
@@ -1762,9 +1804,11 @@ class Engine(private val rate: Int) {
                 val fr = if (glideOn) ((frame + k - blockStart).toFloat() / blockLen).coerceIn(0f, 1f) else 1f
                 if (dirtM > 0) {
                     val da = dirt0 + (dirt - dirt0) * fr
+                    val dm = dirtM0 + (dirtM1 - dirtM0) * fr
+                    val drive = drive0 + (drive1 - drive0) * fr; val driveN = driveN0 + (driveN1 - driveN0) * fr
                     var dd = tanh((smp * drive).toDouble()).toFloat() * driveN * (1 - da * .35f)
                     if (dToneA < 1f) { v.dTone += (dd - v.dTone) * dToneA; dd = v.dTone }
-                    smp += (dd - smp) * (da / dirtM)
+                    if (dm > 1e-6f) smp += (dd - smp) * minOf(1f, da / dm)
                 }
                 if (crushM > 0) {
                     if (--v.crushCnt <= 0) { v.crushCnt = hold; v.crushVal = jRound(smp / step) * step }
@@ -1916,32 +1960,49 @@ class Engine(private val rate: Int) {
     private var sbL = 0f; private var sbR = 0f
     private var mtL = 0f; private var mtR = 0f; private var mdL = 0f; private var mdR = 0f
     private var mcL = 0f; private var mcR = 0f; private var mcCnt = 0
-    private var rvbIn = FloatArray(0); private var echoIn = FloatArray(0)
+    private var rvbIn = FloatArray(BLOCK_MAX * 2); private var echoIn = FloatArray(BLOCK_MAX * 2)
     private var busLevel = 0f
     /** MM-P195: frames the spaces keep running after the last send, so nothing that went in is left trapped. */
     private var busHold = 0
     /** MM-P218: the pads' shared reverb, the new design (the four combs above stay for Settings' Old reverb). */
     private val verb = Verb(rate)
 
-    private fun soundBuses(out: FloatArray, frames: Int) {
+    private fun soundBuses(out: FloatArray, mixIn: FloatArray, frames: Int) {
+        // fix list F10 (Dec 23): Settings' Old reverb switch empties the design it switches to, so an A/B never plays
+        // back a fragment left in it from the last time
+        val old = Verb.useOld
+        if (old != busOld) {
+            busOld = old
+            if (old) { for (b in combL) b.fill(0f); for (b in combR) b.fill(0f); for (b in apL) b.fill(0f); for (b in apR) b.fill(0f); combZL.fill(0f); combZR.fill(0f) }
+            else verb.clear()
+        }
+        // fix list F16: the Freeze grab feeds the pads' own sound in (10 ms in and out, so it never clicks)
+        if (grabLeft > 0) {
+            for (k in 0 until frames) {
+                if (grabLeft <= 0) break
+                val e = minOf(1f, minOf(grabAt, grabLeft) / GRAB_EDGE.toFloat()) * .5f
+                rvbIn[k * 2] += mixIn[k * 2] * e; rvbIn[k * 2 + 1] += mixIn[k * 2 + 1] * e
+                grabAt++; grabLeft--
+            }
+        }
+        val frz = fxFreeze && grabLeft <= 0
         var peak = 0f
         for (k in 0 until frames * 2) peak = maxOf(peak, maxOf(abs(rvbIn[k]), abs(echoIn[k])))
         val div = (sEchoDiv.coerceIn(0, 3) + 1).toDouble()
         val dt = minOf((sEchoL.size - 1).toLong(), jRound(spbNow * div)).toInt()
         // MM-P195 (Dec 23): after the last send the spaces keep running until their longest delay has had time to give
         // back what went in (a 10 ms click used to go in and get trapped: the space switched off before its first echo)
-        val old = Verb.useOld
         if (peak >= 1e-7f || fxFreeze) busHold = maxOf(if (old) combR[3].size else verb.longest(), dt) + frames
         else if (busHold > 0) busHold -= frames
-        if (peak < 1e-7f && busHold <= 0 && busLevel < 1e-6f) return
-        busLevel = 0f
+        if (peak < 1e-7f && busHold <= 0 && busLevel < 1e-6f) { rvbLev = 0f; return }
+        busLevel = 0f; rvbLev = 0f
         // MM-P219: one Size for the mess (was the last hit's own)
         rvbSize += (fxp[FxParams.VERB_SIZE] - rvbSize) * .1f
         val fb = .72f + rvbSize * .26f; val damp = fxp[FxParams.VERB_DAMP].coerceIn(0f, .95f); val wet = .9f
         // MM-P218: the new reverb (Verb.kt) unless Settings asks for the old one; same Size and Damp knobs
-        if (!old) { verb.set(Verb.t60(rvbSize, Verb.PAD), Verb.dampHz(damp), .008f, 0f); if (verb.isFrozen != fxFreeze) verb.freeze(fxFreeze) }
+        if (!old) { verb.set(Verb.t60(rvbSize, Verb.PAD), Verb.dampHz(damp), .008f, 0f); if (verb.isFrozen != frz) verb.freeze(frz) }
         // the old design's freeze: no input, its combs held near full, no damping
-        val oFb = if (fxFreeze) .997f else fb; val oDamp = if (fxFreeze) 0f else damp; val oIn = if (fxFreeze) 0f else .03f
+        val oFb = if (frz) .997f else fb; val oDamp = if (frz) 0f else damp; val oIn = if (frz) 0f else .03f
         // MM-P99: the echo's Feedback and Tone reach the pads' echo too (its time stays each sound's own)
         val eFb = minOf(.9f, .45f * FxParams.echoFbMul(fxp[FxParams.ECHO_FB])); val eTone = fxp[FxParams.ECHO_TONE]
         val eA = if (eTone > .97f) 1f else (1 - exp(-2 * PI * FxParams.toneHz(eTone) / rate)).toFloat()
@@ -1975,6 +2036,7 @@ class Engine(private val rate: Int) {
             val r = (sEchoW - dt).mod(sEchoL.size)
             val el = sEchoL[r]; val er = sEchoR[r]
             sbL += (er - sbL) * eA; sbR += (el - sbR) * eA
+            rvbLev = maxOf(rvbLev, abs(yl) + abs(yr))
             sEchoL[sEchoW] = echoIn[k * 2] + sbL * eFb
             sEchoR[sEchoW] = echoIn[k * 2 + 1] + sbR * eFb
             sEchoW = (sEchoW + 1) % sEchoL.size
@@ -2024,7 +2086,13 @@ class Engine(private val rate: Int) {
     private val echoSm = FloatArray(Project.SLOTS); private val echoZ = FloatArray(Project.SLOTS)
     private val volS = FloatArray(Project.SLOTS) { 1f }; private val volZ = FloatArray(Project.SLOTS) { 1f }
     /** The drive Dirt and Crush are worked out at while they fade (fixed, so the fade never steps): the most they will reach. */
-    private val dirtTop = FloatArray(Project.SLOTS); private val crushTop = FloatArray(Project.SLOTS)
+    private val dirtTop = FloatArray(Project.SLOTS); private val crushTop = FloatArray(Project.SLOTS); private val dirtTopZ = FloatArray(Project.SLOTS)
+    /** Fix list F3: once its fader has settled, a top above it glides down to it (12 ms), so only the value decides the sound. */
+    private fun topAfter(top: Float, target: Float, s: Float, k: Float): Float = when {
+        target >= top || s < 1e-3f -> target
+        abs(s - target) < 1e-3f -> { val d = top - target; if (d < 1e-4f) target else top - d * k }
+        else -> top
+    }
     private fun glideTo(t: Float, s: FloatArray, z: FloatArray, p: Int, k: Float) {
         z[p] = s[p]; val d = t - s[p]
         s[p] = if (d > -1e-4f && d < 1e-4f) t else s[p] + d * k
@@ -2204,8 +2272,12 @@ class Engine(private val rate: Int) {
             glideTo(padDirt[p], dirtS, dirtZ, p, fk); glideTo(padCrush[p], crushS, crushZ, p, fk); glideTo(padChorus[p], chorS, chorZ, p, fk)
             glideTo(padRing[p], ringS, ringZ, p, fk); glideTo(padWarm[p], warmS, warmZ, p, fk); glideTo(padPhaser[p], phasS, phasZ, p, fk)
             glideTo(padRvb[p], rvbSm, rvbZ, p, fk); glideTo(padEcho[p], echoSm, echoZ, p, fk); glideTo(padVol[p], volS, volZ, p, fk)
-            dirtTop[p] = if (padDirt[p] >= dirtTop[p] || dirtS[p] < 1e-3f) padDirt[p] else dirtTop[p]
-            crushTop[p] = if (padCrush[p] >= crushTop[p] || crushS[p] < 1e-3f) padCrush[p] else crushTop[p]
+            // a top that jumps up holds for the whole block (the fade in comes from the glide, as before); only a top
+            // gliding down runs on a line through the block
+            val dPrev = dirtTop[p]; val dNext = topAfter(dPrev, padDirt[p], dirtS[p], fk)
+            dirtTopZ[p] = if (dNext >= dPrev) dNext else dPrev
+            dirtTop[p] = dNext
+            crushTop[p] = topAfter(crushTop[p], padCrush[p], crushS[p], fk)
             // roll: this pad's held notes retrigger, from every 2 steps up to every quarter step
             val roll = m[T_ROLL]
             if (roll > .05f && ps != null) {
@@ -2227,7 +2299,7 @@ class Engine(private val rate: Int) {
      * The live bus from the site, in its order: filter pad, dirt, ring mod, gate, crush, then an echo
      * send whose tail keeps ringing after you let go. Wet amounts glide over about 10 ms so nothing clicks.
      */
-    private fun effects(S: Snapshot, out: FloatArray, frames: Int) {
+    private fun effects(S: Snapshot, out: FloatArray, bus: FloatArray, frames: Int) {
         // filter pad: glide the cutoff once per block
         val glide = 1 - exp(-frames / ((if (filtSlow) .12 else .02) * rate))
         filtFreq += (filtTarget - filtFreq) * glide
@@ -2297,6 +2369,14 @@ class Engine(private val rate: Int) {
                     val tg = if (xyOut > xyIn) sqrt((xyIn + 1e-12f) / (xyOut + 1e-12f)) else 1f
                     xyG += (tg - xyG) * (if (tg < xyG) xyGa else xyGr)
                     l *= xyG; r *= xyG
+                    // fix list F14: the reverb and echo coming back after the throws go through the same filter, so a
+                    // low pass sweep darkens the whole mix again (the other throws stay on the dry, as the card says)
+                    val bl = bus[i * 2]; val br = bus[i * 2 + 1]
+                    val ybl = b0 * bl + b1 * fbL[0] + b2 * fbL[1] - a1 * fbL[2] - a2 * fbL[3]
+                    fbL[1] = fbL[0]; fbL[0] = bl; fbL[3] = fbL[2]; fbL[2] = ybl
+                    val ybr = b0 * br + b1 * fbR[0] + b2 * fbR[1] - a1 * fbR[2] - a2 * fbR[3]
+                    fbR[1] = fbR[0]; fbR[0] = br; fbR[3] = fbR[2]; fbR[2] = ybr
+                    bus[i * 2] = ybl * xyG; bus[i * 2 + 1] = ybr * xyG
                 } else xyG = 1f
                 if (wDirt > 1e-4f) {
                     var dl = (tanh((dK * l).toDouble()) * dN).toFloat(); var dr = (tanh((dK * r).toDouble()) * dN).toFloat()
@@ -2388,14 +2468,19 @@ class Engine(private val rate: Int) {
         val S0 = snap.load()
         val sq = if (S0 == null) .5f else maxOf(0f, minOf(1f, S0.squash)); val lvl = if (S0 == null) 1f else S0.level
         val thrDb = -20f * sq; val ratio = 1 + 6 * sq; val knee = 6f; val slope = 1 - 1 / ratio
-        // the make-up rises faster than the squeeze: at .5 about the old bus's +1.9 dB, at 1 +16 dB (into the limiter)
-        val makeDb = 2.5f * sq + 13.5f * sq * sq * sq * sq
+        // fix list F12 (Dec 23): the make-up keeps the loudness level as Squash rises (it was +16 dB at 1, into the
+        // limiter, so full Squash played about 7 dB louder than .5 and an old mess at .8 to 1 opened 5 to 11 dB louder);
+        // .5 keeps about the old bus's +2.1 dB, 1 gets MAKE_TOP dB and sits about 1 dB under .5 (measured on a drum loop)
+        val makeDb = MAKE_TOP * sq * sq
         val makeup = 10f.pow(makeDb / 20) * lvl
         if (sq < .01f) { if (makeup != 1f) for (k in 0 until frames * 2) out[k] *= makeup; return }
+        // over .5 the detector catches the hits sooner (1 ms down to 0.1 ms at 1), so full Squash really lowers the
+        // peaks against the body instead of only adding level; .5 and under stay as the bus always was
+        val atk = if (sq <= .5f) compAtk else (1 - exp(-1.0 / ((.001 - .0009 * (sq - .5) * 2) * rate))).toFloat()
         for (k in 0 until frames) {
             val l = out[k * 2]; val r = out[k * 2 + 1]
             val x = maxOf(abs(l), abs(r))
-            compEnv += (x - compEnv) * (if (x > compEnv) compAtk else compRel)
+            compEnv += (x - compEnv) * (if (x > compEnv) atk else compRel)
             val xd = 20 * kotlin.math.log10(compEnv + 1e-9f)
             val over = xd - thrDb
             val grDb = if (over <= -knee / 2) 0f else if (over >= knee / 2) over * slope else slope * (over + knee / 2) * (over + knee / 2) / (2 * knee)
@@ -2410,7 +2495,7 @@ class Engine(private val rate: Int) {
      * it is loud the reverb and echo tails (the pads' and the Echo throw's) sink, up to about -22 dB at full Duck, and
      * bloom back within about 300 ms of a gap. The gain for each frame of the block is worked out once, here.
      */
-    private var duckG = FloatArray(0); private var ducking = false
+    private var duckG = FloatArray(BLOCK_MAX); private var ducking = false
     private var duckEnv = 0f; private var duckGain = 1f
     private val duckA = (1 - exp(-1.0 / (.005 * rate))).toFloat(); private val duckR = (1 - exp(-1.0 / (.05 * rate))).toFloat()
     private val duckS = (1 - exp(-1.0 / (.01 * rate))).toFloat()
@@ -2436,36 +2521,62 @@ class Engine(private val rate: Int) {
      */
     private val capL = FloatArray(4 * rate); private val capR = FloatArray(4 * rate)
     private var tapePos = 0.0; private var tapeT = 0L; private var tapeX = 0f
+    /*
+     * Fix list F1 (Dec 23): the bit Stutter repeats is copied out of the 4 s ring into a buffer of its own (two, made
+     * once, used in turn), so the ring keeps writing the real mix (Tape stop and a new length read it) and the repeat can
+     * never reach into frames the ring has not written this time round. A new length starts the other buffer and the
+     * repeat cross-fades over from the old one in 5 ms.
+     */
+    private val stbN = (3.1 * rate).toInt()
+    private val stbL = arrayOf(FloatArray(stbN), FloatArray(stbN)); private val stbR = arrayOf(FloatArray(stbN), FloatArray(stbN))
+    private var stbCur = 0
     private var stutFrom = 0L; private var stutLenF = 1.0; private var stutX = 0f
+    /** The repeat being left (a length change), its buffer and how far the cross-fade to the new one has come (1 = done). */
+    private var oFrom = 0L; private var oLen = 1L; private var oBuf = 1; private var oX = 1f
     private val xfK = (1 - exp(-1.0 / (.005 * rate))).toFloat()
 
     /** Where the stutter's loop starts: the step its length lines up to, as the step clock saw it (no swing). */
     private fun stutterStart() {
+        if (stutX > 1e-5f) { oFrom = stutFrom; oLen = maxOf(1L, stutLenF.toLong()); oBuf = stbCur; oX = 0f; stbCur = 1 - stbCur } else oX = 1f
         val ls = maxOf(.5f, stutLen)
-        stutLenF = ls * spbNow
+        stutLenF = minOf(ls * spbNow, (stbN - 1).toDouble())
         val lastAt = nextStepAt - spbNow
         val back = if (ls < 1f) 0 else lastStep % maxOf(1, ls.toInt())
         stutFrom = maxOf(frame - capL.size + stutLenF.toLong() + 8, jRound(lastAt - back * spbNow))
+        // what of the bit has played already comes from the ring (the frames before this block); the rest is copied as it plays
+        val n = capL.size; val bl = stbL[stbCur]; val br = stbR[stbCur]
+        val end = minOf(frame, stutFrom + stutLenF.toLong())
+        var t = stutFrom
+        // (before the engine's first frames there is nothing yet: silence)
+        while (t < end) { val j = (t - stutFrom).toInt(); if (t < 0) { bl[j] = 0f; br[j] = 0f } else { val i = (t % n).toInt(); bl[j] = capL[i]; br[j] = capR[i] }; t++ }
     }
-    /** The frame the stutter is repeating at absolute frame t. */
-    private fun stutRead(t: Long): Long { val rel = t - stutFrom; return if (rel < 0) t else stutFrom + (rel % maxOf(1L, stutLenF.toLong())) }
 
     private fun tapeStutter(out: FloatArray, frames: Int) {
         val b = frame - frames
         val n = capL.size
-        // once Stutter has heard the whole bit it repeats, the capture stops, so that bit is never written over
-        val stopAt = if (fxStut) stutFrom + stutLenF.toLong() else Long.MAX_VALUE
-        for (k in 0 until frames) { if (b + k >= stopAt) break; val i = ((b + k) % n).toInt(); capL[i] = out[k * 2]; capR[i] = out[k * 2 + 1] }
+        for (k in 0 until frames) { val i = ((b + k) % n).toInt(); capL[i] = out[k * 2]; capR[i] = out[k * 2 + 1] }
         if (!fxStut && !fxTape && stutX < 1e-5f && tapeX < 1e-5f) { stutX = 0f; tapeX = 0f; return }
         val tapeLen = 1.1 * rate
+        val sLen = maxOf(1L, stutLenF.toLong()); val sl = stbL[stbCur]; val sr = stbR[stbCur]
         for (k in 0 until frames) {
             val t = b + k
             stutX += ((if (fxStut) 1f else 0f) - stutX) * xfK
             tapeX += ((if (fxTape) 1f else 0f) - tapeX) * xfK
             var l = out[k * 2]; var r = out[k * 2 + 1]
             if (stutX > 1e-5f) {
-                val i = (stutRead(t) % n).toInt()
-                l += (capL[i] - l) * stutX; r += (capR[i] - r) * stutX
+                // the bit's first pass plays (and is kept) as it happens; after that it repeats from its own buffer
+                val rel = t - stutFrom
+                var ql = l; var qr = r
+                if (rel >= 0 && rel < sLen) { sl[rel.toInt()] = l; sr[rel.toInt()] = r }
+                else if (rel >= sLen) { val j = (rel % sLen).toInt(); ql = sl[j]; qr = sr[j] }
+                if (oX < 1f) {
+                    oX += (1f - oX) * xfK; if (oX > .9999f) oX = 1f
+                    val orel = t - oFrom
+                    val pl = if (orel >= oLen) stbL[oBuf][(orel % oLen).toInt()] else l
+                    val pr = if (orel >= oLen) stbR[oBuf][(orel % oLen).toInt()] else r
+                    ql = pl + (ql - pl) * oX; qr = pr + (qr - pr) * oX
+                }
+                l += (ql - l) * stutX; r += (qr - r) * stutX
             }
             if (tapeX > 1e-5f) {
                 if (fxTape) tapeT++
@@ -2605,6 +2716,10 @@ class Engine(private val rate: Int) {
         // Nov 18: four more live effects for the FX strip (Pump ducks on the beat, Warm is tape wow and warmth,
         // Phaser sweeps, Freeze holds the sound where it is)
         const val T_PUMP = 20; const val T_WARM = 21; const val T_PHASER = 22; const val T_FREEZE = 23; const val NT = 24
+        /** Fix list F12: the master's make-up at full Squash, in dB (it rises with Squash squared: +2.2 dB at .5). */
+        const val MAKE_TOP = 8.8f
+        /** Fix list F7: the blocks the work buffers are made for when the engine is built (bigger blocks grow them once). */
+        const val BLOCK_MAX = 8192
         /** The perform effects, in the order the buttons show them. */
         @JvmField val FXN = arrayOf("stutter", "echo", "crush", "tape", "gate", "dirty", "ring", "oct", "rev", "flange", "pan", "formant", "harm", "punch", "radio", "freeze")
         private val ZERO9 = FloatArray(FXN.size)

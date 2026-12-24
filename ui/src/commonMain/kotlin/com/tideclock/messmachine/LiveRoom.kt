@@ -655,6 +655,9 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
         s.stopTunerNow()
         val need = poolBars * 16
         var guard = 0
+        // fix list F11 (Dec 23): with the loop playing it grows with copies of what plays (P211 keeps it playing, so
+        // empty bars would drop the beat out mid-groove) and the Steps page stays put; stopped, it adds empty bars as before
+        if (s.playing && s.project.pat().len < need) s.setLen(need, fill = true)
         while (s.project.pat().len < need && guard++ < 8) s.addBar()
         if (s.project.pat().len < need) { s.say("This loop cannot grow to $poolBars bars."); return }
         val spStep = 60.0 / s.project.bpm / 4

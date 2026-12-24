@@ -180,11 +180,13 @@ object FxParams {
     /* ---- the mess ---- */
 
     /** "fxp" for the mess: only effects moved off their defaults, each as a list of its controls. */
-    fun toMap(a: FloatArray): Map<String, Any?> {
+    fun toMap(a: FloatArray): Map<String, Any?> = toMap(a, false)
+    /** Fix list F2: [verb] true writes `verb` even at its defaults (the mess needs it to keep its Size, see Project.oldVerbSize). */
+    fun toMap(a: FloatArray, verb: Boolean): Map<String, Any?> {
         val m = LinkedHashMap<String, Any?>()
         for (e in EFFECTS) {
             val ks = of(e)
-            if (ks.any { kotlin.math.abs(a[it] - ALL[it].def) > 1e-4f }) m[e] = ks.map { (a[it] * 1000).roundToInt() / 1000.0 }
+            if ((verb && e == "verb") || ks.any { kotlin.math.abs(a[it] - ALL[it].def) > 1e-4f }) m[e] = ks.map { (a[it] * 1000).roundToInt() / 1000.0 }
         }
         return m
     }

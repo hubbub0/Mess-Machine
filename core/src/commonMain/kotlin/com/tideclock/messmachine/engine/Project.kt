@@ -252,10 +252,7 @@ class Project {
             p.forceDir = when (q["forceDir"]) { "up" -> Snap.DIR_UP; "down" -> Snap.DIR_DOWN; else -> Snap.DIR_NEAREST }
             // MM-P219 (Dec 23): a mess from before the one reverb Size takes it from the sound that sent the most to the reverb
             val vs = Json.map(q["fxp"])["verb"]
-            if (vs !is List<*> || vs.size < 2) {
-                var best = 0.0
-                for (e in p.edits.values) if (e.rvb > best) { best = e.rvb; p.fxp[FxParams.VERB_SIZE] = e.rvbSize.toFloat().coerceIn(0f, 1f) }
-            }
+            if (vs !is List<*> || vs.size < 2) p.oldVerbSize()?.let { p.fxp[FxParams.VERB_SIZE] = it }
             return Loaded(p, missing, newer)
         }
 
@@ -896,10 +893,23 @@ class Project {
         val sh = LinkedHashMap<String, Any?>()
         for (e in shorts.entries) if (e.value.isNotEmpty() && slotOf(e.key) >= 0) sh[e.key] = e.value
         if (sh.isNotEmpty()) o["shorts"] = sh
-        FxParams.toMap(fxp).let { if (it.isNotEmpty()) o["fxp"] = it }
+        // fix list F2 (Dec 23): `verb` is also written when it sits at its default but a mess without it would load another
+        // Size (an older sound's own), so a Size set back to .5 reloads as .5
+        val ovs = oldVerbSize()
+        FxParams.toMap(fxp, ovs != null && kotlin.math.abs(ovs - fxp[FxParams.VERB_SIZE]) > 1e-4f).let { if (it.isNotEmpty()) o["fxp"] = it }
         if (chordSets.isNotEmpty()) o["csets"] = chordSets.values.map { linkedMapOf<String, Any?>("name" to it.name, "home" to it.home, "chords" to it.chords) }
         for (e in extra.entries) if (!o.containsKey(e.key)) o[e.key] = e.value
         return Json.write(o)
+    }
+
+    /**
+     * MM-P219: the Size a mess without `fxp` `verb` loads with: the Size of the sound that sends the most to the reverb
+     * (null when none sends any).
+     */
+    fun oldVerbSize(): Float? {
+        var best = 0.0; var size: Float? = null
+        for (e in edits.values) if (e.rvb > best) { best = e.rvb; size = e.rvbSize.toFloat().coerceIn(0f, 1f) }
+        return size
     }
 
     private fun encSteps(p: Pattern): MutableMap<String, Any?> {

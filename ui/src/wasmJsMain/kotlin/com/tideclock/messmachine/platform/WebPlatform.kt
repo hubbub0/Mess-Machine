@@ -281,6 +281,7 @@ class WebAudioOut(private val engine: Engine, private val rate: Int, burst: Int)
         engine.relay = r
         // what the engine already holds goes over first
         r.snapshot(engine.snapshotNow())
+        engine.resendOpts()  // fix list F8: Old reverb, Throws reach my voice and live Duck reach the sound thread
         tick = jsInterval({ r.tick(); jsEngPost("out", "", jsOutMs()) }, 500)
         jsTimeout({ if (!remoteOk && relay != null) backHere("the sound thread did not start") }, 5000)
     }

@@ -1617,7 +1617,9 @@ class AppState(
     /** Build 108: a MIDI key's velocity (1..127) plays and records how hard it was hit. */
     fun midiDown(note: Int, vel: Int) {
         hitVel = (vel.coerceIn(1, 127) / 127f)
-        try { midiDown(note) } finally { hitVel = -1f }
+        // fix list F6: MIDI has no touch screen delay, so the Rec trim leaves its presses alone
+        engine.trimOff = true
+        try { midiDown(note) } finally { hitVel = -1f; engine.trimOff = false }
     }
 
     fun midiDown(note: Int) {
@@ -1638,7 +1640,8 @@ class AppState(
         midiHeld[note] = kid
         melodicDown(kid, pad, intArrayOf(p))
     }
-    fun midiUp(note: Int) {
+    fun midiUp(note: Int) { engine.trimOff = true; try { midiUpNow(note) } finally { engine.trimOff = false } }
+    private fun midiUpNow(note: Int) {
         val t = midiHeldT.remove(note)
         if (t != null) {
             when (t.kind) { "pad" -> padUp(t.a); "key" -> pianoUp(t.a, t.b); "slot" -> slotUp(t.a, t.b); "act" -> if (t.id == "shift") midiShift = false }
@@ -2491,7 +2494,8 @@ class AppState(
                 for (a in P.steps.values) for (j in old until n) a[j] = a[j % old]
                 for (l in P.notes.values) {
                     val base = l.filter { it.s < old }
-                    for (rep in 1 until n / old) l.addAll(base.map { Project.Note(it.s + rep * old, it.p, it.l) })
+                    // fix list F11: a length that is not a whole number of copies (3 bars to 4) fills its last part too
+                    for (rep in 1 until (n + old - 1) / old) l.addAll(base.filter { it.s + rep * old < n }.map { Project.Note(it.s + rep * old, it.p, minOf(it.l, n - it.s - rep * old)) })
                 }
                 for (a in P.motion.values) for (j in old until n) a[j] = a[j % old]
             } else {
@@ -4118,7 +4122,8 @@ class AppState(
     /** A finger on an effect: on = down/up, amount = where the finger is (null = the set amount). */
     fun fxPress(name: String, on: Boolean, amount: Float? = null) {
         val s = fxSet(name)
-        if (on && (name == "stutter" || name == "tape") && !playing && s.target < 0) { say("Stutter and tape stop work while the loop plays."); return }
+        // fix list F9 (Dec 23): Tape stop works stopped too (it slows whatever is still ringing); Stutter needs the step clock
+        if (on && name == "stutter" && !playing && s.target < 0) { say("Stutter works while the loop plays."); return }
         val amt = amount ?: s.amount
         when (s.behave) {
             "stays" -> if (on) {
