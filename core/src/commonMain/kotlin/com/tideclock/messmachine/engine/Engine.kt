@@ -730,7 +730,7 @@ class Engine(private val rate: Int) {
             lr.duck = liveDuck
             lr.mixInto(out, frames)
         }
-        effects(N, out, frames)
+        effects(N, out, busBuf, frames)
         for (k in 0 until frames * 2) out[k] += dryBuf[k]
         if (!bypassMaster) master(out, frames)
         for (k in 0 until frames * 2) out[k] += busBuf[k]
@@ -982,7 +982,7 @@ class Engine(private val rate: Int) {
                 handOn[pd][T_FILTER] = on; handOn[pd][T_RES] = on
                 combine(pd, T_FILTER); combine(pd, T_RES)
             }
-            "xyhp" -> { xyHP = c[1] as Boolean; filtTarget = if (xyHP) 10.0 else 20000.0; filtFreq = filtTarget; qTarget = .7; filtQ = qTarget; fzL = FloatArray(4); fzR = FloatArray(4) }
+            "xyhp" -> { xyHP = c[1] as Boolean; filtTarget = if (xyHP) 10.0 else 20000.0; filtFreq = filtTarget; qTarget = .7; filtQ = qTarget; fzL.fill(0f); fzR.fill(0f); fbL.fill(0f); fbR.fill(0f) }
         }
     }
 
@@ -2266,7 +2266,7 @@ class Engine(private val rate: Int) {
      * The live bus from the site, in its order: filter pad, dirt, ring mod, gate, crush, then an echo
      * send whose tail keeps ringing after you let go. Wet amounts glide over about 10 ms so nothing clicks.
      */
-    private fun effects(S: Snapshot, out: FloatArray, frames: Int) {
+    private fun effects(S: Snapshot, out: FloatArray, bus: FloatArray, frames: Int) {
         // filter pad: glide the cutoff once per block
         val glide = 1 - exp(-frames / ((if (filtSlow) .12 else .02) * rate))
         filtFreq += (filtTarget - filtFreq) * glide
@@ -2336,6 +2336,14 @@ class Engine(private val rate: Int) {
                     val tg = if (xyOut > xyIn) sqrt((xyIn + 1e-12f) / (xyOut + 1e-12f)) else 1f
                     xyG += (tg - xyG) * (if (tg < xyG) xyGa else xyGr)
                     l *= xyG; r *= xyG
+                    // fix list F14: the reverb and echo coming back after the throws go through the same filter, so a
+                    // low pass sweep darkens the whole mix again (the other throws stay on the dry, as the card says)
+                    val bl = bus[i * 2]; val br = bus[i * 2 + 1]
+                    val ybl = b0 * bl + b1 * fbL[0] + b2 * fbL[1] - a1 * fbL[2] - a2 * fbL[3]
+                    fbL[1] = fbL[0]; fbL[0] = bl; fbL[3] = fbL[2]; fbL[2] = ybl
+                    val ybr = b0 * br + b1 * fbR[0] + b2 * fbR[1] - a1 * fbR[2] - a2 * fbR[3]
+                    fbR[1] = fbR[0]; fbR[0] = br; fbR[3] = fbR[2]; fbR[2] = ybr
+                    bus[i * 2] = ybl * xyG; bus[i * 2 + 1] = ybr * xyG
                 } else xyG = 1f
                 if (wDirt > 1e-4f) {
                     var dl = (tanh((dK * l).toDouble()) * dN).toFloat(); var dr = (tanh((dK * r).toDouble()) * dN).toFloat()
