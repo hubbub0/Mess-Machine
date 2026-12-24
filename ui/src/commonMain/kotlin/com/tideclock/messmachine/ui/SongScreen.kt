@@ -77,7 +77,7 @@ fun SongBody(state: AppState) {
                                 Triple("Clear this bar", "barmenu-clear") { state.clearBar(i) },
                                 Triple("Put a bar in here", "barmenu-insert") { state.insertBar(i) },
                                 Triple("Take this bar out", "barmenu-delete") { state.deleteBar(i) },
-                            ))
+                            ), Family.Places)
                             if (v >= 0) T(Project.LETTERS[v].toString(), size = 16.sp, color = C.Ink, weight = FontWeight.Black)
                             else Note("${i + 1}", color = C.Empty, size = 10.sp)
                         }
@@ -86,8 +86,8 @@ fun SongBody(state: AppState) {
             }
         }
         Wrap(Modifier.padding(top = 14.dp)) {
-            Btn("Rough it in", { state.songFromLoops() }, small = true, color = C.Teal, tag = "rough")
-            Btn("Share the song", { state.bounce(true, 1) }, small = true, color = C.Pink, enabled = len > 0, tag = "share-song")
+            Btn("Rough it in", { state.songFromLoops() }, small = true, tag = "rough")
+            Btn("Share the song", { state.bounce(true, 1) }, small = true, enabled = len > 0, tag = "share-song")
             Btn("Clear the song", { state.clearSong() }, small = true, enabled = len > 0, tier = Tier.Danger, icon = "Clear song")
         }
     }

@@ -20,7 +20,9 @@ class Folds(private val app: AppState, private val prefs: Settings) {
         const val PEDALS = "pedals"
         const val VOX = "vox"
         const val PACK = "pack"
-        val ALL = listOf(PADIANO, SYNTH, SAMPLE, EDIT, PEDALS, VOX, PACK)
+        /** MM-P210: the one settings tray (every hold's settings land there) */
+        const val TRAY = "tray"
+        val ALL = listOf(PADIANO, SYNTH, SAMPLE, EDIT, PEDALS, VOX, PACK, TRAY)
         private const val KEY = "folds"
     }
 

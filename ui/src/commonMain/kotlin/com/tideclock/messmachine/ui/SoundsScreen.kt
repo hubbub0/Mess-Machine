@@ -123,7 +123,7 @@ fun SoundsScreen(state: AppState, pickFor: Int?) {
         )
         if (mode == "jar" && cab == "mine" && q.isBlank()) {
             Wrap(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
-                Btn("Import sounds", { importer(arrayOf("audio/*")) }, small = true, color = C.Teal, tag = "import", family = Family.Source)
+                Btn("Import sounds", { importer(arrayOf("audio/*")) }, small = true, tag = "import", family = Family.Source)
                 Btn(if (state.micOn) "■ Stop recording" else "● Sample the mic", {
                     if (state.micOn) state.toggleMic()
                     else if (micPerm.granted) state.toggleMic()
@@ -176,7 +176,7 @@ fun SoundRow(state: AppState, s: Library.Sound, target: Int, picking: Boolean) {
             if (s.cab == "mine") Triple("Share it", "rowmenu-share") { state.shareSoundWav(s.key) } else null,
             // accounts: a sound of your own can be offered to the Vault (only on a build with a server, signed in)
             if (s.cab == "mine" && state.store?.state == com.tideclock.messmachine.cloud.CloudStore.IN) Triple("Give it to the Vault", "vault-give") { state.vaultOpen(s.key) } else null,
-        ))
+        ), Family.Source)
         Row(
             Modifier
                 .fillMaxWidth()

@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -182,8 +184,9 @@ fun PullBar(state: AppState, id: String, name: String) {
         // MM-P15: the grip and the word take the colour of the family the sheet belongs to (FX teal, the Edit tray bone, Padiano and the key pink)
         val fam = when (id) { "fx" -> Family.Shape; "edit" -> Family.Tools; else -> Family.Play }
         Box(Modifier.align(Alignment.TopCenter).padding(top = 4.dp).width(44.dp).height(4.dp).background(fam.color, RoundedCornerShape(2.dp)))
-        T((if (now < 2) "▴ " else "▾ ") + name.uppercase() + " · " + SHEET_SIZES[now], size = 10.sp, color = fam.color.copy(alpha = .85f), family = Mono, spacing = .12.em, lines = 1,
-            modifier = Modifier.padding(top = 8.dp))
+        // MM-P210 (Dec 23, the audit's rule 7): the bar keeps its drag and its grip but loses its caption; the tray's
+        // own title says what it is, and the size shows in the tray itself. TalkBack still hears it.
+        Box(Modifier.padding(top = 8.dp).height(12.dp).width(120.dp).semantics { contentDescription = name + " " + SHEET_SIZES[now].lowercase() })
     }
 }
 

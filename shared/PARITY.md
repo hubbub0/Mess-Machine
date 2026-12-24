@@ -11,7 +11,7 @@ Paths: `ui/` is `app/src/main/java/com/tideclock/messmachine/ui/`; files without
 without one. Port it as is. Mark iOS and Web cells `done`, `part` (say what is missing) or `skip` (say why).
 
 Gesture words: **tap** (press and lift), **hold** (press and stay), **hold-lift** (still for 450 ms, then lift:
-`tapOrHold` in ui/Widgets.kt), **quick swipe** (44 dp within 300 ms; direction is the axis that is at least twice
+`tapOrHold` in ui/Widgets.kt; since Dec 23, MM-P210, it opens when its fill ring is full at 550 ms, while still held), **quick swipe** (44 dp within 300 ms; direction is the axis that is at least twice
 the other: App.kt `watchTouches`), **drag**.
 
 ## Layouts and looks (read first)
@@ -139,6 +139,7 @@ most 380 dp tall (Edit: 430 to 470), scrolls. Screw closes; Back closes. Kinds: 
 | Pad menu (classic) | Dropdown in groups PLAY, SOUND, CLEAR with the same actions; empty pad: Record onto this pad, Auto sample, Pick a sound. Nov 24: Auto sample (`menu-autosample`, also in the Edit tray's Sound drawer): the mic listens on that pad, records the next sound it hears, trims it and stops by itself after a third of a second of quiet. Also from hold-lift on a sound name in Steps or Roll. | `padmenu`, `menu-*`, `menu-pick` | ui/PadsScreen.kt `PadMenu` | todo | done (shared screens, CMP web) |
 | Wheel tray | Range ±2/7/12, Bends the picked pad / every pad, Stay or Spring, Snap (MM-P157; the shared `SnapKey` since the Dec 19 review). | `tray-wheel-range`, `tray-wheel-what`, `tray-wheel-stay`, `tray-wheel-snap` | ui/App.kt | todo | done (shared screens, CMP web) |
 | Dock filter tray | Filters the mix / pad n, Stay or Spring. | `tray-dock-target`, `tray-dock-stay` | ui/Dock.kt `DockFilterTray` | todo | done (shared screens, CMP web) |
+| One door for settings (MM-P210, Dec 23) | A hold, with the yellow ring Undo and Repeat use filling over 0.55 s, opens that thing's settings in this one tray, the moment the ring is full (the lift does nothing more; a slide cancels it). Dock keys and Perform Row keys by their tag (`SettingsDoor.doorFor`: any key whose tag has settings, `AppState.settingsKind`), loop letters, song bars, sound rows, steps' row names, pedals and Vox organs (every `tapOrHold`). Their old menus are keys in the tray, in groups (`HoldMenu` and the pad menu `PadMenu` open a door tray; `slotMenu`, `barMenu` and `padMenu` follow the tray). Every tray: its title in its family's colour, the fold tab (`fold-tray`, folds to the title line, remembered, `Folds.TRAY`) and the close screw; the pull bar keeps its drag and grip but lost its caption. The dock keys' flick up to settings is gone. Never on a playing surface (pads, XY, Face, Padiano keys, the step grid, sliders, vials, wheels); Undo, Repeat and the lock keep their own holds. The only swipe up to settings left: the Perform Row's sideways pitch wheel and filter (`dock-pitch`, `dock-cut`, `dock-res`, held while playing; not upright in the side dock, where they slide up). `AppState.openDoorTray(key, title, family) { content }` opens a titled tray with any content (the Live screens' knobs). | `tray`, `tray-done`, `fold-tray`, `padmenu`, `slotmenu-*`, `barmenu-*`, `rowmenu-*` | ui/SettingsDoor.kt, ui/Widgets.kt `tapOrHold` `HoldMenu`, ui/PadsScreen.kt `PadMenu`, ui/App.kt `SettingsTray` | not yet | not yet |
 
 ## FannyPack strips
 

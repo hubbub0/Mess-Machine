@@ -151,7 +151,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
         @Suppress("UNUSED_VARIABLE") val v = state.version
         val dn = LocalDensity.current
         UiLook.widthDp = screenWidthDp() / state.uiScale
-        CompositionLocalProvider(LocalDensity provides Density(dn.density * state.uiScale, dn.fontScale), LocalLocked provides state.locked, LocalHelp provides state.helpOn) {
+        CompositionLocalProvider(LocalDensity provides Density(dn.density * state.uiScale, dn.fontScale), LocalLocked provides state.locked, LocalHelp provides state.helpOn, LocalApp provides state) {
         // MM-P67: Kids mode is the whole screen; nothing else of the app is drawn under it
         if (state.kidsMode) Box(Modifier.fillMaxSize().tagsAsIds().background(C.Paper).grit().safeDrawingPadding()) { KidsScreen(state) }
         // test tags show up as view ids, so the phone test on the emulator can find things by name
@@ -998,7 +998,7 @@ fun Modifier.watchTouches(state: AppState): Modifier = composed {
                         val dir = dirOf(t.at, c.position)
                         // Nov 22 (second video, Tyler: "I would just swipe up on these and they would give me my settings"): the bottom
                         // bar's and the perform row's keys always flick up; other buttons only with the Settings switch
-                        if ((state.flickOn || t.tag in com.tideclock.messmachine.DOCK_FLICK) && t.tag != null && !t.tag.startsWith("pad-") && t.tag !in com.tideclock.messmachine.RepeatSwipes.TAGS && quick && dir == "up") state.openSettingsFor(t.tag)
+                        if ((state.flickOn || (t.tag in com.tideclock.messmachine.DOCK_FLICK && state.sidewaysSliders())) && t.tag != null && !t.tag.startsWith("pad-") && t.tag !in com.tideclock.messmachine.RepeatSwipes.TAGS && quick && dir == "up") state.openSettingsFor(t.tag)
                         // Nov 21: a quick swipe off a pad does what HotKeys (Settings) says for that direction:
                         // up the Edit tray, down the Padiano, left Sample, right FX, out of the box
                         // MM-P165: an empty pad's own four swipes work with HotKeys off too
@@ -1051,10 +1051,16 @@ fun BoxScope.MenuLayer(state: AppState) {
 fun SettingsTray(state: AppState, kind: String, modifier: Modifier = Modifier) {
     val dockUp = state.tab == Tab.Pads || state.tab == Tab.Console || state.tab == Tab.Synth
     val pad = kind.substringAfter(':', "").toIntOrNull() ?: state.project.sel
-    val title = when (kind.substringBefore(':')) {
+    // MM-P210 (Dec 23): a door tray (a hold's settings, a hold menu's keys, the Live knobs) says its own title and family
+    val door = if (kind == "door") SettingsDoor.panel else null
+    if (kind == "door" && door == null) { androidx.compose.runtime.SideEffect { if (state.tray == "door") state.tray = null }; return }
+    val title = door?.title?.uppercase() ?: when (kind.substringBefore(':')) {
         "glide" -> "GLIDE · PAD ${pad + 1}"; "lfo" -> "LFO · PAD ${pad + 1}"; "fx" -> "FX · PAD ${pad + 1}"; "padiano" -> "PADIANO · PAD ${pad + 1}"
         "pack" -> "FANNYPACK · PAD ${pad + 1}"; "edit" -> (if (pad == com.tideclock.messmachine.engine.Project.SCRATCH) "EDIT · SCRATCH SYNTH · " else "EDIT · PAD ${pad + 1} · ") + state.lib.titleOf(state.project.kit.getOrNull(pad).orEmpty()).uppercase(); "hold" -> "HOLD"; "repeat" -> "REPEAT"; "wheel" -> "PITCH WHEEL"; "dockfilter" -> "DOCK FILTER"; else -> kind.uppercase()
     }
+    // MM-P210: the title in its family's colour, the same family the key that opened it wears
+    val fam = door?.family ?: trayFamily(kind)
+    fun shut() { if (door != null) SettingsDoor.close(state) else state.tray = null }
     // Nov 22 (second video): Hold's settings are three things, so its tray is one short bar, no title
     if (kind == "hold") {
         Row(
@@ -1063,14 +1069,16 @@ fun SettingsTray(state: AppState, kind: String, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             HoldBar(state)
-            CloseScrew({ state.tray = null }, tag = "tray-done", small = true)
+            CloseScrew({ shut() }, tag = "tray-done", small = true)
         }
         return
     }
     // MM-P33 (Dec 7): the FX sheet, the Edit tray and the Padiano settings get the pull bar: strip, half or full
     val sheet = when (kind.substringBefore(':')) { "fx" -> "fx"; "edit" -> "edit"; "padiano" -> "padiano"; else -> null }
     @Suppress("UNUSED_VARIABLE") val shv = state.sheetV
-    val size = if (sheet != null) state.sheetSize(sheet) else 1
+    // MM-P210: the fold tab folds any tray to its title line (the Edit tray keeps its own drawer fold)
+    val trayFolded = sheet == null && state.folds.folded(com.tideclock.messmachine.Folds.TRAY)
+    val size = if (sheet != null) state.sheetSize(sheet) else if (trayFolded) 0 else 1
     val halfCap = if (kind.startsWith("edit:")) 470.dp else 380.dp
     Column(
         modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = if (dockUp) 100.dp else 52.dp).trayFrame().tagged("tray"),
@@ -1079,14 +1087,15 @@ fun SettingsTray(state: AppState, kind: String, modifier: Modifier = Modifier) {
         Column((if (size == 0) Modifier else Modifier.heightIn(max = if (sheet != null) sheetMax(state, size, halfCap) else halfCap).verticalScroll(rememberScrollState()))
             .padding(horizontal = 12.dp, vertical = 8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            T(title, size = 12.sp, color = C.Yellow, spacing = .1.em, lines = 1, modifier = Modifier.weight(1f))
+            T(title, size = 12.sp, color = fam.color, spacing = .1.em, lines = 1, modifier = Modifier.weight(1f))
             // the strip: the sheet's name and its main control, on one line
-            if (size == 0) TrayStripControl(state, kind.substringBefore(':'), pad)
+            if (size == 0 && !trayFolded) TrayStripControl(state, kind.substringBefore(':'), pad)
             // the deep layer: the sound's own Sample sheet (its FX page and the rest)
             else if (kind.startsWith("fx:") && state.project.kit.getOrNull(pad).orEmpty().isNotEmpty()) Btn("Sample sheet", {  // Nov 24: "More" read as a stray button; say where it goes
                 state.tray = null; state.overlay = Overlay.Doctor(state.project.kit[pad])
             }, small = true, tight = true, tier = Tier.Quiet, tag = "tray-more")
-            CloseScrew({ state.tray = null }, tag = "tray-done", modifier = Modifier.padding(start = 6.dp))
+            if (sheet == null) FoldTab(state, com.tideclock.messmachine.Folds.TRAY, "fold-tray", accent = fam.color)
+            CloseScrew({ shut() }, tag = "tray-done", modifier = Modifier.padding(start = 6.dp))
         }
         if (size > 0) Column(Modifier.padding(top = 8.dp)) {
             when (kind.substringBefore(':')) {
@@ -1109,6 +1118,7 @@ fun SettingsTray(state: AppState, kind: String, modifier: Modifier = Modifier) {
                     SnapKey(state.snapOn(1), "tray-wheel-snap", Modifier.heightIn(min = 36.dp), glide = state.snapGlideOn()) { state.switchSnap(1) }
                 }
                 "dockfilter" -> DockFilterTray(state)
+                "door" -> door?.let { DoorBody(state, it) }
                 else -> T("Nothing to set here yet.", size = 13.sp, color = C.Dim)
             }
         }

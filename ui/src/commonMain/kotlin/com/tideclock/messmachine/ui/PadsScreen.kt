@@ -835,57 +835,48 @@ fun HoldToggle(state: AppState, tag: String, modifier: Modifier = Modifier) {
         on = state.holdOn, onColor = C.Yellow, small = true, tag = tag)
 }
 
-/** Hold a pad: its own menu, like a right click. */
+/**
+ * Hold a pad: its own menu, like a right click. MM-P210 (Dec 23): its lines are keys in the one bottom settings tray, in
+ * groups (playing it, the sound itself, clears last); padMenu follows the tray.
+ */
 @Composable
 fun PadMenu(state: AppState, i: Int) {
     val P = state.project
     val k = P.kit[i]
-    val open = state.padMenu == i
-    fun close() { state.padMenu = -1 }
-    DropdownMenu(expanded = open, onDismissRequest = { close() }, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream).tagged("padmenu")) {
-        T("PAD ${i + 1}" + if (k.isNotEmpty()) " · ${state.lib.titleOf(k).uppercase()}" else "", size = 12.sp, color = C.Yellow, lines = 1, spacing = .06.em,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-        @Composable
-        fun item(label: String, tag: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
-            DropdownMenuItem(
-                text = { T(label.uppercase(), size = 13.sp, color = if (!enabled) C.Empty else if (danger) C.Riot else C.Cream, spacing = .06.em) },
-                onClick = { close(); onClick() }, enabled = enabled, modifier = Modifier.tagged(tag),
-            )
-        }
-        // over 8 items, so in groups (BT-1): playing it, the sound itself, then clears last
-        @Composable
-        fun group(name: String) = T(name, size = 10.sp, color = C.Dim, spacing = .12.em, modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 2.dp))
-        val recHere = state.micOn && state.micPad == i
-        if (k.isEmpty()) {
-            item(if (recHere) "■ Stop recording" else "● Record onto this pad", "menu-record", enabled = !state.micOn || recHere) { state.askRecord(i) }
-            if (!recHere) item("◉ Auto sample: the next sound lands here", "menu-autosample", enabled = !state.micOn) { state.askAutoSample(i) }
-            item("Pick a sound", "menu-pick") { state.selectPad(i, false); state.overlay = Overlay.Picker(i) }
-        } else {
-            group("PLAY")
-            item(if (i in state.keyboards) "Zip the FannyPack" else if (state.packOf(i).isEmpty()) "FannyPack: Padiano under this row" else "Open the FannyPack (${state.packOf(i).size})", "menu-piano") { state.selectPad(i, false); state.togglePack(i) }
-            item("Hear it", "menu-hear") { state.preview(k) }
-            // MM-P19: what pads, faders and the Synth page call it
-            item("Short name: ${state.shortOf(k)}", "menu-short") { state.shortFor = k }
-            item(if (state.levelsPad == i) "16 Levels: off" else "16 Levels: play it soft to hard", "menu-levels") { state.switchLevels(i) }
-            item(if (P.mutes.contains(k)) "Unmute" else "Mute", "menu-mute-$i") { state.toggleMute(k) }
-            item(if (P.solos.contains(k)) "Unsolo" else "Solo", "menu-solo-$i") { state.toggleSolo(k) }
-            item("XY setup (${state.xyOf(i).name})", "menu-xy") { state.selectPad(i, false); state.overlay = Overlay.Xy(i) }
-            item("Route: " + (if (P.opt(i).route == 0) "mix" else "bus ${P.opt(i).route}") + " (tap for next)", "menu-route") { state.cycleRoute(i) }
-            group("SOUND")
-            item(if (recHere) "■ Stop recording" else "● Record onto this pad", "menu-record", enabled = !state.micOn || recHere) { state.askRecord(i) }
-            if (!recHere) item("◉ Auto sample: the next sound lands here", "menu-autosample", enabled = !state.micOn) { state.askAutoSample(i) }
-            if (com.tideclock.messmachine.engine.Project.isSynth(k)) item("◎ Synth", "menu-synth") { state.selectPad(i, false); state.padMenu = -1; state.tab = com.tideclock.messmachine.Tab.Synth }
-            else item("✂ Sample", "menu-doctor") { state.selectPad(i, false); state.overlay = Overlay.Doctor(k) }
-            item("Swap sound", "menu-swap") { state.selectPad(i, false); state.overlay = Overlay.Picker(i) }
-            item("Move to another pad", "menu-move") { state.armSwap(i) }
-            item(if (k in state.favs) "★ Unstar" else "☆ Star", "menu-star") { state.toggleFav(k) }
-            item("Keep in Your Workbench", "menu-keep") { state.keepInBench(i) }
-            item("Share this sound", "menu-share") { state.shareSoundWav(k) }
-            group("CLEAR")
-            if (P.pat().usedBy(k)) item("Clear it from loop ${com.tideclock.messmachine.engine.Project.LETTERS[P.cur]}", "menu-clearloop", danger = true) { state.clearSoundInLoop(i) }
-            item("Clear pad", "menu-clear", danger = true) { state.clearPad(i) }
-        }
+    if (state.padMenu != i) return
+    val items = ArrayList<DoorItem>()
+    fun item(label: String, tag: String, enabled: Boolean = true, danger: Boolean = false, group: String? = null, onClick: () -> Unit) {
+        items.add(DoorItem(label, tag, enabled, danger, group, onClick))
     }
+    val recHere = state.micOn && state.micPad == i
+    if (k.isEmpty()) {
+        item(if (recHere) "Stop recording" else "Record onto this pad", "menu-record", enabled = !state.micOn || recHere) { state.askRecord(i) }
+        if (!recHere) item("Auto sample", "menu-autosample", enabled = !state.micOn) { state.askAutoSample(i) }
+        item("Pick a sound", "menu-pick") { state.selectPad(i, false); state.overlay = Overlay.Picker(i) }
+    } else {
+        val g1 = "Play"; val g2 = "Sound"; val g3 = "Clear"
+        item(if (i in state.keyboards) "Zip the FannyPack" else if (state.packOf(i).isEmpty()) "FannyPack" else "Open the FannyPack (${state.packOf(i).size})", "menu-piano", group = g1) { state.selectPad(i, false); state.togglePack(i) }
+        item("Hear it", "menu-hear", group = g1) { state.preview(k) }
+        // MM-P19: what pads, faders and the Synth page call it
+        item("Short name: ${state.shortOf(k)}", "menu-short", group = g1) { state.shortFor = k }
+        item(if (state.levelsPad == i) "16 Levels: off" else "16 Levels", "menu-levels", group = g1) { state.switchLevels(i) }
+        item(if (P.mutes.contains(k)) "Unmute" else "Mute", "menu-mute-$i", group = g1) { state.toggleMute(k) }
+        item(if (P.solos.contains(k)) "Unsolo" else "Solo", "menu-solo-$i", group = g1) { state.toggleSolo(k) }
+        item("XY: ${state.xyOf(i).name}", "menu-xy", group = g1) { state.selectPad(i, false); state.overlay = Overlay.Xy(i) }
+        item("Route: " + (if (P.opt(i).route == 0) "mix" else "bus ${P.opt(i).route}"), "menu-route", group = g1) { state.cycleRoute(i) }
+        item(if (recHere) "Stop recording" else "Record onto it", "menu-record", enabled = !state.micOn || recHere, group = g2) { state.askRecord(i) }
+        if (!recHere) item("Auto sample", "menu-autosample", enabled = !state.micOn, group = g2) { state.askAutoSample(i) }
+        if (com.tideclock.messmachine.engine.Project.isSynth(k)) item("Synth", "menu-synth", group = g2) { state.selectPad(i, false); state.padMenu = -1; state.tab = com.tideclock.messmachine.Tab.Synth }
+        else item("Sample", "menu-doctor", group = g2) { state.selectPad(i, false); state.overlay = Overlay.Doctor(k) }
+        item("Swap sound", "menu-swap", group = g2) { state.selectPad(i, false); state.overlay = Overlay.Picker(i) }
+        item("Move to another pad", "menu-move", group = g2) { state.armSwap(i) }
+        item(if (k in state.favs) "Unstar" else "Star", "menu-star", group = g2) { state.toggleFav(k) }
+        item("Keep in Workbench", "menu-keep", group = g2) { state.keepInBench(i) }
+        item("Share this sound", "menu-share", group = g2) { state.shareSoundWav(k) }
+        if (P.pat().usedBy(k)) item("Clear from loop ${com.tideclock.messmachine.engine.Project.LETTERS[P.cur]}", "menu-clearloop", danger = true, group = g3) { state.clearSoundInLoop(i) }
+        item("Clear pad", "menu-clear", danger = true, group = g3) { state.clearPad(i) }
+    }
+    DoorOpen(state, "padmenu-$i", "Pad ${i + 1}" + if (k.isNotEmpty()) " · ${state.lib.titleOf(k)}" else "", Family.Tools, items, { if (state.padMenu == i) state.padMenu = -1 }, tag = "padmenu")
 }
 
 /** A pad's name size: smaller for long words, so a word never breaks in the middle. */

@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.composed
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -520,6 +521,9 @@ fun Btn(
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val fam = keyFamily(family, tag, icon, text, tier)
+    // MM-P210: a key whose tag has settings opens them on a hold, with the fill ring; a tap still does its job
+    val door = SettingsDoor.doorFor(LocalApp.current, tag)
+    val touch = if (door != null) Modifier.doorPress(src, enabled, onClick, door) else Modifier.clickable(src, indication = null, enabled = enabled) { onClick() }
     if (UiLook.panel) {
         // the hardware panel: a bakelite key, engraved words, a lamp under it for on. At least 40 real dp tall at any view size.
         // Nov 22 sizing: one key size in real dp everywhere (it used to grow with the screen: huge on a tablet)
@@ -545,7 +549,7 @@ fun Btn(
                 .bakelite(on, lamp, pressed && enabled, danger = tier == Tier.Danger, brass = tier == Tier.Primary, lamped = lamped,
                     tint = keyTile, fill = keyTile != null)
                 .alpha(if (enabled) 1f else .4f)
-                .clickable(src, indication = null, enabled = enabled) { onClick() }
+                .then(touch)
                 .then(if (tag != null) Modifier.tagged(tag) else Modifier)
                 .semantics { selected = on }
                 .padding(start = if (tight) 4.dp else 10.dp, end = if (tight) 4.dp else 10.dp, top = padV, bottom = padV + UiLook.lip),
@@ -593,7 +597,7 @@ fun Btn(
             .offset(sink, sink)
             .sticker(bg, shadow = sh - sink, border = edge, borderColor = edgeColor, shadowColor = C.Black)
             .alpha(if (enabled) 1f else .38f)
-            .clickable(src, indication = null, enabled = enabled) { onClick() }
+            .then(touch)
             .then(if (tag != null) Modifier.tagged(tag) else Modifier)
             .semantics { selected = on }
             // tight: for buttons that share a row by weight, where 10 dp of padding each side cut the words short on narrow phones
@@ -861,38 +865,47 @@ fun ChipRow(content: @Composable RowScope.() -> Unit) {
 }
 
 /**
- * Tap, or hold still and lift for a menu (like a right click). Any slide cancels both, so a page still
- * scrolls under it.
+ * Tap, or hold still for a menu (like a right click). Any slide cancels both, so a page still scrolls under it.
+ * MM-P210 (Dec 23): the hold shows the fill ring Undo and Repeat use, and opens the moment the ring is full (0.55 s),
+ * while the finger is still down; the lift then does nothing more.
  */
-fun Modifier.tapOrHold(key: Any?, onTap: () -> Unit, onHold: () -> Unit): Modifier = this.pointerInput(key) {
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
-        val slop = viewConfiguration.touchSlop
-        var moved = false
-        suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.follow(): Boolean {
-            while (true) {
-                val e = awaitPointerEvent()
-                val c = e.changes.firstOrNull { it.id == down.id } ?: return false
-                if (c.isConsumed) moved = true
-                if (!c.pressed) return true
-                if ((c.position - down.position).getDistance() > slop) moved = true
+fun Modifier.tapOrHold(key: Any?, onTap: () -> Unit, onHold: () -> Unit): Modifier = composed {
+    val ring = remember { androidx.compose.animation.core.Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val tap by androidx.compose.runtime.rememberUpdatedState(onTap)
+    val hold by androidx.compose.runtime.rememberUpdatedState(onHold)
+    this.undoRing(ring).pointerInput(key) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val slop = viewConfiguration.touchSlop
+            var moved = false
+            val fill = scope.launch { fillRing(ring) }
+            suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.follow(): Boolean {
+                while (true) {
+                    val e = awaitPointerEvent()
+                    val c = e.changes.firstOrNull { it.id == down.id } ?: return false
+                    if (c.isConsumed) moved = true
+                    if (!c.pressed) return true
+                    if ((c.position - down.position).getDistance() > slop) moved = true
+                    if (moved) { fill.cancel(); scope.launch { ring.snapTo(0f) } }
+                }
             }
+            val early = withTimeoutOrNull(SettingsDoor.HOLD_MS) { follow() }
+            if (early == null && !moved) { hold(); follow() }
+            else if (early == true && !moved) tap()
+            fill.cancel(); scope.launch { ring.snapTo(0f) }
         }
-        val early = withTimeoutOrNull(450) { follow() }
-        if (early == null) { if (follow() && !moved) onHold() }
-        else if (early && !moved) onTap()
     }
 }
 
-/** A small right-click style menu: a title, then items; closes itself after a pick. */
+/**
+ * A thing's own short menu, opened by a hold. MM-P210 (Dec 23): no longer a dropdown: its lines are keys in the one
+ * bottom settings tray (its title, the fold tab, the close screw), and [open] follows the tray.
+ */
 @Composable
-fun HoldMenu(open: Boolean, title: String, onClose: () -> Unit, items: List<Triple<String, String, () -> Unit>>) {
-    DropdownMenu(expanded = open, onDismissRequest = onClose, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream)) {
-        T(title.uppercase(), size = 12.sp, color = C.Yellow, lines = 1, spacing = .06.em, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-        for ((label, tag, act) in items) {
-            DropdownMenuItem(text = { T(label.uppercase(), size = 13.sp, spacing = .06.em) }, onClick = { onClose(); act() }, modifier = Modifier.tagged(tag))
-        }
-    }
+fun HoldMenu(open: Boolean, title: String, onClose: () -> Unit, items: List<Triple<String, String, () -> Unit>>, family: Family = Family.Tools) {
+    val state = LocalApp.current ?: return
+    if (open) DoorOpen(state, "hold:$title", title, family, items.map { (label, tag, act) -> DoorItem(label, tag, danger = tag.contains("clear") || tag.contains("delete"), act = act) }, onClose)
 }
 
 /** A sideways scroller whose right edge fades out while there is more to see, so a cut-off row reads as "scroll me". */
