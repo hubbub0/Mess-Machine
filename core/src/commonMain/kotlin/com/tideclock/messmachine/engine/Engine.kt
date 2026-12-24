@@ -336,7 +336,9 @@ class Engine(private val rate: Int) {
     private var hpL = 0f; private var hpR = 0f; private var hpXL = 0f; private var hpXR = 0f
     private var filtFreq = 20000.0; private var filtTarget = 20000.0; private var filtQ = .7; private var qTarget = .7
     private var fzL = FloatArray(4); private var fzR = FloatArray(4)
-    private var dryBuf = FloatArray(0)
+    /** Fix list F14 (Dec 23): the same XY filter's own state on the pads' returned reverb and echo (they come back after the throws). */
+    private val fbL = FloatArray(4); private val fbR = FloatArray(4)
+    private var dryBuf = FloatArray(BLOCK_MAX * 2)
     private var bypassMaster = false
 
     // live filter per pad (the strip under each piano): cutoff and resonance glide per block
@@ -401,7 +403,7 @@ class Engine(private val rate: Int) {
     private var limEnv = 0f
     private val limRel: Float
     private val limAtk = (1 - exp(-1.0 / (.001 * rate))).toFloat()
-    private var busBuf = FloatArray(0)
+    private var busBuf = FloatArray(BLOCK_MAX * 2)
     private val compAtk: Float
     private val compRel: Float
 
@@ -1946,7 +1948,7 @@ class Engine(private val rate: Int) {
     private var sbL = 0f; private var sbR = 0f
     private var mtL = 0f; private var mtR = 0f; private var mdL = 0f; private var mdR = 0f
     private var mcL = 0f; private var mcR = 0f; private var mcCnt = 0
-    private var rvbIn = FloatArray(0); private var echoIn = FloatArray(0)
+    private var rvbIn = FloatArray(BLOCK_MAX * 2); private var echoIn = FloatArray(BLOCK_MAX * 2)
     private var busLevel = 0f
     /** MM-P195: frames the spaces keep running after the last send, so nothing that went in is left trapped. */
     private var busHold = 0
@@ -2447,7 +2449,7 @@ class Engine(private val rate: Int) {
      * it is loud the reverb and echo tails (the pads' and the Echo throw's) sink, up to about -22 dB at full Duck, and
      * bloom back within about 300 ms of a gap. The gain for each frame of the block is worked out once, here.
      */
-    private var duckG = FloatArray(0); private var ducking = false
+    private var duckG = FloatArray(BLOCK_MAX); private var ducking = false
     private var duckEnv = 0f; private var duckGain = 1f
     private val duckA = (1 - exp(-1.0 / (.005 * rate))).toFloat(); private val duckR = (1 - exp(-1.0 / (.05 * rate))).toFloat()
     private val duckS = (1 - exp(-1.0 / (.01 * rate))).toFloat()
@@ -2667,6 +2669,10 @@ class Engine(private val rate: Int) {
         // Nov 18: four more live effects for the FX strip (Pump ducks on the beat, Warm is tape wow and warmth,
         // Phaser sweeps, Freeze holds the sound where it is)
         const val T_PUMP = 20; const val T_WARM = 21; const val T_PHASER = 22; const val T_FREEZE = 23; const val NT = 24
+        /** Fix list F12: the master's make-up at full Squash, in dB (it rises with Squash squared: +2.2 dB at .5). */
+        const val MAKE_TOP = 8.8f
+        /** Fix list F7: the blocks the work buffers are made for when the engine is built (bigger blocks grow them once). */
+        const val BLOCK_MAX = 8192
         /** The perform effects, in the order the buttons show them. */
         @JvmField val FXN = arrayOf("stutter", "echo", "crush", "tape", "gate", "dirty", "ring", "oct", "rev", "flange", "pan", "formant", "harm", "punch", "radio", "freeze")
         private val ZERO9 = FloatArray(FXN.size)
