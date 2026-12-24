@@ -340,6 +340,12 @@ fun Transport(state: AppState) {
     @Suppress("UNUSED_VARIABLE") val lv = state.liveV
     val pulse = beatPulse(state)
     val free = !state.locked
+    // MM-P205 (Dec 23, Tyler's go): under 560 dp What the FAQ moves into the Menu (its first row), so the seven keys left
+    // get at least 37 dp at 344 and 38 at 369; the tempo and the loop key give up a little of their share for it
+    val wide = topClick()
+    val panel = state.look == "panel"
+    val bpmW = if (panel) (if (wide) 1.5f else 1.2f) else .8f
+    val loopW = if (panel) (if (wide) 2.1f else 1.7f) else 1.2f
     Row(
         // its own layer (Nov 21, lag): the beat flash redraws the top bar only, not the screen under it
         Modifier.fillMaxWidth().graphicsLayer().rail(state).drawBehind {
@@ -368,7 +374,7 @@ fun Transport(state: AppState) {
         }
         // tempo and where the music is; the loop letter is its own button now (Nov 18), for loops from every page
         Box(
-            Modifier.weight(if (state.look == "panel") 1.5f else .8f).height(36.dp).let { if (state.look == "panel") it.lcd() else it.sticker(C.Well, shadow = 2.dp, border = 2.dp) }
+            Modifier.weight(bpmW).height(36.dp).let { if (state.look == "panel") it.lcd() else it.sticker(C.Well, shadow = 2.dp, border = 2.dp) }
                 // MM-P48 (Dec 9): drag sideways for the BPM, two quick taps for tap tempo, one tap opens Tempo + Feel
                 .tempoKeyGestures(state, free).tagged("bpm"),
             contentAlignment = Alignment.Center,
@@ -392,7 +398,7 @@ fun Transport(state: AppState) {
         }
         // Dec 9 (MM-P38): the loop key, bigger and readable: the loop's bars as a ring and its letter. Tap opens the loop
         // strip; swipe up adds a bar, down drops one, right doubles, left flips Now and Wait bar; hold then swipe right clones
-        LoopKey(state, Modifier.weight(if (state.look == "panel") 2.1f else 1.2f), wide = false, free = free)
+        LoopKey(state, Modifier.weight(loopW), wide = false, free = free)
         // Nov 29 (Tyler's review): Play song / Play loop out of the Loop page, beside the loop chip, once there is a song
         if (P.songLen() > 0) BarBtn(state, if (P.songMode) "SONG" else "LOOP", "Song", { state.setSongMode(!P.songMode) }, on = P.songMode, onColor = C.Yellow,
             enabled = free, tag = "play-what", word = if (P.songMode) "Song" else "Loop", modifier = Modifier.weight(if (state.look == "panel") 1f else .6f))
@@ -404,7 +410,8 @@ fun Transport(state: AppState) {
                 word = if (state.countInBars == 0) "Count" else "Count ${state.countInBars}", tier = Tier.Quiet, modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
         }
         // What the FAQ (Tyler's name): tap it, then tap anything to learn what it is. Page help moved onto its card
-        BarBtn(state, "?", "What the FAQ", { state.switchFaq() }, on = state.faqOn, onColor = C.Teal, tag = "help-toggle", tier = Tier.Quiet, word = "FAQ", modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
+        // MM-P205: in the top bar from 560 dp; narrower, it is the Menu's first row
+        if (wide) BarBtn(state, "?", "What the FAQ", { state.switchFaq() }, on = state.faqOn, onColor = C.Teal, tag = "help-toggle", tier = Tier.Quiet, word = "FAQ", modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
         TopMenu(state, Modifier.weight(if (state.look == "panel") 1f else .55f))
     }
 }
@@ -450,7 +457,10 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream).tagged("topmenu")) {
             // accounts: the Account entry is there only on a build with a server (state.store is null otherwise)
             val store = state.store
+            // MM-P205 (Dec 23): under 560 dp What the FAQ is the menu's first row (the top bar keeps its key from 560 dp)
+            val faqHere = !topClick()
             for ((label, tag, act) in listOfNotNull(
+                if (faqHere) Triple("What the FAQ", "menu-faq") { state.switchFaq(true) } else null,
                 Triple("Messes", "messes") { state.refreshFiles(); state.cloudRefresh(); state.overlay = Overlay.Files },
                 if (store == null) null else Triple(if (store.state == com.tideclock.messmachine.cloud.CloudStore.OUT) "Sign in to save online" else "Account", "acct-open") { state.overlay = Overlay.Account },
                 Triple("Settings", "settings") { state.overlay = Overlay.Settings },
@@ -477,7 +487,7 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
 }
 
 /** MM-P75: the Menu sheet's icons, by item tag. */
-private val MENU_ICONS = mapOf("pedals-open" to "Pedal station", "vox-open" to "Vox", "messes" to "Messes", "acct-open" to "Account", "settings" to "Screwdriver", "notes-open" to "Notes (bug)",
+private val MENU_ICONS = mapOf("menu-faq" to "What the FAQ", "pedals-open" to "Pedal station", "vox-open" to "Vox", "messes" to "Messes", "acct-open" to "Account", "settings" to "Screwdriver", "notes-open" to "Notes (bug)",
     "learn" to "Learn", "hunt-open" to "Star", "mouth" to "Mouth", "midimap-open" to "MIDI map", "redo" to "Redo")
 
 /** SE-6: how each repeat treats a held note. Cut stops it at the next repeat, Ring lets it play out, Flow holds it and pulses its volume. */

@@ -53,7 +53,9 @@ object Faq {
         Line("mixer-scratch", "Synth 65", "The Synth tab's scratch synth: its level and its mute."),
         Line("bpm", "Tempo", "Tap: tempo, swing and the click. Drag sideways to roll the BPM (the marks on its sides). Two quick taps start tap tempo: tap the beat on it. In the MIDI map, tap it to give it a knob."),
         Line("help-toggle", "What the FAQ", "Tap it, then tap anything: it says what that is instead of pressing it."),
-        Line("menu", "☰ menu", "Messes, Settings, Notes for Claude, Learn, mouth control, the MIDI map and Redo. The mark on its bottom edge: swipe down for a quick note."),
+        // MM-P205 (Dec 23): under 560 dp the FAQ key is the Menu's first row
+        Line("menu-faq", "What the FAQ", "Turns What the FAQ on: then tap anything and it says what that is instead of pressing it. The screw on its card turns it off. On a wide screen it has its own key in the top bar."),
+        Line("menu", "☰ menu", "What the FAQ (on a narrow screen), Messes, Settings, Notes for Claude, Learn, mouth control, the MIDI map and Redo. The mark on its bottom edge: swipe down for a quick note."),
         Line("notes", "Quick note", "The ladybug on the Menu key (a swipe down on Menu does the same): tap it and talk, tap it again and the note is kept on the phone. Send them all later from Notes in the ☰ menu."),
         // MM-P207 (Dec 23): Bail folded into the Play tab
         Line("tab-Pads", "Play tab", "Goes to the Play page and closes everything open on the way: every panel, sheet, tray and menu and the perform row. The Padiano, the music, Rec and a running lesson stay. Swipe down on it (the mark on its bottom edge) to hide the top bar and the bottom rows; the strip at the bottom brings them back."),
