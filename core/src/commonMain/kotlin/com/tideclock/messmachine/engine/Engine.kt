@@ -682,25 +682,37 @@ class Engine(private val rate: Int) {
         if (busBuf.size < frames * 2) busBuf = FloatArray(frames * 2)
         busBuf.fill(0f, 0, frames * 2)
         soundBuses(busBuf, frames)
+        // MM-P225 (Dec 23, Settings "Throws reach my voice"): the live mic joins here, before the throws and the squash.
+        // Unplay's copy and Beatbox's loudness are taken first, from the app's own sound, so they stay mic-free
+        val lr = live
+        val tb = tapBuf
+        val early = lr != null && lr.on && throwsReachVoice
+        if (early) {
+            if (tb != null) { var n = tapN; for (k in 0 until frames) { if (n >= tb.size) break; tb[n++] = (out[k * 2] + out[k * 2 + 1] + dryBuf[k * 2] + dryBuf[k * 2 + 1] + busBuf[k * 2] + busBuf[k * 2 + 1]) * .5f }; tapN = n }
+            lr!!.tapNow = if (tb != null && tapN < tb.size) tapN else -1
+            lr.duck = liveDuck
+            lr.mixInto(out, frames)
+        }
         effects(N, out, frames)
         for (k in 0 until frames * 2) out[k] += dryBuf[k]
         if (!bypassMaster) master(out, frames)
         for (k in 0 until frames * 2) out[k] += busBuf[k]
         tapeStutter(out, frames)
         if (!bypassMaster) limiter(out, frames)
-        // MM-P105: a mono copy of what was played, for Unplay (the buffer is made off the audio thread)
-        val tb = tapBuf
-        if (tb != null) { var n = tapN; for (k in 0 until frames) { if (n >= tb.size) break; tb[n++] = (out[k * 2] + out[k * 2 + 1]) * .5f }; tapN = n }
-        // MM-P148: and its loudness for Beatbox, so the mic can tell the app's sound from yours (before the live mic, like the copy)
-        if (echo.on) echo.write(out, frames, if (echoClock >= 0) echoClock else nanos)
-        // MM-P119: the live mic goes in after the copy, so Unplay never takes your own voice out of a take
-        val lr = live
-        if (lr != null) {
-            // where the copy is, so a take kept from the live mic can be lined up against it exactly (the pool)
-            lr.tapNow = if (tb != null && tapN < tb.size) tapN else -1
-            lr.mixInto(out, frames)
-            // it lands after the master's limiter, so the sum gets the same soft ceiling: loud singing bends, never cracks
-            if (lr.on) for (k in 0 until frames * 2) out[k] = soft(out[k])
+        if (!early) {
+            // MM-P105: a mono copy of what was played, for Unplay (the buffer is made off the audio thread)
+            if (tb != null) { var n = tapN; for (k in 0 until frames) { if (n >= tb.size) break; tb[n++] = (out[k * 2] + out[k * 2 + 1]) * .5f }; tapN = n }
+            // MM-P148: and its loudness for Beatbox, so the mic can tell the app's sound from yours (before the live mic, like the copy)
+            if (echo.on) echo.write(out, frames, if (echoClock >= 0) echoClock else nanos)
+            // MM-P119: the live mic goes in after the copy, so Unplay never takes your own voice out of a take
+            if (lr != null) {
+                // where the copy is, so a take kept from the live mic can be lined up against it exactly (the pool)
+                lr.tapNow = if (tb != null && tapN < tb.size) tapN else -1
+                lr.duck = liveDuck
+                lr.mixInto(out, frames)
+                // it lands after the master's limiter, so the sum gets the same soft ceiling: loud singing bends, never cracks
+                if (lr.on) for (k in 0 until frames * 2) out[k] = soft(out[k])
+            }
         }
         uiFrame = frame - frames
         uiNanos = nanos

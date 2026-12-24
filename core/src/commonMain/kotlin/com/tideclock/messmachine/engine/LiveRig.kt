@@ -45,6 +45,11 @@ class LiveRig(@JvmField val rate: Int) {
     @Volatile @JvmField var skips = 0
     /** Samples that were waiting at the start of each block, smoothed: the wait between the mic and the engine. */
     @Volatile @JvmField var waitFrames = 0f
+    /**
+     * MM-P228 (Dec 23): Duck, 0..1 (the engine sets it each block from the live panel's knob): the live chain's echo and
+     * reverb tails sink while the mic is loud and bloom back in the gaps.
+     */
+    @Volatile @JvmField var duck = 0f
     /** Blocks seen, so the screen can tell it is running. */
     @Volatile @JvmField var blocks = 0L
 
