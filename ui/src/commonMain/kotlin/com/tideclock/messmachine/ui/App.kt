@@ -758,10 +758,9 @@ fun Tabs(state: AppState) {
         else drawLine(Family.Places.color, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 3.dp.toPx())
     }.padding(horizontal = 4.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         // MM-P18 (Dec 5, stage 1 Dec 7): NOTE left the bar for everyone (the ladybug on the Menu key opens notes now), so
-        // Play is the first key; the return-to-play key sits at the far right, past Sounds
+        // Play is the first key. MM-P207 (Dec 23, Tyler's go): Bail folded into the Play tab (playTabTap, playTabGestures)
         if (state.look == "panel" && state.tabSlot) {
             TabSlot(state, Modifier.weight(1f))
-            HomePlayKey(state, Modifier.padding(start = 4.dp))
             return@Row
         }
         if (state.look != "classic") {
@@ -769,9 +768,9 @@ fun Tabs(state: AppState) {
                 val play = t == Tab.Pads
                 val on = state.tab == t || (play && state.tab == Tab.Console) || (t == Tab.Steps && state.tab == Tab.Roll)
                 val icon = when (t) { Tab.Pads -> "Play tab"; Tab.Synth -> "Synth"; Tab.Steps -> "Steps"; Tab.Roll -> "Roll"; Tab.Song -> "Song"; Tab.Perform -> "FX"; Tab.Live -> "Live"; else -> "Sounds" }
-                BarBtn(state, t.label, icon, { if (play) state.openPlay() else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}", word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label, modifier = Modifier.weight(1f).levelGlow(state, tabFeat(t)))
+                BarBtn(state, t.label, icon, { if (play) playTabTap(state) else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}", word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label,
+                    modifier = Modifier.weight(1f).levelGlow(state, tabFeat(t)).let { if (play) it.playTabGestures(state) else it })
             }
-            HomePlayKey(state)
             return@Row
         }
         // Pads and Desk share one Play tab: its views (Pads, Keys, My Desk) switch at the top of the page
@@ -785,16 +784,26 @@ fun Tabs(state: AppState) {
                     .height(34.dp)
                     .background(if (on) C.Yellow else C.Ink)
                     .border(if (on) 3.dp else 0.dp, C.Cream)
-                    .clickable(enabled = !state.locked) { if (play) state.openPlay() else state.tab = t }
+                    .let { if (play) it.playTabGestures(state) else it }
+                    .clickable(enabled = !state.locked) { if (play) playTabTap(state) else state.tab = t }
                     .tagged("tab-${t.label}"),
                 contentAlignment = Alignment.Center,
             ) {
                 T(if (play) "PLAY" else if (t == Tab.Steps) "SEQ" else t.label.uppercase(), size = 11.sp, color = if (on) C.Ink else if (state.locked) C.Empty else C.Dim, spacing = .02.em, lines = 1)
             }
         }
-        HomePlayKey(state)
     }
 }
+
+/**
+ * MM-P207 (Dec 23, Tyler's go): Bail folded into the Play tab. A tap on it does what Bail did: closes every panel,
+ * sheet, tray and menu and the perform row and lands on Play, keeping the Padiano, the music, Rec and a running lesson
+ * (AppState.homeToPlay). Locked, the tabs do nothing.
+ */
+fun playTabTap(state: AppState) { if (!state.locked) state.homeToPlay() }
+
+/** MM-P207: a quick swipe down on the Play tab hides the top bar and the bottom rows (Bail's swipe, the clean screen). */
+fun Modifier.playTabGestures(state: AppState): Modifier = this.quickSwipeDown { if (!state.locked) state.setClean(true) }
 
 
 /**
@@ -820,7 +829,8 @@ fun TabSlot(state: AppState, modifier: Modifier) {
             val word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label
             val res = Icons.all[icon]?.first
             Column(
-                Modifier.weight(1f).levelGlow(state, tabFeat(t)).clickable(enabled = !state.locked) { if (play) state.openPlay() else state.tab = t }.tagged("tab-${t.label}")
+                Modifier.weight(1f).levelGlow(state, tabFeat(t)).let { if (play) it.playTabGestures(state) else it }
+                    .clickable(enabled = !state.locked) { if (play) playTabTap(state) else state.tab = t }.tagged("tab-${t.label}")
                     .semantics { selected = on }.alpha(if (state.locked) .45f else 1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

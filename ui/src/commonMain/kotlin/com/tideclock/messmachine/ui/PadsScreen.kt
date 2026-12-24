@@ -946,7 +946,7 @@ fun Modifier.holdFor(key: Any?, ms: Long = 500, onHold: () -> Unit): Modifier = 
 
 /**
  * MM-P37 (Dec 9): the bottom rows down the left or right edge: a handle (tap it, or drag it toward the middle, to put
- * the rows back at the bottom), the bottom dock's keys where the page has them, then the tabs and Bail, all stacked.
+ * the rows back at the bottom), the bottom dock's keys where the page has them, then the tabs, all stacked.
  */
 @Composable
 fun SideBars(state: AppState, side: String) {
@@ -993,10 +993,9 @@ fun SideBars(state: AppState, side: String) {
                 val play = t == com.tideclock.messmachine.Tab.Pads
                 val on = state.tab == t || (play && state.tab == com.tideclock.messmachine.Tab.Console) || (t == com.tideclock.messmachine.Tab.Steps && state.tab == com.tideclock.messmachine.Tab.Roll)
                 val icon = when (t) { com.tideclock.messmachine.Tab.Pads -> "Play tab"; com.tideclock.messmachine.Tab.Synth -> "Synth"; com.tideclock.messmachine.Tab.Steps -> "Steps"; com.tideclock.messmachine.Tab.Roll -> "Roll"; com.tideclock.messmachine.Tab.Song -> "Song"; com.tideclock.messmachine.Tab.Perform -> "FX"; com.tideclock.messmachine.Tab.Live -> "Live"; else -> "Sounds" }
-                BarBtn(state, t.label, icon, { if (play) state.openPlay() else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}",
-                    word = if (play) "Play" else if (t == com.tideclock.messmachine.Tab.Steps) "Seq" else t.label, modifier = Modifier.fillMaxWidth())
+                BarBtn(state, t.label, icon, { if (play) playTabTap(state) else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}",
+                    word = if (play) "Play" else if (t == com.tideclock.messmachine.Tab.Steps) "Seq" else t.label, modifier = Modifier.fillMaxWidth().let { if (play) it.playTabGestures(state) else it })
             }
-            HomePlayKey(state)
         }
     }
 }

@@ -55,7 +55,8 @@ object Faq {
         Line("help-toggle", "What the FAQ", "Tap it, then tap anything: it says what that is instead of pressing it."),
         Line("menu", "☰ menu", "Messes, Settings, Notes for Claude, Learn, mouth control, the MIDI map and Redo. The mark on its bottom edge: swipe down for a quick note."),
         Line("notes", "Quick note", "The ladybug on the Menu key (a swipe down on Menu does the same): tap it and talk, tap it again and the note is kept on the phone. Send them all later from Notes in the ☰ menu."),
-        Line("home-play", "Bail", "Back to Play in one tap: closes every panel, sheet, tray and menu and the perform row, and goes to the Play page. The Padiano, the music, Rec and a running lesson stay. Swipe down on it (the mark on its bottom edge) to hide the top bar and the bottom rows; the strip at the bottom brings them back."),
+        // MM-P207 (Dec 23): Bail folded into the Play tab
+        Line("tab-Pads", "Play tab", "Goes to the Play page and closes everything open on the way: every panel, sheet, tray and menu and the perform row. The Padiano, the music, Rec and a running lesson stay. Swipe down on it (the mark on its bottom edge) to hide the top bar and the bottom rows; the strip at the bottom brings them back."),
         Line("clean-strip", "Bars", "Tap or swipe up to bring back the top bar and the bottom rows."),
         Line("swipe-words", "Swipe words", "What each swipe on the key under your finger does. Keys that swipe wear thin marks on those edges, dim until you touch them, in the colour of what the swipe does."),
         Line("sidebars", "Rows on the side", "The bottom rows, moved to this edge. Tap the top of the rail, or drag it toward the middle, to put them back at the bottom."),
@@ -67,7 +68,7 @@ object Faq {
         Line("update-go", "Update", "Downloads the newest build and installs it. Your messes stay. The app closes and reopens from the notice."),
         Line("update-later", "Later", "Hides the update until the app starts again. Settings has Check for updates."),
         Line("update-check", "Check for updates", "Asks GitHub for the newest build. When one is ready, Update installs it from here."),
-        Line("tab-*", "Tabs", "The pages: Play, Synth, Seq (Steps and Roll), Perform and Sounds, then Bail, back to Play. The song is in the loop strip."),
+        Line("tab-*", "Tabs", "The pages: Play, Synth, Seq (Steps and Roll), Perform, Sounds and Live. A tap on Play also closes everything open. The song is in the loop strip."),
         Line("topbar", "Top bar", "Play, Stop, Rec, Undo, the tempo, What the FAQ and the menu."),
         Line("position", "Where the music is", "The loop, bar, beat and step you are hearing."),
         Line("loop-open", "Loop", "The loop: its bars as a ring and its letter. Tap for the loop strip. Swipe up for the next loop, down for the one before, left doubles the loop, right clones it into the next loop and takes you there."),
