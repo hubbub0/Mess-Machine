@@ -2544,7 +2544,8 @@ class Engine(private val rate: Int) {
         val n = capL.size; val bl = stbL[stbCur]; val br = stbR[stbCur]
         val end = minOf(frame, stutFrom + stutLenF.toLong())
         var t = stutFrom
-        while (t < end) { val i = (t % n).toInt(); val j = (t - stutFrom).toInt(); bl[j] = capL[i]; br[j] = capR[i]; t++ }
+        // (before the engine's first frames there is nothing yet: silence)
+        while (t < end) { val j = (t - stutFrom).toInt(); if (t < 0) { bl[j] = 0f; br[j] = 0f } else { val i = (t % n).toInt(); bl[j] = capL[i]; br[j] = capR[i] }; t++ }
     }
 
     private fun tapeStutter(out: FloatArray, frames: Int) {
