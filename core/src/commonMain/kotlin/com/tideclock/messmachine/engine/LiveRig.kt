@@ -137,10 +137,12 @@ class LiveRig(@JvmField val rate: Int) {
     private val skullVerb = Verb(rate)
     /*
      * Fix list F4 (Dec 23): the Skull (the organs' only tail) fades out over 30 ms when live play switches away from Vox,
-     * on the Space and Mix it had, and is emptied when it comes back on after fading out, so no old tail replays.
+     * on the Space and Mix it had, and is emptied when it comes back on after fading out, so no old tail replays. F10:
+     * switching Old reverb empties the design switched to.
      */
     private var skG = 0f; private var skSpace = .45f; private var skMix = .25f; private var skStale = false
     private val skStep = 1f / (.03f * rate)
+    private var skOld = Verb.useOld
 
     // organ state
     private var moLp = 0f
@@ -356,6 +358,7 @@ class LiveRig(@JvmField val rate: Int) {
             }
         }
         val old = Verb.useOld
+        if (old != skOld) { skOld = old; if (old) clearOldSkull() else skullVerb.clear() }
         val skOn = a[SK] > 0
         if (skOn) {
             skSpace = a[SK + 1]; skMix = a[SK + 2]

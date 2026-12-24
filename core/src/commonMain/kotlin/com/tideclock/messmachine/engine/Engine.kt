@@ -391,6 +391,8 @@ class Engine(private val rate: Int) {
     /** Fix list F16: frames of the Freeze grab still to go, how far it has come, and the reverb's own last level. */
     private var grabLeft = 0; private var grabAt = 0; private var rvbLev = 0f
     private val GRAB_N = (.1 * rate).toInt(); private val GRAB_EDGE = (.01 * rate).toInt()
+    /** Fix list F10: the reverb design the pads' bus last ran, so a switch empties the one it goes to. */
+    private var busOld = false
 
     /** MM-P225 (Dec 23, Settings "Throws reach my voice"): the live mic joins the mix before the master throws and squash. */
     @Volatile @JvmField var throwsReachVoice = false
@@ -1966,7 +1968,14 @@ class Engine(private val rate: Int) {
     private val verb = Verb(rate)
 
     private fun soundBuses(out: FloatArray, mixIn: FloatArray, frames: Int) {
+        // fix list F10 (Dec 23): Settings' Old reverb switch empties the design it switches to, so an A/B never plays
+        // back a fragment left in it from the last time
         val old = Verb.useOld
+        if (old != busOld) {
+            busOld = old
+            if (old) { for (b in combL) b.fill(0f); for (b in combR) b.fill(0f); for (b in apL) b.fill(0f); for (b in apR) b.fill(0f); combZL.fill(0f); combZR.fill(0f) }
+            else verb.clear()
+        }
         // fix list F16: the Freeze grab feeds the pads' own sound in (10 ms in and out, so it never clicks)
         if (grabLeft > 0) {
             for (k in 0 until frames) {

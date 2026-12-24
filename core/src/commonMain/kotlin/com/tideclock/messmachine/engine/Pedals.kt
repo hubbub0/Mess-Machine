@@ -169,6 +169,8 @@ object Pedals {
         private val stale = BooleanArray(ALL.size)
         private var started = false
         private val fadeStep = 1f / (.03f * rate)
+        /** Fix list F10: the reverb design last run, so switching Old reverb empties the one switched to. */
+        private var lastOld = Verb.useOld
         private val kn = Array(ALL.size) { ALL[it].defs.copyOf() }
         private val chain = IntArray(CHAIN.size) { i -> ALL.indexOfFirst { it.id == CHAIN[i] } }
         private val one = FloatArray(1)
@@ -287,6 +289,8 @@ object Pedals {
         /** MM-P228: and a duck gain per sample (sample i - off) on the Delay's and the Verb's wet (live play's Duck). */
         fun process(x: FloatArray, off: Int, n: Int, sideOut: FloatArray?, duck: FloatArray?) {
             started = true
+            val old = Verb.useOld
+            if (old != lastOld) { lastOld = old; if (old) clearOldVerb() else rv.clear() }
             if (!anyRunning()) { if (sideOut != null) sideOut.fill(0f, 0, n); return }
             for (i in off until off + n) {
                 side = 0f
