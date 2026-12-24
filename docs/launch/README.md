@@ -3,7 +3,7 @@
 **Summary**
 1. Everything Claude prepares for the Play closed test, made Dec 19 2026 (card MM-P72A, due Dec 31).
 2. YES from Tyler on 6 items by Dec 30 (list below). Nothing here was sent or uploaded.
-3. One task is yours by hand: make the upload key (on your Hubbub "Needs you" list).
+3. Done Dec 24, 2026: the upload key exists (kept by Tyler, backed up on his PC) and both GitHub secrets are saved, so every green build on main adds MessMachine-play.aab to the latest release.
 
 ## You review (YES by Dec 30)
 
