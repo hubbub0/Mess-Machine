@@ -133,4 +133,44 @@ class BigTestGuide23 : BigTestBase() {
         assertTrue("words with a second job:\n" + bad.joinToString("\n"), bad.isEmpty())
         assertTrue("gone words still on screen:\n" + goneSeen.joinToString("\n"), goneSeen.isEmpty())
     }
+    /**
+     * The help is complete (Tyler, Dec 23: "I'd like to get that completely up to date"): every control you can tap on
+     * the pages the older FAQ sweep (BigTest3Menus.faqSpeedGuideAndMoves) does not open has a line in Faq.kt: the Edit
+     * tray's drawers, the perform row and its Throws, the Perform tab, the Live tab with its live panel, the Face and its
+     * picker, the Sample sheet, Settings, Messes, Learn and the open top menu.
+     */
+    @Test fun everyControlHasHelp() {
+        val missing = LinkedHashSet<String>()
+        fun sweep(where: String) {
+            settle()
+            for (n in rule.onAllNodes(hasClickAction()).fetchSemanticsNodes()) {
+                val tag = tagOf(n) ?: continue
+                if (Faq.lineFor(tag) == null) missing.add("$tag ($where)")
+            }
+        }
+        for (d in listOf("sound", "fx", "keys", "mod", "more")) { padMenuOf(0, d); sweep("Edit tray $d") }
+        rule.runOnUiThread { state.tray = null }; settle()
+        state.switchPerform(true); settle(); sweep("perform row")
+        rule.runOnUiThread { state.showFx = true }; settle(); sweep("Throws panel")
+        rule.runOnUiThread { state.showFx = false; state.switchPerform(false) }; settle()
+        tab("Perform"); sweep("Perform master")
+        at("perform-switch").performClick(); settle(); sweep("Perform pad")
+        tab("Live")
+        for (v in listOf("pool", "pedals", "vox")) { rule.runOnUiThread { state.liveRoom.openView(v) }; sweep("Live $v") }
+        rule.runOnUiThread { state.liveRoom.openView("pool"); state.liveRoom.liveFoldOpen = true }; sweep("Live panel")
+        rule.runOnUiThread { state.liveRoom.liveFoldOpen = false; state.liveRoom.openView("pedals"); state.pedalOpen = "verb" }; sweep("pedal knobs")
+        rule.runOnUiThread { state.pedalOpen = null; state.liveRoom.openView("vox"); state.voxOpen = "skull" }; sweep("organ knobs")
+        rule.runOnUiThread { state.voxOpen = null }
+        tab("Pads")
+        rule.runOnUiThread { state.face.show(true) }; sweep("Face")
+        rule.runOnUiThread { state.face.picking = "cheek-r" }; sweep("Face picker")
+        rule.runOnUiThread { state.face.picking = null; state.face.show(false) }; settle()
+        state.overlay = Overlay.Doctor(state.project.kit[0]); settle()
+        for (d in listOf("play", "chop", "shape")) { at("dtab-$d").performClick(); sweep("Sample $d") }
+        for (o in listOf(Overlay.Settings, Overlay.Files, Overlay.Learn, Overlay.Tempo, Overlay.Notes, Overlay.AudioCheck)) { rule.runOnUiThread { state.overlay = o }; sweep("$o") }
+        rule.runOnUiThread { state.overlay = null }; settle()
+        rule.onNodeWithTag("menu").performClick(); sweep("top menu")
+        println("GUIDE FAQ MISSING: $missing")
+        assertTrue("controls with no FAQ line: $missing", missing.isEmpty())
+    }
 }
