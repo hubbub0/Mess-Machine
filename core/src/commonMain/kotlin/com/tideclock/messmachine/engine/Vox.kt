@@ -231,7 +231,7 @@ object Vox {
     }
 
     /** MM-P218: the Skull's wet level against the old space's at the same Mix. */
-    internal const val SKULL_WET = 1f
+    internal const val SKULL_WET = 2.1f
     /** MM-P218: the Skull's settings on the app reverb: decay from Space, a little pre-delay as the room grows. */
     internal fun skullSet(v: Verb, space: Float) = v.set(Verb.t60(space, Verb.SKULL), 8400f, .003f + .012f * space, 0f)
 

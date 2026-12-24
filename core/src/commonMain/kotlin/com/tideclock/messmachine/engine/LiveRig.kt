@@ -204,9 +204,12 @@ class LiveRig(@JvmField val rate: Int) {
         for (i in 0 until want) { ear[(ew and (EAR - 1).toLong()).toInt()] = inBuf[i]; ew++ }
         earW = ew
         if (!on) { level = 0f; return }
-        // MM-P194: a DC blocker on the mic before the chain (a phone mic's small offset fed the shimmer's runaway)
-        for (i in 0 until want) { val x = inBuf[i]; val y = x - micX + micR * micY; micX = x; micY = y; inBuf[i] = y }
         val a = p
+        // MM-P194: a DC blocker on the mic before the chain (a phone mic's small offset fed the shimmer's runaway)
+        // (only when something plays on it: with nothing on, the mic goes through untouched)
+        if (a[TH] > 0 || a[MO] > 0 || a[LU] > 0 || a[BR] > 0 || a[SK] > 0 || board.anyOn())
+            for (i in 0 until want) { val x = inBuf[i]; val y = x - micX + micR * micY; micX = x; micY = y; inBuf[i] = y }
+        else { micX = 0f; micY = 0f }
         if (a[TH] > 0) throat(a, inBuf, want)
         // MM-P228: the duck follows the mic itself (5 ms rise, 50 ms fall), worked out for the whole block first
         val dAmt = duck
@@ -222,12 +225,13 @@ class LiveRig(@JvmField val rate: Int) {
         var pk = 0f
         for (i in 0 until want) {
             // a soft ceiling, so a shout through Fuzz never clips the whole mix
-            var v = inBuf[i] * vol
-            if (v > .9f || v < -.9f) v = (tanh(v.toDouble()) * .95).toFloat()
-            // MM-P218: the reverbs are stereo live (left = mid + side, right = mid - side)
-            val sd = (sideBuf[i] * vol).coerceIn(-.5f, .5f)
-            out[i * 2] += v + sd; out[i * 2 + 1] += v - sd
-            val av = abs(v) + abs(sd); if (av > pk) pk = av
+            // MM-P218: the reverbs are stereo live (left = mid + side, right = mid - side), each side under the ceiling
+            val v = inBuf[i] * vol; val sd = sideBuf[i] * vol
+            var l = v + sd; var r = v - sd
+            if (l > .9f || l < -.9f) l = (tanh(l.toDouble()) * .95).toFloat()
+            if (r > .9f || r < -.9f) r = (tanh(r.toDouble()) * .95).toFloat()
+            out[i * 2] += l; out[i * 2 + 1] += r
+            val av = maxOf(abs(l), abs(r)); if (av > pk) pk = av
         }
         level = pk
     }

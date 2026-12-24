@@ -14,8 +14,9 @@ import kotlin.math.tanh
  * MM-P218 (Dec 23, Tyler: "reverb has been sounding weird in live"): one reverb for the whole app. The pad Verb, the
  * Verb pedal's room and shimmer, and the Vox Skull (takes and live) all use this.
  *
- * Design: a stereo pre-delay, four all-pass diffusers a side, then an 8-line feedback delay network mixed by an 8 x 8
- * Hadamard matrix (it keeps every bit of energy, so the decay is set only by each line's own gain). Two lines move very
+ * Design: a stereo pre-delay, six all-pass diffusers a side, then an 8-line feedback delay network mixed by an 8 x 8
+ * Hadamard matrix (it keeps every bit of energy, so the decay is set only by each line's own gain), with a short
+ * all-pass inside each line. Four lines move very
  * slowly (under 1 Hz, a few samples), which breaks up the fixed notes a plain network rings at. Each line has a one-pole
  * damping filter set in Hz, so the tail sounds the same at 44.1, 48 and 96 kHz. Left and right are two orthogonal mixes of
  * the eight lines (low correlation, wide).
@@ -33,10 +34,16 @@ class Verb(@JvmField val rate: Int) {
         @Volatile @JvmField var useOld = false
 
         // the network's lines and the diffusers, in samples at 48 kHz (all prime, none a simple ratio of another)
-        private val LINES = intArrayOf(743, 937, 1153, 1399, 1667, 1951, 2269, 2593)
-        private val DIFF_L = intArrayOf(149, 113, 397, 293)
-        private val DIFF_R = intArrayOf(157, 107, 409, 281)
-        private val DIFF_G = floatArrayOf(.72f, .72f, .62f, .62f)
+        private val LINES = intArrayOf(1009, 1301, 1601, 1907, 2213, 2551, 2903, 3251)
+        // a short all-pass inside each line: every pass round the network smears a little more (denser, fewer notes)
+        private val LINE_AP = intArrayOf(131, 173, 229, 281, 331, 383, 439, 491)
+        private const val LINE_AP_G = .55f
+        private val DIFF_L = intArrayOf(149, 113, 397, 293, 89, 199)
+        private val DIFF_R = intArrayOf(157, 107, 409, 281, 95, 207)
+        private val DIFF_G = floatArrayOf(.72f, .72f, .62f, .62f, .7f, .7f)
+        // four lines move slowly, each at its own rate (tuned Dec 23 against the audit's harness)
+        private val MOD_LINE = intArrayOf(1, 6, 3, 4)
+        private val MOD_HZ = doubleArrayOf(.53, .77, .61, .89)
         // left and right read the lines through two orthogonal sign patterns (rows of the Hadamard matrix)
         private val OUT_L = floatArrayOf(1f, 1f, -1f, -1f, 1f, 1f, -1f, -1f)
         private val OUT_R = floatArrayOf(1f, -1f, 1f, -1f, 1f, -1f, 1f, -1f)
@@ -60,21 +67,29 @@ class Verb(@JvmField val rate: Int) {
         /** The Verb pedal's room. */
         @JvmField val ROOM = floatArrayOf(0f, .3f, .2f, .42f, .5f, .93f, .85f, 2.7f, 1f, 4f)
         /** The Verb pedal's shimmer: longer, it is meant to hang. */
-        @JvmField val SHIMMER = floatArrayOf(0f, .6f, .2f, .92f, .5f, 2.5f, .85f, 5f, 1f, 7f)
+        @JvmField val SHIMMER = floatArrayOf(0f, .6f, .2f, .92f, .5f, 2.2f, .85f, 3.6f, 1f, 4.5f)
         /** The Vox Skull's Space: a small room to a cave. */
         @JvmField val SKULL = floatArrayOf(0f, .28f, .1f, .35f, .45f, .84f, .8f, 2.3f, .95f, 4.5f, 1f, 5.5f)
     }
 
     private val sc = rate / 48000.0
     private val len = IntArray(8) { maxOf(16, (LINES[it] * sc).toInt()) }
-    private val modDepth = .0003 * rate
+    private val modDepth = .0005 * rate
     // one buffer size for all eight lines, so one write head serves them all
     private val bufN = len[7] + (modDepth * 2).toInt() + 8
     private val lines = Array(8) { FloatArray(bufN) }
     private var w = 0
-    private val dl = Array(4) { FloatArray(maxOf(4, (DIFF_L[it] * sc).toInt())) }
-    private val dr = Array(4) { FloatArray(maxOf(4, (DIFF_R[it] * sc).toInt())) }
-    private val dli = IntArray(4); private val dri = IntArray(4)
+    private val nd = DIFF_L.size
+    private val dl = Array(nd) { FloatArray(maxOf(4, (DIFF_L[it] * sc).toInt())) }
+    private val dr = Array(nd) { FloatArray(maxOf(4, (DIFF_R[it] * sc).toInt())) }
+    private val dli = IntArray(nd); private val dri = IntArray(nd)
+    private val lap = Array(8) { FloatArray(maxOf(4, (LINE_AP[it] * sc).toInt())) }
+    private val lapi = IntArray(8)
+    // which of the four slow movers a line follows (-1 = it stays still)
+    private val modOf = IntArray(8) { i -> MOD_LINE.indexOf(i) }
+    private val ph = DoubleArray(4) { it * 1.7 }
+    private val inc = DoubleArray(4) { 2 * PI * MOD_HZ[it] / rate }
+    private val mm = DoubleArray(4)
     private val preL = FloatArray((MAX_PRE * rate).toInt() + 4); private val preR = FloatArray(preL.size); private var pw = 0
     private val z = FloatArray(8)
     private val g = FloatArray(8); private val gT = FloatArray(8)
@@ -86,15 +101,13 @@ class Verb(@JvmField val rate: Int) {
     private val shifter = Pedals.Shifter(rate, .06)
     private val dcR = exp(-2 * PI * 40.0 / rate).toFloat()
     private var shX = 0f; private var shY = 0f; private var shLp = 0f; private var shBack = 0f
-    private var ph1 = 0.0; private var ph2 = 0.0
-    private val inc1 = 2 * PI * .53 / rate; private val inc2 = 2 * PI * .77 / rate
     private var frozen = false
     private var t60Now = 1f
     /** What came out of the last [process] or [processMono]. */
     @JvmField var outL = 0f
     @JvmField var outR = 0f
     /** The wet level: the network's sum is scaled so a held note's tail sits about where the old design's did. */
-    private val outG = .35f / sqrt(8f)
+    private val outG = .525f / sqrt(8f)
 
     init { set(1f, 9700f, .008f, 0f); snap() }
 
@@ -133,12 +146,13 @@ class Verb(@JvmField val rate: Int) {
         val dp = preT - pre; pre += if (dp > .25f) .25f else if (dp < -.25f) -.25f else dp
         preL[pw] = inL * inG + shBack; preR[pw] = inR * inG + shBack
         var a = pw - pre; if (a < 0) a += preL.size
-        val ai = a.toInt(); val af = a - ai; val ai2 = if (ai + 1 >= preL.size) 0 else ai + 1
+        var ai = a.toInt(); val af = a - ai; if (ai >= preL.size) ai -= preL.size
+        val ai2 = if (ai + 1 >= preL.size) 0 else ai + 1
         var xl = preL[ai] + (preL[ai2] - preL[ai]) * af
         var xr = preR[ai] + (preR[ai2] - preR[ai]) * af
         pw++; if (pw >= preL.size) pw = 0
         // diffusers: the first echoes smear into a wash within a few milliseconds
-        for (d in 0 until 4) {
+        for (d in 0 until nd) {
             val bl = dl[d]; val il = dli[d]; val ol = bl[il]; val gd = DIFF_G[d]
             val vl = xl + ol * gd; bl[il] = vl; xl = ol - vl * gd
             dli[d] = if (il + 1 >= bl.size) 0 else il + 1
@@ -146,19 +160,20 @@ class Verb(@JvmField val rate: Int) {
             val vr = xr + or * gd; br[ir] = vr; xr = or - vr * gd
             dri[d] = if (ir + 1 >= br.size) 0 else ir + 1
         }
-        // read the eight lines (lines 1 and 6 move slowly)
-        val m1 = modDepth * (1 + sin(ph1)); val m2 = modDepth * (1 + sin(ph2))
-        ph1 += inc1; if (ph1 > 2 * PI) ph1 -= 2 * PI
-        ph2 += inc2; if (ph2 > 2 * PI) ph2 -= 2 * PI
+        // read the eight lines (four of them move slowly)
+        for (q in 0 until 4) { mm[q] = modDepth * (1 + sin(ph[q])); ph[q] += inc[q]; if (ph[q] > 2 * PI) ph[q] -= 2 * PI }
         var ol = 0f; var or = 0f
         for (i in 0 until 8) {
             val b = lines[i]
-            val o: Float
-            if (i == 1 || i == 6) {
-                var r = w - len[i] - (if (i == 1) m1 else m2); while (r < 0) r += b.size
-                val ri = r.toInt(); val rf = (r - ri).toFloat(); val ri2 = if (ri + 1 >= b.size) 0 else ri + 1
+            var o: Float
+            val mq = modOf[i]
+            if (mq >= 0) {
+                var r = w - len[i] - mm[mq]; while (r < 0) r += b.size
+                var ri = r.toInt(); val rf = (r - ri).toFloat(); if (ri >= b.size) ri -= b.size
+                val ri2 = if (ri + 1 >= b.size) 0 else ri + 1
                 o = b[ri] + (b[ri2] - b[ri]) * rf
             } else { var r = w - len[i]; if (r < 0) r += b.size; o = b[r] }
+            run { val lb = lap[i]; val li = lapi[i]; val lo = lb[li]; val lv = o + lo * LINE_AP_G; lb[li] = lv; o = lo - lv * LINE_AP_G; lapi[i] = if (li + 1 >= lb.size) 0 else li + 1 }
             z[i] = o * (1 - damp) + z[i] * damp
             y[i] = z[i] * g[i]
             ol += o * OUT_L[i]; or += o * OUT_R[i]
@@ -186,7 +201,8 @@ class Verb(@JvmField val rate: Int) {
             val up = shifter.next((outL + outR) * .5f, 2.0)
             val hp = up - shX + dcR * shY; shX = up; shY = hp
             shLp += (hp - shLp) * .35f
-            val fb = shLp * shim * 1.6f
+            // small-signal loop gain shim x 0.6 (0.36 at the pedal's .6): it rises with every pass, and always dies away
+            val fb = shLp * shim * .6f
             shBack = (tanh(fb * 4.0) * .25).toFloat()
             if (shim <= 1e-4f && kotlin.math.abs(shBack) < 1e-7f) shBack = 0f
         }
@@ -197,7 +213,7 @@ class Verb(@JvmField val rate: Int) {
 
     /** Empty every line (a new take). */
     fun clear() {
-        for (b in lines) b.fill(0f); for (b in dl) b.fill(0f); for (b in dr) b.fill(0f)
+        for (b in lines) b.fill(0f); for (b in dl) b.fill(0f); for (b in dr) b.fill(0f); for (b in lap) b.fill(0f); lapi.fill(0)
         dli.fill(0); dri.fill(0); preL.fill(0f); preR.fill(0f); z.fill(0f); y.fill(0f)
         shifter.reset(); shX = 0f; shY = 0f; shLp = 0f; shBack = 0f; outL = 0f; outR = 0f; frozen = false; inT = 1f; snap()
     }
