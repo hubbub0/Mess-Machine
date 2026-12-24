@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -807,9 +808,9 @@ fun Pad(state: AppState, d: Int, modifier: Modifier, height: Dp? = null, nameSp:
             else FitT(take, size = padFont(take, state.dockOpen, padDp), color = onPad, weight = FontWeight.Black, lines = 1, modifier = Modifier.tagged("pad-take-$d"))
         }
         // MM-P216 (Dec 23): every pad's name at the grid's one size, up to three lines, never cut
-        else if (nameSp != null && !empty) PadName(main, nameSp, onPad, if (namesUp) Modifier.align(Alignment.TopStart).padding(top = 18.dp) else Modifier.align(Alignment.BottomStart))
-        else FitT(main, size = padFont(main, state.dockOpen, padDp), color = if (empty) C.Empty else onPad, weight = FontWeight.Black, lines = 2,
-            modifier = if (!empty && namesUp) Modifier.align(Alignment.TopStart).padding(top = 18.dp) else Modifier.align(Alignment.BottomStart))
+        // (a pad without the grid's size, on My Desk, sizes its own name the same way, up to three lines)
+        else if (!empty) PadName(main, nameSp ?: padFont(main, state.dockOpen, padDp).value, onPad, if (namesUp) Modifier.align(Alignment.TopStart).padding(top = 18.dp) else Modifier.align(Alignment.BottomStart), up = namesUp)
+        else FitT(main, size = padFont(main, state.dockOpen, padDp), color = C.Empty, weight = FontWeight.Black, lines = 2, modifier = Modifier.align(Alignment.BottomStart))
     }
 }
 
@@ -904,9 +905,12 @@ fun PadMenu(state: AppState, i: Int) {
 
 /** MM-P216: a pad's name at the grid's one size, up to three lines (the line height [padNameSize] measured with). */
 @Composable
-private fun PadName(text: String, sp: Float, color: Color, modifier: Modifier) {
+private fun PadName(text: String, sp: Float, color: Color, modifier: Modifier, up: Boolean = false) {
     androidx.compose.material3.Text(
-        text, modifier = modifier, color = color, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        // its own height, even past a small pad's edge, so a third line is never dropped for an ellipsis (with the key
+        // panel open the names sit at the top of pads only about 64 dp tall)
+        text, modifier = modifier.wrapContentHeight(if (up) Alignment.Top else Alignment.Bottom, unbounded = true), color = color, maxLines = 3,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
         style = androidx.compose.ui.text.TextStyle(fontFamily = Archivo, fontWeight = FontWeight.Black, fontSize = sp.sp, lineHeight = (sp * 1.15f).sp),
     )
 }

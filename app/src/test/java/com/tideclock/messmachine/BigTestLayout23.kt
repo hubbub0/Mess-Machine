@@ -270,7 +270,7 @@ class BigTestLayout23 {
 
     /** MM-P229, MM-P232, MM-P233: the ladybug's box, the vials' icons and name chip, and the Edit tray on the dock. */
     @Test fun touchBoxesVialsAndTray369() {
-        val bug = box("notes")
+        val bug = rule.onNodeWithTag("notes", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue("the ladybug's touch box is 44 dp (${bug.width / d} x ${bug.height / d})", bug.width / d >= 43.5f && bug.height / d >= 43.5f)
         assertTrue("and nowhere near the pads", bug.bottom < box("pad-row-0").top)
         // MM-P233: the Edit tray sits right on the dock: none of the dock's words show under it
@@ -286,7 +286,8 @@ class BigTestLayout23 {
         val vial = rule.onAllNodesWithTag("fx-${com.tideclock.messmachine.engine.Engine.T_RVB}-0").fetchSemanticsNodes().first().boundsInRoot
         rule.mainClock.autoAdvance = false
         rule.onAllNodesWithTag("fx-${com.tideclock.messmachine.engine.Engine.T_RVB}-0")[0].performTouchInput { down(center) }
-        rule.mainClock.advanceTimeBy(100); settle()
+        // the chip reaches the screen a frame or two after the finger (as for the keys' words in BigTest)
+        rule.mainClock.advanceTimeBy(300); settle(); rule.mainClock.advanceTimeBy(100); settle()
         assertEquals("the vial's name in the word chip", "REVERB", com.tideclock.messmachine.ui.SwipeMarks.chipFor(com.tideclock.messmachine.ui.SwipeWash.live, false)?.text)
         assertTrue("the chip shows", has("swipe-words"))
         shot("l23-11-vial-name-chip")
@@ -298,6 +299,7 @@ class BigTestLayout23 {
         rule.runOnUiThread { state.tray = null }; settle()
         // MM-P229: the Settings rows are 48 dp tall
         rule.runOnUiThread { state.overlay = Overlay.Settings }; settle()
+        rule.onNodeWithTag("set-buzz").performScrollTo(); settle()
         val row = box("set-buzz")
         assertTrue("a Settings row is 48 dp tall (${row.height / d})", row.height / d >= 47.5f)
         rule.runOnUiThread { state.overlay = null }; settle()
@@ -315,7 +317,7 @@ class BigTestLayout23 {
             if (k.isEmpty()) continue
             val base = com.tideclock.messmachine.ui.padColor(androidx.compose.ui.graphics.Color(state.lib.colorOf(k)))
             val ink = com.tideclock.messmachine.ui.padNameInk(base, skinPad)
-            println("LAYOUT23 pad ${i + 1} ${state.lib.titleOf(k)} ink ${ink.color} shade ${ink.shade}")
+            println("LAYOUT23 pad ${i + 1} ${state.shortOf(k)} ink ${ink.color} shade ${ink.shade}")
             assertTrue("pad ${i + 1}'s name has a colour", ink.color.alpha > .9f)
         }
         shot("l23-14-pad-names")

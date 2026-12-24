@@ -67,9 +67,11 @@ fun padNameSize(state: AppState, padW: Float, padH: Float): Float {
         val roomW = padW - 16f
         val roomH = padH - 16f - 22f
         val cap = (roomW / 6f).coerceIn(11.5f, 15f)
+        // a name with a word too wide for the pad even at the floor does not drag the other fifteen down with it
+        val fitting = names.filter { n -> wordsFit(tm, n, PAD_NAME_MIN, face, roomW, dens) }
         var sz = cap
         while (sz > PAD_NAME_MIN) {
-            val ok = names.all { n -> nameFits(tm, n, sz, face, roomW, roomH, dens) }
+            val ok = fitting.all { n -> nameFits(tm, n, sz, face, roomW, roomH, dens) }
             if (ok) break
             sz -= .5f
         }
@@ -77,12 +79,20 @@ fun padNameSize(state: AppState, padW: Float, padH: Float): Float {
     }
 }
 
+/** Every piece of [text] between spaces and hyphens fits one line [roomW] wide at [sz]. */
+private fun wordsFit(tm: androidx.compose.ui.text.TextMeasurer, text: String, sz: Float, face: androidx.compose.ui.text.font.FontFamily, roomW: Float, dens: androidx.compose.ui.unit.Density): Boolean {
+    val style = TextStyle(fontFamily = face, fontWeight = FontWeight.Black, fontSize = sz.sp, lineHeight = (sz * 1.15f).sp)
+    val wPx = with(dens) { androidx.compose.ui.unit.Dp(roomW).roundToPx() }.coerceAtLeast(1)
+    return text.split(" ", "-").all { w -> w.isEmpty() || tm.measure(w, style, maxLines = 1, softWrap = false).size.width <= wPx }
+}
+
 private fun nameFits(tm: androidx.compose.ui.text.TextMeasurer, text: String, sz: Float, face: androidx.compose.ui.text.font.FontFamily, roomW: Float, roomH: Float,
                      dens: androidx.compose.ui.unit.Density): Boolean {
     val style = TextStyle(fontFamily = face, fontWeight = FontWeight.Black, fontSize = sz.sp, lineHeight = (sz * 1.15f).sp)
     val wPx = with(dens) { androidx.compose.ui.unit.Dp(roomW).roundToPx() }.coerceAtLeast(1)
     // a word wider than the pad would break in the middle
-    for (w in text.split(" ")) if (w.isNotEmpty() && tm.measure(w, style, maxLines = 1, softWrap = false).size.width > wPx) return false
+    // a line may break after a hyphen ("NETHER-ETHER-EAL"), so the pieces between spaces and hyphens must fit
+    for (w in text.split(" ", "-")) if (w.isNotEmpty() && tm.measure(w, style, maxLines = 1, softWrap = false).size.width > wPx) return false
     val r = tm.measure(text, style, constraints = Constraints(maxWidth = wPx))
     if (r.lineCount > 3) return false
     return with(dens) { r.size.height.toDp().value } <= roomH + 1f
@@ -102,9 +112,10 @@ class NameInk(val color: Color, val shade: Float)
 
 /**
  * MM-P230 (Dec 23): pad names read at 4.5:1 or better. Cream when it reads on what the pad shows under the name; ink
- * when ink reads (the light pads); when neither does (olive and mustard on the Specimen glass came out about 4.2:1 for
- * cream and 3.3:1 for ink, measured from CI's screenshot), cream over a shade that darkens the pad's lower part just
- * enough, like sediment at the bottom of the jar. [fill] is the pad's colour, [skinPad] the skin's pad style. The
+ * when ink reads (the light pads); when neither does, cream over a shade that darkens the pad's lower part just
+ * enough, like sediment at the bottom of the jar. Measured again at the name's own spot (the lower left, where the
+ * glow is faint), cream reads 5.6:1 or better on every Specimen starter pad, so there no shade is drawn. [fill] is the
+ * pad's colour, [skinPad] the skin's pad style. The
  * Classic jar keeps its own ink rule, and Stage's names sit on black.
  */
 fun padNameInk(fill: Color, skinPad: String): NameInk {
@@ -112,7 +123,9 @@ fun padNameInk(fill: Color, skinPad: String): NameInk {
     if (skinPad == "band") return NameInk(C.Cream, 0f)
     // what shows under the name: Specimen's dark glass with the sound's glow coming up through it, or the plain
     // gradient's lower half
-    val under = if (skinPad == "glass") lerp(lerp(fill, C.Ink, .78f), fill, .62f) else lerp(fill, C.Ink, .12f)
+    // (Specimen: measured at the name's spot in the build's screenshot, olive came out about (93, 84, 37): the glow is
+    // faint down there, so about a third of the colour comes through)
+    val under = if (skinPad == "glass") lerp(lerp(fill, C.Ink, .78f), fill, .38f) else lerp(fill, C.Ink, .12f)
     if (contrast(C.Cream, under) >= 4.5f) return NameInk(C.Cream, 0f)
     if (contrast(PAD_INK, under) >= 4.5f) return NameInk(PAD_INK, 0f)
     var a = .05f
