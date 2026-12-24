@@ -121,7 +121,7 @@ class AuditTest {
             val w = node.size.width / d
             val h = node.size.height / d
             val name = labelOf(node).ifEmpty { tags.firstOrNull() ?: "?" }.take(40)
-            if (w < smallDp || h < smallDp) { add("small button", "$name (${w.toInt()} x ${h.toInt()} dp)"); smallNames.add(name) }
+            if (w < smallDp || h < smallDp) { add("small button", "$name (${w.toInt()} x ${h.toInt()} dp)"); smallNames.add(name.trim()) }
             // Nov 22 sizing: the keys of a played bar are at least 44 real dp each way, at every view size
             val own = node.config.getOrNull(SemanticsProperties.TestTag)
             // (the bottom bar's keys may go down to 38 wide on a narrow screen, Tyler's call; tall stays 44)

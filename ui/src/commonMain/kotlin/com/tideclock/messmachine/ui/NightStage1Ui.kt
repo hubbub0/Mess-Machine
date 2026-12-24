@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
@@ -73,7 +74,8 @@ fun MenuLadybug(state: AppState, modifier: Modifier = Modifier, size: Dp = 26.dp
     // MM-P229 (Dec 23): the touch box can be bigger than the drawing ([touch], 44 dp on the Menu key), with the drawing
     // at [drawX], [drawY] inside it, so the bug stays where it was and a thumb still finds it
     Box(
-        modifier.size(touch).clickable(enabled = on) { if (onTap != null) onTap() else state.ladybugTap() }.tagged(tag)
+        // requiredSize: the key it rides on may be narrower than the box (a 41 dp Menu key)
+        modifier.requiredSize(touch).clickable(enabled = on) { if (onTap != null) onTap() else state.ladybugTap() }.tagged(tag)
             .semantics { contentDescription = "Notes for Claude" },
     ) {
         Box(Modifier.offset(drawX, drawY).size(size), contentAlignment = Alignment.Center) {
