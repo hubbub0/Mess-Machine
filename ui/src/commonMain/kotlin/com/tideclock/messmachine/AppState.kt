@@ -229,6 +229,8 @@ class AppState(
     val bench: Bench = plat.bench(lib)
     /** MM-P139: types for your own sounds, guessed or set by hand (SoundTypes.kt). */
     val types = SoundTypes(lib, prefs, worker, main) { version++ }.also { it.apply() }
+    /** MM-P235: every sound's key where you pick or edit one (measured once in the background where it was missing). */
+    val soundKeys by lazy { SoundKeys(lib, bench, prefs, worker, main) }
 
     var project: Project = loadCurrent()
         private set
@@ -488,8 +490,9 @@ class AppState(
         notes.trail("stop from the notification")
         if (!onScreen) audio.stop()
     }
-    /** Set by MainActivity: whether the app is on screen. */
+    /** Set by MainActivity: whether the app is on screen. MM-P235: leaving the screen stops the jam key's Listen. */
     var onScreen = false
+        set(v) { field = v; if (!v) jam.stop("left the app") }
     var lastChord by mutableStateOf("")
     /** Bumped when the selected pad changes from the grid, so only the pads redraw. */
     var selV by mutableIntStateOf(0)
@@ -1339,6 +1342,7 @@ class AppState(
         engine.countUi.let { if (it != countNow) countNow = it }
         mouthTick()
         vocal.tick()
+        jam.tick(now)
         pedalTick()
         if (kidsMode) kidsTick()
         if (winStart == 0L) winStart = now
@@ -2433,6 +2437,8 @@ class AppState(
     // MM-P34 (Dec 7): keyChanged clears the stale chord readout and keeps a chord set in the new scale
     fun setScale(name: String) { edit { scale = name }; refitKeys(); keyChanged(true) }
     fun setRoot(r: Int) { edit { root = r }; refitKeys(); keyChanged(false) }
+    /** MM-P235: root and scale in one edit (one Undo step), for the jam key's Use this key. */
+    fun setKey(r: Int, sc: String) { edit { root = r; scale = sc }; refitKeys(); keyChanged(true) }
 
     /* ---------------- loops and the song ---------------- */
 
@@ -3258,7 +3264,7 @@ class AppState(
 
     var keysBarOpen by mutableStateOf(false)
         private set
-    fun switchKeysBar(v: Boolean = !keysBarOpen) { keysBarOpen = v; notes.trail("keys bar ${if (v) "open" else "shut"}") }
+    fun switchKeysBar(v: Boolean = !keysBarOpen) { keysBarOpen = v; notes.trail("keys bar ${if (v) "open" else "shut"}"); if (!v) jam.panelClosed() }
 
     private var heldHintSaid = false
     /** A hold on a pad that sounds while held opens no menu: say where its menu is, once. */
@@ -4672,6 +4678,8 @@ class AppState(
     val latency = Latency(this, prefs)
     /** MM-P166: the recording strip's ears (level, peak, note, key) for pad takes. MM-P165: an empty pad's four swipes. */
     val takeStrip = TakeStrip(this, plat)
+    /** MM-P235: the key panel's Listen (the jam key): the key and chords it hears from the mix or the mic. */
+    val jam = JamKey(this, plat)
     val emptyPads = EmptyPads(this)
 
     /** Auto sample (Nov 24, Tyler's video): the mic waits on this pad and the next sound it hears lands on it. */
@@ -6662,6 +6670,7 @@ class AppState(
         if (midiMapOn) switchMidiMap(false)
         setDraft = null
         if (keysBarOpen) switchKeysBar(false)
+        jam.stop("Bail")
         loopStripOpen = false
         songOpen = false
         if (performOpen) switchPerform(false)

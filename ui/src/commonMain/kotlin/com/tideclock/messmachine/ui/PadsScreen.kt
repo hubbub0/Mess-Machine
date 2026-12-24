@@ -373,9 +373,12 @@ fun BottomDock(state: AppState) {
             // Nov 21 fix: the chord shows only while Chords is on (it used to show the last one with Chords off)
             // MM-P216: the key in shorthand ("Cm"), so the readout never cuts it
             val keyText = keyShort(P.root, P.scale) + (if (state.chordMode != "off") " · " + chordName(state.chordMode).lowercase() else "") + if (state.keysBarOpen) " ▾" else " ▴"
+            // MM-P235: while Listen is on, the key it hears rides the readout beside a small ear ("" until it names one)
+            val jh = state.jam.heard
+            val earKey = if (!state.jam.on) null else if (jh == null || jh.key.isEmpty()) "?" else keyShort(jh.root, if (jh.minor) "Minor" else "Major")
             // MM-P64: the key panel opens at Caterpillar
             if (!state.opens(com.tideclock.messmachine.Feat.KEY_PANEL)) Spacer(Modifier.weight(1f))
-            else if (state.look == "classic") Btn(keyText, { state.switchKeysBar() }, small = true, tight = true, tier = Tier.Quiet, tag = "keysbar-open", modifier = Modifier.weight(1f))
+            else if (state.look == "classic") Btn(keyText + (if (earKey != null) " · ear $earKey" else ""), { state.switchKeysBar() }, small = true, tight = true, tier = Tier.Quiet, tag = "keysbar-open", modifier = Modifier.weight(1f))
             // Nov 21 video: in the panel Look the key reads out on an amber LCD like BPM and Loop (the pink key tile was left over)
             else if (UiLook.panel) BoxWithConstraints(Modifier.weight(1f).padding(start = 4.dp, end = 2.dp).heightIn(min = 40.dp).lcd().clickable { state.switchKeysBar() }.tagged("keysbar-open")
                 .padding(horizontal = 6.dp, vertical = 4.dp), contentAlignment = Alignment.CenterStart) {
@@ -387,12 +390,20 @@ fun BottomDock(state: AppState) {
                 val chord = chordLine(state.chordMode, room) { tm.measure(it, chordStyle, maxLines = 1, softWrap = false).size.width }
                 Column {
                     T(keyShort(P.root, P.scale) + if (state.keysBarOpen) " ▾" else " ▴", size = 15.sp, color = Hw.Amber, lines = 1, family = Lcd, weight = androidx.compose.ui.text.font.FontWeight.Normal)
-                    if (chord.isNotEmpty()) T(chord, size = 9.5.sp, color = Hw.Amber.copy(alpha = .8f), lines = 1, family = Lcd, weight = androidx.compose.ui.text.font.FontWeight.Normal)
+                    if (earKey != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.tagged("dock-ear")) {
+                        EarMark(Hw.Amber, 11.dp)
+                        T(" $earKey", size = 9.5.sp, color = Hw.Amber, lines = 1, family = Lcd, weight = androidx.compose.ui.text.font.FontWeight.Normal)
+                    }
+                    else if (chord.isNotEmpty()) T(chord, size = 9.5.sp, color = Hw.Amber.copy(alpha = .8f), lines = 1, family = Lcd, weight = androidx.compose.ui.text.font.FontWeight.Normal)
                 }
             }
             else Row(Modifier.weight(1f).clickable { state.switchKeysBar() }.tagged("keysbar-open"), verticalAlignment = Alignment.CenterVertically) {
                 PixIcon("Key and scale", 30.dp)
                 T(keyText.uppercase(), size = 11.sp, color = railText(state), lines = 1, modifier = Modifier.padding(start = 6.dp))
+                if (earKey != null) Row(Modifier.padding(start = 6.dp).tagged("dock-ear"), verticalAlignment = Alignment.CenterVertically) {
+                    EarMark(railText(state), 12.dp)
+                    T(" $earKey", size = 11.sp, color = railText(state), lines = 1)
+                }
             }
             }
             }
@@ -426,6 +437,8 @@ fun KeysPanel(state: AppState) {
         // Dec 16 (MM-P95): the key panel in wells. MM-P90 (Tyler's go, Dec 16): one Key box, three rows: the root (drag
         // the letter), the scale (which notes are in the song), the chord set (which chords the Padiano offers from them)
         // while you make a set, the maker shows its own home scale, so the Key box steps aside and Save stays in reach
+        // MM-P235: Listen (the jam key): the key and chords it hears, from the mix or the mic
+        if (state.setDraft == null) JamListen(state)
         if (state.setDraft == null) Group("Key") {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icons.named("Root")?.let { InlayIcon(it, 28.dp, true, "Root") }

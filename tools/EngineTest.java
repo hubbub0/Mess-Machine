@@ -1882,6 +1882,7 @@ public class EngineTest {
     forceKeyTests(lib);
     grainScratchTests(lib);
     hitChopTests();
+    keyEarTests(lib);
     sweep1223Tests(lib);
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
@@ -2441,15 +2442,105 @@ public class EngineTest {
       Map<String, float[]> ok = new HashMap<>(); ok.put("skull", new float[]{.6f, .4f});
       rig.set(Arrays.asList("delay", "verb"), new HashMap<>(), Collections.singletonList("skull"), ok, 120, 1f);
       b2.live = rig; b2.throwsReachVoice = pass == 1;
+      b2.keyEar.fromMix = true; b2.keyEar.fromLive = true;  // MM-P235: the jam key's ear listening to both
       b2.play();
       for (String f : new String[]{"echo", "gate", "freeze", "tape"}) b2.fx(f, true);
       b2.stutterLength(2f); b2.fx("stutter", true);
       float[] w2 = new float[384]; for (int i = 0; i < 400; i++) b2.render(w2, 192);
       b2.stutterLength(4f);
       long b2b = allocOver(b2, 2000);
-      check(b2b == 0, "F7: Freeze, Tape stop, Stutter, Duck, " + (pass == 0 ? "Old reverb" : "the new reverb, Throws reach my voice") + " and a live rig allocate nothing per block: " + b2b + " bytes over 2000 blocks");
+      check(b2b == 0, "F7: Freeze, Tape stop, Stutter, Duck, " + (pass == 0 ? "Old reverb" : "the new reverb, Throws reach my voice") + " and a live rig (and the jam key's ear on the mix and the mic) allocate nothing per block: " + b2b + " bytes over 2000 blocks");
     }
     Verb.useOld = false;
+  }
+
+  /* ================= MM-P235: the jam key's running ear ================= */
+
+  /** A plucked string: five partials that die away, like a ukulele note. */
+  static void pluck(float[] y, int at, double hz, double secs, int rate, double amp) {
+    int n = (int) (secs * rate);
+    for (int k = 0; k < n && at + k < y.length; k++) {
+      double t = k / (double) rate, v = 0;
+      double[] ha = {1, .5, .3, .15, .1};
+      for (int h = 1; h <= 5; h++) if (hz * h < rate / 2.0) v += ha[h - 1] * Math.sin(2 * Math.PI * hz * h * t) * Math.exp(-t * (1.5 + h));
+      y[at + k] += (float) (amp * v);
+    }
+  }
+  static double mhz(double midi) { return 440 * Math.pow(2, (midi - 69) / 12.0); }
+  /** Chords strummed for secs each, root position plus the octave, from C3 up (roots 0..11, minor true/false), plus cents of drift. */
+  static float[] strum(int rate, int[] roots, boolean[] minor, double secs, int times, double cents) {
+    float[] y = new float[(int) (rate * secs * roots.length * times) + rate];
+    for (int t = 0; t < times; t++) for (int c = 0; c < roots.length; c++) {
+      int at = (int) (((t * roots.length) + c) * secs * rate);
+      int[] iv = {0, minor[c] ? 3 : 4, 7};
+      for (int i : iv) for (int o : new int[]{0, 12}) pluck(y, at, mhz(48 + roots[c] + i + o + cents / 100), secs, rate, .12);
+    }
+    return y;
+  }
+  static float[] stereo(float[] m) { float[] s = new float[m.length * 2]; for (int i = 0; i < m.length; i++) { s[2 * i] = m[i]; s[2 * i + 1] = m[i]; } return s; }
+
+  /**
+   * MM-P235: a C major scale and a C, A minor, F, G progression read as C major with those chords in that order (the mix
+   * at 48 kHz, stereo); the same 30 cents sharp still reads C major; an A minor progression (Am, Dm, Am, E) at a 16 kHz
+   * mic reads A minor; silence and hiss read nothing; and through a real engine, the mix source and the live mic source
+   * each hear what they should and nothing else.
+   */
+  static void keyEarTests(Library lib) {
+    int rate = 48000;
+    KeyEar e = new KeyEar(rate);
+    float[] prog = strum(rate, new int[]{0, 9, 5, 7}, new boolean[]{false, true, false, false}, 2.0, 2, 0);
+    float[] st = stereo(prog);
+    for (int at = 0; at + 384 <= st.length; at += 384) { float[] b = Arrays.copyOfRange(st, at, at + 384); e.feedStereo(b, 192); }
+    KeyEar.Heard h = e.snapshot();
+    String ch = String.join(", ", h.chords);
+    check("C major".equals(h.key) && h.sure > .5f, "P235: C, Am, F, G strummed reads C major: " + h.key + " (sure " + h.sure + ", next " + h.next + ")");
+    check(ch.equals("C major, A minor, F major, G major"), "P235: the last four chords are C, A minor, F, G in order: " + ch);
+    KeyEar sc = new KeyEar(rate);
+    int[] steps = {0, 2, 4, 5, 7, 9, 11, 12, 11, 9, 7, 5, 4, 2, 0};
+    float[] mel = new float[(int) (rate * .4 * steps.length * 3) + rate];
+    for (int t = 0; t < 3; t++) for (int i = 0; i < steps.length; i++) pluck(mel, (int) ((t * steps.length + i) * .4 * rate), mhz(60 + steps[i]), .4, rate, .3);
+    sc.feedStereo(stereo(mel), mel.length);
+    check("C major".equals(sc.snapshot().key), "P235: a C major scale reads C major: " + sc.snapshot().key);
+    KeyEar sharp = new KeyEar(rate);
+    float[] sp = strum(rate, new int[]{0, 9, 5, 7}, new boolean[]{false, true, false, false}, 2.0, 2, 30);
+    sharp.feed(sp, 0, sp.length);
+    KeyEar.Heard hs = sharp.snapshot();
+    check("C major".equals(hs.key) && hs.cents > 15, "P235: the same 30 cents sharp still reads C major, drift taken out: " + hs.key + ", " + hs.cents + " cents");
+    int mic = 16000;
+    KeyEar am = new KeyEar(mic);
+    float[] ap = strum(mic, new int[]{9, 2, 9, 4}, new boolean[]{true, true, true, false}, 2.0, 2, 0);
+    for (int at = 0; at < ap.length; at += 256) am.feed(ap, at, Math.min(256, ap.length - at));
+    KeyEar.Heard ha = am.snapshot();
+    check("A minor".equals(ha.key) && ha.chords.length == 4 && "E major".equals(ha.chords[3]), "P235: Am, Dm, Am, E at a 16 kHz mic reads A minor: " + ha.key + ", " + String.join(", ", ha.chords));
+    KeyEar q = new KeyEar(rate);
+    float[] zero = new float[rate * 5];
+    q.feed(zero, 0, zero.length);
+    check(q.snapshot().key.isEmpty() && q.snapshot().chords.length == 0 && q.snapshot().seconds == 0, "P235: silence reads nothing");
+    java.util.Random r = new java.util.Random(5);
+    float[] hiss = new float[rate * 5]; for (int i = 0; i < hiss.length; i++) hiss[i] = (float) (r.nextGaussian() * .1);
+    KeyEar hn = new KeyEar(rate); hn.feed(hiss, 0, hiss.length);
+    check(hn.snapshot().key.isEmpty() && hn.snapshot().chords.length == 0, "P235: hiss reads nothing: " + hn.snapshot().key + " " + hn.snapshot().seconds + " s");
+    // a reset (asked from the UI thread) empties it at the next block
+    e.reset(); e.feed(zero, 0, 1000);
+    check(e.snapshot().key.isEmpty() && e.snapshot().chords.length == 0, "P235: Listen again starts fresh");
+    // through the engine: the A minor progression comes in through the live mic; the mix source hears it only when live play is on
+    Engine en = new Engine(rate);
+    en.setSnapshot(Engine.Snapshot.build(Project.demo(), lib, new Engine.Live()));
+    float[] amp = strum(rate, new int[]{9, 2, 9, 4}, new boolean[]{true, true, true, false}, 2.0, 3, 0);
+    LiveRig rig = new LiveRig(rate);
+    LiveSource src = new LiveSource() { int at = 0; public int read(float[] buf, int frames) { for (int i = 0; i < frames; i++) buf[i] = at + i < amp.length ? amp[at + i] : 0f; at += frames; return frames; } public int waiting() { return 192; } public void skip(int frames) {} };
+    rig.attach(src); rig.on = false; en.live = rig;
+    en.keyEar.reset(); en.keyEar.fromLive = true;
+    float[] buf = new float[384];
+    for (int i = 0; i < rate * 12 / 192; i++) en.render(buf, 192);
+    KeyEar.Heard viaMic = en.keyEar.snapshot();
+    check("A minor".equals(viaMic.key), "P235: the Mic source hears the live mic before any effect, with live play off and the app quiet: " + viaMic.key + ", " + String.join(", ", viaMic.chords));
+    en.keyEar.fromLive = false; en.keyEar.reset(); en.keyEar.fromMix = true;
+    for (int i = 0; i < rate * 4 / 192; i++) en.render(buf, 192);
+    check(en.keyEar.snapshot().key.isEmpty(), "P235: the mix source hears nothing while the mic is not played through: " + en.keyEar.snapshot().key);
+    rig.set(new ArrayList<>(), new HashMap<>(), new ArrayList<>(), new HashMap<>(), 120, 1f); rig.on = true;
+    for (int i = 0; i < rate * 10 / 192; i++) en.render(buf, 192);
+    check("A minor".equals(en.keyEar.snapshot().key), "P235: the mix source hears the live mic once it plays through the speaker: " + en.keyEar.snapshot().key);
   }
 
   /**

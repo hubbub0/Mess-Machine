@@ -107,7 +107,8 @@ fun DoctorScreen(state: AppState, key: String) {
         val madeAt = state.bench.item(key)?.bpm ?: 0.0
         val facts = listOfNotNull(
             if (info != null && info.bpm > 0) "${info.beats} beats at ${jround(info.bpm)} bpm" else if (madeAt > 0) "made at ${jround(madeAt)} bpm" else null,
-            com.tideclock.messmachine.engine.KeyFinder.both(info?.mkey).takeIf { it.isNotEmpty() },
+            // MM-P235: the key (or a one-shot's note), measured once where the sound had none
+            state.soundKeys.label(key).takeIf { it.isNotEmpty() },
         ).joinToString("") { " · $it" }
         T(
             "${fmt(seconds, 2)} s · plays ${fmt(seconds * (e.en - e.st) / (if (e.pitch == "grain") 1.0 else 2.0.pow(tapeSemis(e) / 12)), 2)} s" + facts,

@@ -96,6 +96,8 @@ fun EditTray(state: AppState, pad: Int) {
                         Btn("Share this sound", { state.shareSoundWav(k) }, tag = "menu-share")
                     }
                 }
+                // MM-P235: the sound's key (or a one-shot's note) where you edit it
+                if (!Project.isSynth(k)) state.soundKeys.label(k).takeIf { it.isNotEmpty() }?.let { Note("Key: $it", color = C.Dim, size = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
             }
             "fx" -> {
                 FxStrip(state, pad, col)

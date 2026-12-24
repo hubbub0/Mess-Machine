@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -2459,5 +2460,104 @@ class BigTest2Play : BigTestBase() {
         rule.onNodeWithTag("pmode-$pad-chips").assertExists()
         assertEquals("open, the keys go back to their size", open, box("piano-keys-$pad").height / d, 1f)
         rule.runOnUiThread { state.toggleKeyboard(pad); state.switchDockOpen(false); state.pickLayout("new") }; settle()
+    }
+
+    /** MM-P235: a strummed C, A minor, F, G (plucked partials that die away), [secs] each, mono at [rate]. */
+    private fun strum(rate: Int, roots: IntArray, minor: BooleanArray, secs: Double): FloatArray {
+        val y = FloatArray((rate * secs * roots.size).toInt())
+        for (c in roots.indices) {
+            val at = (c * secs * rate).toInt()
+            for (iv in intArrayOf(0, if (minor[c]) 3 else 4, 7)) for (o in intArrayOf(0, 12)) {
+                val hz = 440.0 * Math.pow(2.0, (48 + roots[c] + iv + o - 69) / 12.0)
+                for (k in 0 until (secs * rate).toInt()) {
+                    val t = k / rate.toDouble(); var v = 0.0
+                    for (h in 1..5) if (hz * h < rate / 2.0) v += doubleArrayOf(1.0, .5, .3, .15, .1)[h - 1] * Math.sin(2 * Math.PI * hz * h * t) * Math.exp(-t * (1.5 + h))
+                    y[at + k] += (.12 * v).toFloat()
+                }
+            }
+        }
+        return y
+    }
+
+    /**
+     * MM-P235 (Dec 24, Tyler: "somewhere that I can tell what key is being played"): the key panel's Listen. A test tone
+     * loop (C, A minor, F, G) plays through the real engine; Listen on What's playing names C major with its chords, the
+     * dock's readout gets the ear; Use this key sets the mess's key in one Undo step; closing the panel stops it unless
+     * Keep on, Bail always stops it; the Mic source hears the mouth mic's samples (an A minor progression).
+     */
+    @Test fun p235JamKeyListens() {
+        rule.runOnUiThread { state.setKey(2, "Minor") }; settle()
+        if (!state.keysBarOpen) { at("keysbar-open").performClick(); settle() }
+        rule.runOnUiThread { state.pickSheetSize("keys", 2) }; settle()
+        shot("p235-01-key-panel")
+        assertFalse("Listen starts off", state.jam.on)
+        at("jam-src-mix").performClick(); settle()
+        at("jam-listen").performClick(); settle()
+        assertTrue("Listen is on", state.jam.on)
+        assertEquals("mix", state.jam.source)
+        val rate = state.engine.rate()
+        val loop = com.tideclock.messmachine.engine.Sample("jam-test", strum(rate, intArrayOf(0, 9, 5, 7), booleanArrayOf(false, true, false, false), 2.0), rate)
+        state.engine.preview(loop, null, 0, true)
+        val buf = FloatArray(1024)
+        rule.runOnUiThread { state.jam.readNow() }
+        repeat(rate * 16 / 512) { state.engine.render(buf, 512) }  // the loop twice, C to G
+        state.engine.stopPreviews()
+        rule.runOnUiThread { state.jam.readNow() }; settle()
+        val h = state.jam.heard
+        assertNotNull(h)
+        assertEquals("the test tone loop reads C major (${h!!.key}, sure ${h.sure}, chords ${h.chords.joinToString()})", "C major", h.key)
+        assertTrue("its chords are the loop's: ${h.chords.joinToString()}", h.chords.toSet() == setOf("C major", "A minor", "F major", "G major"))
+        rule.onNodeWithTag("jam-key", useUnmergedTree = true).assertTextContains("C major", substring = true)
+        rule.onNodeWithTag("jam-sure", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("jam-next", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("jam-chord-3", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("dock-ear", useUnmergedTree = true).assertExists()
+        shot("p235-02-listen-c-major")
+        // Use this key: the mess goes to C major, one Undo takes it back
+        at("jam-use").performClick(); settle()
+        assertEquals(0, state.project.root); assertEquals("Major", state.project.scale)
+        rule.runOnUiThread { state.undo() }; settle()
+        assertEquals("one Undo brings the old key back", 2, state.project.root); assertEquals("Minor", state.project.scale)
+        // closing the panel stops it; with Keep on it keeps listening; Bail always stops it
+        at("keys-close").performClick(); settle()
+        assertFalse("closing the panel stops Listen", state.jam.on)
+        rule.onNodeWithTag("dock-ear", useUnmergedTree = true).assertDoesNotExist()
+        at("keysbar-open").performClick(); settle()
+        at("jam-listen").performClick(); settle()
+        at("jam-stay").performClick(); settle()
+        assertTrue(state.jam.stay)
+        at("keys-close").performClick(); settle()
+        assertTrue("Keep on: still listening with the panel shut", state.jam.on)
+        rule.runOnUiThread { state.homeToPlay() }; settle()
+        assertFalse("Bail stops it", state.jam.on)
+        rule.runOnUiThread { state.jam.switchStay(false) }
+        // the Mic source: the mouth mic's samples (the tuner's path) go to their own ear
+        at("keysbar-open").performClick(); settle()
+        state.jam.testMic = true
+        at("jam-src-mic").performClick(); settle()
+        at("jam-listen").performClick(); settle()
+        rule.runOnUiThread { state.jam.readNow() }
+        val feed = state.mouthMic.listen
+        assertNotNull("Listen on Mic holds the mic's listener", feed)
+        val mr = state.mouthMic.tracker.rate
+        val am = strum(mr, intArrayOf(9, 2, 9, 4), booleanArrayOf(true, true, true, false), 2.0)
+        for (pass in 0 until 2) { var i = 0; while (i < am.size) { val n = minOf(512, am.size - i); feed!!.invoke(am.copyOfRange(i, i + n), n); i += n } }
+        rule.runOnUiThread { state.jam.readNow() }; settle()
+        assertEquals("the Mic source reads A minor (${state.jam.heard?.chords?.joinToString()})", "A minor", state.jam.heard?.key)
+        shot("p235-03-listen-mic")
+        rule.runOnUiThread { state.onScreen = false }; settle()
+        assertFalse("leaving the app stops it", state.jam.on)
+        assertNull("and lets go of the mic's listener", state.mouthMic.listen)
+        rule.runOnUiThread { state.onScreen = true; state.jam.pick("mix") }
+        state.jam.testMic = false
+        // every sound's key where you pick or edit it: a keyed loop shows both names at once; a hit with none is measured once
+        val keyed = state.lib.sounds.first { it.mkey.isNotEmpty() }
+        assertEquals(com.tideclock.messmachine.engine.KeyFinder.both(keyed.mkey), state.soundKeys.label(keyed.key))
+        val hit = state.lib.sounds.first { it.bpm <= 0 && it.mkey.isEmpty() && it.type == "chop" }
+        assertNull("a hit with no key waits for its measure", state.soundKeys.known(hit.key))
+        rule.runOnUiThread { state.soundKeys.label(hit.key) }
+        var waited = 0
+        while (state.soundKeys.known(hit.key) == null && waited < 200) { Thread.sleep(50); settle(); waited++ }
+        assertNotNull("the hit was measured in the background", state.soundKeys.known(hit.key))
     }
 }
