@@ -404,7 +404,7 @@ invite id; `<n>` counts History rows from 0, newest first.
 | Back button closes the top panel | ui/App.kt BackHandler | no back key: every panel keeps its screw | Escape key and history state |
 | Light status bar icons on light skins | ui/App.kt | `preferredStatusBarStyle` | `theme-color` meta |
 | Share sheet (WAV, mess, stems, MIDI), open a mess file, import sounds | AppState.kt, ui/FilesScreen.kt, ui/SoundsScreen.kt | UIActivityViewController, UIDocumentPicker | Web Share API with files, else download; `<input type=file>` |
-| Test tags as resource ids, Robolectric big test, emulator phone test | ui/Tutor.kt `tagged`, app/src/test, tools/phone-test.sh; the nightly keeps its own logs and screens and its bug note carries the evidence (tools/nightly-note.py, MM-P199); the usability audit and design check walk the Live room and the Perform tab, and audit pictures include popups such as the top Menu (MM-P231) | accessibilityIdentifier, XCUITest | data-testid, Playwright |
+| Test tags as resource ids, Robolectric big test, emulator phone test | ui/Tutor.kt `tagged`, app/src/test, tools/phone-test.sh; the big test runs in two JVMs, split into BigTest, BigTest2Play and BigTest3Menus (MM-P200); the nightly keeps its own logs and screens and its bug note carries the evidence (tools/nightly-note.py, MM-P199); the usability audit and design check walk the Live room and the Perform tab, and audit pictures include popups such as the top Menu (MM-P231) | accessibilityIdentifier, XCUITest | data-testid, Playwright |
 
 ## Dec 4 notes (build 254)
 

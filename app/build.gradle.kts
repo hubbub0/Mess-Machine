@@ -110,6 +110,13 @@ android {
                 it.maxHeapSize = "3g"
                 // each test class in its own JVM: a crash in one (the random run) cannot leave Compose broken for the other
                 it.forkEvery = 1
+                // MM-P200 (Dec 23, Tyler: cut test time with parallel jobs): two test JVMs at once on CI (the runner has 4
+                // cores and 16 GB: two 3 GB test JVMs beside the Gradle and Kotlin daemons, 3 GB each, still leave room).
+                // Gradle hands the classes to the two JVMs in turn, in name order, so BigTest, BigTest2Play and BigTest3Menus
+                // sit side by side (a digit sorts before any letter, so no other class lands between them): BigTest and
+                // BigTest3Menus share one JVM, BigTest2Play gets the other, whatever comes before or after them.
+                // Here one at a time (2 CPUs, 7 GB); MM_TEST_FORKS sets it either way.
+                it.maxParallelForks = System.getenv("MM_TEST_FORKS")?.toIntOrNull() ?: (if (System.getenv("CI") == "true") 2 else 1)
                 // DESIGN_CHECK=report makes the design check (BT-5) report without failing
                 it.environment("DESIGN_CHECK", System.getenv("DESIGN_CHECK") ?: "")
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
