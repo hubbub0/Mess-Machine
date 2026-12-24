@@ -145,7 +145,9 @@ object Pedals {
     private const val VERB_WET = 1.9f
     /** MM-P221: the Verb pedal's types level-matched at the same Mix (measured on a pink burst at Size .5). */
     private const val SHIM_TRIM = .68f
-    private const val SPRING_TRIM = .058f
+    // fix list F13 (Dec 23): the spring was trimmed level with the room on a pink burst (-24.7 dB), which left it 7 dB under
+    // the room on a plucked note or a voice; this sits it within about 2 dB of the room on those (and 4.7 dB over on the burst)
+    private const val SPRING_TRIM = .103f
     private const val TUNER = 0; private const val SQUASH = 1; private const val DRIVE = 2; private const val FUZZ = 3
     private const val WAH = 4; private const val DELAY = 5; private const val VERB = 6; private const val CHORUS = 7
     private const val TREM = 8; private const val OCT = 9; private const val CRUSH = 10; private const val SYNTH = 11
