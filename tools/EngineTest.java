@@ -1846,6 +1846,141 @@ public class EngineTest {
   static void sweep1223Tests(Library lib) throws Exception {
     allocTests(lib);
     shimmerTests();
+    shortTailTests(lib);
+  }
+
+  /** One pad on step 0 of a one-bar loop at bpm, rendered for frames: interleaved stereo. */
+  static float[] onePad(int rate, int bpm, Sample smp, SoundEdit ed, int frames, java.util.function.Consumer<Project> more) {
+    Project p = new Project(); p.bpm = bpm; p.squash = 0; p.level = 1; p.pats[0].len = 16; p.cur = 0;
+    for (int i = 0; i < p.kit.length; i++) p.kit[i] = "";
+    p.kit[0] = smp.key; if (ed != null) p.setEdit(smp.key, ed);
+    boolean[] st = new boolean[16]; st[0] = true; p.pats[0].steps.put(smp.key, st);
+    if (more != null) more.accept(p);
+    final Sample fs = smp;
+    Engine e = new Engine(rate); e.setSnapshot(Engine.Snapshot.build(p, k -> k.equals(fs.key) ? fs : null, new Engine.Live())); e.play();
+    float[] out = new float[frames * 2], buf = new float[384]; int done = 0;
+    while (done < frames) { int n = Math.min(192, frames - done); e.render(buf, n); System.arraycopy(buf, 0, out, done * 2, n * 2); done += n; }
+    return out;
+  }
+  static float[] minus(float[] a, float[] b) { float[] d = new float[a.length]; for (int i = 0; i < a.length; i++) d[i] = a[i] - b[i]; return d; }
+
+  /**
+   * MM-P195: short hits keep their reverb and echo. A 10 ms click with Verb full has a tail (it used to be trapped: the
+   * space switched off before its first echo), and the 0.12 s Pot Lid Hat with Echo at 1/8 repeats at 0.25 s.
+   */
+  static void shortTailTests(Library lib) throws Exception {
+    int rate = 48000;
+    float[] cd = new float[rate / 100]; for (int i = 0; i < cd.length; i++) cd[i] = (float) (.5 * Math.sin(2 * Math.PI * 2000 * i / rate) * Math.exp(-i / (.002 * rate)));
+    Sample click = new Sample("click", cd, rate);
+    SoundEdit verb = new SoundEdit(); verb.rvb = 1.0;
+    float[] wet = minus(onePad(rate, 120, click, verb, rate, null), onePad(rate, 120, click, null, rate, null));
+    double tail = winDb(wet, rate / 20, rate / 2, 2, 0);
+    check(tail > -70, "P195: a 10 ms click with Verb full has a reverb tail: " + Math.round(tail) + " dBFS from 50 to 500 ms");
+    Sample hat = lib.load("samples/pot-lid-hat.wav");
+    SoundEdit echo = new SoundEdit(); echo.echo = 1.0; echo.echoT = 1;
+    float[] ew = minus(onePad(rate, 120, hat, echo, rate, null), onePad(rate, 120, hat, null, rate, null));
+    double rep = winDb(ew, (int) (.25 * rate), (int) (.3 * rate), 2, 0), before = winDb(ew, (int) (.15 * rate), (int) (.24 * rate), 2, 0);
+    check(rep > -50 && rep > before + 20, "P195: the Pot Lid Hat with Echo at 1/8 repeats at 0.25 s: " + Math.round(rep) + " dBFS there, " + Math.round(before) + " before");
+  }
+
+  /* helpers for the sweep's sound checks */
+  static double winDb(float[] x, int a, int b, int ch, int c) { double e = 0; int n = 0; for (int i = a; i < b && i * ch + c < x.length; i++) { double v = x[i * ch + c]; e += v * v; n++; } return 10 * Math.log10(e / Math.max(1, n) + 1e-30); }
+  static double winDc(float[] x, int a, int b) { double s = 0; for (int i = a; i < b; i++) s += x[i]; return s / Math.max(1, b - a); }
+  static boolean finite(float[] x) { for (float v : x) if (Float.isNaN(v) || Float.isInfinite(v)) return false; return true; }
+  static class ArrSrc implements LiveSource {
+    final float[] x; int r = 0, avail = 0;
+    ArrSrc(float[] x) { this.x = x; }
+    public int read(float[] buf, int frames) { int n = Math.min(frames, avail); for (int i = 0; i < n; i++) buf[i] = r + i < x.length ? x[r + i] : 0f; r += n; avail -= n; return n; }
+    public int waiting() { return avail; }
+    public void skip(int frames) { r += frames; avail -= frames; }
+  }
+  /** The live rig as the engine runs it, one 192-frame block of mic then one block out; interleaved stereo out. */
+  static float[] liveRun(int rate, float[] x, List<String> ped, Map<String, float[]> pk, List<String> org, Map<String, float[]> ok) {
+    LiveRig rig = new LiveRig(rate); ArrSrc src = new ArrSrc(x);
+    rig.attach(src); rig.on = true;
+    rig.set(ped, pk, org, ok, 120, 1f);
+    float[] out = new float[x.length * 2], buf = new float[384]; int done = 0;
+    while (done < x.length) { int n = Math.min(192, x.length - done); src.avail += n; Arrays.fill(buf, 0f); rig.mixInto(buf, n); System.arraycopy(buf, 0, out, done * 2, n * 2); done += n; }
+    return out;
+  }
+  static float[] pluck(int rate, double sec) {
+    float[] p = new float[(int) (sec * rate)];
+    for (int i = 0; i < Math.min(p.length, 4 * rate); i++) { double t = i / (double) rate; p[i] = (float) (.4 * Math.exp(-t / .6) * (Math.sin(2 * Math.PI * 196 * t) + .5 * Math.sin(2 * Math.PI * 392 * t))); }
+    return p;
+  }
+
+  /**
+   * MM-P194: Shimmer can never run away. Size 1 fed a second of noise with a 0.01 offset (a phone mic's DC) is under
+   * -60 dBFS within 10 s of silence; Shoegaze haze live is quiet 5 s after the note with no stuck offset; and every pedal
+   * preset and every Vox preset with its space at full runs 30 s without growing.
+   */
+  static void shimmerTests() {
+    int rate = 48000;
+    Pedals.Board b = new Pedals.Board(rate);
+    Map<String, float[]> kn = new HashMap<>(); kn.put("verb", new float[]{1f, 1f, .35f});
+    b.configure(Collections.singletonList("verb"), kn, 120);
+    float[] x = new float[rate * 12]; Random r = new Random(3);
+    for (int i = 0; i < rate; i++) x[i] = (float) (r.nextGaussian() * .12 + .01);
+    b.process(x, 0, x.length);
+    double end = winDb(x, rate * 10, rate * 11, 1, 0);
+    check(finite(x) && end < -60, "P194: Shimmer at Size 1 is under -60 dBFS within 10 s of silence: " + Math.round(end) + " dBFS");
+    Pedals.Preset shoe = Pedals.PRESETS.get(4);
+    float[] lo = liveRun(rate, pluck(rate, 10), shoe.on, shoe.knobs, Collections.emptyList(), new HashMap<>());
+    double at9 = winDb(lo, rate * 9, rate * 10, 2, 0), dc9 = 0; for (int i = rate * 9; i < rate * 10; i++) dc9 += lo[i * 2]; dc9 /= rate;
+    check(at9 < -30 && Math.abs(dc9) < .001, "P194: Shoegaze haze live is under -30 dBFS 5 s after the note with no offset: " + Math.round(at9) + " dBFS, offset " + String.format("%.5f", dc9));
+    StringBuilder grew = new StringBuilder();
+    float[] in = new float[rate * 30];
+    float[] pl = pluck(rate, 2); System.arraycopy(pl, 0, in, 0, pl.length); for (int i = 0; i < rate; i++) in[i] += .01f;
+    for (Pedals.Preset pr : Pedals.PRESETS) {
+      Map<String, float[]> k2 = new HashMap<>(); for (Map.Entry<String, float[]> e : pr.knobs.entrySet()) k2.put(e.getKey(), e.getValue().clone());
+      if (k2.containsKey("verb")) k2.get("verb")[1] = 1f;
+      Pedals.Board pb = new Pedals.Board(rate); pb.configure(pr.on, k2, 120);
+      float[] y = in.clone(); pb.process(y, 0, y.length);
+      double early = winDb(y, rate * 3, rate * 8, 1, 0), late = winDb(y, rate * 25, rate * 30, 1, 0), dc = Math.abs(winDc(y, rate * 29, rate * 30));
+      if (!finite(y) || late > early - 20 || late > -50 || dc > .001) grew.append(" ").append(pr.name).append(String.format(" (%.0f to %.0f dB, dc %.4f)", early, late, dc));
+    }
+    for (Vox.Preset vp : Vox.PRESETS) {
+      Map<String, float[]> k2 = new HashMap<>(); for (Map.Entry<String, float[]> e : vp.knobs.entrySet()) k2.put(e.getKey(), e.getValue().clone());
+      if (k2.containsKey("skull")) k2.get("skull")[0] = 1f;
+      float[] y = Vox.INSTANCE.run(new Sample("t", in, rate), new HashSet<>(vp.on), k2, 0, "Minor").data;
+      double early = winDb(y, rate * 3, rate * 8, 1, 0), late = winDb(y, rate * 25, rate * 30, 1, 0), dc = Math.abs(winDc(y, rate * 29, rate * 30));
+      if (!finite(y) || late > early - 20 || late > -50 || dc > .001) grew.append(" Vox ").append(vp.name).append(String.format(" (%.0f to %.0f dB, dc %.4f)", early, late, dc));
+    }
+    check(grew.length() == 0, "P194: every pedal and Vox preset at full Size dies away over 30 s, no offset left:" + (grew.length() == 0 ? " all" : grew.toString()));
+  }
+
+  /** Bytes this thread allocates over n blocks after a warm-up (0 when the render path makes nothing). */
+  static long allocOver(Engine e, int blocks) {
+    com.sun.management.ThreadMXBean mx = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+    float[] buf = new float[192 * 2];
+    for (int i = 0; i < 3000; i++) e.render(buf, 192);
+    long a0 = mx.getCurrentThreadAllocatedBytes(), a1 = mx.getCurrentThreadAllocatedBytes();
+    long t0 = mx.getCurrentThreadAllocatedBytes();
+    for (int i = 0; i < blocks; i++) e.render(buf, 192);
+    long t1 = mx.getCurrentThreadAllocatedBytes();
+    return t1 - t0 - (a1 - a0);
+  }
+
+  /**
+   * MM-P197: the render path makes nothing, idle or busy (every table and filter made once). A busy mess: the full
+   * starter bank over 4 bars with Verb, Echo and Chorus on every sound, nine throws held, the master XY and three vials.
+   */
+  static void allocTests(Library lib) {
+    Engine idle = new Engine(48000);
+    idle.setSnapshot(Engine.Snapshot.build(Project.demo(), lib, new Engine.Live()));
+    long ib = allocOver(idle, 2000);
+    check(ib == 0, "P197: an idle engine allocates nothing per block: " + ib + " bytes over 2000 blocks");
+    Project p = Project.fourBars(Project.fullBank(Project.demo()));
+    for (String k : p.kit) if (!k.isEmpty() && !Project.isSynth(k)) { SoundEdit se = p.edit(k).copy(); se.rvb = .5; se.echo = .4; se.chorus = .3; p.setEdit(k, se); }
+    Engine busy = new Engine(48000);
+    busy.setSnapshot(Engine.Snapshot.build(p, lib, new Engine.Live()));
+    busy.play();
+    for (String f : new String[]{"echo", "flange", "formant", "harm", "dirty", "radio", "punch", "gate", "pan"}) busy.fx(f, true);
+    busy.xy(.4f, .3f, true);
+    busy.mod(0, Engine.T_WARM, .5f); busy.mod(1, Engine.T_PHASER, .5f); busy.mod(2, Engine.T_PUMP, .5f);
+    float[] wb = new float[384]; int most = 0; for (int i = 0; i < 400; i++) { busy.render(wb, 192); most = Math.max(most, busy.activeVoices()); }
+    long bb = allocOver(busy, 2000);
+    check(most > 0 && bb == 0, "P197: a busy engine (" + most + " voices, nine throws, XY) allocates nothing per block: " + bb + " bytes over 2000 blocks");
   }
 
   /**

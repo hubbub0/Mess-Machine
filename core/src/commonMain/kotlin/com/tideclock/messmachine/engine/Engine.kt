@@ -1825,19 +1825,25 @@ class Engine(private val rate: Int) {
     private var mcL = 0f; private var mcR = 0f; private var mcCnt = 0
     private var rvbIn = FloatArray(0); private var echoIn = FloatArray(0)
     private var busLevel = 0f
+    /** MM-P195: frames the spaces keep running after the last send, so nothing that went in is left trapped. */
+    private var busHold = 0
 
     private fun soundBuses(out: FloatArray, frames: Int) {
         var peak = 0f
         for (k in 0 until frames * 2) peak = maxOf(peak, maxOf(abs(rvbIn[k]), abs(echoIn[k])))
-        if (peak < 1e-7f && busLevel < 1e-6f) return
+        val div = (sEchoDiv.coerceIn(0, 3) + 1).toDouble()
+        val dt = minOf((sEchoL.size - 1).toLong(), jRound(spbNow * div)).toInt()
+        // MM-P195 (Dec 23): after the last send the spaces keep running until their longest delay has had time to give
+        // back what went in (a 10 ms click used to go in and get trapped: the space switched off before its first echo)
+        if (peak >= 1e-7f) busHold = maxOf(combR[3].size, dt) + frames
+        else if (busHold > 0) busHold -= frames
+        if (peak < 1e-7f && busHold <= 0 && busLevel < 1e-6f) return
         busLevel = 0f
         rvbSize += (rvbSizeT - rvbSize) * .1f
         val fb = .72f + rvbSize * .26f; val damp = fxp[FxParams.VERB_DAMP].coerceIn(0f, .95f); val wet = .9f
-        val div = (sEchoDiv.coerceIn(0, 3) + 1).toDouble()
         // MM-P99: the echo's Feedback and Tone reach the pads' echo too (its time stays each sound's own)
         val eFb = minOf(.9f, .45f * FxParams.echoFbMul(fxp[FxParams.ECHO_FB])); val eTone = fxp[FxParams.ECHO_TONE]
         val eA = if (eTone > .97f) 1f else (1 - exp(-2 * PI * FxParams.toneHz(eTone) / rate)).toFloat()
-        val dt = minOf((sEchoL.size - 1).toLong(), jRound(spbNow * div)).toInt()
         for (k in 0 until frames) {
             val inp = (rvbIn[k * 2] + rvbIn[k * 2 + 1]) * .03f
             var yl = 0f; var yr = 0f
@@ -1882,7 +1888,7 @@ class Engine(private val rate: Int) {
     private val rBpC = DoubleArray(4); private val bp1C = DoubleArray(4); private val bp2C = DoubleArray(4)
 
     /** True when the reverb and echo have died away (for bouncing and baking). */
-    fun busesQuiet(): Boolean = busLevel < 1e-5f
+    fun busesQuiet(): Boolean = busLevel < 1e-5f && busHold <= 0
 
     /* ---------- per-pad live control: XY moves, routing, per-pad and per-bus effects ---------- */
 
