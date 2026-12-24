@@ -82,9 +82,10 @@ fun TypeBadge(state: AppState, key: String?, size: Dp, modifier: Modifier = Modi
  * Null for anything else.
  */
 fun micTakeOf(title: String): String? {
-    val m = Regex("^(Mic|Pedal|Vox) take (\\d+)$").find(title.trim()) ?: return null
-    val (kind, n) = m.destructured
-    return if (kind == "Mic") n else "${kind.uppercase()} $n"
+    // MM-P227: a layered pool pad ("Live take 3 x2") shows its layer count on the badge
+    val m = Regex("^(Mic|Pedal|Vox|Live) take (\\d+)( x(\\d+))?$").find(title.trim()) ?: return null
+    val kind = m.groupValues[1]; val n = m.groupValues[2]; val layers = m.groupValues[4]
+    return (if (kind == "Mic") n else "${kind.uppercase()} $n") + if (layers.isNotEmpty()) " x$layers" else ""
 }
 
 /** A small hand-drawn microphone (pen lines): a grille head on a fork, a stem and a foot. */

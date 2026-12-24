@@ -4,7 +4,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -184,21 +186,32 @@ fun LivePlayPanel(state: AppState) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Btn(if (v.testing) "Testing..." else "Delay test", { v.startTest() }, on = v.testing, onColor = C.Yellow, small = true, icon = "Tempo", tag = "live-test")
-                Btn(if (v.liveOn) "Live on" else "Hear me live", { v.switchLive() }, on = v.liveOn, onColor = C.Pink, enabled = v.liveOn || v.testPassed, small = true, icon = "Pedal station", tag = "live-switch")
+                // MM-P212 (Dec 23): the key shows the measured delay and always answers a tap: on, or a line saying why not
+                val ms = if (v.testMs >= 0f) " · ${v.testMs.toInt()} ms" else ""
+                Btn((if (v.liveOn) "Live on" else "Hear me live") + ms, { v.switchLive() }, on = v.liveOn, onColor = C.Pink, small = true, icon = "Pedal station", tag = "live-switch")
             }
             val ms = v.testMs
             T(if (v.testing) "Listening for two seconds..." else if (ms < 0 && v.testVerdict.isEmpty()) "Plug in wired headphones, then run the delay test."
                 else if (ms < 0) v.testVerdict else "${ms.toInt()} ms round trip (${v.testParts}) on ${routeName(v.testRoute)}. ${v.testVerdict}",
-                size = 12.sp, color = if (v.testPassed) C.Teal else C.Cream, weight = FontWeight.Medium, modifier = Modifier.tagged("live-result"))
+                size = 12.sp, color = if (v.testLate) C.Yellow else if (v.testPassed) C.Teal else C.Cream, weight = FontWeight.Medium, modifier = Modifier.tagged("live-result"))
             // MM-P147: where the out part goes, so a 100 ms reading says which part grew
             if (!v.testing && v.testChain.isNotEmpty()) Note("Where the delay goes: " + v.testChain, modifier = Modifier.tagged("live-chain"))
+            // MM-P214 (Dec 23): the Mic level (a gain before every effect, -12 to +18 dB) and the input lamp beside it, red when
+            // the mic itself reaches full scale (before the effects, so a loud Fuzz never lights it)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f).tagged("live-mic-level")) {
+                    SliderRow("Mic level", v.micDb, com.tideclock.messmachine.Vocal.MIC_DB_MIN..com.tideclock.messmachine.Vocal.MIC_DB_MAX,
+                        { (if (it > 0f) "+" else "") + com.tideclock.messmachine.platform.fmt(it.toDouble(), 1) + " dB" }, { v.setMicLevel(it) }, {}, accent = C.Pink)
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    InputLamp(v.liveOn && v.inClip, Modifier.size(16.dp).tagged("live-clip"))
+                    T("IN", size = 10.sp, color = C.Dim, family = Mono, lines = 1)
+                }
+            }
             if (v.liveOn) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Canvas(Modifier.weight(1f).height(10.dp).tagged("live-meter")) {
-                        drawRect(Color(0x33F3EAD6), size = size)
-                        drawRect(if (v.liveLevel > .85f) Color(0xFFE2493B) else Color(0xFF7BC74D), size = Size(size.width * v.liveLevel.coerceIn(0f, 1f), size.height))
-                    }
-                    T(if (v.liveGaps == 0) "NO CRACKLES" else "${v.liveGaps} GAPS", size = 10.sp, color = if (v.liveGaps == 0) C.Dim else C.Yellow, family = Mono, lines = 1)
+                    LevelBar(v.liveLevel, Modifier.weight(1f).height(10.dp).tagged("live-meter"))
+                    T(if (v.liveGaps == 0 && v.liveSkips == 0) "NO CRACKLES" else "${v.liveGaps} GAPS · ${v.liveSkips} DROPS", size = 10.sp, color = if (v.liveGaps == 0) C.Dim else C.Yellow, family = Mono, lines = 1)
                 }
                 if (v.liveNote.isNotEmpty()) Note(v.liveNote, modifier = Modifier.tagged("live-note"))
                 Note(if (v.liveTaking) "Rec is keeping what you hear live." else "Rec in Pedals or Vox keeps what you hear live.")

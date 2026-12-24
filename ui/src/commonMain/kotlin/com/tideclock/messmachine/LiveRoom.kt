@@ -42,6 +42,22 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
     /** Open the Live tab on one of its parts (the old menu entries and the tests use this). */
     fun open(v: String) { openView(v); s.overlay = null }
 
+    /**
+     * MM-P193 (Dec 23): the one chain live play runs, the same one Rec would put on the take: "pedals" while the Pedal
+     * Station shows, "vox" while Vox shows, and on the Pool what THROUGH says ("pedals", "vox" or "dry" for nothing).
+     * Away from the Live tab it keeps the part last shown.
+     */
+    fun liveChain(): String = when (view) { "pedals" -> "pedals"; "vox" -> "vox"; else -> poolChain }
+
+    /** MM-P193: the chain in words for the Rec strip: "Pedals (Verb, Chorus)", "Vox (Skull)", "Dry (no effects)". */
+    fun liveChainName(): String = when (liveChain()) {
+        "pedals" -> "Pedals (" + few(s.pedalOn.filter { it != "tuner" }.mapNotNull { Pedals.pedal(it)?.name }) + ")"
+        "vox" -> "Vox (" + few(Vox.ALL.filter { it.id in s.voxOn }.map { it.name }) + ")"
+        else -> "Dry (no effects)"
+    }
+    /** Two names and how many more ("Verb, Chorus +2"), so the line stays short. */
+    private fun few(names: List<String>): String = if (names.isEmpty()) "all off" else names.take(2).joinToString(", ") + if (names.size > 2) " +${names.size - 2}" else ""
+
     /* ---------------- MM-P113: the take stays in the station ---------------- */
 
     /**
@@ -235,7 +251,7 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
 
     /** Which Rec asked for the mic (MIC_FOR_POOL covers all three). */
     private var askFor = ""
-    fun allowed(ok: Boolean) { val a = askFor; askFor = ""; if (ok) when (a) { "pool" -> poolRec(); "pedals", "vox" -> rec(a) } }
+    fun allowed(ok: Boolean) { val a = askFor; askFor = ""; if (ok) when (a) { "pool" -> poolRec(); "layer" -> layerRec(); "pedals", "vox" -> rec(a) } }
 
     private fun listenLevel() {
         micLevel = 0f
@@ -614,13 +630,26 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
     fun pickPoolChain(c: String) { poolChain = c; prefs.edit().putString("poolChain", c).apply() }
 
     /**
-     * Rec in the pool: the loop grows to the pool's length if it is shorter, starts from the top with the count-in,
-     * and the mic records exactly that many bars from bar 1. The take is lined up against what the app played, run
-     * through the pedals or Vox, and put on an empty pad playing from step 1 of the loop, in time with the tempo.
+     * MM-P211 (Dec 23): Rec was tapped while the loop played, so the loop keeps going and the take starts at the next top
+     * of the loop (no stop, no count-in). False when Rec started the loop from stopped (with the count-in).
+     */
+    var poolRolling by mutableStateOf(false)
+        private set
+
+    /**
+     * Rec in the pool: the loop grows to the pool's length if it is shorter and the mic records exactly that many bars
+     * from bar 1. From stopped the loop starts from the top with the count-in; MM-P211: while it plays it keeps playing
+     * and the take starts at its next top. The take is lined up against what the app played, run through the pedals or
+     * Vox, and put on an empty pad playing from step 1 of the loop (MM-P227: or layered onto the last pool pad).
      */
     fun poolRec() {
-        if (s.micOn) { s.bench.stopMic(); return }
-        if (!device.hasMicPermission()) { askFor = "pool"; s.askMicFor = MIC_FOR_POOL; return }
+        if (s.micOn) { s.stopAnyTake(); return }
+        layerNext = false
+        poolStart()
+    }
+
+    private fun poolStart() {
+        if (!device.hasMicPermission()) { askFor = if (layerNext) "layer" else "pool"; s.askMicFor = MIC_FOR_POOL; return }
         if (s.engine.relayed) { s.say("The pool records on this phone's own sound, not while another phone plays it."); return }
         stopTake()
         s.stopTunerNow()
@@ -628,9 +657,17 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
         var guard = 0
         while (s.project.pat().len < need && guard++ < 8) s.addBar()
         if (s.project.pat().len < need) { s.say("This loop cannot grow to $poolBars bars."); return }
+        val spStep = 60.0 / s.project.bpm / 4
+        val poolSec = poolBars * 16 * spStep
+        // MM-P211: playing, the take waits for the loop's next top; how long that is decides whether it fits in a mic take
+        val len = s.project.pat().len
+        val waitSec = if (s.playing && s.heardStep >= 0) (len - s.heardStep % len) * spStep else Double.MAX_VALUE
+        val rolling = s.playing && waitSec + poolSec + 1.0 < MAX_TAKE_SEC
+        poolRolling = rolling
         want = "pool"
         poolPhase = "count"; poolDone = 0f
-        // the copy of what the app plays is the pool's clock: its mark says where bar 1 landed
+        // the copy of what the app plays is the pool's clock: its mark says where bar 1 landed (the first loop top after
+        // the copy started: from stopped, the top after the count-in; playing, the next top)
         s.engine.tapStart(40)
         if (s.vocal.liveOn) {
             // Dec 19 review: with Hear me live on, the pool records the live mic you are hearing (live play stays on),
@@ -638,15 +675,74 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
             poolLive = true
             micLevel = 0f
             s.liveTakeStarted()
-            val secs = kotlin.math.ceil((poolBars + s.countInBars) * 4 * 60.0 / s.project.bpm + 2).toInt().coerceIn(4, 40)
+            val before = if (rolling) waitSec else s.countInBars * 16 * spStep
+            val secs = kotlin.math.ceil(before + poolSec + 2).toInt().coerceIn(4, 40)
             s.vocal.liveTake(-1, secs)
         } else {
             poolLive = false
             listenLevel()
             s.roomMic(false)
         }
-        s.playCounting(s.countInBars)
-        s.notes.trail("pool rec $poolBars bars via $poolChain")
+        if (!rolling) s.playCounting(s.countInBars)
+        s.notes.trail("pool ${if (layerNext) "layer" else "rec"} $poolBars bars via $poolChain${if (rolling) ", rolling" else ""}")
+    }
+
+    /* ---------------- MM-P227: layers on the last pool pad ---------------- */
+
+    /**
+     * The last pool pad and its layers (Dec 23): every version of the pad's sound, oldest first (one key per layer, each
+     * the mix of all the layers so far, saved like any take); Undo layer puts the one before back. In memory only.
+     */
+    private class PoolStack(val pad: Int, val keys: MutableList<String>, val mix: MutableList<Sample>)
+    private var stack: PoolStack? = null
+    /** Bumped when the stack changes, so the Layer key and its count redraw. */
+    var layerV by mutableIntStateOf(0)
+        private set
+    /** The next pool take goes onto the last pool pad as a new layer. */
+    private var layerNext = false
+    /** A layer is being recorded (for the Layer key's Stop). */
+    val layering: Boolean get() = layerNext && want == "pool"
+
+    /** The last pool pad, while it still holds the pool's sound; -1 otherwise. */
+    fun layerPad(): Int {
+        val st = stack ?: return -1
+        return if (s.project.kit.getOrNull(st.pad) == st.keys.last()) st.pad else -1
+    }
+    /** How many layers the last pool pad has (1 = the first take only); 0 when there is no pool pad to add to. */
+    fun layerCount(): Int = if (layerPad() >= 0) stack!!.keys.size else 0
+
+    /** The Layer key beside Rec on the Pool: the next pass adds onto the last pool pad. Tap again to stop. */
+    fun layerRec() {
+        if (s.micOn) { s.stopAnyTake(); return }
+        if (layerPad() < 0) {
+            s.say(if (stack == null) "Record a pool take first with Rec: Layer adds your next pass onto it." else "Pad ${stack!!.pad + 1} has another sound now, so there is nothing to layer onto. Rec starts a new pool pad.")
+            return
+        }
+        layerNext = true
+        poolStart()
+    }
+
+    /** Undo layer: the last pool pad goes back to how it was before its last layer. */
+    fun undoLayer() {
+        val st = stack ?: return
+        if (layerPad() < 0 || st.keys.size < 2) { s.say("No layer to take off."); return }
+        val gone = st.keys.removeAt(st.keys.size - 1); st.mix.removeAt(st.mix.size - 1)
+        // the version before takes its place everywhere (the pad, its steps and settings), and Undo can bring it back
+        s.edit { replaceSound(gone, st.keys.last()) }
+        layerV++
+        s.notes.trail("undo layer pad ${st.pad + 1}")
+        s.say("Took the last layer off pad ${st.pad + 1}: ${st.keys.size} layer${if (st.keys.size > 1) "s" else ""} now.")
+    }
+
+    /** Two loops summed, each repeated to the longer one's length, kept under full scale. */
+    private fun mixLoops(a: Sample, b: Sample): Sample {
+        val n = maxOf(a.data.size, b.data.size)
+        val out = FloatArray(n)
+        val x = a.data; val y = b.data
+        var peak = 0f
+        for (i in 0 until n) { val v = (if (x.isEmpty()) 0f else x[i % x.size]) + (if (y.isEmpty()) 0f else y[i % y.size]); out[i] = v; val av = kotlin.math.abs(v); if (av > peak) peak = av }
+        if (peak > .98f) { val g = .98f / peak; for (i in out.indices) out[i] *= g }
+        return Sample("live", out, a.rate)
     }
 
     /** The pool's take is coming from the live mic (Hear me live was on when Rec was tapped). */
@@ -676,6 +772,8 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
 
     private fun poolArrived(take0: Sample, played: FloatArray) {
         val mark = s.engine.tapMarkAt()
+        val layer = layerNext && layerPad() >= 0
+        layerNext = false; poolRolling = false
         if (mark < 0) { poolPhase = ""; s.say("The loop never reached bar 1, so nothing was kept. Tap Rec in the pool to try again."); return }
         poolPhase = "save"
         s.busy = "Lining up the take…"
@@ -707,10 +805,31 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
             val recipe = recipe0.let { TakeKeep.Recipe(false, 0.0, it.chain, it.on, it.knobs, it.bpm, it.root, it.scale, start, len) }
             val m = try { takes.render(take0, played, engRate, (if (clean) TakeKeep.CLEAN else 0) or (if (dry) TakeKeep.DRY else 0), recipe, u) } catch (_: Throwable) { null }
             val loop = m?.take ?: TakeKeep.poolLoop(u.take, start, len, TakeKeep.chainOf(recipe))
+            val line = (m?.line ?: u.line) + if (liveOff != Int.MIN_VALUE || !u.matched) " Lined up by ${if (delayMs != null) "your phone's measured delay" else "a guessed delay"}." else ""
+            // MM-P227: a layer goes onto the last pool pad, summed with what it holds
+            val st = if (layer) stack else null
+            if (st != null) {
+                val mixed = mixLoops(st.mix.last(), Sample("live", loop.data, r))
+                val n = st.keys.size + 1
+                val title = (s.lib.titleOf(st.keys.first()).substringBefore(" x").ifEmpty { "Live take" }) + " x$n"
+                val key = s.bench.addSample("mic", title, mixed, bpm.toDouble(), (mixed.data.size.toLong() * bpm / 60 / r).toInt())
+                rememberLine(key, "Layer $n: $line")
+                main.post {
+                    s.busy = null
+                    poolPhase = ""
+                    if (stack !== st || s.project.kit.getOrNull(st.pad) != st.keys.last()) { s.say("Pad ${st.pad + 1} changed while that layer was saved, so it is in Your Workbench."); return@post }
+                    val was = st.keys.last()
+                    st.keys.add(key); st.mix.add(mixed)
+                    // the mix takes the pad's place everywhere (its steps, volume and edits stay), Undo brings it back
+                    s.edit { replaceSound(was, key) }
+                    layerV++
+                    s.say("Layer $n on pad ${st.pad + 1}. Undo layer takes it off. $line")
+                }
+                return@execute
+            }
             val title = "Live take ${s.bench.count("mic") + 1}"
             val key = s.bench.addSample("mic", title, Sample("live", loop.data, r), bpm.toDouble(), bars * 4)
             if (m != null) takes.adopt(key, take0, played, engRate, m.flags, recipe, title, bpm.toDouble(), bars * 4)
-            val line = (m?.line ?: u.line) + if (liveOff != Int.MIN_VALUE || !u.matched) " Lined up by ${if (delayMs != null) "your phone's measured delay" else "a guessed delay"}." else ""
             rememberLine(key, line)
             main.post {
                 s.busy = null
@@ -719,7 +838,10 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
                 if (pad < 0) { s.say("No empty pad for it, so the take is in Your Workbench. $line"); return@post }
                 s.putOnPad(pad, key)
                 s.edit { pat().setStep(key, 0, true) }
-                s.say("$bars bar${if (bars > 1) "s" else ""} in the pool, on pad ${pad + 1}, playing from bar 1. $line")
+                // MM-P227: the new pool pad is the one Layer adds to
+                stack = PoolStack(pad, mutableListOf(key), mutableListOf(Sample("live", loop.data, r)))
+                layerV++
+                s.say("$bars bar${if (bars > 1) "s" else ""} in the pool, on pad ${pad + 1}, playing from bar 1. Layer adds your next pass onto it. $line")
             }
         }
     }
@@ -741,5 +863,7 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
         val VIEWS = listOf("pool", "pedals", "vox")
         /** When nothing better is known: a typical phone's mic-to-speaker-and-back delay. [Guessing] */
         const val GUESS_DELAY_MS = 120
+        /** A room mic take stops itself at 30 s (Workbench); a rolling pool take must fit inside it. */
+        const val MAX_TAKE_SEC = 29.0
     }
 }

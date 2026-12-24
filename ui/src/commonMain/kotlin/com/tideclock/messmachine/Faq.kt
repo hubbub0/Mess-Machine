@@ -584,7 +584,7 @@ object Faq {
         Line("live-view-*", "Pool, Pedals, Vox", "The three parts of the Live tab."),
         Line("live-strip", "Rec strip", "One strip for the whole Live tab: Rec, Count, Clean (Unplay) and Dry room. Rec records into the part showing and says which (Rec pool, Rec pedals, Rec vox)."),
         Line("live-next", "Next takes", "Clean and Dry room here are switches for the takes you record next (and they redo the take kept in Pedals or Vox). On a take's Sample sheet the same keys act on that one take."),
-        Line("live-rec", "Rec", "Records into the part showing; its name says which (Rec pool, Rec pedals, Rec vox). Pool: starts the loop from the top with the count-in, records the bars you picked from bar 1 and puts them on an empty pad, in time. Pedals or Vox: the take stays there, dry, to play through the pedals or organs as they are now. Tap again to stop."),
+        Line("live-rec", "Rec", "Records into the part showing; its name says which (Rec pool, Rec pedals, Rec vox). Pool: from stopped it starts the loop from the top with the count-in; while the loop plays it keeps playing and starts at the loop's next top. It records the bars you picked from bar 1 and puts them on an empty pad, in time. Pedals or Vox: the take stays there, dry, to play through the pedals or organs as they are now. Tap again to stop."),
         Line("live-clean", "Clean (Unplay)", "A switch for the next takes: after a take, the app's own sound (the beat) is taken out of it. The same switch as Settings, Playing. It also redoes the take kept in Pedals or Vox. Each take says what it took out."),
         Line("live-count", "Count-in", "Count (off), Count 1 (one bar of clicks) or Count 2 (two bars) before a take records. The same count-in as Play."),
         Line("live-dry", "Dry room", "Takes the room out of Live takes: its hum, learned from the quiet before you play, and its echo tail. Not live, only on takes. It also redoes the take kept in Pedals or Vox; tap again to put the room back. The untouched take is kept."),
@@ -647,8 +647,22 @@ object Faq {
         Line("pedal-monitor-note", "Live monitoring", "Whether you hear the pedals as you play. Live play is switched on in Pool, after the delay test passes on wired headphones; otherwise you hear them on the take."),
         // MM-P119 (Dec 19): the delay test and live play
         Line("live-panel", "Hear yourself live", "The mic through the pedals and Vox as you play, once the delay test says your phone is fast enough."),
-        Line("live-test", "Delay test", "Times how long sound takes to go in the mic and back out, from the phone's own audio clocks, in two seconds. Under 30 ms on wired headphones, live play can switch on."),
-        Line("live-switch", "Hear me live", "Plays the mic through every pedal and Vox organ that is on, live (presets too). Rec in the pool records what you hear. Only after the delay test passed on these headphones. Rec in Pedals or Vox keeps what you hear."),
+        Line("live-test", "Delay test", "Times how long sound takes to go in the mic and back out, from the phone's own audio clocks, in two seconds. Under 30 ms on wired headphones is clean; up to 60 ms live play still works, a little late."),
+        Line("live-switch", "Hear me live", "Plays the mic live through one chain: the pedals while Pedals shows, the Vox organs while Vox shows, what THROUGH says on the Pool. The key shows the last delay test. When it cannot go on, a tap says why. Rec keeps what you hear."),
+        // MM-P212, P214 (Dec 23)
+        Line("live-key", "Live", "Hear me live from any part of the Live tab: tap for live play on or off. When it cannot go on it says why and opens the delay test in Pool. While live, the Live tab key glows red on every page."),
+        Line("live-chain-name", "Live chain", "What live play runs right now (the same chain Rec puts on the take) and the last delay test."),
+        Line("live-key-meter", "Live level", "How loud live play is. Red is near the top."),
+        Line("live-key-clip", "Input lamp", "Red when the mic itself reaches full scale, before any effect. Turn Mic level down."),
+        Line("beat-lamps", "Beat lamps", "One lamp per beat, beat one red, while the loop plays. They count down a count-in too."),
+        Line("live-mic-level", "Mic level", "How loud the mic comes in, from -12 to +18 dB, before every effect and the take. Turn it down if the input lamp goes red."),
+        Line("live-clip", "Input lamp", "Red when the mic reaches full scale after Mic level, before any effect."),
+        // MM-P227 (Dec 23): layers
+        Line("live-layer", "Layer", "Adds your next pass onto the last pool pad instead of a new pad (Rec makes a new one). The number is how many layers that pad has. Tap again to stop."),
+        Line("pool-layers", "Layers", "The last pool pad and how many passes are on it."),
+        Line("pool-undo-layer", "Undo layer", "Takes the last layer off the last pool pad."),
+        // MM-P213 (Dec 23)
+        Line("station-tray", "Knobs", "The open pedal's or organ's knobs. The screw closes them; another screw opens that one instead."),
         Line("live-chain", "Where the delay goes", "The way out in parts: the phone's own part (from its clocks), the app's cushion (its ring and the device buffer), how often the cushion grew, whether the sound got the fast path, and how the mic ran."),
         Line("live-result", "Delay", "The last delay test: the round trip, and its parts (the mic, the wait for the next block, the way out)."),
         Line("live-meter", "Live level", "How loud the live mic is. Red is near the top."),

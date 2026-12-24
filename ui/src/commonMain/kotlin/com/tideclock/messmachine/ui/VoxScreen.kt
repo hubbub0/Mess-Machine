@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -58,16 +59,15 @@ fun VoxScreen(state: AppState) {
                 Column(Modifier.width(300.dp).padding(start = 12.dp)) { VoxSide(state) }
             } else Column { VoxBody(state); VoxSide(state) }
         }
-        T(" ", size = 30.sp)
+        // MM-P213: room under the body so the tray (StationTray) never hides the last of it
+        if (state.voxOpen != null) androidx.compose.foundation.layout.Spacer(Modifier.height(TRAY_ROOM)) else T(" ", size = 30.sp)
     }
 }
 
-/** Beside or under the body: the open organ's knobs, or what each organ does. */
+/** Beside or under the body: what each organ does (MM-P213: the open organ's knobs are in the bottom tray). */
 @Composable
 private fun VoxSide(state: AppState) {
-    val open = state.voxOpen?.let { Vox.organ(it) }
-    if (open != null) VoxKnobs(state, open)
-    else Column(Modifier.fillMaxWidth().padding(top = 10.dp).tagged("vox-key")) {
+    Column(Modifier.fillMaxWidth().padding(top = 10.dp).tagged("vox-key")) {
         for (o in Vox.ALL) Row(Modifier.padding(vertical = 3.dp)) {
             T(o.name.uppercase(), size = 12.sp, color = if (o.id in state.voxOn) organColor(o.id) else C.Dim, spacing = .06.em, modifier = Modifier.width(70.dp))
             T(o.what, size = 12.sp, color = C.Cream, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
@@ -270,10 +270,10 @@ private fun DrawScope.chart(on: Set<String>, open: String?, level: Float, t: Flo
 
 /** An organ's knobs, opened by its screw (or a hold on it). */
 @Composable
-private fun VoxKnobs(state: AppState, o: Vox.Organ) {
+internal fun VoxKnobsBody(state: AppState, o: Vox.Organ) {
     val col = organColor(o.id)
     val on = o.id in state.voxOn
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp).sticker(C.Well, shadow = 0.dp, border = 2.dp, borderColor = col).padding(10.dp).tagged("vox-knobs")) {
+    Column(Modifier.fillMaxWidth().tagged("vox-knobs")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T(o.name.uppercase() + " · " + o.job, size = 12.sp, color = col, spacing = .06.em, lines = 1, modifier = Modifier.weight(1f))
             Btn(if (on) "On" else "Off", { state.voxSwitch(o.id); state.liveRoom.touched("vox") }, on = on, onColor = col, icon = "On / off", small = true, tag = "vox-knobs-onoff")
