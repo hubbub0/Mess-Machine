@@ -383,6 +383,12 @@ class Engine(private val rate: Int) {
 
     // master bus
     private var compEnv = 0f
+    /** MM-P222: the compressor's slow follower, the limiter's gain, and the buffer the reverb and echo return in. */
+    private var compSlow = 0f
+    private var limG = 1f
+    private val limRel: Float
+    private val compRelSlow: Float
+    private var busBuf = FloatArray(0)
     private val compAtk: Float
     private val compRel: Float
 
@@ -667,10 +673,16 @@ class Engine(private val rate: Int) {
             done += chunk
             frame += chunk
         }
-        soundBuses(out, frames)
+        // MM-P222 (Dec 23): the pads' reverb and echo come back after the throws and the squash (they used to go
+        // through both, so a big tail pumped the drums), then everything meets the peak limiter
+        if (busBuf.size < frames * 2) busBuf = FloatArray(frames * 2)
+        busBuf.fill(0f, 0, frames * 2)
+        soundBuses(busBuf, frames)
         effects(N, out, frames)
         for (k in 0 until frames * 2) out[k] += dryBuf[k]
         if (!bypassMaster) master(out, frames)
+        for (k in 0 until frames * 2) out[k] += busBuf[k]
+        if (!bypassMaster) limiter(out, frames)
         // MM-P105: a mono copy of what was played, for Unplay (the buffer is made off the audio thread)
         val tb = tapBuf
         if (tb != null) { var n = tapN; for (k in 0 until frames) { if (n >= tb.size) break; tb[n++] = (out[k * 2] + out[k * 2 + 1]) * .5f }; tapN = n }
@@ -2320,21 +2332,46 @@ class Engine(private val rate: Int) {
         if (!newFx) { panPh += panInc * frames; panPh -= floor(panPh) }
     }
 
-    /** A gentle compressor (about where the site's sits) and a soft clip, so stacked pads do not crack. */
+    /**
+     * MM-P222 (Dec 23): Squash, a real bus compressor. Squash 0 does nothing; at 1 it holds the mix from -24 dB at 8 to 1
+     * (a 6 dB soft knee). The detector follows the louder side with a 1 ms attack and a release that follows the music
+     * (quick after a hit, slower under a long squeeze: two followers, the larger one wins). Its make-up is automatic, from
+     * the threshold and ratio, times Level. The old soft clip is gone: the peak limiter after it catches what is left.
+     */
     private fun master(out: FloatArray, frames: Int) {
-        // squash .5 is where the bus always sat: -10 dB, 4 to 1, 1.25 makeup. 0 is no squash, 1 is -20 dB, 7 to 1
         val S0 = snap.load()
         val sq = if (S0 == null) .5f else maxOf(0f, minOf(1f, S0.squash)); val lvl = if (S0 == null) 1f else S0.level
-        val thr = 10.0.pow((-sq).toDouble()).toFloat(); val ratio = 1 + 6 * sq; val makeup = (1 + .5f * sq) * lvl
+        val thrDb = -24f * sq; val ratio = 1 + 7 * sq; val knee = 6f; val slope = 1 - 1 / ratio
+        val makeDb = -thrDb * slope * .5f
+        val makeup = 10f.pow(makeDb / 20) * lvl
+        if (sq < .01f) { if (makeup != 1f) for (k in 0 until frames * 2) out[k] *= makeup; return }
         for (k in 0 until frames) {
             val l = out[k * 2]; val r = out[k * 2 + 1]
             val x = maxOf(abs(l), abs(r))
             compEnv += (x - compEnv) * (if (x > compEnv) compAtk else compRel)
-            var g = 1f
-            if (compEnv > thr && ratio > 1.001f) g = (thr * (compEnv / thr).toDouble().pow((1 / ratio).toDouble()) / compEnv).toFloat()
-            g *= makeup
-            out[k * 2] = soft(l * g)
-            out[k * 2 + 1] = soft(r * g)
+            compSlow += (x - compSlow) * (if (x > compSlow) compAtk else compRelSlow)
+            val e = maxOf(compEnv, compSlow * .7f)
+            val xd = 20 * kotlin.math.log10(e + 1e-9f)
+            val over = xd - thrDb
+            val grDb = if (over <= -knee / 2) 0f else if (over >= knee / 2) over * slope else slope * (over + knee / 2) * (over + knee / 2) / (2 * knee)
+            val g = 10f.pow(-grDb / 20) * makeup
+            out[k * 2] = l * g
+            out[k * 2 + 1] = r * g
+        }
+    }
+
+    /**
+     * MM-P222: a peak limiter in place of the 0.8 soft clip. No look-ahead (nothing is delayed): the gain drops at once to
+     * keep the louder side under the ceiling and comes back over about 80 ms. A last hard ceiling at 1 for safety.
+     */
+    private fun limiter(out: FloatArray, frames: Int) {
+        for (k in 0 until frames) {
+            val l = out[k * 2]; val r = out[k * 2 + 1]
+            val x = maxOf(abs(l), abs(r))
+            val need = if (x * limG > LIM_CEIL) LIM_CEIL / x else limG
+            limG = if (need < limG) need else limG + (1f - limG) * limRel
+            out[k * 2] = (l * limG).coerceIn(-1f, 1f)
+            out[k * 2 + 1] = (r * limG).coerceIn(-1f, 1f)
         }
     }
 
@@ -2352,8 +2389,10 @@ class Engine(private val rate: Int) {
         clickLo = tone("click-lo", 1100.0)
         clickHiSlot = PadSlot(-2, "click", clickHi, SoundEdit.DEFAULT, true)
         clickLoSlot = PadSlot(-2, "click", clickLo, SoundEdit.DEFAULT, true)
-        compAtk = (1 - exp(-1.0 / (.005 * rate))).toFloat()
-        compRel = (1 - exp(-1.0 / (.2 * rate))).toFloat()
+        compAtk = (1 - exp(-1.0 / (.001 * rate))).toFloat()
+        compRel = (1 - exp(-1.0 / (.06 * rate))).toFloat()
+        compRelSlow = (1 - exp(-1.0 / (.4 * rate))).toFloat()
+        limRel = (1 - exp(-1.0 / (.08 * rate))).toFloat()
         dlyL = FloatArray((2.0 * rate).toInt())
         dlyR = FloatArray((2.0 * rate).toInt())
         pfFreq.fill(20000.0); pfTarget.fill(20000.0)
@@ -2368,6 +2407,8 @@ class Engine(private val rate: Int) {
     companion object {
         /** A step's level for ghost, normal and accent (normal is what every step played at before build 108). */
         @JvmField val STEP_GAIN = floatArrayOf(.42f, .85f, 1f)
+        /** MM-P222: the limiter's ceiling (about -0.3 dBFS). */
+        private const val LIM_CEIL = .966f
 
         /** One wave value: ph 0..1 through the cycle. */
         @JvmStatic
