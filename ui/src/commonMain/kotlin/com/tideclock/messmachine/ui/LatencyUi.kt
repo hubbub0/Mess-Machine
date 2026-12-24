@@ -50,7 +50,8 @@ fun ChainCard(state: AppState, chain: String) {
         Column {
             PanelHeading("WHERE THE TIME GOES")
             if (chain.isNotEmpty()) T(chain, size = 13.sp, weight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
-            T(state.latency.line() + ".", size = 13.sp, color = C.Teal, weight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
+            // Fix list E4: one readout a line (the Nov 22 rule: no explanation sentences on a sheet)
+            for ((i, l) in state.latency.lines().withIndex()) T(l, size = 13.sp, color = C.Teal, weight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.padding(top = if (i == 0) 6.dp else 2.dp))
         }
     }
 }
