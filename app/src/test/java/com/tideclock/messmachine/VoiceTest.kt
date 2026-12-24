@@ -265,7 +265,9 @@ class VoiceTest {
         rule.onNodeWithTag("live-panel").assertExists()
         if (state.vocal.liveCan) {
             rule.onNodeWithTag("live-test").assertExists()
-            rule.onNodeWithTag("live-switch").assertIsNotEnabled()
+            // MM-P212: the key always answers a tap (it says why it cannot go on)
+            rule.onNodeWithTag("live-switch").performClick(); settle()
+            assertFalse("no live play before a passing delay test", state.vocal.liveOn)
             rule.onNodeWithTag("live-result").assertExists()
         }
         shot("voice-03-live-panel")

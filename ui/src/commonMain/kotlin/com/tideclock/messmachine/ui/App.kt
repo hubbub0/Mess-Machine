@@ -770,7 +770,7 @@ fun Tabs(state: AppState) {
                 val play = t == Tab.Pads
                 val on = state.tab == t || (play && state.tab == Tab.Console) || (t == Tab.Steps && state.tab == Tab.Roll)
                 val icon = when (t) { Tab.Pads -> "Play tab"; Tab.Synth -> "Synth"; Tab.Steps -> "Steps"; Tab.Roll -> "Roll"; Tab.Song -> "Song"; Tab.Perform -> "FX"; Tab.Live -> "Live"; else -> "Sounds" }
-                BarBtn(state, t.label, icon, { if (play) state.openPlay() else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}", word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label, modifier = Modifier.weight(1f).levelGlow(state, tabFeat(t)))
+                BarBtn(state, t.label, icon, { if (play) state.openPlay() else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}", word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label, modifier = Modifier.weight(1f).levelGlow(state, tabFeat(t)).liveGlow(state, t))
             }
             HomePlayKey(state)
             return@Row
@@ -783,6 +783,7 @@ fun Tabs(state: AppState) {
                 Modifier
                     .weight(1f)
                     .levelGlow(state, tabFeat(t))
+                    .liveGlow(state, t)
                     .height(34.dp)
                     .background(if (on) C.Yellow else C.Ink)
                     .border(if (on) 3.dp else 0.dp, C.Cream)
@@ -821,7 +822,7 @@ fun TabSlot(state: AppState, modifier: Modifier) {
             val word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label
             val res = Icons.all[icon]?.first
             Column(
-                Modifier.weight(1f).levelGlow(state, tabFeat(t)).clickable(enabled = !state.locked) { if (play) state.openPlay() else state.tab = t }.tagged("tab-${t.label}")
+                Modifier.weight(1f).levelGlow(state, tabFeat(t)).liveGlow(state, t).clickable(enabled = !state.locked) { if (play) state.openPlay() else state.tab = t }.tagged("tab-${t.label}")
                     .semantics { selected = on }.alpha(if (state.locked) .45f else 1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

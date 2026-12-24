@@ -2206,6 +2206,9 @@ class BigTest2Play : BigTestBase() {
         assertEquals("chorus", state.pedalOpen)
         rule.onNodeWithTag("pedal-knobs").assertExists()
         shot("dec18-02-pedal-knobs")
+        // MM-P213: the knobs sit in the tray along the bottom now; its close screw puts them away
+        at("pedal-knobs-close").performClick(); settle()
+        assertNull("the close screw shuts the tray", state.pedalOpen)
         at("pedal-verb").performTouchInput { down(center); up() }
         rule.mainClock.advanceTimeBy(400); settle()
         assertTrue("a tap stomps Verb on", "verb" in state.pedalOn)
@@ -2253,6 +2256,8 @@ class BigTest2Play : BigTestBase() {
         shot("dec18-06-vox")
         at("vox-set-throat").performClick(); settle()
         assertEquals("throat", state.voxOpen)
+        // MM-P213: the knobs tray sits along the bottom; put it away before the presets list
+        at("vox-knobs-close").performClick(); settle()
         at("vox-presets").performClick(); settle()
         at("vox-preset-4").performClick(); settle()
         assertEquals("Demon", state.liveRoom.voxPreset)
@@ -2267,6 +2272,8 @@ class BigTest2Play : BigTestBase() {
         // headphones are in; a tap opens it)
         if (rule.onAllNodesWithTag("live-fold").fetchSemanticsNodes().isNotEmpty()) { at("live-fold").performClick(); settle() }
         rule.onNodeWithTag("live-panel").assertExists()
+        // the pool runs longer with the Live key row (MM-P212): clear the last message so it cannot sit over the sliders
+        rule.runOnUiThread { state.toast = null }; settle()
         at("pool-bars-2").performClick(); settle()
         assertEquals(2, state.liveRoom.poolBars)
         at("pool-via-vox").performClick(); settle()

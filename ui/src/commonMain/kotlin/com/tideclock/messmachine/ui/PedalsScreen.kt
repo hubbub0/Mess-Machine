@@ -64,11 +64,12 @@ fun PedalsScreen(state: AppState) {
                 }
             }
         }
-        state.pedalOpen?.let { id -> Pedals.pedal(id)?.let { PedalKnobs(state, it) } }
+        // MM-P213: the knobs open in the tray at the bottom of the Live tab (StationTray); room under the board so its last
+        // row can scroll clear of the tray
         Note(if (state.vocal.liveOn) "Live play is on: you hear the pedals while you play, and Rec keeps what you hear."
-            else "You hear the pedals when you play the take back. To hear them while you play, run the delay test in Pool with wired headphones.",
+            else "You hear the pedals when you play the take back. To hear them while you play, tap Live above (it runs the delay test first).",
             modifier = Modifier.padding(top = 10.dp).tagged("pedal-monitor-note"))
-        T(" ", size = 30.sp)
+        if (state.pedalOpen != null) androidx.compose.foundation.layout.Spacer(Modifier.height(TRAY_ROOM)) else T(" ", size = 30.sp)
     }
 }
 
@@ -300,12 +301,12 @@ private fun TunerDisplay(state: AppState) {
     }
 }
 
-/** A pedal's knobs, opened by the screw under it (or a hold on it). */
+/** A pedal's knobs, opened by the screw under it (or a hold on it); MM-P213: shown in the Live tab's bottom tray. */
 @Composable
-private fun PedalKnobs(state: AppState, p: Pedals.Pedal) {
+internal fun PedalKnobsBody(state: AppState, p: Pedals.Pedal) {
     val col = pedalColor(p.id)
     val on = p.id in state.pedalOn
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp).sticker(C.Well, shadow = 0.dp, border = 2.dp, borderColor = col).padding(10.dp).tagged("pedal-knobs")) {
+    Column(Modifier.fillMaxWidth().tagged("pedal-knobs")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T(p.name.uppercase(), size = 13.sp, color = col, spacing = .08.em, modifier = Modifier.weight(1f))
             Btn(if (on) "On" else "Off", { state.stomp(p.id); state.liveRoom.touched("pedals") }, on = on, onColor = col, icon = "On / off", small = true, tag = "pedal-knobs-onoff")

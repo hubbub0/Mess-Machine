@@ -3074,6 +3074,98 @@ public class EngineTest {
         for (int b = 0; b < 40; b++) { le.render(lb, 512); for (float v : lb) peak = Math.max(peak, Math.abs(v)); }
         check(peak > .5f && peak <= 1f, "Live: the live mic is soft-clipped with the mix (peak " + String.format("%.3f", peak) + ")");
       }
+      // ---- MM-P193 (Dec 23): live play runs one chain, the one a take gets. The Pedals chain live = the same take through
+      // Pedals.run within -40 dB (the screen sends only the part showing; this proves the rig adds nothing of its own)
+      {
+        final float[] voice = new float[lr * 3];
+        java.util.Random vr = new java.util.Random(7);
+        for (int i = 0; i < voice.length; i++) { double t = i / (double) lr; voice[i] = (float) ((t < 1.2 ? .25 * Math.sin(2 * Math.PI * 196 * t) * Math.exp(-t * 2) : 0) + .01 * (vr.nextDouble() - .5)); }
+        LiveSource play = new LiveSource() {
+          int at = 0;
+          public int read(float[] buf, int frames) { for (int i = 0; i < frames; i++) buf[i] = at + i < voice.length ? voice[at + i] : 0f; at += frames; return frames; }
+          public int waiting() { return 256; }
+          public void skip(int frames) {}
+        };
+        java.util.List<String> on = java.util.Arrays.asList("verb", "chorus");
+        java.util.Map<String, float[]> kn = new java.util.HashMap<>();
+        LiveRig r8 = new LiveRig(lr); r8.source = play; r8.on = true;
+        r8.set(on, kn, java.util.Collections.emptySet(), new java.util.HashMap<>(), 120, 1f);
+        float[] live8 = new float[voice.length];
+        for (int b = 0; b < voice.length / 256; b++) { java.util.Arrays.fill(out, 0f); r8.mixInto(out, 256); for (int i = 0; i < 256; i++) live8[b * 256 + i] = out[i * 2]; }
+        Sample take8 = Pedals.INSTANCE.run(new Sample("t", voice, lr), new java.util.HashSet<>(on), kn, 120);
+        double err = 0, sig = 0;
+        for (int i = 0; i < live8.length; i++) { double d = live8[i] - take8.data[i]; err += d * d; sig += take8.data[i] * take8.data[i]; }
+        double db = 10 * Math.log10(Math.max(1e-20, err) / Math.max(1e-20, sig));
+        check(db < -40, "Live: Pedals live = the take chain (difference " + String.format("%.1f", db) + " dB)");
+      }
+      // ---- MM-P196: the mic a little fast drops samples with a crossfade, and a late mic fades back in, so a 220 Hz tone
+      // never jumps (the largest step between samples stays near the tone's own, 0.009)
+      {
+        int lr2 = 48000;
+        final long[] mw = {0}, mr = {0};
+        final float[] ring = new float[1 << 16];
+        LiveSource fast = new LiveSource() {
+          public int read(float[] buf, int frames) { int n = (int) Math.min(frames, mw[0] - mr[0]); for (int i = 0; i < n; i++) buf[i] = ring[(int) ((mr[0] + i) & 0xFFFF)]; mr[0] += n; return n; }
+          public int waiting() { return (int) (mw[0] - mr[0]); }
+          public void skip(int frames) { mr[0] += Math.min(frames, mw[0] - mr[0]); }
+        };
+        java.util.function.IntConsumer push = n -> { for (int i = 0; i < n; i++) { ring[(int) (mw[0] & 0xFFFF)] = (float) (.3 * Math.sin(2 * Math.PI * 220 * mw[0] / 48000.0)); mw[0]++; } };
+        LiveRig r9 = new LiveRig(lr2); r9.source = fast; r9.on = true;
+        r9.set(java.util.Collections.emptySet(), new java.util.HashMap<>(), java.util.Collections.emptySet(), new java.util.HashMap<>(), 120, 1f);
+        float prev = 0f; double jump = 0; boolean started = false;
+        for (int b = 0; b < lr2 * 20 / 256; b++) {
+          push.accept(b % 50 >= 46 ? 0 : (b % 7 == 0 ? 330 : 300));   // runs ahead, and once a while comes in late (four empty blocks)
+          java.util.Arrays.fill(out, 0f); r9.mixInto(out, 256);
+          for (int i = 0; i < 256; i++) { float v = out[i * 2]; if (started) jump = Math.max(jump, Math.abs(v - prev)); prev = v; }
+          started = true;
+        }
+        check(r9.skips > 0 && r9.gaps > 0 && jump < .03, "Live: mic drops (" + r9.skips + ") and gaps (" + r9.gaps + ") fade, largest step " + String.format("%.4f", jump));
+        // ---- MM-P214: the Mic level is a gain before everything, and the input lamp counts full-scale blocks before any effect
+        LiveRig r10 = new LiveRig(lr2);
+        LiveSource sine3 = new LiveSource() {
+          long at = 0;
+          public int read(float[] buf, int frames) { for (int i = 0; i < frames; i++) buf[i] = (float) (.3 * Math.sin(2 * Math.PI * 220 * (at + i) / 48000.0)); at += frames; return frames; }
+          public int waiting() { return 256; }
+          public void skip(int frames) {}
+        };
+        r10.source = sine3; r10.on = true;
+        r10.set(java.util.Collections.emptySet(), new java.util.HashMap<>(), java.util.Collections.emptySet(), new java.util.HashMap<>(), 120, 1f);
+        for (int b = 0; b < 40; b++) { java.util.Arrays.fill(out, 0f); r10.mixInto(out, 256); }
+        int clips1 = r10.inClips; float pk1 = r10.inPeak;
+        r10.inGain = 4f;
+        for (int b = 0; b < 40; b++) { java.util.Arrays.fill(out, 0f); r10.mixInto(out, 256); }
+        // ---- MM-P196: turning the spring Verb's Size live glides its tank instead of clicking (nothing over 4 kHz above -60 dBFS)
+        {
+          double[] hf = new double[2];
+          for (int pass = 0; pass < 2; pass++) {
+            Pedals.Board sb = new Pedals.Board(lr2);
+            java.util.Map<String, float[]> sk = new java.util.HashMap<>();
+            sk.put("verb", new float[]{.5f, .5f, .5f});
+            sb.configure(java.util.Arrays.asList("verb"), sk, 120);
+            float[] blk = new float[256];
+            // a 4 kHz high pass, twice (two biquads), on the output
+            double w0 = 2 * Math.PI * 4000 / lr2, al = Math.sin(w0) / (2 * .7071), cs = Math.cos(w0), a0 = 1 + al;
+            double b0 = (1 + cs) / 2 / a0, b1 = -(1 + cs) / a0, b2 = b0, a1 = -2 * cs / a0, a2 = (1 - al) / a0;
+            double[] z = new double[8]; double e = 0; int n = 0;
+            long at = 0;
+            for (int b = 0; b < lr2 * 3 / 256; b++) {
+              for (int i = 0; i < 256; i++) blk[i] = (float) (.3 * Math.sin(2 * Math.PI * 220 * (at + i) / lr2));
+              at += 256;
+              if (pass == 1 && b > lr2 / 256 && b < lr2 * 2 / 256) { sk.put("verb", new float[]{.5f, .5f + .2f * (b - lr2 / 256) / (float) (lr2 / 256), .5f}); sb.configure(java.util.Arrays.asList("verb"), sk, 120); }
+              sb.process(blk, 0, 256);
+              for (int i = 0; i < 256; i++) {
+                double x = blk[i];
+                for (int q = 0; q < 2; q++) { int o = q * 4; double y = b0 * x + b1 * z[o] + b2 * z[o + 1] - a1 * z[o + 2] - a2 * z[o + 3]; z[o + 1] = z[o]; z[o] = x; z[o + 3] = z[o + 2]; z[o + 2] = y; x = y; }
+                if (b > lr2 / 2 / 256) { e += x * x; n++; }
+              }
+            }
+            hf[pass] = 10 * Math.log10(Math.max(1e-30, e / n));
+          }
+          check(hf[1] < -60, "Live: a Size sweep on the spring Verb leaves " + String.format("%.1f", hf[1]) + " dBFS over 4 kHz (" + String.format("%.1f", hf[0]) + " without the turn)");
+        }
+        check(clips1 == 0 && pk1 > .29f && pk1 < .31f && r10.inClips > 30 && r10.inPeak > 1.1f,
+          "Live: Mic level and the input lamp (peak " + String.format("%.2f", pk1) + ", " + clips1 + " clips at 0 dB; " + r10.inClips + " clips, peak " + String.format("%.2f", r10.inPeak) + " at +12 dB)");
+      }
     }
   }
 }

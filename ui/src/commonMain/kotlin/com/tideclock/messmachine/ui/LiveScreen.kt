@@ -2,6 +2,7 @@ package com.tideclock.messmachine.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -64,15 +66,128 @@ fun LiveScreen(state: AppState) {
             if (sheet != null) FoldTab(state, sheet, "fold-${room.view}", accent = if (sheet == com.tideclock.messmachine.Folds.VOX) C.Pink else C.Riot)
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
+            val folded = sheet != null && state.folds.folded(sheet)
             when {
                 room.view == "pool" -> PoolView(state)
-                sheet != null && state.folds.folded(sheet) -> FoldedStation(state, room.view)
+                folded -> FoldedStation(state, room.view)
                 room.view == "vox" -> VoxScreen(state)
                 else -> PedalsScreen(state)
             }
+            // MM-P213 (Dec 23): a pedal's or an organ's knobs open in a tray at the bottom, in view (they used to open under
+            // the whole board, off screen)
+            if (!folded) StationTray(state, room.view, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
+
+/** MM-P213: how much room the knobs tray takes, so the page under it can scroll its last row clear of it. */
+internal val TRAY_ROOM = 230.dp
+
+/**
+ * MM-P213: the open pedal's or organ's knobs, in a tray along the bottom of the Live tab (the settings tray's frame:
+ * title, On, the close screw, the sliders). The screw under a pedal or by an organ's name, or a hold on it, opens it;
+ * the screw again or the close screw puts it away.
+ */
+@Composable
+fun StationTray(state: AppState, which: String, modifier: Modifier = Modifier) {
+    val pedal = if (which == "pedals") state.pedalOpen?.let { com.tideclock.messmachine.engine.Pedals.pedal(it) } else null
+    val organ = if (which == "vox") state.voxOpen?.let { com.tideclock.messmachine.engine.Vox.organ(it) } else null
+    if (pedal == null && organ == null) return
+    Column(
+        modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 6.dp).trayFrame().tagged("station-tray")
+            .heightIn(max = 300.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        if (pedal != null) PedalKnobsBody(state, pedal) else if (organ != null) VoxKnobsBody(state, organ)
+    }
+}
+
+/**
+ * MM-P212 (Dec 23): the Live key and the line under the Rec strip on all three parts: a compact Live key (tap: Hear me live
+ * on or off; when it cannot go on, it says why and opens the delay test in the Pool), a level meter with the input lamp,
+ * what live play runs (MM-P193: "Live: Pedals (Verb, Chorus)") and four beat lamps.
+ */
+@Composable
+fun LiveKeyRow(state: AppState) {
+    val v = state.vocal
+    val room = state.liveRoom
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp).tagged("live-key-row"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Btn("Live", {
+            if (v.liveOn) v.switchLive(false)
+            else {
+                val why = v.liveBlockedWhy()
+                if (why != null) {
+                    state.say(why)
+                    // the delay test lives in the Pool: take you there with it open
+                    if (v.liveCan && room.view != "pool") room.openView("pool")
+                    room.liveFoldOpen = true; room.liveFoldShut = false
+                } else v.switchLive(true)
+            }
+        }, on = v.liveOn, onColor = C.Riot, icon = "Live", small = true, tight = true, tag = "live-key", modifier = Modifier.width(76.dp))
+        Column(Modifier.weight(1f)) {
+            T((if (v.liveOn) "Live: " else "Live off: ") + room.liveChainName() + if (v.testMs >= 0f) " · ${v.testMs.toInt()} ms" else "",
+                size = 11.sp, color = if (v.liveOn) C.Cream else C.Dim, weight = FontWeight.Medium, lines = 2, modifier = Modifier.tagged("live-chain-name"))
+            Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                LevelBar(if (v.liveOn) v.liveLevel else 0f, Modifier.weight(1f).height(7.dp).tagged("live-key-meter"))
+                InputLamp(v.liveOn && v.inClip, Modifier.size(9.dp).tagged("live-key-clip"))
+            }
+        }
+        BeatLamps(state, Modifier.width(64.dp).height(18.dp))
+    }
+}
+
+/** A plain level bar: green, red near the top. */
+@Composable
+fun LevelBar(level: Float, modifier: Modifier) {
+    Canvas(modifier) {
+        drawRoundRect(Color(0x33F3EAD6), size = size, cornerRadius = CornerRadius(3f))
+        drawRoundRect(if (level > .85f) Color(0xFFE2493B) else Color(0xFF7BC74D), size = Size(size.width * level.coerceIn(0f, 1f), size.height), cornerRadius = CornerRadius(3f))
+    }
+}
+
+/** MM-P214: the input lamp: dark, red while the mic (after the Mic level) reaches full scale. */
+@Composable
+fun InputLamp(lit: Boolean, modifier: Modifier) {
+    Canvas(modifier) {
+        val r = size.minDimension / 2
+        if (lit) drawCircle(Color(0xFFFF3A2A).copy(alpha = .45f), r * 1.6f)
+        drawCircle(Color.Black, r)
+        drawCircle(if (lit) Color(0xFFFF4A3A) else Color(0xFF3A1210), r * .72f)
+    }
+}
+
+/**
+ * MM-P212: four small beat lamps (beat one red), lit with the loop; the pool's own big click is BigClick. During a count-in
+ * or while the pool waits for the loop's top they count the beats down.
+ */
+@Composable
+fun BeatLamps(state: AppState, modifier: Modifier = Modifier) {
+    val step = state.heardStep
+    val playing = state.playing
+    val count = state.countNow
+    val beat = if (playing && step >= 0 && count == 0) step % 16 / 4 else -1
+    Canvas(modifier.tagged("beat-lamps").semantics { contentDescription = if (beat >= 0) "Beat ${beat + 1}" else "Stopped" }) {
+        val n = 4
+        val gap = size.width / n
+        val r = minOf(gap * .36f, size.height * .42f)
+        for (i in 0 until n) {
+            val c = Offset(gap * i + gap / 2, size.height / 2)
+            val col = if (i == 0) C.Riot else C.Yellow
+            val lit = i == beat
+            if (lit) drawCircle(col.copy(alpha = .35f), r * 1.5f, c)
+            drawCircle(Color.Black, r + 1.5f, c)
+            drawCircle(if (lit) col else androidx.compose.ui.graphics.lerp(col, Color.Black, if (playing) .78f else .6f), r, c)
+        }
+    }
+}
+
+/** MM-P212: the Live tab key on the bottom bar glows red while the mic is live, on every page. */
+fun Modifier.liveGlow(state: AppState, t: com.tideclock.messmachine.Tab): Modifier =
+    if (t != com.tideclock.messmachine.Tab.Live || !state.vocal.liveOn) this
+    else this.drawBehind {
+        val g = 4.dp.toPx()
+        drawRoundRect(Color(0xFFE2493B).copy(alpha = .35f), Offset(-g, -g), Size(size.width + g * 2, size.height + g * 2), CornerRadius(10.dp.toPx()))
+        drawRoundRect(Color(0xFFE2493B), Offset(-1f, -1f), Size(size.width + 2f, size.height + 2f), CornerRadius(8.dp.toPx()), style = Stroke(2.dp.toPx()))
+    }
 
 /**
  * MM-P164: a folded station, one slim line under the part picker. The Pedal Station keeps its tuner (the note it hears and
@@ -136,18 +251,27 @@ fun RecStrip(state: AppState) {
     val recording = if (which == "pool") room.want == "pool" && state.micOn else room.want == which && (state.micOn || state.beat.counting)
     // Dec 19 review: at 360 dp each key is about 75 dp, so the words are short ("Clean", "Count 2"); Rec says what it
     // records into; Clean and Dry room sit together with "next takes" under them (on the Sample sheet they act on that take)
+    @Suppress("UNUSED_VARIABLE") val lv = room.layerV
     Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp).tagged("live-strip")) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn(if (recording) "■ Stop" else "● Rec $which", { if (which == "pool") room.poolRec() else room.rec(which) }, on = recording, onColor = C.Riot, icon = "Rec",
+            val layering = which == "pool" && room.layering && state.micOn
+            Btn(if (recording && !layering) "■ Stop" else "● Rec $which", { if (which == "pool") room.poolRec() else room.rec(which) }, on = recording && !layering, onColor = C.Riot, icon = "Rec",
                 tag = "live-rec", modifier = Modifier.weight(1.25f))
+            // MM-P227 (Dec 23): Layer beside Rec on the Pool adds the next pass onto the last pool pad; the count is its layers
+            if (which == "pool") {
+                val n = room.layerCount()
+                Btn(if (layering) "■ Stop" else if (n > 0) "Layer $n" else "Layer", { room.layerRec() }, on = layering, onColor = C.Riot, icon = "Join",
+                    enabled = true, tag = "live-layer", small = true, tight = true, modifier = Modifier.weight(1f))
+            }
             Btn(countKeyLabel(state.countInBars), { state.cycleCountIn() }, on = state.countInBars > 0, icon = "Count in", tag = "live-count", small = true, tight = true, modifier = Modifier.weight(1f))
             Btn("Clean", { room.switchClean() }, on = state.unplay, onColor = C.Teal, icon = "Ghost", tag = "live-clean", small = true, tight = true, modifier = Modifier.weight(1f))
             Btn("Dry room", { room.switchDry() }, on = room.dryRoom, onColor = C.Teal, icon = "Dry room", tag = "live-dry", small = true, tight = true, modifier = Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            androidx.compose.foundation.layout.Spacer(Modifier.weight(2.25f))
+            androidx.compose.foundation.layout.Spacer(Modifier.weight(if (which == "pool") 3.25f else 2.25f))
             Box(Modifier.weight(2f).tagged("live-next"), contentAlignment = Alignment.Center) { T("next takes", size = 10.sp, color = C.Dim, lines = 1) }
         }
+        LiveKeyRow(state)
     }
 }
 
@@ -163,17 +287,25 @@ fun PoolView(state: AppState) {
     val recording = room.want == "pool"
     ScrollPane(hPad = 14.dp, vPad = 0.dp, tag = "pool") {
         // MM-P160: one line
-        T("Rec counts in and records ${room.poolBars} bar${if (room.poolBars > 1) "s" else ""} through your effects onto an empty pad.",
+        T(if (state.playing) "Rec waits for the loop's top and records ${room.poolBars} bar${if (room.poolBars > 1) "s" else ""} through your effects onto an empty pad."
+            else "Rec counts in and records ${room.poolBars} bar${if (room.poolBars > 1) "s" else ""} through your effects onto an empty pad.",
             size = 13.sp, color = C.Cream, weight = FontWeight.Medium, lines = 2, modifier = Modifier.padding(top = 6.dp, bottom = 8.dp).tagged("pool-text"))
         BigClick(state, Modifier.fillMaxWidth().height(110.dp))
         LiveMonitorHook(state)
         T(when (room.poolPhase) {
-            "count" -> "Counting in…"
+            "count" -> if (room.poolRolling) "Starts at the top of the loop…" else "Counting in…"
             "rec" -> "Recording: ${com.tideclock.messmachine.platform.fmt(room.poolDone.toDouble(), 1)} s of ${com.tideclock.messmachine.platform.fmt(room.poolBars * 240.0 / state.project.bpm, 1)} s"
             "save" -> "Lining it up with the beat…"
             else -> (if (state.unplay) "Clean (Unplay) is on: the loop's own sound comes out of the take." else "Clean (Unplay) is off: the loop's sound stays in the take (use headphones).") +
                 if (room.dryRoom) " Dry room is on." else ""
         }, size = 13.sp, color = if (room.poolPhase.isNotEmpty()) C.Riot else C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp).tagged("pool-status"))
+        // MM-P227: the last pool pad's layers, and Undo layer
+        @Suppress("UNUSED_VARIABLE") val lv = room.layerV
+        val layers = room.layerCount()
+        if (layers > 0) Row(Modifier.fillMaxWidth().padding(top = 6.dp).tagged("pool-layers"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            T("Pad ${room.layerPad() + 1}: $layers layer${if (layers > 1) "s" else ""}. Layer adds your next pass onto it.", size = 12.sp, color = C.Teal, weight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            if (layers > 1) Btn("Undo layer", { room.undoLayer() }, icon = "Undo", small = true, tag = "pool-undo-layer")
+        }
         SetLabel("BARS")
         PickSlider(listOf("1 bar" to null, "2 bars" to null, "4 bars" to null), when (room.poolBars) { 1 -> 0; 2 -> 1; else -> 2 }, { room.pickPoolBars(intArrayOf(1, 2, 4)[it]) },
             tags = listOf("pool-bars-1", "pool-bars-2", "pool-bars-4"), tag = "pool-bars", icons = false, enabled = !recording)
@@ -197,9 +329,12 @@ fun PoolView(state: AppState) {
 @Composable
 fun BigClick(state: AppState, modifier: Modifier = Modifier) {
     val step = state.heardStep
-    val count = state.countNow
     val playing = state.playing
-    val bars = maxOf(1, state.project.pat().len / 16)
+    val len = maxOf(16, state.project.pat().len)
+    // MM-P211: while the pool waits for the loop's top it counts the last bar's beats down, like a count-in
+    val rollLeft = if (state.liveRoom.poolRolling && state.liveRoom.poolPhase == "count" && playing && step >= 0) (len - step % len + 3) / 4 else 0
+    val count = if (state.countNow > 0) state.countNow else if (rollLeft in 1..4) rollLeft else 0
+    val bars = maxOf(1, len / 16)
     Box(modifier.sticker(C.Well, radius = 10.dp, shadow = 0.dp, border = 2.dp, borderColor = if (count > 0) C.Yellow else C.Dim).tagged("pool-click")
         .semantics { contentDescription = if (count > 0) "Count in, $count" else if (playing && step >= 0) "Beat ${step % 16 / 4 + 1} of bar ${step / 16 + 1}" else "Stopped" }) {
         val beat = if (playing && step >= 0 && count == 0) step % 16 / 4 else -1
@@ -258,9 +393,10 @@ fun TakeStrip(state: AppState, which: String) {
     val pad = state.project.sel
     val col = if (which == "vox") C.Pink else C.Riot
     // MM-P160: Rec, Clean and Dry room are on the one strip above the parts now
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp).sticker(C.Ink, radius = 10.dp, shadow = 0.dp, border = 2.dp, borderColor = col).padding(8.dp).tagged("$which-take")) {
-        // the take: its wave, the playhead while it plays, a level meter while it records
-        Canvas(Modifier.fillMaxWidth().height(54.dp).tagged("$which-wave")) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp).sticker(C.Ink, radius = 10.dp, shadow = 0.dp, border = 2.dp, borderColor = col).padding(if (take == null && !recording) 6.dp else 8.dp).tagged("$which-take")) {
+        // the take: its wave, the playhead while it plays, a level meter while it records. MM-P213: until there is a take
+        // (or one records) the box is one line, so the board and its knobs stay up the page
+        if (recording || take != null) Canvas(Modifier.fillMaxWidth().height(54.dp).tagged("$which-wave")) {
             drawRoundRect(Color.Black, cornerRadius = CornerRadius(6.dp.toPx()))
             val mid = size.height / 2
             if (recording) {
@@ -281,8 +417,8 @@ fun TakeStrip(state: AppState, which: String) {
             if (pos >= 0f) drawLine(C.Yellow, Offset(size.width * pos, 0f), Offset(size.width * pos, size.height), 3.dp.toPx())
         }
         if (recording) T(if (counting) "Counting in. Start on the one." else if (which == "vox") "Recording. Sing, then tap Stop." else "Recording. Play, then tap Stop.", size = 12.sp, color = C.Riot, modifier = Modifier.padding(top = 4.dp))
-        else if (take == null) T(if (which == "vox") "Tap Rec above and sing. The take stays here: Play it through the organs, change them, play it again." else "Tap Rec above and play. The take stays here: Play it through the pedals, turn a knob, play it again.",
-            size = 12.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp).tagged("$which-take-hint"))
+        else if (take == null) T(if (which == "vox") "Tap Rec and sing: the take waits here." else "Tap Rec and play: the take waits here.",
+            size = 12.sp, color = C.Dim, weight = FontWeight.Medium, lines = 1, modifier = Modifier.tagged("$which-take-hint"))
         else {
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Btn(if (playingHere) "■ Stop" else "▶ Play", { room.playTake(which) }, on = playingHere, icon = if (playingHere) "Stop" else "Play", tag = "$which-play", small = true, modifier = Modifier.weight(1f))

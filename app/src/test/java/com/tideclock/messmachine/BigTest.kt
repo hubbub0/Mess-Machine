@@ -2319,4 +2319,174 @@ class BigTest : BigTestBase() {
         rule.runOnUiThread { state.overlay = null }; settle()
         assertEquals("no pad sounded twice, so notes carry no double line", "", state.doubleHitLine())
     }
+
+    /* ---------- Dec 23 Live cards: MM-P193, P196, P211, P212, P213, P214, P227 ---------- */
+
+    /** A stand-in live mic (Robolectric has no AAudio): wired headphones, a steady tone, or a short noise burst on demand. */
+    private class FakeLiveMic(val rate: Int) : com.tideclock.messmachine.platform.LiveMicIn {
+        var amp = .3f
+        var burst = 0
+        var quietTone = false
+        private var t = 0L
+        private val rnd = java.util.Random(3)
+        override var isOpen = false
+        override fun open(): Boolean { isOpen = true; return true }
+        override fun close() { isOpen = false }
+        override fun inputMs(): Double = 4.0
+        override fun route(): String = "wired"
+        override val mode: String = "fake"
+        override fun trouble(): Int = 0
+        override fun read(buf: FloatArray, frames: Int): Int {
+            for (i in 0 until frames) {
+                buf[i] = when {
+                    burst > 0 -> { burst--; ((rnd.nextFloat() - .5f) * 2f * amp) }
+                    quietTone -> 0f
+                    else -> (amp * Math.sin(2 * Math.PI * 220 * (t + i) / rate)).toFloat()
+                }
+            }
+            t += frames
+            return frames
+        }
+        override fun waiting(): Int = 256
+        override fun skip(frames: Int) {}
+    }
+
+    /** Render the engine like the audio thread for [sec] seconds, ticking the app as frames go by; returns the rms over [from, to] s. */
+    private fun runFor(sec: Double, from: Double = 0.0, to: Double = 0.0): Double {
+        val rate = state.engine.rate()
+        val buf = FloatArray(512)
+        var e = 0.0; var n = 0
+        val blocks = (sec * rate / 256).toInt()
+        for (b in 0 until blocks) {
+            state.engine.render(buf, 256)
+            val at = b * 256.0 / rate
+            if (at >= from && at < to) for (k in 0 until 256) { e += buf[k * 2] * buf[k * 2].toDouble(); n++ }
+            if (b % 4 == 3) state.tick(System.nanoTime())
+        }
+        state.tick(System.nanoTime())
+        return if (n == 0) 0.0 else Math.sqrt(e / n)
+    }
+
+    private fun bottomOf(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.bottom / rule.density.density
+    private fun topOf(tag: String) = rule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot.top / rule.density.density
+
+    private fun dec23Live(w: String) {
+        shadowOf(ApplicationProvider.getApplicationContext<android.app.Application>()).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        val fake = FakeLiveMic(state.rate)
+        state.vocal.liveMicFake = fake
+        val screenH = rule.activity.window.decorView.height / rule.density.density
+        tab("Live")
+        at("live-view-pedals").performClick(); settle()
+        // MM-P212: the Live key row under the Rec strip on every part: the key, what live plays, the meter, the beat lamps
+        for (t in listOf("live-key-row", "live-key", "live-chain-name", "live-key-meter", "live-key-clip", "beat-lamps")) rule.onNodeWithTag(t).assertExists()
+        assertTrue("it names the Pedals chain", textOfTag("live-chain-name").startsWith("Live off: Pedals ("))
+        // MM-P213: no take yet, so the take box is one line (no wave)
+        assertTrue("no wave until a take exists", rule.onAllNodesWithTag("pedals-wave").fetchSemanticsNodes().isEmpty())
+        assertTrue("the empty take box is one line (${bottomOf("pedals-take") - topOf("pedals-take")} dp)", bottomOf("pedals-take") - topOf("pedals-take") < 48f)
+        // MM-P213: the screw opens the pedal's knobs in the tray at the bottom, in view
+        at("pedal-set-verb").performClick(); settle()
+        rule.onNodeWithTag("station-tray").assertExists()
+        rule.onNodeWithTag("pedal-knobs").assertExists()
+        assertTrue("the tray is on screen (${topOf("station-tray")}..${bottomOf("station-tray")} of $screenH dp)", bottomOf("station-tray") <= screenH + 1f && topOf("station-tray") > bottomOf("live-strip"))
+        shot("dec23-live-$w-01-pedals-tray")
+        at("pedal-knobs-close").performClick(); settle()
+        assertTrue("the close screw puts the tray away", rule.onAllNodesWithTag("station-tray").fetchSemanticsNodes().isEmpty())
+        // Vox knobs open in the same tray
+        at("live-view-vox").performClick(); settle()
+        at("vox-set-skull").performClick(); settle()
+        rule.onNodeWithTag("station-tray").assertExists(); rule.onNodeWithTag("vox-knobs").assertExists()
+        assertTrue("the Vox tray is on screen", bottomOf("station-tray") <= screenH + 1f)
+        shot("dec23-live-$w-02-vox-tray")
+        at("vox-knobs-close").performClick(); settle()
+        // MM-P212: Live with no delay test yet says why and opens the test in the Pool
+        at("live-key").performClick(); settle()
+        assertFalse("no live play before a test", state.vocal.liveOn)
+        assertEquals("the Live key took you to the delay test", "pool", state.liveRoom.view)
+        rule.onNodeWithTag("live-panel").assertExists()
+        // a 45 ms result: Hear me live shows it and works, with the warning
+        rule.runOnUiThread { state.vocal.keepTestResult(45f, "wired", "mic 4 + waiting 3 + out 38 ms") }; settle()
+        assertTrue("the key shows the measured delay (${textOfTag("live-switch")})", textOfTag("live-switch").contains("45 ms", ignoreCase = true))
+        assertTrue("45 ms is late but allowed", state.vocal.testPassed && state.vocal.testLate)
+        at("live-switch").performClick(); settle()
+        assertTrue("Hear me live goes on at 45 ms", state.vocal.liveOn)
+        // MM-P214: the Mic level slider and the input lamp
+        rule.onNodeWithTag("live-mic-level").assertExists(); rule.onNodeWithTag("live-clip").assertExists()
+        runFor(.3)
+        assertFalse("a 0.3 tone does not light the input lamp", state.vocal.inClip)
+        at("live-mic-level").performTouchInput { swipe(Offset(width * .15f, height * .78f), Offset(width * .98f, height * .78f), 300) }; settle()
+        assertTrue("dragging the Mic level up raises it (${state.vocal.micDb} dB)", state.vocal.micDb > 9f)
+        runFor(.2)
+        assertTrue("turned up, the tone reaches full scale before the effects and the lamp goes red", state.vocal.inClip)
+        shot("dec23-live-$w-03-pool-live-panel")
+        rule.runOnUiThread { state.vocal.setMicLevel(0f) }; settle()
+        // MM-P193: live play runs only the chain showing. Verb pedal and Skull organ both on: Pedals rings, Pool Dry does not
+        rule.runOnUiThread { if ("verb" !in state.pedalOn) state.stomp("verb"); if ("skull" !in state.voxOn) state.voxSwitch("skull"); state.engine.stopPreviews() }; settle()
+        fun tail(): Double { fake.quietTone = true; runFor(4.0); fake.burst = state.rate / 20; return runFor(.6, .2, .5) }
+        at("live-view-pedals").performClick(); settle()
+        assertEquals("pedals", state.liveRoom.liveChain())
+        assertTrue("the strip names the live chain", textOfTag("live-chain-name").startsWith("Live: Pedals (") && textOfTag("live-chain-name").contains("Verb"))
+        val pedTail = tail()
+        shot("dec23-live-$w-04-pedals-live")
+        at("live-view-pool").performClick(); settle()
+        at("pool-via-dry").performClick(); settle()
+        assertEquals("dry", state.liveRoom.liveChain())
+        val dryTail = tail()
+        at("live-view-vox").performClick(); settle()
+        assertEquals("vox", state.liveRoom.liveChain())
+        val voxTail = tail()
+        assertTrue("Pedals live rings with Verb ($pedTail), Vox with the Skull ($voxTail), Pool Dry plays nothing on top ($dryTail)", pedTail > 1e-3 && voxTail > 1e-3 && dryTail < 1e-4)
+        rule.runOnUiThread { state.stomp("verb"); state.voxSwitch("skull") }; settle()
+        fake.quietTone = false; fake.amp = .2f
+        // MM-P211: Rec in the Pool while the loop plays keeps it playing and starts at the next top
+        at("live-view-pool").performClick(); settle()
+        at("pool-bars-1").performClick(); settle()
+        rule.runOnUiThread { state.togglePlay() }; settle()
+        runFor(.5)
+        assertTrue(state.playing)
+        at("live-rec").performClick(); settle()
+        assertTrue("the pool waits for the loop's top while it keeps playing", state.liveRoom.poolRolling && state.playing && state.liveRoom.poolPhase == "count")
+        shot("dec23-live-$w-05-pool-rolling")
+        var guard = 0
+        while (state.engine.tapMarkAt() < 0 && guard++ < 400) runFor(.05)
+        val mark = state.engine.tapMarkAt()
+        assertTrue("the take starts at the next top, not straight away from a restart (mark $mark)", mark > state.engine.rate() / 10)
+        val emptyBefore = state.project.kit.indexOfFirst { it.isEmpty() }
+        guard = 0
+        while (state.micOn && guard++ < 200) runFor(.1)
+        waitFor("the pool take to land on a pad") { state.liveRoom.layerCount() == 1 && state.busy == null }
+        val pad = state.liveRoom.layerPad()
+        val first = state.project.kit[pad]
+        assertTrue("a new pool pad (${state.lib.titleOf(first)})", pad == emptyBefore || emptyBefore < 0 || state.lib.titleOf(first).startsWith("Live take"))
+        assertTrue("the loop never stopped", state.playing)
+        // MM-P227: Layer adds the next pass onto that pad; Undo layer takes it off
+        assertTrue("the Layer key counts one (${textOfTag("live-layer")})", textOfTag("live-layer").contains("1"))
+        at("live-layer").performClick(); settle()
+        guard = 0
+        while (state.micOn && guard++ < 300) runFor(.1)
+        waitFor("the layer to land on the same pad") { state.liveRoom.layerCount() == 2 && state.busy == null }
+        assertEquals("the layer went onto the same pad", pad, state.liveRoom.layerPad())
+        assertNotEquals("the pad holds the mix now", first, state.project.kit[pad])
+        assertTrue("its name counts the layers (${state.lib.titleOf(state.project.kit[pad])})", state.lib.titleOf(state.project.kit[pad]).endsWith(" x2"))
+        assertEquals("the pad's badge counts them", true, com.tideclock.messmachine.ui.micTakeOf(state.lib.titleOf(state.project.kit[pad]))?.endsWith("x2"))
+        rule.onNodeWithTag("pool-layers").assertExists()
+        shot("dec23-live-$w-06-pool-layers")
+        rule.runOnUiThread { state.toast = null }; settle()
+        at("pool-undo-layer").performClick(); settle()
+        assertEquals("Undo layer puts the first pass back", first, state.project.kit[pad])
+        assertEquals(1, state.liveRoom.layerCount())
+        rule.runOnUiThread { state.togglePlay() }; settle()
+        // MM-P212: Live tab key glows on another page while live; the Live key turns it off
+        tab("Pads")
+        shot("dec23-live-$w-07-tab-glow")
+        tab("Live")
+        at("live-key").performClick(); settle()
+        assertFalse("the Live key turns live play off", state.vocal.liveOn)
+        state.vocal.liveMicFake = null
+    }
+
+    @Config(qualifiers = "w369dp-h905dp-xhdpi")
+    @Test fun dec23LiveAt369() = dec23Live("w369")
+
+    @Config(qualifiers = "w707dp-h822dp-xhdpi")
+    @Test fun dec23LiveAt707() = dec23Live("w707")
 }

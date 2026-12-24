@@ -483,10 +483,34 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
 
     /* ================= MM-P119: the delay test and live play ================= */
 
-    private val live: LiveMicIn? by lazy { plat.liveMic(s.rate) }
+    private val realLive: LiveMicIn? by lazy { plat.liveMic(s.rate) }
+    /** Tests only: a stand-in live mic (the big test has no real one). Set before live play or the delay test starts. */
+    var liveMicFake: LiveMicIn? = null
+    private val live: LiveMicIn? get() = liveMicFake ?: realLive
     private val rig: LiveRig by lazy { LiveRig(s.rate) }
     /** This phone can try live play at all. */
     val liveCan: Boolean get() = live != null
+
+    /*
+     * MM-P214: the Mic level (dB, -12 to +18) and the input lamp. The level is a gain on the live mic before every effect;
+     * the lamp lights red for a moment when the mic, after the level, reaches full scale (before any effect).
+     */
+    var micDb by mutableFloatStateOf(prefs.getFloat("liveMicDb", 0f).coerceIn(MIC_DB_MIN, MIC_DB_MAX))
+        private set
+    fun setMicLevel(db: Float) {
+        micDb = (kotlin.math.round(db * 2f) / 2f).coerceIn(MIC_DB_MIN, MIC_DB_MAX)
+        prefs.edit().putFloat("liveMicDb", micDb).apply()
+        rig.inGain = gainOf(micDb)
+    }
+    private fun gainOf(db: Float): Float = kotlin.math.exp(db / 20.0 * kotlin.math.ln(10.0)).toFloat()
+    /** The mic's peak before the effects (0..1+), for the input lamp. */
+    var inPeak by mutableFloatStateOf(0f)
+        private set
+    /** The input lamp is red (the mic reached full scale in the last third of a second). */
+    var inClip by mutableStateOf(false)
+        private set
+    private var clipsSeen = 0
+    private var clipUntil = 0L
 
     /** The delay test is listening. */
     var testing by mutableStateOf(false)
@@ -523,8 +547,45 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
     val liveTaking: Boolean get() = liveOn && rig.capturing
     private var takeTo = -1
 
-    /** The last test passed: under the limit on wired or USB headphones. */
-    val testPassed: Boolean get() = testMs in 0f..LIVE_LIMIT_MS && (testRoute == "wired" || testRoute == "usb")
+    /**
+     * The last test lets live play on: under [LIVE_MAX_MS] on wired or USB headphones. MM-P212: up to [LIVE_LIMIT_MS] is
+     * a clean pass; from there to [LIVE_MAX_MS] it works with one plain warning ([testLate]).
+     */
+    val testPassed: Boolean get() = testMs in 0f..LIVE_MAX_MS && (testRoute == "wired" || testRoute == "usb")
+    /** MM-P212: the test passed, but late enough that fast rhythm will feel loose. */
+    val testLate: Boolean get() = testPassed && testMs > LIVE_LIMIT_MS
+    /** MM-P212: why Hear me live will not switch on right now, in one plain line; null when it can. */
+    fun liveBlockedWhy(): String? {
+        if (liveOn) return null
+        if (live == null) return "This phone has no fast audio input, so live play stays record-then-hear."
+        val ms = testMs.toInt()
+        return when {
+            testMs < 0f -> "Run the delay test first (Pool, Hear yourself live), with wired headphones in."
+            testRoute == "bluetooth" -> "The last delay test was on Bluetooth, which is too slow to play live. Plug in wired headphones and test again."
+            testRoute == "speaker" -> "The last delay test was on the speaker. Plug in wired headphones and test again."
+            testRoute != "wired" && testRoute != "usb" -> "Run the delay test with wired headphones in."
+            testMs > LIVE_MAX_MS -> "The last delay test read $ms ms. Over ${LIVE_MAX_MS.toInt()} ms you would hear yourself too late. Record, then hear, stays the way."
+            else -> null
+        }
+    }
+    /** MM-P212: what a test result means, in a line. */
+    private fun verdictFor(total: Float, route: String): String = when {
+        route == "bluetooth" -> "Bluetooth adds a delay you can hear. Plug in wired headphones for live play."
+        route == "speaker" -> "On the speaker the mic hears itself. Plug in wired headphones and test again."
+        total <= LIVE_LIMIT_MS -> "Fast enough. Switch on Hear me live."
+        total <= LIVE_MAX_MS -> "You will hear yourself about ${total.toInt()} ms late: fine for pads and sound, tight for fast rhythm."
+        else -> "Over ${LIVE_MAX_MS.toInt()} ms: you would hear yourself late. Record, then hear, stays the way."
+    }
+    init {
+        // MM-P212: a result kept from before the 60 ms band gets today's wording (it used to say over 30 ms is too slow)
+        if (testMs >= 0f && (testRoute == "wired" || testRoute == "usb")) testVerdict = verdictFor(testMs, testRoute)
+    }
+    /** Tests only, and the delay test's end: keep a result as if a test had just measured it. */
+    fun keepTestResult(ms: Float, route: String, parts: String = "") {
+        testMs = ms; testRoute = route; testParts = parts
+        testVerdict = if (ms < 0f) testVerdict else verdictFor(ms, route)
+        prefs.edit().putFloat("liveTestMs", testMs).putString("liveTestParts", testParts).putString("liveTestRoute", testRoute).putString("liveTestVerdict", testVerdict).apply()
+    }
 
     private var testStart = 0L
     private val inSamples = ArrayList<Double>()
@@ -579,12 +640,7 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
                 val total = (inMs + maxOf(0.0, wait) + out).toFloat()
                 testMs = total
                 testParts = "mic ${inMs.toInt()} + waiting ${maxOf(0.0, wait).toInt()} + out ${out.toInt()} ms"
-                testVerdict = when {
-                    route == "bluetooth" -> "Bluetooth adds a delay you can hear. Plug in wired headphones for live play."
-                    route == "speaker" -> "On the speaker the mic hears itself. Plug in wired headphones and test again."
-                    total <= LIVE_LIMIT_MS -> "Fast enough. Switch on Hear me live."
-                    else -> "Over ${LIVE_LIMIT_MS.toInt()} ms: you would hear yourself late. Record, then hear, stays the way."
-                }
+                testVerdict = verdictFor(total, route)
             }
             // MM-P147: the whole chain, read while the mic is still open (the moment the out part was measured)
             testChain = (s.audio as? com.tideclock.messmachine.platform.AudioChain)?.chainText() ?: ""
@@ -612,7 +668,7 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         }
         if (liveOn) return
         val lm = live ?: run { s.say("This phone has no fast audio input, so live play stays record-then-hear."); return }
-        if (!testPassed) { s.say("Run the delay test first, with wired headphones in."); return }
+        liveBlockedWhy()?.let { s.say(it); return }
         val route = lm.route()
         if (route != testRoute) { s.say("The headphones changed since the test. Run it again."); return }
         busyWhy()?.let { s.say(it); return }
@@ -624,6 +680,7 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         val wasOpen = lm.isOpen
         if (!lm.isOpen && !lm.open()) { s.say("The mic would not open. Another app may be using it."); return }
         pushSettings(true)
+        rig.inGain = gainOf(micDb)
         // straight after the delay test the mic is already running: keep its place; otherwise the rig starts fresh
         if (!wasOpen || rig.source !== lm) rig.attach(lm)
         rig.gaps = 0
@@ -631,18 +688,29 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         s.engine.live = rig
         liveOn = true
         gapsAtStart = 0
-        s.notes.trail("live on, ${lm.mode}")
+        clipsSeen = rig.inClips
+        s.notes.trail("live on, ${lm.mode}, ${testMs.toInt()} ms")
+        // MM-P212: between 30 and 60 ms it works, with one plain warning
+        if (testLate) s.say("Live on. You hear yourself about ${testMs.toInt()} ms late: fine for pads and sound, tight for fast rhythm.")
     }
     private var gapsAtStart = 0
-    private var settingsKey = ""
+    private var settingsHash = 0
     private var liveFrames = 0
 
     private fun liveTick() {
         val lm = live ?: return
         liveFrames++
-        if (liveFrames % 6 == 0) pushSettings(false)
+        // MM-P196: a knob change reaches live play on the next frame (it used to wait up to six); unchanged, nothing is sent
+        pushSettings(false)
         if (kotlin.math.abs(rig.level - liveLevel) > .02f) liveLevel = rig.level
         if (rig.gaps != liveGaps) liveGaps = rig.gaps
+        if (rig.skips != liveSkips) liveSkips = rig.skips
+        // MM-P214: the input lamp: red for a third of a second after the mic reaches full scale
+        val now = nanoTime()
+        if (rig.inClips != clipsSeen) { clipsSeen = rig.inClips; clipUntil = now + 330_000_000L }
+        val clip = now < clipUntil
+        if (clip != inClip) inClip = clip
+        if (kotlin.math.abs(rig.inPeak - inPeak) > .02f) inPeak = rig.inPeak
         if (rig.capturing && rig.captureFull) finishTake()
         // every second: the headphones came out, or the mic stopped
         if (liveFrames % 60 == 0) {
@@ -652,20 +720,35 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
         }
     }
 
+    /** Live play's mic drops so far (the mic ran ahead and the extra was faded over), for the panel. */
+    var liveSkips by mutableIntStateOf(0)
+        private set
+
+    /**
+     * What live play runs, sent to the rig when it changed. MM-P193 (Dec 23): only the chain you would record: the
+     * Pedal Station's pedals while Pedals shows, Vox's organs while Vox shows, the pool's THROUGH while the Pool shows
+     * (Dry: nothing). It used to run every pedal and every organ that was on, in series (two reverbs, the Throat).
+     */
     private fun pushSettings(force: Boolean) {
-        val key = s.pedalOn.joinToString(",") + "|" + s.pedalKnobs.entries.joinToString(";") { (k, v) -> k + v.joinToString(",") } + "|" +
-            s.voxOn.joinToString(",") + "|" + s.voxKnobs.entries.joinToString(";") { (k, v) -> k + v.joinToString(",") } + "|" + s.project.bpm + "|" + s.project.root + s.project.scale
-        if (!force && key == settingsKey) return
-        settingsKey = key
+        val chain = s.liveRoom.liveChain()
+        // a cheap fingerprint of everything that matters (no strings built every frame)
+        var h = chain.hashCode()
+        if (chain == "pedals") for (id in s.pedalOn) { h = h * 31 + id.hashCode(); s.pedalKnobs[id]?.let { for (v in it) h = h * 31 + v.toBits() } }
+        if (chain == "vox") for (id in s.voxOn) { h = h * 31 + id.hashCode(); s.voxKnobs[id]?.let { for (v in it) h = h * 31 + v.toBits() } }
+        h = h * 31 + s.project.bpm; h = h * 31 + s.project.root; h = h * 31 + s.project.scale.hashCode()
+        if (!force && h == settingsHash) return
+        settingsHash = h
         rig.setKey(s.project.root, s.project.scale)
-        rig.set(s.pedalOn.toList(), s.pedalKnobs.toMap(), s.voxOn.toList(), s.voxKnobs.toMap(), s.project.bpm, 1f)
-        // every pedal and organ plays live; only the Throat is looser than on a take (it hears a note a moment late)
-        val skipped = (s.pedalOn + s.voxOn).filter { !rig.plays(it) }
+        val ped = if (chain == "pedals") s.pedalOn.toList() else emptyList()
+        val org = if (chain == "vox") s.voxOn.toList() else emptyList()
+        rig.set(ped, if (chain == "pedals") s.pedalKnobs.toMap() else emptyMap(), org, if (chain == "vox") s.voxKnobs.toMap() else emptyMap(), s.project.bpm, 1f)
         liveNote = when {
-            skipped.isNotEmpty() -> skipped.joinToString(", ") + ": on takes only, not live."
-            "throat" in s.voxOn -> "The Throat live hears each note a moment late, so it pulls looser than on a take."
+            // MM-P196 with P193: the live Throat adds about 12 ms of its own and pulls looser than on a take
+            "throat" in org -> "The Throat live adds about 12 ms and hears each note a moment late, so it pulls looser than on a take."
+            "octave" in ped -> "The Octave pedal adds about 25 ms of its own while live."
             else -> ""
         }
+        // TODO(MM-P228, live Duck): once the engine builder's LiveRig takes a duck amount, send liveDuck here
     }
 
     /**
@@ -706,8 +789,13 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
     fun route(): String = try { live?.route() ?: "" } catch (_: Throwable) { "" }
 
     companion object {
-        /** The round trip live play allows, in ms (the card's "under about 30 ms"). */
+        /** The round trip that passes cleanly, in ms (the card's "under about 30 ms"). */
         const val LIVE_LIMIT_MS = 30f
+        /** MM-P212: the most live play allows, with a warning past [LIVE_LIMIT_MS]. */
+        const val LIVE_MAX_MS = 60f
+        /** MM-P214: the Mic level's range in dB (30 dB). */
+        const val MIC_DB_MIN = -12f
+        const val MIC_DB_MAX = 18f
         /** Takes each drum needs. */
         const val TAKES = 5
         private const val SING_ID = 900_000

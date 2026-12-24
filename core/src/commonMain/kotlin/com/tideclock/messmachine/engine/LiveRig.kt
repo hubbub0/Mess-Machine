@@ -47,6 +47,15 @@ class LiveRig(@JvmField val rate: Int) {
     @Volatile @JvmField var waitFrames = 0f
     /** Blocks seen, so the screen can tell it is running. */
     @Volatile @JvmField var blocks = 0L
+    /**
+     * MM-P214: the Mic level, as a gain on the mic before anything else (the take, the tuner and every effect hear it).
+     * Set from the screen (1 = as the mic gives it).
+     */
+    @Volatile @JvmField var inGain = 1f
+    /** MM-P214: the loudest mic sample of the last block, after the Mic level and before any effect (the input lamp). */
+    @Volatile @JvmField var inPeak = 0f
+    /** MM-P214: blocks where the mic, after the Mic level, reached full scale (the red input lamp lights when it grows). */
+    @Volatile @JvmField var inClips = 0
 
     /** Bumped by [attach]: the mic was opened again, so the rig starts fresh (no stale last sample, no old echoes). */
     @Volatile private var gen = 0
@@ -102,6 +111,15 @@ class LiveRig(@JvmField val rate: Int) {
     private val inBuf = FloatArray(8192)
     private var primed = false
     private var last = 0f
+    /*
+     * MM-P196: mic hiccups crossfade. When the mic runs ahead and the extra is dropped, the samples that would have come
+     * next are kept here and the first ones after the drop fade over from them, so the jump in the stream is smooth.
+     * After a gap (the mic late), the first samples back fade in from where the gap's fade left off.
+     */
+    private val xf = FloatArray(XF)
+    private var xfN = 0
+    private var fadeInFrom = 0f
+    private var fadeIn = false
 
     /** Every pedal, as a running chain (MM-P117). Configured from the screen's thread, run here. */
     private val board = Pedals.Board(rate)
@@ -169,19 +187,47 @@ class LiveRig(@JvmField val rate: Int) {
         val have = src.waiting()
         waitFrames += (have - waitFrames) * .05f
         // wait until a whole block is there before starting, so the first block is not a gap
-        if (!primed) { if (have < want) return; primed = true }
+        if (!primed) { if (have < want) return; primed = true; xfN = 0; fadeIn = false }
         var got = src.read(inBuf, want)
+        // MM-P214: the Mic level, before anything hears the mic
+        val g = inGain
+        if (g != 1f) for (i in 0 until got) inBuf[i] *= g
+        // MM-P196: the samples after a drop fade over from the ones that would have come next
+        if (xfN > 0 && got > 0) {
+            val n = minOf(xfN, got)
+            for (i in 0 until n) { val t = (i + 1f) / (n + 1f); inBuf[i] = xf[i] * (1 - t) + inBuf[i] * t }
+            xfN = 0
+        }
+        // and after a gap, the first samples back fade in from where the gap's fade stopped
+        if (fadeIn && got > 0) {
+            val n = minOf(XF, got)
+            for (i in 0 until n) { val t = (i + 1f) / (n + 1f); inBuf[i] = fadeInFrom * (1 - t) + inBuf[i] * t }
+            fadeIn = false
+        }
         if (got < want) {
             // the mic had not caught up: fade from the last sample to silence instead of a hard edge
             gaps++
             var v = if (got > 0) inBuf[got - 1] else last
             for (i in got until want) { v *= .97f; inBuf[i] = v }
             got = want
+            fadeIn = true; fadeInFrom = v
         }
-        // the mic ran ahead (its clock is a hair faster than the speaker's): drop the extra so the delay stays low
+        // the mic ran ahead (its clock is a hair faster than the speaker's): drop the extra so the delay stays low. The
+        // next few samples are read first and kept, so the stream fades over the drop instead of jumping (MM-P196).
         val left = src.waiting()
-        if (left > want * 2 + 256) { src.skip(left - want); skips++ }
+        if (left > want * 2 + 256) {
+            val k = src.read(xf, XF)
+            if (g != 1f) for (i in 0 until k) xf[i] *= g
+            xfN = k
+            src.skip(left - k - want)
+            skips++
+        }
         last = inBuf[got - 1]
+        // MM-P214: the input lamp, before any effect
+        var ip = 0f
+        for (i in 0 until want) { val av = abs(inBuf[i]); if (av > ip) ip = av }
+        inPeak = ip
+        if (ip >= .99f) inClips++
         val cb = capBuf
         if (cb != null) {
             var c = capN; for (i in 0 until want) { if (c >= cb.size) break; cb[c++] = inBuf[i] }; capN = c
@@ -319,6 +365,8 @@ class LiveRig(@JvmField val rate: Int) {
         private const val TH = 12; private const val VOL = 16; private const val NP = 18
         /** The ear's length: a power of two, about a third of a second at 48 kHz. */
         private const val EAR = 16384
+        /** MM-P196: how many samples a drop or a gap fades over (about 1.3 ms at 48 kHz). */
+        private const val XF = 64
         private val COMB = intArrayOf(1116, 1188, 1277, 1356)
         private val AP = intArrayOf(556, 441)
         private val VOWELS = arrayOf(doubleArrayOf(730.0, 1090.0), doubleArrayOf(530.0, 1840.0), doubleArrayOf(270.0, 2290.0), doubleArrayOf(570.0, 840.0), doubleArrayOf(300.0, 870.0))
