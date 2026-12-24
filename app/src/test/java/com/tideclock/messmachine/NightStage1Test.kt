@@ -106,12 +106,17 @@ class NightStage1Test {
         shot("night1-01-specimen-play")
 
         // ---- MM-P18: NOTE is off the bar, Play is the first tab, the ladybug on Menu opens a quick note
-        val tabsLeft = listOf("tab-Pads", "tab-Synth", "tab-Steps", "tab-Perform", "tab-Sounds", "home-play").map { rule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.left }
-        assertEquals("Play first, then Synth, Seq, Perform, Sounds, then the return-to-play key", tabsLeft.sorted(), tabsLeft)
+        // MM-P207 (Dec 23): the return-to-play key went into the Play tab
+        val tabsLeft = listOf("tab-Pads", "tab-Synth", "tab-Steps", "tab-Perform", "tab-Sounds").map { rule.onNodeWithTag(it).fetchSemanticsNode().boundsInRoot.left }
+        assertEquals("Play first, then Synth, Seq, Perform, Sounds", tabsLeft.sorted(), tabsLeft)
+        assertTrue("no separate Bail key", rule.onAllNodesWithTag(listOf("home", "play").joinToString("-")).fetchSemanticsNodes().isEmpty())
         val bug = rule.onNodeWithTag("notes").fetchSemanticsNode().boundsInRoot
         val menu = rule.onNodeWithTag("menu").fetchSemanticsNode().boundsInRoot
         // MM-P74 F2 (Dec 13): the top-left corner of the cap, clear of the MENU plate under it (it covered the M before)
-        assertTrue("the ladybug sits at the Menu key's top left, off its label ($bug in $menu)", bug.left <= menu.left + menu.width / 2 && bug.top >= menu.top - 1f && bug.bottom <= menu.top + menu.height / 2)
+        // MM-P229 (Dec 23): its touch box is 44 dp, reaching up into the rail above the key
+        val dp = rule.density.density
+        assertTrue("the ladybug sits at the Menu key's top left, off its label ($bug in $menu)", bug.left <= menu.left + menu.width / 2 && bug.top >= menu.top - 13f * dp && bug.bottom <= menu.top + menu.height / 2)
+        assertTrue("its touch box is at least 44 dp (${bug.width / dp} x ${bug.height / dp})", bug.width / dp >= 43.5f && bug.height / dp >= 43.5f)
         assertFalse("and never over the key's middle, where a tap opens the menu ($bug, $menu)", bug.contains(menu.center))
         // a tap on Menu still opens the menu
         rule.onNodeWithTag("menu").performClick(); settle()
@@ -146,11 +151,12 @@ class NightStage1Test {
         state.openStepStrip(1)
         settle()
         shot("night1-03-everything-open")
-        // with all of that open the tabs, and Bail, are still on screen (they used to be pushed off the bottom)
-        val bar = rule.onNodeWithTag("home-play").fetchSemanticsNode().boundsInRoot
+        // with all of that open the tabs are still on screen (they used to be pushed off the bottom); MM-P207: the Play
+        // tab does what Bail did
+        val bar = rule.onNodeWithTag("tab-Pads").fetchSemanticsNode().boundsInRoot
         val root = rule.onNodeWithTag("topbar").fetchSemanticsNode().boundsInRoot
         assertTrue("Bail is on screen with everything open ($bar)", bar.height > 20f && bar.bottom <= rule.activity.window.decorView.height + 1f && bar.top > root.bottom)
-        at("home-play").performClick(); settle()
+        at("tab-Pads").performClick(); settle()
         assertFalse("loop strip", state.loopStripOpen); assertFalse("perform row", state.performOpen); assertFalse("key panel", state.keysBarOpen); assertFalse("Moves", state.movesOpen)
         assertFalse("throws", state.showFx); assertNull("tray", state.tray); assertFalse("MIDI map", state.midiMapOn); assertEquals("step strip", -1, state.stepStrip)
         assertEquals(Tab.Pads, state.tab)
@@ -165,7 +171,7 @@ class NightStage1Test {
         assertNull(state.overlay); assertEquals(Tab.Pads, state.tab)
         // My Desk stays the Play view when it was the one showing
         state.pickPlayLayout(true); state.tab = Tab.Steps; settle()
-        at("home-play").performClick(); settle()
+        at("tab-Pads").performClick(); settle()
         assertEquals("whichever Play view was showing", Tab.Console, state.tab)
         state.pickPlayLayout(false); settle()
         // a running lesson keeps going

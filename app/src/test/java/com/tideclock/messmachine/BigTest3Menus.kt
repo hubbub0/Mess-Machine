@@ -227,7 +227,8 @@ class BigTest3Menus : BigTestBase() {
         state.pickLook("light"); settle()
         assertEquals("panel", state.look)
         // the panel's bar keys are there, and Undo wears its drawn icon (an inlay labelled with the key's glyph)
-        for (t in listOf("play", "stop", "rec", "undo", "help-toggle", "menu")) at(t).assertExists()
+        // MM-P205: under 560 dp What the FAQ is the Menu's first row, not a top bar key
+        for (t in listOf("play", "stop", "rec", "undo", "menu")) at(t).assertExists()
         assertTrue("Undo has its icon in Panel", rule.onAllNodesWithContentDescription("↶").fetchSemanticsNodes().isNotEmpty())
         shot("84-panel-classic-layout")
         at("tab-Steps").performClick(); settle()
@@ -600,8 +601,8 @@ class BigTest3Menus : BigTestBase() {
      */
     @Test fun faqSpeedGuideAndMoves() {
         state.pickLayout("classic"); settle()  // build 107: this flow drives the side dock and the FX button
-        // What the FAQ: tap ?, then a control: it is explained, not pressed
-        rule.onNodeWithTag("help-toggle").performClick(); settle()
+        // What the FAQ: tap ?, then a control: it is explained, not pressed (MM-P205: under 560 dp it is the Menu's first row)
+        rule.onNodeWithTag("menu").performClick(); settle(); rule.onNodeWithTag("menu-faq").performClick(); settle()
         assertTrue(state.faqOn)
         val play = rule.onNodeWithTag("play").fetchSemanticsNode().boundsInRoot
         rule.onNodeWithTag("faq-layer").performTouchInput { click(play.center - rule.onNodeWithTag("faq-layer").fetchSemanticsNode().boundsInRoot.topLeft) }
@@ -710,8 +711,10 @@ class BigTest3Menus : BigTestBase() {
         at("loop-click").performClick(); settle()
         assertEquals("Click switches the metronome", !clickWas, state.live.click)
         val cWas = state.countInBars
-        at("loop-countin").performClick(); settle()
+        // MM-P206: under 560 dp the count-in is a swipe up on the one Click key
+        at("loop-click").performTouchInput { swipeUp(durationMillis = 150) }; settle()
         assertEquals("Count-in steps through off, 1, 2", (cWas + 1) % 3, state.countInBars)
+        assertEquals("and the swipe left the click alone", !clickWas, state.live.click)
         // a saved copy of a desk
         tab("Console")
         val n = state.desks.size
@@ -994,7 +997,7 @@ class BigTest3Menus : BigTestBase() {
         }
         // Nov 22 (Tyler: remove the explanation lines): no page help switch anywhere, and Settings has no how-to either
         tab("Steps")
-        rule.onNodeWithTag("help-toggle").performClick(); settle()
+        rule.onNodeWithTag("menu").performClick(); settle(); rule.onNodeWithTag("menu-faq").performClick(); settle()
         rule.onNodeWithTag(gone("faq", "help")).assertDoesNotExist()
         rule.onNodeWithTag("faq-done").performClick(); settle()
         state.overlay = Overlay.Settings; settle()

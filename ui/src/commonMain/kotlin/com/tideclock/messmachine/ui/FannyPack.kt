@@ -175,6 +175,9 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
     // Nov 24 (Tyler's video: "these guys are way too tall, they eat up so much space"): shorter, most of all on a wide screen
     val vialH = ((UiLook.widthDp / 5.5f).coerceIn(92f, 128f) * UiLook.big).dp
     val nameSp = if (UiLook.widthDp > 560) 10f * UiLook.big else if (underRow) 9.5f * UiLook.big else 7.5f * UiLook.big
+    // MM-P232 (Dec 23, Tyler's go): under 560 dp the vials show their icons only (the words came out 5.5 to 9 sp); the
+    // icon is the plate you tap for the settings, and the vial's name shows in the word chip while a finger is on it
+    val iconsOnly = UiLook.widthDp <= 560
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).tagged("fxstrip-$pad")) {
         T("FX · PAD ${pad + 1}", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(bottom = 6.dp))
         if (all.size < every.size) Note(if (room == 0) "aRPGio: FX vials open at level 3, and a card grows its first socket at card level 2." else "aRPGio: this card has $room of ${every.size - 1} vials. Battle with it to grow more.",
@@ -197,12 +200,12 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
         val perRow = if (!underRow || UiLook.widthDp > 560) all.size else 6
         for (rowItems in all.chunked(perRow)) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for ((t, name) in rowItems) {
-                if (t == LEVEL_VIAL) { LevelVial(state, pad, vialH, nameSp, Modifier.weight(1f)); continue }
+                if (t == LEVEL_VIAL) { LevelVial(state, pad, vialH, nameSp, Modifier.weight(1f), iconsOnly); continue }
                 val v = state.fxSend["$pad:$t"] ?: 0f
                 val inNow = state.fxIn(pad, t)
                 val picked = state.fxEdit == "$pad:$t"
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
-                    Vial(v, vialColor(t), inNow, "fx-$t-$pad", height = vialH) { x, on -> state.fxSendTo(pad, t, x, on) }
+                    Vial(v, vialColor(t), inNow, "fx-$t-$pad", height = vialH, chipName = vialWord(name)) { x, on -> state.fxSendTo(pad, t, x, on) }
                     // the lamp: in or out; hold it for this effect's Auto lane
                     Box(
                         Modifier.padding(top = 4.dp).size(26.dp).tagged("fxin-$t-$pad")
@@ -218,16 +221,19 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
                             drawCircle(Color.White.copy(alpha = .35f), r * .22f, Offset(center.x - r * .25f, center.y - r * .25f))
                         }
                     }
-                    // Nov 22: the effect's icon over its name plate
-                    Icons.named(name)?.let { InlayIcon(it, 30.dp * UiLook.big, inNow, name, Modifier.padding(top = 4.dp).alpha(if (inNow) 1f else .5f)) }
+                    // Nov 22: the effect's icon over its name plate (MM-P232: under 560 dp the icon sits on the plate, no word)
+                    if (!iconsOnly) Icons.named(name)?.let { InlayIcon(it, 30.dp * UiLook.big, inNow, name, Modifier.padding(top = 4.dp).alpha(if (inNow) 1f else .5f)) }
                     // the name is a little plate: tap it for this effect's settings
                     Box(
-                        Modifier.padding(top = 2.dp).fillMaxWidth().heightIn(min = 26.dp)
+                        Modifier.padding(top = 2.dp).fillMaxWidth().heightIn(min = if (iconsOnly) 30.dp * UiLook.big + 6.dp else 26.dp)
                             .drawBehind { drawRoundRect(if (picked) vialColor(t).copy(alpha = .35f) else Hw.PlateTop, cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())) }
-                            .clickable { state.fxEdit = if (picked) null else "$pad:$t" }.tagged("fxname-$t-$pad"),
+                            .clickable { state.fxEdit = if (picked) null else "$pad:$t" }.tagged("fxname-$t-$pad")
+                            .then(if (iconsOnly) Modifier.semantics { contentDescription = vialWord(name) } else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
-                        T(name.uppercase(), size = (if (name.length > 4) nameSp else nameSp + 1.5f).sp, color = if (inNow) Hw.Engrave else Hw.Engrave.copy(alpha = .45f), lines = 1, spacing = (-.02).em, family = Stencil,
+                        val ic = if (iconsOnly) Icons.named(name) else null
+                        if (ic != null) InlayIcon(ic, 30.dp * UiLook.big, inNow, vialWord(name), Modifier.alpha(if (inNow) 1f else .5f))
+                        else T(name.uppercase(), size = (if (name.length > 4) nameSp else nameSp + 1.5f).sp, color = if (inNow) Hw.Engrave else Hw.Engrave.copy(alpha = .45f), lines = 1, spacing = (-.02).em, family = Stencil,
                             weight = FontWeight.Normal)
                     }
                 }
@@ -237,17 +243,23 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
     }
 }
 
+/** MM-P232: a vial's whole name for the word chip ("Chor" reads CHORUS). */
+fun vialWord(name: String): String = when (name) {
+    "Verb" -> "REVERB"; "Chor" -> "CHORUS"; "Phase" -> "PHASER"; "Cut" -> "FILTER CUT"; "Res" -> "RESONANCE"; "Pump" -> "PUMP"
+    else -> name.uppercase()
+}
+
 /** Dec 9: the Level vial's slot in the vial list (not an effect). */
 private const val LEVEL_VIAL = -900
 
 /** Dec 9 (Tyler, C1): the pad's volume as a vial, 0 to 200% (100% half full), the same level the Mixer moves. */
 @Composable
-private fun LevelVial(state: AppState, pad: Int, vialH: androidx.compose.ui.unit.Dp, nameSp: Float, modifier: Modifier) {
+private fun LevelVial(state: AppState, pad: Int, vialH: androidx.compose.ui.unit.Dp, nameSp: Float, modifier: Modifier, iconsOnly: Boolean = false) {
     val P = state.project
     val k = P.kit.getOrNull(pad).orEmpty()
     val vol = if (k.isEmpty()) 1f else P.edit(k).vol.toFloat()
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
-        Vial(vol / 2f, Hw.Engrave, k.isNotEmpty(), "fx-level-$pad", height = vialH) { x, on ->
+        Vial(vol / 2f, Hw.Engrave, k.isNotEmpty(), "fx-level-$pad", height = vialH, chipName = "LEVEL") { x, on ->
             if (k.isEmpty()) return@Vial
             if (on) { val e = P.edit(k).copy(); e.vol = (x * 2f).toDouble().coerceIn(0.0, 2.0); state.setEdit(k, e, false) }
             else state.edit { }
@@ -257,11 +269,14 @@ private fun LevelVial(state: AppState, pad: Int, vialH: androidx.compose.ui.unit
             T("${(vol * 100).toInt()}", size = 10.sp, color = Hw.Engrave, lines = 1, family = Mono)
         }
         Box(
-            Modifier.padding(top = 4.dp + 30.dp * UiLook.big + 2.dp).fillMaxWidth().heightIn(min = 26.dp)
+            Modifier.padding(top = if (iconsOnly) 2.dp else 4.dp + 30.dp * UiLook.big + 2.dp).fillMaxWidth().heightIn(min = if (iconsOnly) 30.dp * UiLook.big + 6.dp else 26.dp)
                 .drawBehind { drawRoundRect(Hw.PlateTop, cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())) }.tagged("fxname-level-$pad"),
             contentAlignment = Alignment.Center,
         ) {
-            T("LEVEL", size = (nameSp).sp, color = Hw.Engrave, lines = 1, spacing = (-.02).em, family = Stencil, weight = FontWeight.Normal)
+            // MM-P232: under 560 dp the volume icon, the word in the chip while a finger is on the vial
+            val ic = if (iconsOnly) Icons.named("Shape volume") else null
+            if (ic != null) InlayIcon(ic, 30.dp * UiLook.big, true, "Level")
+            else T("LEVEL", size = (nameSp).sp, color = Hw.Engrave, lines = 1, spacing = (-.02).em, family = Stencil, weight = FontWeight.Normal)
         }
     }
 }
@@ -300,7 +315,7 @@ fun FxSettingsCard(state: AppState, pad: Int, t: Int, name: String) {
 
 /** A glass vial with a metal cap, filled from the bottom: drag anywhere on it. Out (bypassed): the liquid goes grey. */
 @Composable
-fun Vial(value: Float, color: Color, live: Boolean, tag: String, height: androidx.compose.ui.unit.Dp = 112.dp, label: String? = null, onChange: (Float, Boolean) -> Unit) {
+fun Vial(value: Float, color: Color, live: Boolean, tag: String, height: androidx.compose.ui.unit.Dp = 112.dp, label: String? = null, chipName: String? = null, onChange: (Float, Boolean) -> Unit) {
     val tm = androidx.compose.ui.text.rememberTextMeasurer()
     val stencilFace = Stencil  // read here: a resource font can only be loaded while composing
     Canvas(
@@ -316,6 +331,8 @@ fun Vial(value: Float, color: Color, live: Boolean, tag: String, height: android
                     val top = 14.dp.toPx(); val bot = 6.dp.toPx()
                     fun at(y: Float) = (1f - (y - top) / (size.height - top - bot)).coerceIn(0f, 1f)
                     d.consume()
+                    // MM-P232: the vial's name in the word chip by the finger while it is held
+                    if (chipName != null) { SwipeMarks.names[tag] = chipName; SwipeWash.live = SwipeWash.Live(tag, 0f, 0f, 44.dp.toPx()) }
                     var last = at(d.position.y)
                     onChange(last, true)
                     while (true) {
@@ -326,6 +343,7 @@ fun Vial(value: Float, color: Color, live: Boolean, tag: String, height: android
                         onChange(last, true)
                         c.consume()
                     }
+                    if (chipName != null && SwipeWash.live?.tag == tag) SwipeWash.live = null
                     onChange(last, false)
                 }
             },

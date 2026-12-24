@@ -43,7 +43,8 @@ import kotlinx.coroutines.delay
  *    press sets `SwipeWash.live`, App.kt `watchTouches`). Pads and the synth's own pad keep MM-P16's full glow (they
  *    only show it when picked). Nothing animates at rest, so an idle screen does not redraw.
  *  - More keys carry marks ([keyMarks]): Undo (left a bar, right a loop pass, up Redo), Menu (down, a quick note),
- *    Tempo (both sides, roll the BPM), the Bars strip of a cleaned screen (up), and Bail (down, clean the screen).
+ *    Tempo (both sides, roll the BPM), the Bars strip of a cleaned screen (up), and the Play tab (down, clean the screen;
+ *    it was Bail's until MM-P207).
  *    Rec, the loop key and the dock's settings keys already had theirs (AppState.swipeWashFor).
  *  - While the finger is on a key, its swipes' words show beside the finger ([SwipeWordChip]), then only the word of
  *    the way it is going. Holding Undo fills a ring round it ([undoRing]) and the words say what letting go does.
@@ -79,7 +80,7 @@ object SwipeMarks {
     private val BAIL = mapOf("down" to Family.Places)
 
     /**
-     * The marks MM-P161 and MM-P162 added, by tag, or null for a tag that has none. Undo, Tempo and Bail have none while
+     * The marks MM-P161 and MM-P162 added, by tag, or null for a tag that has none. Undo, Tempo and the Play tab have none while
      * the screen is locked (their swipes do nothing then); Menu keeps its quick note, which works locked too.
      */
     fun keyMarks(tag: String, locked: Boolean): Map<String, Family>? = when (tag) {
@@ -87,7 +88,10 @@ object SwipeMarks {
         "menu" -> MENU
         "bpm" -> if (locked) null else TEMPO
         "clean-strip" -> BARS_UP
-        "home-play" -> if (locked) null else BAIL
+        // MM-P206: the one Click key under 560 dp steps the count-in up and down
+        "loop-click" -> if (locked || !clickCountFolded()) null else CLICK_COUNT_MARKS
+        // MM-P207: Bail's swipe moved onto the Play tab
+        "tab-Pads" -> if (locked) null else BAIL
         else -> null
     }
 
@@ -101,7 +105,7 @@ object SwipeMarks {
         tag == "menu" -> mapOf("down" to "QUICK NOTE")
         tag == "bpm" -> mapOf("left" to "SLOWER", "right" to "FASTER")
         tag == "clean-strip" -> mapOf("up" to "BARS BACK")
-        tag == "home-play" -> mapOf("down" to "HIDE THE BARS")
+        tag == "tab-Pads" -> mapOf("down" to "HIDE THE BARS")
         tag == "loop-open" -> LOOP_WORDS
         tag in DOCK_FLICK -> mapOf("up" to "SETTINGS")
         tag.startsWith("pad-") && emptyPad(tag) -> emptyPadWords(tag)
@@ -117,8 +121,12 @@ object SwipeMarks {
     /** What the chip says for a finger on [tag]: every swipe, or the one it is heading for, or the hold's word. */
     data class Chip(val tag: String, val text: String, val going: Boolean)
 
+    /** MM-P232: controls that show their name in the chip while held (a vial whose word is hidden on a phone), by tag. */
+    val names = HashMap<String, String>()
+
     fun chipFor(live: SwipeWash.Live?, undoHeld: Boolean, extra: (String) -> Map<String, String>? = { null }): Chip? {
         val l = live ?: return null
+        names[l.tag]?.let { return Chip(l.tag, it, true) }
         // the Repeat key's words follow its remap (RepeatKeyUi.kt), so they come from the state
         val w = extra(l.tag) ?: words(l.tag) ?: return null
         if (l.tag == "undo" && undoHeld) return Chip(l.tag, "LET GO: ALL SINCE PLAY", true)
@@ -190,7 +198,7 @@ suspend fun fillRing(ring: Animatable<Float, AnimationVector1D>) {
  */
 @Composable
 fun BoxScope.SwipeWordChip(state: AppState) {
-    val chip by remember { derivedStateOf { SwipeMarks.chipFor(SwipeWash.live, state.undoHeld) { t -> if (t in com.tideclock.messmachine.RepeatSwipes.TAGS) repeatKeyWords(state) else null } } }
+    val chip by remember { derivedStateOf { SwipeMarks.chipFor(SwipeWash.live, state.undoHeld) { t -> if (t in com.tideclock.messmachine.RepeatSwipes.TAGS) repeatKeyWords(state) else if (t == "loop-click" && clickCountFolded()) clickCountWords(state) else null } } }
     val tag = chip?.tag
     // keyed on the key, so a new key never borrows the last one's quarter second
     var ripe by remember(tag) { mutableStateOf(false) }

@@ -377,6 +377,8 @@ class AppState(
     /** MM-P190: the picks for Smashing master throws onto the desk (DeskPieces.kt). */
     val throwSmash = ThrowSmash(this, plat.settings)
     val xyHold = XyHold(this)
+    /** MM-P203: Medium pads grow into the free room (PadFill.kt). */
+    val padFill = PadFill(this, plat.settings)
     /** MM-P174: a tap on a pad's Sing badge turns Sing off instead of playing the pad. */
     val singBadge = com.tideclock.messmachine.ui.SingBadgeTap()
     /** MM-P175: Snap Glide's settles for the wheel and synth pitch knobs (SnapState.kt). */

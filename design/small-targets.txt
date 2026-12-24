@@ -1,0 +1,396 @@
+# MM-P229 (Dec 23): controls under 44 dp at each audit width on Dec 23 (the audit's line rose from 32 to 44 dp).
+# A control not listed here fails AuditTest at that width. Take a line out when its control reaches 44 dp.
+# Format: <width> | <the control's label as the audit prints it> | <reason>
+w344 | A | Dec 23 baseline
+w344 | ACID | Dec 23 baseline
+w344 | ARPGIO | Dec 23 baseline
+w344 | BIG | Dec 23 baseline
+w344 | B· | Dec 23 baseline
+w344 | CHORDS | Dec 23 baseline
+w344 | CHORUS CHORUS | Dec 23 baseline
+w344 | CRUSH CRUSH | Dec 23 baseline
+w344 | Cm ▴ | Dec 23 baseline
+w344 | Cm ▾ | Dec 23 baseline
+w344 | C· | Dec 23 baseline
+w344 | DIRT DIRT | Dec 23 baseline
+w344 | D· | Dec 23 baseline
+w344 | ECHO ECHO | Dec 23 baseline
+w344 | E· | Dec 23 baseline
+w344 | FILTER CUT FILTER CUT | Dec 23 baseline
+w344 | FREEZE FREEZE | Dec 23 baseline
+w344 | FULL | Dec 23 baseline
+w344 | FX | Dec 23 baseline
+w344 | Fold | Dec 23 baseline
+w344 | F· | Dec 23 baseline
+w344 | G· | Dec 23 baseline
+w344 | HOLD | Dec 23 baseline
+w344 | H· | Dec 23 baseline
+w344 | IN KEY | Dec 23 baseline
+w344 | KEYS | Dec 23 baseline
+w344 | LOOP | Dec 23 baseline
+w344 | MEDIUM | Dec 23 baseline
+w344 | MENU | Dec 23 baseline
+w344 | MIDI | Dec 23 baseline
+w344 | MIDI MAP | Dec 23 baseline
+w344 | MOD | Dec 23 baseline
+w344 | MONO | Dec 23 baseline
+w344 | MORE | Dec 23 baseline
+w344 | MUTE | Dec 23 baseline
+w344 | NOTES | Dec 23 baseline
+w344 | Notes for Claude | Dec 23 baseline
+w344 | VOL | Dec 23 baseline
+w344 | PHASER PHASER | Dec 23 baseline
+w344 | PLAY | Dec 23 baseline
+w344 | POLY | Dec 23 baseline
+w344 | PUMP PUMP | Dec 23 baseline
+w344 | REC | Dec 23 baseline
+w344 | REPEAT | Dec 23 baseline
+w344 | RESONANCE RESONANCE | Dec 23 baseline
+w344 | REVERB REVERB | Dec 23 baseline
+w344 | SIMPLE | Dec 23 baseline
+w344 | SMALL | Dec 23 baseline
+w344 | SONG | Dec 23 baseline
+w344 | SOUND | Dec 23 baseline
+w344 | STOP | Dec 23 baseline
+w344 | Search every jar | Dec 23 baseline
+w344 | TAPE TAPE | Dec 23 baseline
+w344 | UNDO | Dec 23 baseline
+w368-view70 | 1 | Dec 23 baseline
+w368-view70 | 2 | Dec 23 baseline
+w368-view70 | 3 | Dec 23 baseline
+w368-view70 | 4 | Dec 23 baseline
+w368-view70 | 5 | Dec 23 baseline
+w368-view70 | 6 | Dec 23 baseline
+w368-view70 | A | Dec 23 baseline
+w368-view70 | ARPGIO | Dec 23 baseline
+w368-view70 | BIG | Dec 23 baseline
+w368-view70 | B· | Dec 23 baseline
+w368-view70 | CHORDS | Dec 23 baseline
+w368-view70 | CHORUS CHORUS | Dec 23 baseline
+w368-view70 | CRUSH CRUSH | Dec 23 baseline
+w368-view70 | Cm ▴ | Dec 23 baseline
+w368-view70 | Cm ▾ | Dec 23 baseline
+w368-view70 | C· | Dec 23 baseline
+w368-view70 | DIRT DIRT | Dec 23 baseline
+w368-view70 | DROP | Dec 23 baseline
+w368-view70 | D· | Dec 23 baseline
+w368-view70 | ECHO ECHO | Dec 23 baseline
+w368-view70 | Everything on | Dec 23 baseline
+w368-view70 | E· | Dec 23 baseline
+w368-view70 | FILTER CUT FILTER CUT | Dec 23 baseline
+w368-view70 | FREEZE FREEZE | Dec 23 baseline
+w368-view70 | FULL | Dec 23 baseline
+w368-view70 | FX | Dec 23 baseline
+w368-view70 | Fold | Dec 23 baseline
+w368-view70 | F· | Dec 23 baseline
+w368-view70 | G· | Dec 23 baseline
+w368-view70 | HOLD | Dec 23 baseline
+w368-view70 | H· | Dec 23 baseline
+w368-view70 | IN KEY | Dec 23 baseline
+w368-view70 | KEYS | Dec 23 baseline
+w368-view70 | Keep playing when I leave | Dec 23 baseline
+w368-view70 | Kids mode | Dec 23 baseline
+w368-view70 | LOOP | Dec 23 baseline
+w368-view70 | Large keys | Dec 23 baseline
+w368-view70 | MEDIUM | Dec 23 baseline
+w368-view70 | MENU | Dec 23 baseline
+w368-view70 | MIDI | Dec 23 baseline
+w368-view70 | MIDI MAP | Dec 23 baseline
+w368-view70 | MIX | Dec 23 baseline
+w368-view70 | MOD | Dec 23 baseline
+w368-view70 | MORE | Dec 23 baseline
+w368-view70 | MUTE | Dec 23 baseline
+w368-view70 | NOTES | Dec 23 baseline
+w368-view70 | Notes for Claude | Dec 23 baseline
+w368-view70 | OFF | Dec 23 baseline
+w368-view70 | OVER 1 | Dec 23 baseline
+w368-view70 | PHASER PHASER | Dec 23 baseline
+w368-view70 | PLAY | Dec 23 baseline
+w368-view70 | POLY | Dec 23 baseline
+w368-view70 | PUMP PUMP | Dec 23 baseline
+w368-view70 | Pad | Dec 23 baseline
+w368-view70 | Pad buzz | Dec 23 baseline
+w368-view70 | Pads grow into free room (Medium) | Dec 23 baseline
+w368-view70 | Pin | Dec 23 baseline
+w368-view70 | REC | Dec 23 baseline
+w368-view70 | REPEAT | Dec 23 baseline
+w368-view70 | RESONANCE RESONANCE | Dec 23 baseline
+w368-view70 | REVERB REVERB | Dec 23 baseline
+w368-view70 | SIMPLE | Dec 23 baseline
+w368-view70 | SMALL | Dec 23 baseline
+w368-view70 | SONG | Dec 23 baseline
+w368-view70 | SOUND | Dec 23 baseline
+w368-view70 | STOP | Dec 23 baseline
+w368-view70 | Search every jar | Dec 23 baseline
+w368-view70 | Snap | Dec 23 baseline
+w368-view70 | Spring | Dec 23 baseline
+w368-view70 | TAPE TAPE | Dec 23 baseline
+w368-view70 | TO PAD 17 | Dec 23 baseline
+w368-view70 | Tabs in a slot (off: keys) | Dec 23 baseline
+w368-view70 | UNDO | Dec 23 baseline
+w368-view70 | Warm pad is on pad 16. Its knobs are her | Dec 23 baseline
+w368-view70 | Words on plates (off: stamped) | Dec 23 baseline
+w368-view70 | Words under icons | Dec 23 baseline
+w368-view70 | X FILTER ▾ | Dec 23 baseline
+w368-view70 | Y RESONANCE ▾ | Dec 23 baseline
+w368-view70 | scrollpane | Dec 23 baseline
+w368-view70 | ±2 | Dec 23 baseline
+w368-view70 | ⋯ | Dec 23 baseline
+w368-view70 | ☆ | Dec 23 baseline
+w369 | A | Dec 23 baseline
+w369 | ACID | Dec 23 baseline
+w369 | ARPGIO | Dec 23 baseline
+w369 | BIG | Dec 23 baseline
+w369 | B· | Dec 23 baseline
+w369 | CHORDS | Dec 23 baseline
+w369 | CHORUS CHORUS | Dec 23 baseline
+w369 | CRUSH CRUSH | Dec 23 baseline
+w369 | Close the loops | Dec 23 baseline
+w369 | Cm ▴ | Dec 23 baseline
+w369 | Cm ▾ | Dec 23 baseline
+w369 | C· | Dec 23 baseline
+w369 | DIRT DIRT | Dec 23 baseline
+w369 | D· | Dec 23 baseline
+w369 | ECHO ECHO | Dec 23 baseline
+w369 | E· | Dec 23 baseline
+w369 | FILTER CUT FILTER CUT | Dec 23 baseline
+w369 | FREEZE FREEZE | Dec 23 baseline
+w369 | FULL | Dec 23 baseline
+w369 | FX | Dec 23 baseline
+w369 | Fold | Dec 23 baseline
+w369 | F· | Dec 23 baseline
+w369 | G· | Dec 23 baseline
+w369 | HOLD | Dec 23 baseline
+w369 | H· | Dec 23 baseline
+w369 | IN KEY | Dec 23 baseline
+w369 | KEYS | Dec 23 baseline
+w369 | LOOP | Dec 23 baseline
+w369 | MEDIUM | Dec 23 baseline
+w369 | MENU | Dec 23 baseline
+w369 | MIDI | Dec 23 baseline
+w369 | MIDI MAP | Dec 23 baseline
+w369 | MOD | Dec 23 baseline
+w369 | MONO | Dec 23 baseline
+w369 | MORE | Dec 23 baseline
+w369 | MUTE | Dec 23 baseline
+w369 | NOTES | Dec 23 baseline
+w369 | Notes for Claude | Dec 23 baseline
+w369 | PHASER PHASER | Dec 23 baseline
+w369 | PLAY | Dec 23 baseline
+w369 | POLY | Dec 23 baseline
+w369 | PUMP PUMP | Dec 23 baseline
+w369 | REC | Dec 23 baseline
+w369 | REPEAT | Dec 23 baseline
+w369 | RESONANCE RESONANCE | Dec 23 baseline
+w369 | REVERB REVERB | Dec 23 baseline
+w369 | SIMPLE | Dec 23 baseline
+w369 | SMALL | Dec 23 baseline
+w369 | SONG | Dec 23 baseline
+w369 | SOUND | Dec 23 baseline
+w369 | STOP | Dec 23 baseline
+w369 | TAPE TAPE | Dec 23 baseline
+w369 | UNDO | Dec 23 baseline
+w411 | A | Dec 23 baseline
+w411 | ACID | Dec 23 baseline
+w411 | ARPGIO | Dec 23 baseline
+w411 | BIG | Dec 23 baseline
+w411 | B· | Dec 23 baseline
+w411 | CHORDS | Dec 23 baseline
+w411 | CHORUS CHORUS | Dec 23 baseline
+w411 | CRUSH CRUSH | Dec 23 baseline
+w411 | Close the loops | Dec 23 baseline
+w411 | Cm ▴ | Dec 23 baseline
+w411 | Cm ▾ | Dec 23 baseline
+w411 | C· | Dec 23 baseline
+w411 | DIRT DIRT | Dec 23 baseline
+w411 | DROP | Dec 23 baseline
+w411 | D· | Dec 23 baseline
+w411 | ECHO ECHO | Dec 23 baseline
+w411 | E· | Dec 23 baseline
+w411 | FILTER CUT FILTER CUT | Dec 23 baseline
+w411 | FREEZE FREEZE | Dec 23 baseline
+w411 | FULL | Dec 23 baseline
+w411 | FX | Dec 23 baseline
+w411 | Fold | Dec 23 baseline
+w411 | F· | Dec 23 baseline
+w411 | G· | Dec 23 baseline
+w411 | HOLD | Dec 23 baseline
+w411 | H· | Dec 23 baseline
+w411 | IN KEY | Dec 23 baseline
+w411 | KEYS | Dec 23 baseline
+w411 | LOOP | Dec 23 baseline
+w411 | MEDIUM | Dec 23 baseline
+w411 | MIDI | Dec 23 baseline
+w411 | MIDI MAP | Dec 23 baseline
+w411 | MOD | Dec 23 baseline
+w411 | MONO | Dec 23 baseline
+w411 | MORE | Dec 23 baseline
+w411 | MUTE | Dec 23 baseline
+w411 | NOTES | Dec 23 baseline
+w411 | Notes for Claude | Dec 23 baseline
+w411 | PHASER PHASER | Dec 23 baseline
+w411 | POLY | Dec 23 baseline
+w411 | PUMP PUMP | Dec 23 baseline
+w411 | REPEAT | Dec 23 baseline
+w411 | RESONANCE RESONANCE | Dec 23 baseline
+w411 | REVERB REVERB | Dec 23 baseline
+w411 | SIMPLE | Dec 23 baseline
+w411 | SMALL | Dec 23 baseline
+w411 | SONG | Dec 23 baseline
+w411 | SOUND | Dec 23 baseline
+w411 | TAPE TAPE | Dec 23 baseline
+w707-view70 | 1 | Dec 23 baseline
+w707-view70 | 2 | Dec 23 baseline
+w707-view70 | 3 | Dec 23 baseline
+w707-view70 | 4 | Dec 23 baseline
+w707-view70 | 5 | Dec 23 baseline
+w707-view70 | 6 | Dec 23 baseline
+w707-view70 | ARPGIO | Dec 23 baseline
+w707-view70 | Auto trim new recordings | Dec 23 baseline
+w707-view70 | Auto-pitch new sounds | Dec 23 baseline
+w707-view70 | BIG | Dec 23 baseline
+w707-view70 | CHOR | Dec 23 baseline
+w707-view70 | CHORDS | Dec 23 baseline
+w707-view70 | CRUSH | Dec 23 baseline
+w707-view70 | CUT | Dec 23 baseline
+w707-view70 | Cm ▴ | Dec 23 baseline
+w707-view70 | Cm ▾ | Dec 23 baseline
+w707-view70 | DIRT | Dec 23 baseline
+w707-view70 | ECHO | Dec 23 baseline
+w707-view70 | Everything on | Dec 23 baseline
+w707-view70 | FREEZE | Dec 23 baseline
+w707-view70 | FULL | Dec 23 baseline
+w707-view70 | FX | Dec 23 baseline
+w707-view70 | Flick up off a button for its settings | Dec 23 baseline
+w707-view70 | Fold | Dec 23 baseline
+w707-view70 | Force into key: no notes outside the key | Dec 23 baseline
+w707-view70 | IN KEY | Dec 23 baseline
+w707-view70 | Ignore the speaker while recording (expe | Dec 23 baseline
+w707-view70 | KEYS | Dec 23 baseline
+w707-view70 | Keep playing when I leave | Dec 23 baseline
+w707-view70 | Kids mode | Dec 23 baseline
+w707-view70 | LOOP | Dec 23 baseline
+w707-view70 | Large keys | Dec 23 baseline
+w707-view70 | MEDIUM | Dec 23 baseline
+w707-view70 | MIDI MAP | Dec 23 baseline
+w707-view70 | MIX | Dec 23 baseline
+w707-view70 | MOD | Dec 23 baseline
+w707-view70 | MORE | Dec 23 baseline
+w707-view70 | NOTES | Dec 23 baseline
+w707-view70 | Notes for Claude | Dec 23 baseline
+w707-view70 | OFF | Dec 23 baseline
+w707-view70 | VOL | Dec 23 baseline
+w707-view70 | PHASE | Dec 23 baseline
+w707-view70 | PUMP | Dec 23 baseline
+w707-view70 | Pad | Dec 23 baseline
+w707-view70 | Pad buzz | Dec 23 baseline
+w707-view70 | Pads grow into free room (Medium) | Dec 23 baseline
+w707-view70 | RES | Dec 23 baseline
+w707-view70 | Record exactly where I hit (off: snap to | Dec 23 baseline
+w707-view70 | SMALL | Dec 23 baseline
+w707-view70 | SONG | Dec 23 baseline
+w707-view70 | SOUND | Dec 23 baseline
+w707-view70 | Search every jar | Dec 23 baseline
+w707-view70 | Snap | Dec 23 baseline
+w707-view70 | Spring | Dec 23 baseline
+w707-view70 | TAPE | Dec 23 baseline
+w707-view70 | Tabs in a slot (off: keys) | Dec 23 baseline
+w707-view70 | Unplay: take the app's own sound out of  | Dec 23 baseline
+w707-view70 | VERB | Dec 23 baseline
+w707-view70 | Visual click: the picked pad flashes on  | Dec 23 baseline
+w707-view70 | Warm pad is on pad 16. Its knobs are her | Dec 23 baseline
+w707-view70 | What the FAQ talks in lessons | Dec 23 baseline
+w707-view70 | Words on plates (off: stamped) | Dec 23 baseline
+w707-view70 | Words under icons | Dec 23 baseline
+w707-view70 | X FILTER ▾ | Dec 23 baseline
+w707-view70 | Y RESONANCE ▾ | Dec 23 baseline
+w707-view70 | scrollpane | Dec 23 baseline
+w707-view70 | ±2 | Dec 23 baseline
+w707-view70 | ⋯ | Dec 23 baseline
+w707-view70 | ☆ | Dec 23 baseline
+w707 | ARPGIO | Dec 23 baseline
+w707 | BIG | Dec 23 baseline
+w707 | CHORDS | Dec 23 baseline
+w707 | Cm ▴ | Dec 23 baseline
+w707 | Cm ▾ | Dec 23 baseline
+w707 | FULL | Dec 23 baseline
+w707 | FX | Dec 23 baseline
+w707 | Fold | Dec 23 baseline
+w707 | IN KEY | Dec 23 baseline
+w707 | KEYS | Dec 23 baseline
+w707 | LOOP | Dec 23 baseline
+w707 | MEDIUM | Dec 23 baseline
+w707 | MIDI MAP | Dec 23 baseline
+w707 | MOD | Dec 23 baseline
+w707 | MORE | Dec 23 baseline
+w707 | NOTES | Dec 23 baseline
+w707 | Notes for Claude | Dec 23 baseline
+w707 | SMALL | Dec 23 baseline
+w707 | SONG | Dec 23 baseline
+w707 | SOUND | Dec 23 baseline
+w707 | Warm pad is on pad 16. Its knobs are her | Dec 23 baseline
+w822-land-view70 | 1 | Dec 23 baseline
+w822-land-view70 | 2 | Dec 23 baseline
+w822-land-view70 | 3 | Dec 23 baseline
+w822-land-view70 | 4 | Dec 23 baseline
+w822-land-view70 | ARPGIO | Dec 23 baseline
+w822-land-view70 | Auto trim new recordings | Dec 23 baseline
+w822-land-view70 | Auto-pitch new sounds | Dec 23 baseline
+w822-land-view70 | BIG | Dec 23 baseline
+w822-land-view70 | CHOR | Dec 23 baseline
+w822-land-view70 | CHORDS | Dec 23 baseline
+w822-land-view70 | CRUSH | Dec 23 baseline
+w822-land-view70 | CUT | Dec 23 baseline
+w822-land-view70 | Cm ▴ | Dec 23 baseline
+w822-land-view70 | Cm ▾ | Dec 23 baseline
+w822-land-view70 | DIRT | Dec 23 baseline
+w822-land-view70 | ECHO | Dec 23 baseline
+w822-land-view70 | Everything on | Dec 23 baseline
+w822-land-view70 | FREEZE | Dec 23 baseline
+w822-land-view70 | FULL | Dec 23 baseline
+w822-land-view70 | FX | Dec 23 baseline
+w822-land-view70 | Flick up off a button for its settings | Dec 23 baseline
+w822-land-view70 | Fold | Dec 23 baseline
+w822-land-view70 | Force into key: no notes outside the key | Dec 23 baseline
+w822-land-view70 | IN KEY | Dec 23 baseline
+w822-land-view70 | Ignore the speaker while recording (expe | Dec 23 baseline
+w822-land-view70 | KEYS | Dec 23 baseline
+w822-land-view70 | Keep playing when I leave | Dec 23 baseline
+w822-land-view70 | Kids mode | Dec 23 baseline
+w822-land-view70 | LOOP | Dec 23 baseline
+w822-land-view70 | Large keys | Dec 23 baseline
+w822-land-view70 | MEDIUM | Dec 23 baseline
+w822-land-view70 | MIDI MAP | Dec 23 baseline
+w822-land-view70 | MIX | Dec 23 baseline
+w822-land-view70 | MOD | Dec 23 baseline
+w822-land-view70 | MORE | Dec 23 baseline
+w822-land-view70 | NOTES | Dec 23 baseline
+w822-land-view70 | Notes for Claude | Dec 23 baseline
+w822-land-view70 | VOL | Dec 23 baseline
+w822-land-view70 | PHASE | Dec 23 baseline
+w822-land-view70 | PUMP | Dec 23 baseline
+w822-land-view70 | Pad | Dec 23 baseline
+w822-land-view70 | Pad buzz | Dec 23 baseline
+w822-land-view70 | Pads grow into free room (Medium) | Dec 23 baseline
+w822-land-view70 | RES | Dec 23 baseline
+w822-land-view70 | Record exactly where I hit (off: snap to | Dec 23 baseline
+w822-land-view70 | SMALL | Dec 23 baseline
+w822-land-view70 | SONG | Dec 23 baseline
+w822-land-view70 | SOUND | Dec 23 baseline
+w822-land-view70 | Search every jar | Dec 23 baseline
+w822-land-view70 | Snap | Dec 23 baseline
+w822-land-view70 | Spring | Dec 23 baseline
+w822-land-view70 | TAPE | Dec 23 baseline
+w822-land-view70 | Tabs in a slot (off: keys) | Dec 23 baseline
+w822-land-view70 | Unplay: take the app's own sound out of  | Dec 23 baseline
+w822-land-view70 | VERB | Dec 23 baseline
+w822-land-view70 | Visual click: the picked pad flashes on  | Dec 23 baseline
+w822-land-view70 | Warm pad is on pad 16. Its knobs are her | Dec 23 baseline
+w822-land-view70 | Words on plates (off: stamped) | Dec 23 baseline
+w822-land-view70 | Words under icons | Dec 23 baseline
+w822-land-view70 | X FILTER ▾ | Dec 23 baseline
+w822-land-view70 | Y RESONANCE ▾ | Dec 23 baseline
+w822-land-view70 | scrollpane | Dec 23 baseline
+w822-land-view70 | ±2 | Dec 23 baseline
+w822-land-view70 | ⋯ | Dec 23 baseline
+w822-land-view70 | ☆ | Dec 23 baseline

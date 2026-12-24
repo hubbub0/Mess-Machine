@@ -118,7 +118,7 @@ private fun PerformBody(state: AppState) {
             Spacer(Modifier.weight(.01f))
             var pick by remember { mutableStateOf(false) }
             Box {
-                Btn("⋯", { pick = true }, small = true, tight = true, tag = "perform-edit", enabled = !state.locked, modifier = Modifier.width(40.dp))
+                Btn("⋯", { pick = true }, small = true, tight = true, tag = "perform-edit", enabled = !state.locked, modifier = Modifier.width(44.dp))
                 DropdownMenu(expanded = pick, onDismissRequest = { pick = false }, modifier = Modifier.background(C.Ink)) {
                     T("IN THE PERFORM ROW", size = 11.sp, color = C.Yellow, spacing = .08.em, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
                     for ((id, name) in DOCK_TYPES) if (id !in com.tideclock.messmachine.PERFORM_SKIP) {
@@ -162,7 +162,8 @@ private fun PerformKey(state: AppState, t: String) {
  */
 @Composable
 private fun SideWord(text: String, color: androidx.compose.ui.graphics.Color, tag: String, onClick: () -> Unit) {
-    LcdKey(text, color, tag, Modifier.heightIn(min = 34.dp).widthIn(min = 44.dp), onClick)
+    // MM-P229 (Dec 23): 44 dp each way
+    LcdKey(text, color, tag, Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp), onClick)
 }
 
 /** A slider lying on its side: drag along it. From the middle out when [centred] (the pitch wheel), else from the left. */
@@ -210,7 +211,7 @@ private fun SidePitch(state: AppState) {
         }
         SideWord("±${state.wheelRange}", C.Yellow, "dock-pitch-range") { state.cycleWheelRange() }
         // MM-P157: Snap beside the range: lit, the bend lands on notes of the key while you hold it
-        SnapKey(state.snapOn(1), "dock-pitch-snap", Modifier.heightIn(min = 34.dp), glide = state.snapGlideOn()) { state.switchSnap(1) }
+        SnapKey(state.snapOn(1), "dock-pitch-snap", Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp), glide = state.snapGlideOn()) { state.switchSnap(1) }
         SideIconWord(if (state.wheelAll) "All pads" else "One pad", if (state.wheelAll) "All" else "Pad", "dock-pitch-what") { state.switchWheelAll() }
         SideIconWord(if (state.wheelStay) "Stay" else "Spring", if (state.wheelStay) "Stay" else "Spring", "dock-pitch-stay") { state.switchWheelStay() }
     }
@@ -238,7 +239,8 @@ internal val SIDE_ICON_WORD = 34.dp
  */
 @Composable
 private fun SideIconWord(icon: String, word: String, tag: String, onClick: () -> Unit) {
-    Box(Modifier.heightIn(min = 34.dp).widthIn(min = 40.dp).clickable { onClick() }.tagged(tag).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
+    // MM-P229 (Dec 23): a 44 dp touch box (the picture stays 34)
+    Box(Modifier.heightIn(min = 44.dp).widthIn(min = 44.dp).clickable { onClick() }.tagged(tag).padding(horizontal = 3.dp), contentAlignment = Alignment.Center) {
         Icons.named(icon)?.let { InlayIcon(it, SIDE_ICON_WORD, true, word) }
     }
 }

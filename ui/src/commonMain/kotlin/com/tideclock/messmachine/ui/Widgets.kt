@@ -374,7 +374,12 @@ fun PlateWord(word: String, on: Boolean, onColor: Color, modifier: Modifier = Mo
         }.padding(horizontal = 3.dp, vertical = 1.dp),
         contentAlignment = Alignment.Center,
     ) {
-        T(word.uppercase(), size = (9.5f * UiLook.big).sp, color = if (on) onColor else Color(0xFFE6D8BC), lines = 1, spacing = (-.02).em, family = Block, weight = FontWeight.Black,
+        // MM-P216: inside a bar every plate uses the bar's one word size (BarWords.kt)
+        val bw = LocalBarWord.current
+        if (bw != null) androidx.compose.material3.Text(word.uppercase(), color = if (on) onColor else Color(0xFFE6D8BC), maxLines = 1, softWrap = false,
+            style = androidx.compose.ui.text.TextStyle(fontFamily = Block, fontWeight = FontWeight.Black, fontSize = bw.sp.sp, lineHeight = (bw.sp * 1.25f).sp, letterSpacing = (-.02).em),
+            modifier = Modifier.squashX(bw.squash))
+        else T(word.uppercase(), size = (9.5f * UiLook.big).sp, color = if (on) onColor else Color(0xFFE6D8BC), lines = 1, spacing = (-.02).em, family = Block, weight = FontWeight.Black,
             modifier = Modifier.graphicsLayer(scaleX = .86f))
     }
 }

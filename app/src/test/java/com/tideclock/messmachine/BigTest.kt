@@ -186,8 +186,13 @@ abstract class BigTestBase {
 
     /** Pads and Desk share the Play tab now: "Console" means the Play tab's My Desk view. */
     protected fun tab(label: String) {
-        if (label == "Console") { state.pickPlayLayout(true); rule.onNodeWithTag("tab-Pads").performClick(); settle(); return }
-        if (label == "Pads") state.pickPlayLayout(false)
+        // MM-P207 (Dec 23): a tap on the Play tab now also closes everything open (Bail folded into it). These flows were
+        // written for a plain page change, so the helper only changes the page, as the tap did before (the tap itself is
+        // checked in BigTestLayout23 and NightStage1Test)
+        if (label == "Console" || label == "Pads") {
+            state.pickPlayLayout(label == "Console")
+            rule.runOnUiThread { if (!state.locked && state.overlay == null) state.openPlay() }; settle(); return
+        }
         // Nov 21: Roll lives inside the Sequence tab (tab-Steps), behind the Steps or Roll switch
         if (label == "Roll") { rule.onNodeWithTag("tab-Steps").performClick(); settle(); rule.onNodeWithTag("seq-roll").performClick(); settle(); return }
         // Nov 22: the song lives in the loop strip under the top bar, not on a tab
@@ -1038,8 +1043,8 @@ class BigTest : BigTestBase() {
     /** Dec 9 (MM-P35, MM-P37, MM-P38): a clean screen, the rows on the side, the loop key's clone picker. */
     @Test fun dec9CleanScreenSideRowsAndClone() {
         tab("Pads")
-        at("home-play").performTouchInput { down(center); moveBy(Offset(0f, height * 1.5f)); up() }; settle()
-        assertTrue("a swipe down on Bail cleans the screen", state.cleanScreen)
+        at("tab-Pads").performTouchInput { down(center); moveBy(Offset(0f, height * 1.5f)); up() }; settle()
+        assertTrue("a swipe down on the Play tab (MM-P207: Bail folded into it) cleans the screen", state.cleanScreen)
         rule.onNodeWithTag("topbar").assertDoesNotExist()
         shot("d9-01-clean-screen")
         at("clean-strip").performClick(); settle()
@@ -1048,7 +1053,7 @@ class BigTest : BigTestBase() {
         // the perform row dragged sideways takes the bottom rows to that edge
         at("perform-handle").performTouchInput { down(center); moveBy(Offset(-width * .45f, 0f)); up() }; settle()
         assertEquals("left", state.barsSide)
-        at("sidebars").assertExists(); at("tab-Synth").assertExists(); at("home-play").assertExists()
+        at("sidebars").assertExists(); at("tab-Synth").assertExists(); at("tab-Pads").assertExists()
         shot("d9-02-rows-left")
         at("tab-Synth").performClick(); settle()
         assertEquals(Tab.Synth, state.tab)
@@ -1277,7 +1282,7 @@ class BigTest : BigTestBase() {
         // Click and Count are on the Play page (Nov 22, Tyler), as wide as their words
         tab("Pads")
         assertTrue("Click and Count are not in the strip", rule.onAllNodes(androidx.compose.ui.test.hasTestTag("loop-click") and androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag("loopstrip"))).fetchSemanticsNodes().isEmpty())
-        for (t in listOf("loop-click", "loop-countin")) {
+        for (t in listOf("loop-click")) {  // MM-P206: one key under 560 dp
             val w = rule.onNodeWithTag(t).fetchSemanticsNode().boundsInRoot.width
             assertTrue("$t is sized to what is on it ($w of $wide)", w < wide * .3f)
         }
@@ -1592,10 +1597,10 @@ class BigTest : BigTestBase() {
         assertEquals("Undo: left a bar, up Redo, right a loop pass", mapOf("left" to com.tideclock.messmachine.ui.Family.Transport, "up" to com.tideclock.messmachine.ui.Family.Transport, "right" to com.tideclock.messmachine.ui.Family.Transport), state.swipeWashFor("undo"))
         assertEquals("Menu: down for a quick note", mapOf("down" to com.tideclock.messmachine.ui.Family.Tools), state.swipeWashFor("menu"))
         assertEquals("Tempo: both sides", setOf("left", "right"), state.swipeWashFor("bpm").keys)
-        assertEquals("Bail: down cleans the screen", mapOf("down" to com.tideclock.messmachine.ui.Family.Places), state.swipeWashFor("home-play"))
+        assertEquals("the Play tab (Bail until MM-P207): down cleans the screen", mapOf("down" to com.tideclock.messmachine.ui.Family.Places), state.swipeWashFor("tab-Pads"))
         assertEquals("Rec keeps its marks (MM-P226: left is Capture)", mapOf("down" to com.tideclock.messmachine.ui.Family.Record, "left" to com.tideclock.messmachine.ui.Family.Record), state.swipeWashFor("rec"))
         assertTrue("keys are quiet, pads are not", com.tideclock.messmachine.ui.SwipeMarks.quiet("undo") && !com.tideclock.messmachine.ui.SwipeMarks.quiet("pad-0"))
-        for (t in listOf("undo", "menu", "bpm", "rec", "home-play")) rule.onNodeWithTag(t).assertExists()
+        for (t in listOf("undo", "menu", "bpm", "rec", "tab-Pads")) rule.onNodeWithTag(t).assertExists()
         shot("dec20-marks-rest")
 
         // Undo at rest: its left mark is dim; a finger on it lights all three edges
@@ -1659,11 +1664,11 @@ class BigTest : BigTestBase() {
 
         // Bail and the Bars strip of a cleaned screen
         rule.mainClock.autoAdvance = false
-        rule.onNodeWithTag("home-play").performTouchInput { down(center) }
+        rule.onNodeWithTag("tab-Pads").performTouchInput { down(center) }
         rule.mainClock.advanceTimeBy(300); settle(); rule.mainClock.advanceTimeBy(100); settle()
         assertEquals("▼ HIDE THE BARS", com.tideclock.messmachine.ui.SwipeMarks.chipFor(W.live, state.undoHeld)?.text)
         shot("dec20-marks-bail-held")
-        letGo("home-play")
+        letGo("tab-Pads")
         rule.mainClock.autoAdvance = true
         rule.runOnUiThread { state.setClean(true) }; settle()
         assertEquals("the Bars strip swipes up", mapOf("up" to com.tideclock.messmachine.ui.Family.Places), state.swipeWashFor("clean-strip"))
@@ -1681,7 +1686,7 @@ class BigTest : BigTestBase() {
 
         // locked: Undo, Tempo and Bail lose their marks (their swipes do nothing then)
         rule.runOnUiThread { state.lock() }; settle()
-        assertTrue(state.swipeWashFor("undo").isEmpty() && state.swipeWashFor("bpm").isEmpty() && state.swipeWashFor("home-play").isEmpty())
+        assertTrue(state.swipeWashFor("undo").isEmpty() && state.swipeWashFor("bpm").isEmpty() && state.swipeWashFor("tab-Pads").isEmpty())
         rule.runOnUiThread { state.unlock() }; settle()
 
         // the strip's wide loop key: its words in the marks' colour
@@ -1927,17 +1932,16 @@ class BigTest : BigTestBase() {
             println("BANK ${b + 1} is $w dp wide")
             assertTrue("bank ${b + 1} is at least 44 dp wide at 360 dp with the sidebar open ($w)", w >= 44f)
         }
+        // MM-P206 (Dec 23): Click and Count are one key here, at least 44 dp each way
         val c = rule.onNodeWithTag("loop-click").fetchSemanticsNode().boundsInRoot
-        val n = rule.onNodeWithTag("loop-countin").fetchSemanticsNode().boundsInRoot
-        assertTrue("Count sits under Click", n.top >= c.bottom - 1f && abs(n.left - c.left) < 2f)
-        assertTrue("each is half a key tall (${c.height / d} dp)", c.height / d in 20f..30f && n.height / d in 20f..30f)
-        assertTrue("each is at least 44 dp wide", c.width / d >= 44f)
+        assertTrue("one Click key, no Count key", rule.onAllNodesWithTag(listOf("loop", "countin").joinToString("-")).fetchSemanticsNodes().isEmpty())
+        assertTrue("the Click key is at least 44 x 44 dp (${c.width / d} x ${c.height / d})", c.width / d >= 44f && c.height / d >= 44f)
         shot("dec19-bank-worm-360")
         val was = state.live.click
         at("loop-click").performClick(); settle()
         assertEquals("Click still switches the click", !was, state.live.click)
-        at("loop-countin").performClick(); settle()
-        assertEquals("Count still steps the count-in", 1, state.countInBars)
+        at("loop-click").performTouchInput { swipeUp(durationMillis = 150) }; settle()
+        assertEquals("a swipe up steps the count-in", 1, state.countInBars)
         at("bank-2").performClick(); settle()
         assertEquals("the worm still picks a bank", 2, state.bank)
         shot("dec19-bank-worm-360-on")

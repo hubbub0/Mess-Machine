@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.composed
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
@@ -326,7 +327,8 @@ private fun SheetBody(state: AppState, title: String, family: Family, content: @
             drawLine(family.color, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 4.dp.toPx())
         }.tagged("sheet")) {
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Heading(title, size = 20.sp, color = family.color, modifier = Modifier.weight(1f))
+                // MM-P216 (Dec 23): a long title shrinks to fit (PICK A SOUND FOR PAD 13 was cut at 344 dp)
+                T(title.uppercase(), size = 20.sp, color = family.color, lines = 1, family = Block, weight = FontWeight.Black, modifier = Modifier.weight(1f))
                 CloseScrew({ state.overlay = null }, tag = "done")
             }
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
@@ -340,6 +342,19 @@ fun Transport(state: AppState) {
     @Suppress("UNUSED_VARIABLE") val lv = state.liveV
     val pulse = beatPulse(state)
     val free = !state.locked
+    // MM-P205 (Dec 23, Tyler's go): under 560 dp What the FAQ moves into the Menu (its first row), so the seven keys left
+    // get at least 37 dp at 344 and 38 at 369; the tempo and the loop key give up a little of their share for it
+    val wide = topClick()
+    val panel = state.look == "panel"
+    val bpmW = if (panel) (if (wide) 1.5f else 1.2f) else .8f
+    val loopW = if (panel) (if (wide) 2.1f else 1.7f) else 1.2f
+    // MM-P216: one word size for the whole top bar, from its longest word and a key's width (BarWords.kt)
+    val song = P.songLen() > 0
+    val topWords = listOfNotNull(if (state.playing) "Pause" else "Play", "Stop", "Rec", "Undo", if (song) (if (P.songMode) "Song" else "Loop") else null,
+        if (wide) "Click" else null, if (wide) countKeyLabel(2) else null, if (wide) "FAQ" else null, "Menu")
+    val keyCount = topWords.size
+    val keyW = (UiLook.widthDp - 16f - 5f * (keyCount + 1)) / (keyCount + bpmW + loopW)
+    androidx.compose.runtime.CompositionLocalProvider(LocalBarWord provides barWord(topWords, keyW)) {
     Row(
         // its own layer (Nov 21, lag): the beat flash redraws the top bar only, not the screen under it
         Modifier.fillMaxWidth().graphicsLayer().rail(state).drawBehind {
@@ -368,7 +383,7 @@ fun Transport(state: AppState) {
         }
         // tempo and where the music is; the loop letter is its own button now (Nov 18), for loops from every page
         Box(
-            Modifier.weight(if (state.look == "panel") 1.5f else .8f).height(36.dp).let { if (state.look == "panel") it.lcd() else it.sticker(C.Well, shadow = 2.dp, border = 2.dp) }
+            Modifier.weight(bpmW).height(36.dp).let { if (state.look == "panel") it.lcd() else it.sticker(C.Well, shadow = 2.dp, border = 2.dp) }
                 // MM-P48 (Dec 9): drag sideways for the BPM, two quick taps for tap tempo, one tap opens Tempo + Feel
                 .tempoKeyGestures(state, free).tagged("bpm"),
             contentAlignment = Alignment.Center,
@@ -392,7 +407,7 @@ fun Transport(state: AppState) {
         }
         // Dec 9 (MM-P38): the loop key, bigger and readable: the loop's bars as a ring and its letter. Tap opens the loop
         // strip; swipe up adds a bar, down drops one, right doubles, left flips Now and Wait bar; hold then swipe right clones
-        LoopKey(state, Modifier.weight(if (state.look == "panel") 2.1f else 1.2f), wide = false, free = free)
+        LoopKey(state, Modifier.weight(loopW), wide = false, free = free)
         // Nov 29 (Tyler's review): Play song / Play loop out of the Loop page, beside the loop chip, once there is a song
         if (P.songLen() > 0) BarBtn(state, if (P.songMode) "SONG" else "LOOP", "Song", { state.setSongMode(!P.songMode) }, on = P.songMode, onColor = C.Yellow,
             enabled = free, tag = "play-what", word = if (P.songMode) "Song" else "Loop", modifier = Modifier.weight(if (state.look == "panel") 1f else .6f))
@@ -404,8 +419,10 @@ fun Transport(state: AppState) {
                 word = if (state.countInBars == 0) "Count" else "Count ${state.countInBars}", tier = Tier.Quiet, modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
         }
         // What the FAQ (Tyler's name): tap it, then tap anything to learn what it is. Page help moved onto its card
-        BarBtn(state, "?", "What the FAQ", { state.switchFaq() }, on = state.faqOn, onColor = C.Teal, tag = "help-toggle", tier = Tier.Quiet, word = "FAQ", modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
+        // MM-P205: in the top bar from 560 dp; narrower, it is the Menu's first row
+        if (wide) BarBtn(state, "?", "What the FAQ", { state.switchFaq() }, on = state.faqOn, onColor = C.Teal, tag = "help-toggle", tier = Tier.Quiet, word = "FAQ", modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
         TopMenu(state, Modifier.weight(if (state.look == "panel") 1f else .55f))
+    }
     }
 }
 
@@ -445,12 +462,18 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
         // hung half off the edge so it never covers the key's middle, where a tap opens the menu (the key can be 38 dp wide)
         // MM-P49 (Dec 9, Tyler: "basically invisible"): about a third of the key now, still on its corner
         // MM-P74 F2 (Dec 13): it sat on the MENU plate on some screens and covered the M, so it rides the cap's top-left corner
-        if (state.look == "panel") MenuLadybug(state, Modifier.align(Alignment.TopStart).offset(x = (-10).dp, y = 0.dp), size = 28.dp, tag = "notes")
+        // MM-P229 (Dec 23): a 44 dp touch box round the same 28 dp bug: it reaches up into the rail and a little left over
+        // the gap, and stops above the key's middle (where a tap opens the menu); it is nowhere near the pads
+        if (state.look == "panel") MenuLadybug(state, Modifier.align(Alignment.TopStart).offset(x = (-14).dp, y = (-12).dp), size = 28.dp, tag = "notes",
+            touch = 44.dp, drawX = 4.dp, drawY = 12.dp)
         else MenuLadybug(state, Modifier.align(Alignment.BottomStart).offset(x = (-9).dp, y = 14.dp), size = 26.dp, tag = "notes")
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream).tagged("topmenu")) {
             // accounts: the Account entry is there only on a build with a server (state.store is null otherwise)
             val store = state.store
+            // MM-P205 (Dec 23): under 560 dp What the FAQ is the menu's first row (the top bar keeps its key from 560 dp)
+            val faqHere = !topClick()
             for ((label, tag, act) in listOfNotNull(
+                if (faqHere) Triple("What the FAQ", "menu-faq") { state.switchFaq(true) } else null,
                 Triple("Messes", "messes") { state.refreshFiles(); state.cloudRefresh(); state.overlay = Overlay.Files },
                 if (store == null) null else Triple(if (store.state == com.tideclock.messmachine.cloud.CloudStore.OUT) "Sign in to save online" else "Account", "acct-open") { state.overlay = Overlay.Account },
                 Triple("Settings", "settings") { state.overlay = Overlay.Settings },
@@ -477,7 +500,7 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
 }
 
 /** MM-P75: the Menu sheet's icons, by item tag. */
-private val MENU_ICONS = mapOf("pedals-open" to "Pedal station", "vox-open" to "Vox", "messes" to "Messes", "acct-open" to "Account", "settings" to "Screwdriver", "notes-open" to "Notes (bug)",
+private val MENU_ICONS = mapOf("menu-faq" to "What the FAQ", "pedals-open" to "Pedal station", "vox-open" to "Vox", "messes" to "Messes", "acct-open" to "Account", "settings" to "Screwdriver", "notes-open" to "Notes (bug)",
     "learn" to "Learn", "hunt-open" to "Star", "mouth" to "Mouth", "midimap-open" to "MIDI map", "redo" to "Redo")
 
 /** SE-6: how each repeat treats a held note. Cut stops it at the next repeat, Ring lets it play out, Flow holds it and pulses its volume. */
@@ -754,15 +777,30 @@ fun position(state: AppState): String {
 
 @Composable
 fun Tabs(state: AppState) {
-    Row(Modifier.fillMaxWidth().rail(state).drawBehind {
+    // MM-P216: one word size for the tab bar (BarWords.kt); the slot's tabs share its width, less its edges
+    val tabWords = state.barTabs.map { t -> if (t == Tab.Pads) "Play" else if (t == Tab.Steps) "Seq" else t.label }
+    val tabW = (UiLook.widthDp - 8f - 14f - 2f * (tabWords.size - 1)) / tabWords.size.coerceAtLeast(1)
+    androidx.compose.runtime.CompositionLocalProvider(LocalBarWord provides barWord(tabWords, tabW)) { TabsRow(state) }
+}
+
+/** MM-P233: how tall the tab bar is (app dp), so the settings tray can end right on it and cover the dock. 0 until laid out. */
+object TabBarRoom {
+    var heightDp by androidx.compose.runtime.mutableFloatStateOf(0f)
+    /** The bottom dock's height (app dp) while it shows. */
+    var dockDp by androidx.compose.runtime.mutableFloatStateOf(0f)
+}
+
+@Composable
+private fun TabsRow(state: AppState) {
+    val dens = LocalDensity.current.density
+    Row(Modifier.fillMaxWidth().onSizeChanged { TabBarRoom.heightDp = it.height / dens }.rail(state).drawBehind {
         if (UiLook.panel) drawLine(Hw.Brass, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 2.dp.toPx())
         else drawLine(Family.Places.color, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 3.dp.toPx())
     }.padding(horizontal = 4.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         // MM-P18 (Dec 5, stage 1 Dec 7): NOTE left the bar for everyone (the ladybug on the Menu key opens notes now), so
-        // Play is the first key; the return-to-play key sits at the far right, past Sounds
+        // Play is the first key. MM-P207 (Dec 23, Tyler's go): Bail folded into the Play tab (playTabTap, playTabGestures)
         if (state.look == "panel" && state.tabSlot) {
             TabSlot(state, Modifier.weight(1f))
-            HomePlayKey(state, Modifier.padding(start = 4.dp))
             return@Row
         }
         if (state.look != "classic") {
@@ -770,9 +808,9 @@ fun Tabs(state: AppState) {
                 val play = t == Tab.Pads
                 val on = state.tab == t || (play && state.tab == Tab.Console) || (t == Tab.Steps && state.tab == Tab.Roll)
                 val icon = when (t) { Tab.Pads -> "Play tab"; Tab.Synth -> "Synth"; Tab.Steps -> "Steps"; Tab.Roll -> "Roll"; Tab.Song -> "Song"; Tab.Perform -> "FX"; Tab.Live -> "Live"; else -> "Sounds" }
-                BarBtn(state, t.label, icon, { if (play) state.openPlay() else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}", word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label, modifier = Modifier.weight(1f).levelGlow(state, tabFeat(t)).liveGlow(state, t))
+                BarBtn(state, t.label, icon, { if (play) playTabTap(state) else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}", word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label,
+                    modifier = Modifier.weight(1f).levelGlow(state, tabFeat(t)).liveGlow(state, t).let { if (play) it.playTabGestures(state) else it })
             }
-            HomePlayKey(state)
             return@Row
         }
         // Pads and Desk share one Play tab: its views (Pads, Keys, My Desk) switch at the top of the page
@@ -787,16 +825,26 @@ fun Tabs(state: AppState) {
                     .height(34.dp)
                     .background(if (on) C.Yellow else C.Ink)
                     .border(if (on) 3.dp else 0.dp, C.Cream)
-                    .clickable(enabled = !state.locked) { if (play) state.openPlay() else state.tab = t }
+                    .let { if (play) it.playTabGestures(state) else it }
+                    .clickable(enabled = !state.locked) { if (play) playTabTap(state) else state.tab = t }
                     .tagged("tab-${t.label}"),
                 contentAlignment = Alignment.Center,
             ) {
                 T(if (play) "PLAY" else if (t == Tab.Steps) "SEQ" else t.label.uppercase(), size = 11.sp, color = if (on) C.Ink else if (state.locked) C.Empty else C.Dim, spacing = .02.em, lines = 1)
             }
         }
-        HomePlayKey(state)
     }
 }
+
+/**
+ * MM-P207 (Dec 23, Tyler's go): Bail folded into the Play tab. A tap on it does what Bail did: closes every panel,
+ * sheet, tray and menu and the perform row and lands on Play, keeping the Padiano, the music, Rec and a running lesson
+ * (AppState.homeToPlay). Locked, the tabs do nothing.
+ */
+fun playTabTap(state: AppState) { if (!state.locked) state.homeToPlay() }
+
+/** MM-P207: a quick swipe down on the Play tab hides the top bar and the bottom rows (Bail's swipe, the clean screen). */
+fun Modifier.playTabGestures(state: AppState): Modifier = this.quickSwipeDown { if (!state.locked) state.setClean(true) }
 
 
 /**
@@ -822,7 +870,8 @@ fun TabSlot(state: AppState, modifier: Modifier) {
             val word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label
             val res = Icons.all[icon]?.first
             Column(
-                Modifier.weight(1f).levelGlow(state, tabFeat(t)).liveGlow(state, t).clickable(enabled = !state.locked) { if (play) state.openPlay() else state.tab = t }.tagged("tab-${t.label}")
+                Modifier.weight(1f).levelGlow(state, tabFeat(t)).liveGlow(state, t).let { if (play) it.playTabGestures(state) else it }
+                    .clickable(enabled = !state.locked) { if (play) playTabTap(state) else state.tab = t }.tagged("tab-${t.label}")
                     .semantics { selected = on }.alpha(if (state.locked) .45f else 1f),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
@@ -1082,8 +1131,13 @@ fun SettingsTray(state: AppState, kind: String, modifier: Modifier = Modifier) {
     val trayFolded = sheet == null && state.folds.folded(com.tideclock.messmachine.Folds.TRAY)
     val size = if (sheet != null) state.sheetSize(sheet) else if (trayFolded) 0 else 1
     val halfCap = if (kind.startsWith("edit:")) 470.dp else 380.dp
+    // MM-P233 (Dec 23): the tray's bottom edge sits right on the dock's top, so the dock stays whole and usable under it
+    // and none of its words peek out below the tray (at a fixed 100 dp up it overlapped the keys and stopped short of
+    // their word plates)
+    val onDock = TabBarRoom.heightDp + TabBarRoom.dockDp
+    val measured = dockUp && TabBarRoom.heightDp > 0f && TabBarRoom.dockDp > 0f && !state.cleanScreen && state.barsSide.isEmpty()
     Column(
-        modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = if (dockUp) 100.dp else 52.dp).trayFrame().tagged("tray"),
+        modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = if (measured) onDock.dp else if (dockUp) 100.dp else 52.dp).trayFrame().tagged("tray"),
     ) {
         if (sheet != null) PullBar(state, sheet, when (sheet) { "fx" -> "FX"; "edit" -> "Edit"; else -> "Padiano" })
         Column((if (size == 0) Modifier else Modifier.heightIn(max = if (sheet != null) sheetMax(state, size, halfCap) else halfCap).verticalScroll(rememberScrollState()))

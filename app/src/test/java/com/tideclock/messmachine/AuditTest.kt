@@ -52,8 +52,11 @@ class AuditTest {
     @get:Rule val rule = createAndroidComposeRule<ComponentActivity>()
     private lateinit var state: AppState
 
-    /** Smaller than this in either direction and a thumb misses it. The app's small buttons are 34 dp tall. */
-    private val smallDp = 32f
+    /**
+     * Smaller than this in either direction and a thumb misses it. MM-P229 (Dec 23): 44 dp (it was 32, so every key from
+     * 32 to 44 passed unseen). What was already under 44 on Dec 23 is listed in design/small-targets.txt; a new one fails.
+     */
+    private val smallDp = 44f
     private val tinySp = 10f
     private val surface = listOf("pad-", "steps-", "piano-keys-", "roll", "bar-", "slot-", "mess-pic-")
 
@@ -145,13 +148,13 @@ class AuditTest {
             val w = node.size.width / d
             val h = node.size.height / d
             val name = labelOf(node).ifEmpty { tags.firstOrNull() ?: "?" }.take(40)
-            if (w < smallDp || h < smallDp) add("small button", "$name (${w.toInt()} x ${h.toInt()} dp)")
+            if (w < smallDp || h < smallDp) { add("small button", "$name (${w.toInt()} x ${h.toInt()} dp)"); smallNames.add(name.trim()) }
             // Nov 22 sizing: the keys of a played bar are at least 44 real dp each way, at every view size
             val own = node.config.getOrNull(SemanticsProperties.TestTag)
             // (the bottom bar's keys may go down to 38 wide on a narrow screen, Tyler's call; tall stays 44)
             val minW = if (own != null && own.startsWith("loop-")) 43.5f else 37.5f
-            // MM-P149 (Dec 19, Tyler's call): Click and Count stack by the bank worm, each half a key tall (24 dp)
-            val minH = if (own == "loop-click" || own == "loop-countin") 23.5f else 43.5f
+            // MM-P206 (Dec 23): Click and Count are one whole key by the bank worm again (MM-P149's half keys are gone)
+            val minH = 43.5f
             if (own != null && own in barKeys && (w < minW || h < minH)) barProblems.add("$page: $own is ${"%.1f".format(w)} x ${"%.1f".format(h)} real dp")
             val right = node.positionInRoot.x + node.size.width
             if (right > screenW + 2f && b.width > 0f) add("off the right edge", "$name (by ${((right - screenW) / d).toInt()} dp)")
@@ -175,7 +178,7 @@ class AuditTest {
             // cut off = the line ends in "…" or lines were dropped. (hasVisualOverflow is no use here: the app's
             // line height makes it true for nearly every label, which the first run of this audit showed.)
             val cut = (0 until r.lineCount).any { r.isLineEllipsized(it) } || r.multiParagraph.didExceedMaxLines
-            if (cut) add("cut off text", "\"$txt\"")
+            if (cut) { add("cut off text", "\"$txt\""); cutNames.add(txt) }
             val fs = r.layoutInput.style.fontSize
             if (fs.isSp && fs.value < tinySp) add("tiny text", "\"$txt\" (${"%.1f".format(fs.value)} sp)")
         }
@@ -269,6 +272,7 @@ class AuditTest {
         println(out)
         assertTrue("the audit walked the whole app (${pages.size} pages)", pages.size >= 35)
         File("build/screens/bar-sizes-$width.txt").writeText(barProblems.joinToString("\n").ifEmpty { "all bar keys at least 44 real dp, pads at least 64" })
+        ratchets(width)
         // enforced at every width a phone in use has, 70 percent view included (that is how Tyler plays); 344 is reported
         if (width != "w344") assertTrue("Chords and Repeat stay on the bar at $width", "chords-toggle" !in state.dockOverflow && "repeat-toggle" !in state.dockOverflow)
         if (width != "w344") assertTrue("bar keys and pads under their floors at $width: $barProblems", barProblems.isEmpty())
@@ -281,6 +285,35 @@ class AuditTest {
     }
 
     private var mustFit = true
+    /** MM-P229, MM-P216: what this walk found under 44 dp, and every cut word, by name (for the ratchet files). */
+    private val smallNames = java.util.TreeSet<String>()
+    private val cutNames = java.util.TreeSet<String>()
+
+    /** A design/ list: "<width> | <name> | <reason>" lines; "*" as the width means every width. */
+    private fun allowed(file: String, width: String): Set<String>? {
+        val f = listOf(File("design/$file"), File("../design/$file")).firstOrNull { it.exists() } ?: return null
+        return f.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.map { it.split("|").map { p -> p.trim() } }
+            .filter { it.size >= 2 && (it[0] == width || it[0] == "*") }.map { it[1] }.toSet()
+    }
+
+    /**
+     * MM-P229 (Dec 23): the 44 dp line with a ratchet. design/small-targets.txt lists every control that was under 44 dp
+     * at this width on Dec 23; a control not on it fails. A width with no lines there yet is reported only (its list goes
+     * to build/screens/small-targets-<width>.txt to copy in). MM-P216 (Dec 23): any word cut off with "..." fails at every
+     * width, unless design/cut-words.txt lists it with a reason.
+     */
+    private fun ratchets(width: String) {
+        File("build/screens/small-targets-$width.txt").writeText(smallNames.joinToString("\n") { "$width | $it | Dec 23 baseline" } + "\n")
+        File("build/screens/cut-words-$width.txt").writeText(cutNames.joinToString("\n") + "\n")
+        val base = allowed("small-targets.txt", width)
+        if (base != null && base.isNotEmpty()) {
+            val fresh = smallNames.filter { it !in base }
+            assertTrue("new controls under 44 dp at $width (make them 44 dp, or list them in design/small-targets.txt with a reason): $fresh", fresh.isEmpty())
+        }
+        val okCut = allowed("cut-words.txt", width).orEmpty()
+        val cutNow = cutNames.filter { it !in okCut }
+        assertTrue("words cut off with ... at $width (make them fit, or list them in design/cut-words.txt with a reason): $cutNow", cutNow.isEmpty())
+    }
     private val barKeys = setOf("open-padmenu", "pack-toggle", "midi-key", "mixer-key", "repitch-key", "hold-toggle", "chords-toggle", "repeat-toggle", "fx-toggle", "mute-key", "drop-key", "dock-more",
         "loop-click", "loop-countin", "loop-clone")
     private val barProblems = ArrayList<String>()

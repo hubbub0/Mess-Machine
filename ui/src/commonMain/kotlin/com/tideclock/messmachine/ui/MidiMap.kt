@@ -79,7 +79,8 @@ fun MidiMapPanel(state: AppState, modifier: Modifier = Modifier) {
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 Select("Buttons", state.midiActs, { state.midiAimAct(it) }, tag = "midimap-acts")
                 // a knob on the picked pad's volume (Nov 18)
-                Btn("Pad vol", { state.midiAim(com.tideclock.messmachine.MidiTarget("vol", state.project.sel)) }, small = true, tight = true, tag = "midimap-vol")
+                // MM-P216 (Dec 23): "Vol" (PAD VOL was cut at 344 dp); the key aims at the picked pad's volume
+                Btn("Vol", { state.midiAim(com.tideclock.messmachine.MidiTarget("vol", state.project.sel)) }, small = true, tight = true, tag = "midimap-vol")
             }
             if (list) MidiMapList(state)
         }
