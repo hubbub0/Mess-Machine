@@ -24,6 +24,13 @@ permissions:
   actions: read
   issues: write
 
+# MM-P199 (Dec 23): the nightly full phone test (nightly.yml starts this with long=true) keeps its own evidence, so the
+# next everyday build cannot overwrite it: logs on the ci-log-nightly and ci-log-phone-nightly branches, screenshots on
+# the test-screens-nightly and phone-screens-nightly releases. Everyday builds keep ci-log, ci-log-phone, test-screens
+# and phone-screens.
+env:
+  MM_NIGHTLY: ${{ (github.event_name == 'workflow_dispatch' && inputs.long) && '1' || '' }}
+
 concurrency:
   # the nightly full test has its own group, so it never cancels an everyday build (or the other way round)
   group: build-${{ github.ref }}${{ inputs.long && '-nightly' || '' }}
@@ -119,6 +126,7 @@ jobs:
           cp app/build/test-results/testDebugUnitTest/*.xml shots/ 2>/dev/null || true
           (cd shots && zip -q -r ../test-screens.zip .) || true
           tag=test-screens; case "$GITHUB_REF_NAME" in night/*|exp) tag="test-screens-${GITHUB_REF_NAME//\//-}";; esac
+          [ "$MM_NIGHTLY" = 1 ] && tag=test-screens-nightly
           if [ -f test-screens.zip ]; then
             bash tools/release.sh "$tag" "Test screenshots" "Screens from build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7}). Test outcome: ${{ steps.bigtest.outcome }}." test-screens.zip || true
           fi
@@ -178,6 +186,7 @@ jobs:
         if: always() && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/exp' || startsWith(github.ref, 'refs/heads/night/'))
         run: |
           logbr=ci-log; case "$GITHUB_REF_NAME" in night/*|exp) logbr="ci-log-${GITHUB_REF_NAME//\//-}";; esac
+          [ "$MM_NIGHTLY" = 1 ] && logbr=ci-log-nightly
           mkdir -p cilog && cd cilog
           echo "run ${GITHUB_RUN_NUMBER} ${GITHUB_SHA::7} apk ${{ job.status }}" > run.txt
           (cd .. && bash tools/precheck.sh) > precheck.txt 2>&1 || true
@@ -335,20 +344,25 @@ jobs:
           if [ -n "$open" ] && [ "$open" != "null" ]; then gh api "repos/${GITHUB_REPOSITORY}/issues/$open/comments" -f body="$body" >/dev/null || true
           else gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="[Bug] Test phone died, second try passed, build ${GITHUB_RUN_NUMBER}" -f body="$body" -f "labels[]=from-app" -f "labels[]=bug" >/dev/null || true; fi
 
-      - name: Tell Tyler when the nightly full test fails (a bug note in the app)
-        if: failure() && github.event_name == 'workflow_dispatch' && inputs.long
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          body="The nightly full phone test (both long random runs) failed on main at ${GITHUB_SHA::7}, run ${GITHUB_RUN_NUMBER}. Everyday builds only run a short random test, so this is the first sign. Steps: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="[Bug] Nightly full phone test failed, run ${GITHUB_RUN_NUMBER}" -f body="$body" -f "labels[]=from-app" -f "labels[]=bug" >/dev/null || true
-
       - name: Turn any crash back into readable names
         if: failure()
         run: |
           MAP=$(find built -name mapping.txt | head -1)
           RT=$(ls $ANDROID_HOME/cmdline-tools/*/bin/retrace 2>/dev/null | head -1)
-          if [ -n "$RT" ] && [ -s phone-out/crashes.txt ]; then $RT "$MAP" phone-out/crashes.txt | head -150; fi
+          if [ -n "$RT" ] && [ -s phone-out/crashes.txt ]; then $RT "$MAP" phone-out/crashes.txt > phone-out/crashes-readable.txt 2>&1 || true; head -150 phone-out/crashes-readable.txt; fi
+
+      # MM-P199 (Dec 23): issue #31 said only "failed" with a link Claude cannot open. The note now carries the evidence
+      # itself: the last 20 steps, the tail of each random-tap run and any crash lines (readable names when the symbol map
+      # worked). One open note for the nightly: a later failure adds a comment to it instead of a new note.
+      - name: Tell Tyler when the nightly full test fails (a bug note in the app)
+        if: failure() && env.MM_NIGHTLY == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/nightly-note.py phone-out "$GITHUB_RUN_NUMBER" "${GITHUB_SHA::7}" "https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}" > nightly-note.md || echo "The nightly full phone test failed (run ${GITHUB_RUN_NUMBER}); the note could not be put together." > nightly-note.md
+          open=$(gh api "repos/${GITHUB_REPOSITORY}/issues?state=open&labels=bug&per_page=100" --jq '[.[] | select(.title | startswith("[Bug] Nightly full phone test failed"))][0].number' 2>/dev/null)
+          if [ -n "$open" ] && [ "$open" != "null" ]; then gh api "repos/${GITHUB_REPOSITORY}/issues/$open/comments" -F body=@nightly-note.md >/dev/null || true
+          else gh api "repos/${GITHUB_REPOSITORY}/issues" -f title="[Bug] Nightly full phone test failed, run ${GITHUB_RUN_NUMBER}" -F body=@nightly-note.md -f "labels[]=from-app" -f "labels[]=bug" >/dev/null || true; fi
 
       - name: Publish the phone test screenshots
         if: always()
@@ -358,6 +372,7 @@ jobs:
           (cd phone-out && zip -q -r ../phone-screens.zip .) || true
           if [ -f phone-screens.zip ]; then
             tag=phone-screens; case "$GITHUB_REF_NAME" in night/*) tag="phone-screens-${GITHUB_REF_NAME//\//-}";; esac
+            [ "$MM_NIGHTLY" = 1 ] && tag=phone-screens-nightly
             bash tools/release.sh "$tag" "Phone test" "Emulator run for build ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7})." phone-screens.zip || true
           fi
 
@@ -366,9 +381,12 @@ jobs:
         if: always() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/night/phone'))
         run: |
           logbr=ci-log-phone; case "$GITHUB_REF_NAME" in night/*) logbr="ci-log-phone-${GITHUB_REF_NAME//\//-}";; esac
+          [ "$MM_NIGHTLY" = 1 ] && logbr=ci-log-phone-nightly
           mkdir -p plog
           echo "run ${GITHUB_RUN_NUMBER} ${GITHUB_SHA::7} phone ${{ steps.phone.outcome }}" > plog/run.txt
-          for f in steps.txt crashes.txt not-running.txt timeouts.txt host.txt host-mem.txt; do cp phone-out/$f plog/ 2>/dev/null || true; done
+          for f in steps.txt crashes.txt crashes-readable.txt not-running.txt timeouts.txt host.txt host-mem.txt; do cp phone-out/$f plog/ 2>/dev/null || true; done
+          # MM-P199: the end of each random-tap run (the last touches before a crash or freeze)
+          for f in phone-out/monkey-*.txt; do [ -f "$f" ] && tail -n 200 "$f" > "plog/$(basename "$f" .txt)-tail.txt"; done
           for f in steps.txt not-running.txt host.txt host-mem.txt; do cp phone-out-first/$f plog/first-$f 2>/dev/null || true; done
           tail -n 300 phone-out/logcat.txt > plog/logcat-tail.txt 2>/dev/null || true
           # the host's own word on the emulator (an out-of-memory kill shows here, not in the phone's log)

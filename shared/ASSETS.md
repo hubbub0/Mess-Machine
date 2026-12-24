@@ -69,4 +69,4 @@ All in `app/src/main/res/font/`, all OFL, from Google Fonts. Which UI uses which
 |---|---|
 | Design check exceptions (controls per screen, tabs) | `design/exceptions.txt` |
 | Native audio | `app/src/main/cpp/mmaudio.c`, `CMakeLists.txt` |
-| Big test and screenshots | `app/src/test/java/com/tideclock/messmachine/BigTest.kt` (also AuditTest, BarPlanTest, ChordShowTest, MonkeyTest); screenshots on the `test-screens` release, emulator shots on `phone-screens` |
+| Big test and screenshots | `app/src/test/java/com/tideclock/messmachine/BigTest.kt` (split since MM-P200: BigTest2Play for the playing flows, BigTest3Menus for menus and build D; also AuditTest, BarPlanTest, ChordShowTest, MonkeyTest); screenshots on the `test-screens` release, emulator shots on `phone-screens` |

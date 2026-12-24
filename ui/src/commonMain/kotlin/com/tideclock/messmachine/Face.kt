@@ -341,7 +341,9 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
         private set
     var awakeUntil = 0L
         private set
-    fun wake(ms: Long = 900) { awakeUntil = maxOf(awakeUntil, app.nanoTime() + ms * 1_000_000L); wakeN++ }
+    // MM-P200 (Dec 23): in the big test the wake is cut to a tenth (at most 120 ms). The frame clock runs on the wall clock
+    // here, so every touch cost the test about a second of redrawing (4 s for Edit): 430 of the big test's 966 s.
+    fun wake(ms: Long = 900) { val w = if (com.tideclock.messmachine.ui.UiFlags.testing) minOf(ms / 10, 120L) else ms; awakeUntil = maxOf(awakeUntil, app.nanoTime() + w * 1_000_000L); wakeN++ }
 
     /** Where the last finger touched, as a fraction of the face (the pupils look there). */
     var lookX by mutableFloatStateOf(.5f)
