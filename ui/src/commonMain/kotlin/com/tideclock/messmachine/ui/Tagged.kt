@@ -13,6 +13,8 @@ import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
@@ -77,7 +79,11 @@ object SwipeWash {
                 val fade = rest * if (dl == null || mine) 1f else (1f - dl.second).coerceIn(0f, 1f)
                 if (fade <= .01f) continue
                 // MM-P161: a key wears a thin bar on the edge (Tyler: "colors or the one like bar"); a pad its lens
-                if (SwipeMarks.quiet(tag)) with(SwipeMarks) { drawBar(dir, fam.color, if (mine) dl!!.second else 0f, fade) }
+                if (SwipeMarks.quiet(tag)) {
+                    // Fix list E9: on the cap only, when the control has words under its cap
+                    val below = SwipeMarks.capHeight[tag]?.let { (size.height - it.dp.toPx()).coerceAtLeast(0f) } ?: 0f
+                    inset(0f, 0f, 0f, below) { with(SwipeMarks) { drawBar(dir, fam.color, if (mine) dl!!.second else 0f, fade) } }
+                }
                 else { val k = lens(if (mine) dl!!.second else 0f); drawLens(dir, fam.color, k[0], k[1], k[2], fade) }
             }
         }

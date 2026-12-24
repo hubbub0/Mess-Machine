@@ -94,6 +94,9 @@ fun StationTray(state: AppState, which: String, modifier: Modifier = Modifier) {
     val pedal = if (which == "pedals") state.pedalOpen?.let { com.tideclock.messmachine.engine.Pedals.pedal(it) } else null
     val organ = if (which == "vox") state.voxOpen?.let { com.tideclock.messmachine.engine.Vox.organ(it) } else null
     if (pedal == null && organ == null) return
+    // Fix list E16 (Dec 23 review, correctness 11): one tray at a time: the knobs opening close the settings tray
+    // (and AppState.openTray closes the knobs)
+    androidx.compose.runtime.LaunchedEffect(pedal?.id, organ?.id) { if (state.tray == "door") SettingsDoor.close(state) else if (state.tray != null) state.tray = null }
     Column(
         modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 6.dp).trayFrame().tagged("station-tray")
             .heightIn(max = 300.dp).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 12.dp, vertical = 8.dp),

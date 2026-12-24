@@ -3164,7 +3164,7 @@ class AppState(
     /** MM-P210: the pitch wheel and filter lie on their sides (the Perform Row), so a swipe up is free for their settings. */
     fun sidewaysSliders(): Boolean = layout == "new" && barsSide.isEmpty()
 
-    fun openTray(kind: String?) { tray = kind; menuArmed = false; if (kind != null) notes.trail("settings $kind") }
+    fun openTray(kind: String?) { tray = kind; menuArmed = false; if (kind != null) { pedalOpen = null; voxOpen = null; notes.trail("settings $kind") } }  // Fix list E16: one tray
 
     /** The Menu button: the first tap arms it, the second opens what you touched last (the picked pad when nothing). */
     fun menuTap() {

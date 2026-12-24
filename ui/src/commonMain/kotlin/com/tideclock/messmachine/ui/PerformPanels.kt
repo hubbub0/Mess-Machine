@@ -117,8 +117,9 @@ fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
         DuckKnob(state)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)) {
             T(if (state.xyHP) "THIN\nFILTER" else "MUD\nFILTER", size = 13.sp, color = Hw.Brass, spacing = .1.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
-            Btn("Low pass", { state.switchXyHP(false) }, on = !state.xyHP, small = true, onColor = C.Teal)
-            Btn("High pass", { state.switchXyHP(true) }, on = state.xyHP, small = true, onColor = C.Teal)
+            // Fix list E13 (MM-P209): the filter pair is a pick-one, so it is the slider
+            PickRow(listOf(Triple("Low pass", "xy-lowpass") { state.switchXyHP(false) }, Triple("High pass", "xy-highpass") { state.switchXyHP(true) }),
+                if (state.xyHP) 1 else 0, Modifier.weight(1.4f), tag = "xy-filter", icons = listOf("Low pass", "High pass"), onColor = C.Teal)
         }
         XyPad(state, xyHeight)
     }
@@ -132,9 +133,15 @@ fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
 fun DuckKnob(state: AppState) {
     @Suppress("UNUSED_VARIABLE") val vv = state.version
     val k = com.tideclock.messmachine.engine.FxParams.DUCK
-    Box(Modifier.fillMaxWidth().tagged("master-duck")) {
-        SliderRow("Duck", state.fxKnob(k), 0f..1f, { if (it < .02f) "off" else "${(it * 100).toInt()}%" },
-            { v -> state.setFxKnob(k, v, false) }, { state.setFxKnob(k, state.fxKnob(k), true) }, accent = C.Teal)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.weight(1.5f).tagged("master-duck")) {
+            SliderRow("Duck", state.fxKnob(k), 0f..1f, { if (it < .02f) "off" else "${(it * 100).toInt()}%" },
+                { v -> state.setFxKnob(k, v, false) }, { state.setFxKnob(k, state.fxKnob(k), true) }, accent = C.Teal)
+        }
+        // Fix list E12 (Dec 23 review: the reverb A/B was buried in Settings): the same Old reverb setting, flipped here
+        // while the loop plays (MM-P218, the lead's call for Tyler's A/B)
+        PickRow(listOf(Triple("New verb", "verb-new") { state.engineFx.switchOldReverb(false) }, Triple("Old verb", "verb-old") { state.engineFx.switchOldReverb(true) }),
+            if (state.engineFx.oldReverb) 1 else 0, Modifier.weight(1f), tag = "verb-ab", onColor = C.Teal)
     }
 }
 

@@ -148,7 +148,8 @@ fun PanelKey(
         androidx.compose.foundation.layout.Box(
             androidx.compose.ui.Modifier.widthIn(max = capW.dp).fillMaxWidth().height(capH.dp + UiLook.lip).offset(0.dp, if (pressed) 2.dp else 0.dp)
                 .bakelite(on, lamp, pressed, danger = tier == Tier.Danger, brass = tier == Tier.Primary, lamped = lamped,
-                    tint = fam?.color, fill = fam != null)
+                    tint = fam?.color, fill = fam != null, deco = (tag ?: text).hashCode(), drip = false,
+                    stitches = tag == null || "up" !in state.swipeWashFor(tag).keys, doorMark = door != null)
                 .padding(bottom = UiLook.lip),
             contentAlignment = androidx.compose.ui.Alignment.Center,
         ) {

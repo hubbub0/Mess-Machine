@@ -1037,6 +1037,12 @@ class BigTest : BigTestBase() {
         state.capture.capture(); state.engine.render(buf, 256); state.tick(System.nanoTime()); settle()
         assertEquals("Capture after Undo brings them back", withRec, loopText())
         state.undo(); settle()
+        // Fix list E11: a short flick left (20 dp, past the touch slop, short of Capture's 44 dp) is Capture intent: it never
+        // arms Rec, and says how
+        val d = rule.density.density
+        at("rec").performTouchInput { swipe(Offset(center.x + 10f * d, center.y), Offset(center.x - 10f * d, center.y), 80) }; settle()
+        assertFalse("a short flick left never arms Rec", state.live.rec)
+        assertEquals("Swipe further left to Capture.", state.toast)
         state.engine.stop(); state.engine.render(buf, 256); state.tick(System.nanoTime()); settle()
     }
 

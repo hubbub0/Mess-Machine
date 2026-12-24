@@ -76,8 +76,8 @@ class BigTestConsist23 {
 
     private fun exists(tag: String) = rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
 
-    /** Hold a finger still on a control past the fill ring's 0.55 s, then lift. */
-    private fun hold(tag: String, ms: Long = 700) {
+    /** Hold a finger still on a control past the fill ring (0.55 s, or 0.8 s on a key that also taps: Fix list E8), then lift. */
+    private fun hold(tag: String, ms: Long = 1000) {
         at(tag).performTouchInput { down(center) }
         rule.mainClock.advanceTimeBy(ms); settle()
         rule.onNodeWithTag(tag).performTouchInput { advanceEventTime(50); up() }
@@ -97,6 +97,19 @@ class BigTestConsist23 {
         shot("c23-01-hold-tray")
         at("tray-done").performClick(); settle()
         assertEquals(null, state.tray)
+        // Fix list E8: a slow, firm tap (0.6 s, under the 0.8 s ring) still switches Hold and opens nothing
+        // (the clock held still, so waiting for idle cannot run the ring's timer past 0.6 s)
+        at("hold-toggle")
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithTag("hold-toggle").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(600)
+        rule.onNodeWithTag("hold-toggle").performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(50)
+        rule.mainClock.autoAdvance = true; settle()
+        assertEquals("a slow tap switches Hold (tray ${state.tray})", !was, state.holdOn)
+        assertEquals("and opens no tray", null, state.tray)
+        at("hold-toggle").performClick(); settle()
+        assertEquals(was, state.holdOn)
         // a quick swipe up on a dock key no longer opens settings (the flick went)
         at("hold-toggle").performTouchInput { swipeUp() }; settle()
         assertEquals("no flick to settings on dock keys", null, state.tray)
@@ -186,5 +199,37 @@ class BigTestConsist23 {
         assertEquals("Snare and Clap are two pictures", false,
             com.tideclock.messmachine.ui.Icons.named("Type snare") == com.tideclock.messmachine.ui.Icons.named("Clap"))
         shot("c23-09-starter-icons")
+    }
+    /** Fix list E (Dec 23 reviews): one tray on Live, the reverb A/B on Perform, the clears keep their verb, sliders. */
+    @Test fun fixListReviewItems() {
+        // E16: opening the settings tray closes a pedal's knobs, and the knobs opening close the settings tray
+        rule.runOnUiThread { state.liveRoom.openView("pedals"); state.tab = Tab.Live }; settle()
+        rule.runOnUiThread { state.pedalOpen = "verb" }; settle()
+        assertTrue("the Verb knobs show", exists("station-tray"))
+        // E13: the Verb's type is a slider of stops
+        assertTrue("Verb type is a pick-one slider", exists("pedal-verb-type-1"))
+        at("pedal-verb-type-1").performClick(); settle()
+        assertEquals("spring picked", 1, com.tideclock.messmachine.engine.Pedals.verbType(state.pedalKnob("verb", 0)))
+        rule.runOnUiThread { state.openTray("hold") }; settle()
+        assertEquals("a settings tray closes the knobs", null, state.pedalOpen)
+        assertFalse(exists("station-tray"))
+        rule.runOnUiThread { state.pedalOpen = "verb" }; settle()
+        assertEquals("the knobs close the settings tray", null, state.tray)
+        shot("e16-one-tray")
+        rule.runOnUiThread { state.pedalOpen = null }; settle()
+        // E12: the Old reverb A/B beside Duck on the Perform tab's master page, the same setting as in Settings
+        rule.runOnUiThread { state.tab = Tab.Perform }; settle()
+        val was = state.engineFx.oldReverb
+        at("verb-old").performClick(); settle()
+        assertTrue("Old verb picked", state.engineFx.oldReverb)
+        shot("e12-verb-ab")
+        at("verb-new").performClick(); settle()
+        assertFalse(state.engineFx.oldReverb)
+        rule.runOnUiThread { state.engineFx.switchOldReverb(was) }; settle()
+        assertTrue("the filter pair is a slider", exists("xy-highpass"))
+        // E14: the clears say Clear
+        rule.runOnUiThread { state.tab = Tab.Steps }; settle()
+        val words = rule.onAllNodesWithText("Clear", substring = true, ignoreCase = true).fetchSemanticsNodes().mapNotNull { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }?.joinToString(" ") { t -> t.text } }.joinToString(" | ")
+        assertTrue("the clears say Clear ($words)", words.lowercase().contains("clear a") || words.lowercase().contains("clear loop a"))
     }
 }
