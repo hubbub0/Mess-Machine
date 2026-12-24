@@ -93,6 +93,6 @@ class EmptyPads internal constructor(private val s: AppState) {
         private val ALL = linkedMapOf("left" to Family.Places, "up" to Family.Source, "right" to Family.Record, "down" to Family.Record)
         private val NO_SYNTH = linkedMapOf("up" to Family.Source, "right" to Family.Record, "down" to Family.Record)
         /** What each swipe does, for the word chip by the finger. */
-        val WORDS = linkedMapOf("left" to "SYNTH", "up" to "LIBRARY", "down" to "REC NOW", "right" to "REC 1 2 3 4")
+        val WORDS = linkedMapOf("left" to "SYNTH", "up" to "SOUNDS", "down" to "REC NOW", "right" to "REC 1 2 3 4")
     }
 }

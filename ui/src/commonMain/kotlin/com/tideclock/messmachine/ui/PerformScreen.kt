@@ -78,7 +78,7 @@ private fun PerformPadSide(state: AppState, room: androidx.compose.ui.unit.Dp) {
 @Composable
 fun SeqSwitch(state: AppState) {
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp).tagged("seq-switch"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        T("SEQUENCE", size = 11.sp, color = C.Dim, spacing = .12.em)
+        T("SEQ", size = 11.sp, color = C.Dim, spacing = .12.em)
         // Nov 22: two views, one pick, so a slider
         // Nov 24 (Tyler's video): a third view, the Mixer, for each pad's level and each bank's
         PickSlider(listOf("Steps" to "Steps", "Roll" to "Roll", "Mixer" to "Mixer"), if (state.mixerOn) 2 else if (state.tab == Tab.Roll) 1 else 0,

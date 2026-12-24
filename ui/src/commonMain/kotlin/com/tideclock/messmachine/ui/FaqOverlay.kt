@@ -133,14 +133,14 @@ val SPEED_STOPS = listOf(
     "topbar" to "The top bar: Play, Stop, Rec, Undo, the tempo, What the FAQ (tap it, then tap anything) and the menu.",
     // review fix (Dec 19): Live is a tab now (this line has no recorded voice until it is voiced again; it shows as text)
     // MM-P207 (Dec 23): Bail is the Play tab now (this line has no recorded voice until it is voiced again; it shows as text)
-    "tab-Pads" to "The tabs: Play, Synth, Seq, Perform, Sounds and Live. A tap on Play closes everything open and lands on the pads.",
+    "tab-Pads" to "The tabs: Pads, Synth, Seq, Perform, Sounds and Live. A tap on Pads closes everything open and lands on the pads.",
     // MM-P135 (Dec 18): the swipes changed, so this line has no recorded voice until it is voiced again (it shows as text)
     "loop-open" to "The loop key: tap it for loops A to H from any page. Swipe up for the next loop, down for the one before, left to double, right to clone into the next loop.",
     "pad-0" to "Pads: tap to play, hold to keep playing, draw a circle for the pad's XY. Empty pads: top corner records, bottom corner picks a sound.",
     "open-padmenu" to "The bottom bar stays under the page. Classic layout: Menu, then tap anything for its settings (swipe right off a pad, then Edit, for its Edit tray). Then Pack, Hold, Repeat, Chords and the key.",
     "pack-toggle" to "Pack opens the picked pad's FannyPack under its row: the Padiano, live FX faders, an LFO and XY, whichever you packed.",
     "dock-open" to "The side dock (Classic layout): Lock, Hold, the pitch wheel, the filter, Repeat and whatever else you put on it.",
-    "perform-handle" to "The perform row: swipe it up for Lock, the pitch wheel, the filter, Repeat's rate and pattern, Toss and whatever else you put on it. Drag it left or right to move it and the bottom rows to that edge.",
+    "perform-handle" to "The perform row: swipe it up for Lock, the pitch wheel, the filter, Repeat's rate and pattern, Throws and whatever else you put on it. Drag it left or right to move it and the bottom rows to that edge.",
     "tab-Steps" to "Steps: tap or slide to paint steps; tap a sound's name for row tools; Auto shows recorded moves as lanes you can draw.",
     "notes" to "The ladybug on the Menu key: tap it, talk, tap it again, and a note for Claude waits on the phone. Notes and replies are in the menu.",
 )

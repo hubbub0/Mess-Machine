@@ -148,7 +148,7 @@ fun PadsScreen(state: AppState) {
         if (CARD_SHELF_SHOWN && state.cardShelf && !state.keysMode && !state.stepMode && !state.showFx && state.keyboards.isEmpty()) CardShelf(state)
         if (!state.keysMode && state.keyboards.isEmpty()) {
             Help(
-                "Tap a pad to play it. On an empty pad, the top corner records and the bottom corner picks a sound; or swipe it left for a synth, up for the library, right to record after a count, down to record now. Swipe a pad with a sound up to mute it, down for its Padiano, right for its FX (Edit there opens everything about it). " +
+                "Tap a pad to play it. On an empty pad, the top corner records and the bottom corner picks a sound; or swipe it left for a synth, up for Sounds, right to record after a count, down to record now. Swipe a pad with a sound up to mute it, down for its Padiano, right for its FX (Edit there opens everything about it). " +
                     "The key, by the bank numbers, sets the scale and chords. Repeat rolls whatever you hold, and with Rec on while playing, every hit lands in the loop.",
                 modifier = Modifier.padding(top = 14.dp),
             )
@@ -1000,7 +1000,7 @@ fun SideBars(state: AppState, side: String) {
                 val on = state.tab == t || (play && state.tab == com.tideclock.messmachine.Tab.Console) || (t == com.tideclock.messmachine.Tab.Steps && state.tab == com.tideclock.messmachine.Tab.Roll)
                 val icon = when (t) { com.tideclock.messmachine.Tab.Pads -> "Play tab"; com.tideclock.messmachine.Tab.Synth -> "Synth"; com.tideclock.messmachine.Tab.Steps -> "Steps"; com.tideclock.messmachine.Tab.Roll -> "Roll"; com.tideclock.messmachine.Tab.Song -> "Song"; com.tideclock.messmachine.Tab.Perform -> "FX"; com.tideclock.messmachine.Tab.Live -> "Live"; else -> "Sounds" }
                 BarBtn(state, t.label, icon, { if (play) playTabTap(state) else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}",
-                    word = if (play) "Play" else if (t == com.tideclock.messmachine.Tab.Steps) "Seq" else t.label, modifier = Modifier.fillMaxWidth().liveGlow(state, t).let { if (play) it.playTabGestures(state) else it })
+                    word = if (play) "Pads" else if (t == com.tideclock.messmachine.Tab.Steps) "Seq" else t.label, modifier = Modifier.fillMaxWidth().liveGlow(state, t).let { if (play) it.playTabGestures(state) else it })
             }
         }
     }

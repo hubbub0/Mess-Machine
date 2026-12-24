@@ -27,6 +27,7 @@ w344 | HOLD | Dec 23 baseline
 w344 | H· | Dec 23 baseline
 w344 | IN KEY | Dec 23 baseline
 w344 | KEYS | Dec 23 baseline
+w344 | PADIANO | MM-P215 (Dec 23): the Edit tray's Keys drawer, renamed Padiano (KEYS above is its old word, same size)
 w344 | LOOP | Dec 23 baseline
 w344 | MEDIUM | Dec 23 baseline
 w344 | MENU | Dec 23 baseline
@@ -88,6 +89,7 @@ w368-view70 | HOLD | Dec 23 baseline
 w368-view70 | H· | Dec 23 baseline
 w368-view70 | IN KEY | Dec 23 baseline
 w368-view70 | KEYS | Dec 23 baseline
+w368-view70 | PADIANO | MM-P215 (Dec 23): the Edit tray's Keys drawer, renamed Padiano (KEYS above is its old word, same size)
 w368-view70 | Keep playing when I leave | Dec 23 baseline
 w368-view70 | Kids mode | Dec 23 baseline
 w368-view70 | LOOP | Dec 23 baseline
@@ -164,6 +166,7 @@ w369 | HOLD | Dec 23 baseline
 w369 | H· | Dec 23 baseline
 w369 | IN KEY | Dec 23 baseline
 w369 | KEYS | Dec 23 baseline
+w369 | PADIANO | MM-P215 (Dec 23): the Edit tray's Keys drawer, renamed Padiano (KEYS above is its old word, same size)
 w369 | LOOP | Dec 23 baseline
 w369 | MEDIUM | Dec 23 baseline
 w369 | MENU | Dec 23 baseline
@@ -218,6 +221,7 @@ w411 | HOLD | Dec 23 baseline
 w411 | H· | Dec 23 baseline
 w411 | IN KEY | Dec 23 baseline
 w411 | KEYS | Dec 23 baseline
+w411 | PADIANO | MM-P215 (Dec 23): the Edit tray's Keys drawer, renamed Padiano (KEYS above is its old word, same size)
 w411 | LOOP | Dec 23 baseline
 w411 | MEDIUM | Dec 23 baseline
 w411 | MIDI | Dec 23 baseline
@@ -267,6 +271,7 @@ w707-view70 | Force into key: no notes outside the key | Dec 23 baseline
 w707-view70 | IN KEY | Dec 23 baseline
 w707-view70 | Ignore the speaker while recording (expe | Dec 23 baseline
 w707-view70 | KEYS | Dec 23 baseline
+w707-view70 | PADIANO | MM-P215 (Dec 23): the Edit tray's Keys drawer, renamed Padiano (KEYS above is its old word, same size)
 w707-view70 | Keep playing when I leave | Dec 23 baseline
 w707-view70 | Kids mode | Dec 23 baseline
 w707-view70 | LOOP | Dec 23 baseline
@@ -318,6 +323,7 @@ w707 | FX | Dec 23 baseline
 w707 | Fold | Dec 23 baseline
 w707 | IN KEY | Dec 23 baseline
 w707 | KEYS | Dec 23 baseline
+w707 | PADIANO | MM-P215 (Dec 23): the Edit tray's Keys drawer, renamed Padiano (KEYS above is its old word, same size)
 w707 | LOOP | Dec 23 baseline
 w707 | MEDIUM | Dec 23 baseline
 w707 | MIDI MAP | Dec 23 baseline
@@ -355,6 +361,7 @@ w822-land-view70 | Force into key: no notes outside the key | Dec 23 baseline
 w822-land-view70 | IN KEY | Dec 23 baseline
 w822-land-view70 | Ignore the speaker while recording (expe | Dec 23 baseline
 w822-land-view70 | KEYS | Dec 23 baseline
+w822-land-view70 | PADIANO | MM-P215 (Dec 23): the Edit tray's Keys drawer, renamed Padiano (KEYS above is its old word, same size)
 w822-land-view70 | Keep playing when I leave | Dec 23 baseline
 w822-land-view70 | Kids mode | Dec 23 baseline
 w822-land-view70 | LOOP | Dec 23 baseline

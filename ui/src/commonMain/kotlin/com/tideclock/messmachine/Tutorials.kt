@@ -164,7 +164,7 @@ object Tutorials {
         Tutorial("loops", "Sounds", "Loops at your tempo", "Qbldy loops play one bar at whatever tempo your mess is.", listOf(
             TutStep("Tap SOUNDS.", t("tab-Sounds")) { s, _ -> s.tab == Tab.Sounds },
             TutStep("Open the Qbldy Loops jar and put a loop on a pad.", t("jar-loops")) { s, _ -> s.project.kit.any { it.startsWith("loop:") } },
-            TutStep("Tap PLAY and play the loop's pad.", t("tab-Pads")) { s, c -> s.tab == Tab.Pads && played(s, c, 1) },
+            TutStep("Tap PADS and play the loop's pad.", t("tab-Pads")) { s, c -> s.tab == Tab.Pads && played(s, c, 1) },
             TutStep("Tap the BPM at the top, change the tempo, close it and play the loop again: same pitch, new speed.", t("bpm")) { s, c -> s.project.bpm != c.bpm0 && played(s, c, 1) },
         )),
         Tutorial("packs", "Sounds", "Packs", "Sounds picked in the Vault, sent to the app as jars.", listOf(
@@ -207,7 +207,7 @@ object Tutorials {
         Tutorial("bottle", "Writing", "Bottle it", "Turn the loop you made into one sound on a pad.", listOf(
             TutStep("Tap STEPS and tap a few steps.", t("tab-Steps")) { s, _ -> s.project.pat().used() },
             TutStep("Tap the loop readout at the top, then Bottle it. The loop becomes a sound on a free pad.", { s -> if (s.loopStripOpen) "bottle" else "loop-open" }) { s, c -> s.project.kit.count { it.isNotEmpty() } > c.kit0 },
-            TutStep("Tap PLAY and play the new pad.", t("tab-Pads")) { s, c -> s.tab == Tab.Pads && played(s, c, 1) },
+            TutStep("Tap PADS and play the new pad.", t("tab-Pads")) { s, c -> s.tab == Tab.Pads && played(s, c, 1) },
         )),
         Tutorial("mic", "Sounds", "Record onto a pad", "Any empty pad is a record button: catch a sound with the mic.", listOf(
             TutStep("Tap 2 under BANK: these pads are empty.", t("bank-1")) { s, _ -> s.bank == 1 },
@@ -229,10 +229,10 @@ object Tutorials {
             TutStep("Draw a circle on that pad and push the ball around: hear the new setup.", t("pad-0")) { s, c -> if (s.sphere != null) c.seen.add("sphere"); "sphere" in c.seen && s.sphere == null },
         )),
         Tutorial("desk", "Playing", "My Desk", "Build your own playing surface from pieces: pads, keys, XY, effects.", listOf(
-            TutStep("Open the menu at the top right, then Settings. Pick My Desk under Play layout, then the screw in the corner.", { s -> if (s.overlay == Overlay.Settings) (if (s.tab == Tab.Console) "done" else "layout-desk") else "menu" }) { s, c -> (s.tab == Tab.Console && s.overlay == null).also { if (it) c.con0 = s.console.size } },
+            TutStep("Open the menu at the top right, then Settings. Pick My Desk under Pads tab shows, then the screw in the corner.", { s -> if (s.overlay == Overlay.Settings) (if (s.tab == Tab.Console) "done" else "layout-desk") else "menu" }) { s, c -> (s.tab == Tab.Console && s.overlay == null).also { if (it) c.con0 = s.console.size } },
             TutStep("Tap + Add and pick a piece.", t("console-add")) { s, c -> s.console.size > c.con0 },
             TutStep("Play the piece you added.") { s, c -> played(s, c, 2) },
-            TutStep("Back to the pads: menu, Settings, Play layout, Pads.", { s -> if (s.overlay == Overlay.Settings) (if (s.tab == Tab.Pads) "done" else "layout-pads") else "menu" }) { s, _ -> s.tab == Tab.Pads },
+            TutStep("Back to the pads: menu, Settings, Pads tab shows, Pads.", { s -> if (s.overlay == Overlay.Settings) (if (s.tab == Tab.Pads) "done" else "layout-pads") else "menu" }) { s, _ -> s.tab == Tab.Pads },
         )),
         Tutorial("granular", "Synths", "Granular from your sounds", "Turn any sound in your mess into a cloud of grains.", listOf(
             TutStep("Tap SYNTH.", t("tab-Synth")) { s, _ -> s.tab == Tab.Synth },
