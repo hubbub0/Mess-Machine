@@ -212,7 +212,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                 label = "sheet",
             ) { o ->
                 when (o) {
-                    is Overlay.Picker -> Sheet(state, "Pick a sound for pad ${o.pad + 1}", Family.Source) { SoundsScreen(state, o.pad) }
+                    is Overlay.Picker -> Sheet(state, "Sounds for pad ${o.pad + 1}", Family.Source) { SoundsScreen(state, o.pad) }
                     is Overlay.Doctor -> Sheet(state, "Sample", Family.Source) { DoctorScreen(state, o.key) }
                     is Overlay.Xy -> Sheet(state, "XY for pad ${o.pad + 1}", Family.Shape) { XyEditor(state, o.pad) }
                     Overlay.Files -> Sheet(state, "Messes", Family.Places) { FilesScreen(state) }
@@ -810,7 +810,7 @@ private fun TabsRow(state: AppState) {
                 val play = t == Tab.Pads
                 val on = state.tab == t || (play && state.tab == Tab.Console) || (t == Tab.Steps && state.tab == Tab.Roll)
                 val icon = when (t) { Tab.Pads -> "Play tab"; Tab.Synth -> "Synth"; Tab.Steps -> "Steps"; Tab.Roll -> "Roll"; Tab.Song -> "Song"; Tab.Perform -> "FX"; Tab.Live -> "Live"; else -> "Sounds" }
-                BarBtn(state, t.label, icon, { if (play) playTabTap(state) else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}", word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label,
+                BarBtn(state, t.label, icon, { if (play) playTabTap(state) else state.tab = t }, on = on, enabled = !state.locked, tag = "tab-${t.label}", word = if (play) "Pads" else if (t == Tab.Steps) "Seq" else t.label,
                     modifier = Modifier.weight(1f).levelGlow(state, tabFeat(t)).liveGlow(state, t).let { if (play) it.playTabGestures(state) else it })
             }
             return@Row
@@ -832,7 +832,7 @@ private fun TabsRow(state: AppState) {
                     .tagged("tab-${t.label}"),
                 contentAlignment = Alignment.Center,
             ) {
-                T(if (play) "PLAY" else if (t == Tab.Steps) "SEQ" else t.label.uppercase(), size = 11.sp, color = if (on) C.Ink else if (state.locked) C.Empty else C.Dim, spacing = .02.em, lines = 1)
+                T(if (play) "PADS" else if (t == Tab.Steps) "SEQ" else t.label.uppercase(), size = 11.sp, color = if (on) C.Ink else if (state.locked) C.Empty else C.Dim, spacing = .02.em, lines = 1)
             }
         }
     }
@@ -869,7 +869,7 @@ fun TabSlot(state: AppState, modifier: Modifier) {
             val play = t == Tab.Pads
             val on = state.tab == t || (play && state.tab == Tab.Console) || (t == Tab.Steps && state.tab == Tab.Roll)
             val icon = when (t) { Tab.Pads -> "Play tab"; Tab.Synth -> "Synth"; Tab.Steps -> "Steps"; Tab.Roll -> "Roll"; Tab.Song -> "Song"; Tab.Perform -> "FX"; Tab.Live -> "Live"; else -> "Sounds" }
-            val word = if (play) "Play" else if (t == Tab.Steps) "Seq" else t.label
+            val word = if (play) "Pads" else if (t == Tab.Steps) "Seq" else t.label
             val res = Icons.all[icon]?.first
             Column(
                 Modifier.weight(1f).levelGlow(state, tabFeat(t)).liveGlow(state, t).let { if (play) it.playTabGestures(state) else it }

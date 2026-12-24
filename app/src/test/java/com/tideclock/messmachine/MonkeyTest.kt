@@ -117,8 +117,7 @@ class MonkeyTest {
     private fun tab(label: String) {
         if (label == "Console") {
             rule.onNodeWithTag("tab-Pads").performClick(); settle()
-            // locked, or a sheet over the page: the switch isn't there to press, like for a finger
-            if (rule.onAllNodesWithTag("view-desk").fetchSemanticsNodes().isNotEmpty()) { at("view-desk").performClick(); settle() }
+            // the Play tab's view row (and its My Desk switch) went on Nov 18; My Desk is a Settings choice now
             return
         }
         rule.onNodeWithTag("tab-$label").performClick(); settle()

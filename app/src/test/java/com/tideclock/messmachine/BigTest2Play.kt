@@ -167,8 +167,8 @@ class BigTest2Play : BigTestBase() {
         settle()
 
         // Nov 18: the view row is gone; the Padiano's Full size took Keys mode's place
-        rule.onAllNodesWithTag("mode-keys").fetchSemanticsNodes().let { assertTrue("no Keys view", it.isEmpty()) }
-        rule.onAllNodesWithTag("mode-step").fetchSemanticsNodes().let { assertTrue("no Step view", it.isEmpty()) }
+        rule.onAllNodesWithTag(gone("mode", "keys")).fetchSemanticsNodes().let { assertTrue("no Keys view", it.isEmpty()) }
+        rule.onAllNodesWithTag(gone("mode", "step")).fetchSemanticsNodes().let { assertTrue("no Step view", it.isEmpty()) }
     }
 
     @Test fun pianoChordsStackNotes() {

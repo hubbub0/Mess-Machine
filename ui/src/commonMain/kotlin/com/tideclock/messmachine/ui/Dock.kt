@@ -147,7 +147,7 @@ private fun PerformKey(state: AppState, t: String) {
     when (t) {
         "lock" -> Column(horizontalAlignment = Alignment.CenterHorizontally) { LockButton(state) }
         "repeat" -> Btn("Repeat", { state.repeatKey.tap() }, small = true, tight = true, on = state.live.nr, onColor = C.Pink, tag = "dock-repeat", icon = "Repeat", modifier = Modifier.fillMaxWidth().repeatKeyGestures(state, "dock-repeat"))
-        "throws" -> Btn("Toss", { state.showFx = !state.showFx }, small = true, tight = true, on = state.showFx, onColor = C.Pink, tag = "dock-throws", icon = "FX", modifier = Modifier.fillMaxWidth())
+        "throws" -> Btn("Throws", { state.showFx = !state.showFx }, small = true, tight = true, on = state.showFx, onColor = C.Pink, tag = "dock-throws", icon = "FX", modifier = Modifier.fillMaxWidth())
         "mouth" -> Btn(if (state.mouthOn && state.mouthHeard) "Wub" else "Mouth", { state.switchMouth() }, small = true, tight = true, on = state.mouthOn, onColor = C.Pink, tag = "dock-mouth", icon = "Mouth", modifier = Modifier.fillMaxWidth())
         "xy" -> Btn(state.xyOf(pad).name.take(7), { if (state.project.kit[pad].isNotEmpty()) state.cycleXy(pad) }, small = true, tight = true, tag = "dock-xy", icon = "XY square", modifier = Modifier.fillMaxWidth())
         "desk" -> Btn(state.desks.getOrNull(state.deskIdx)?.name?.take(7) ?: "Desk", { state.nextDesk() }, small = true, tight = true, tag = "dock-desk", icon = "Desk", modifier = Modifier.fillMaxWidth())
@@ -402,7 +402,7 @@ private fun DockItem(state: AppState, t: String) {
         }
         "pitch" -> PitchWheel(state)
         // build 107: the perform effects panel (stutter, echo throw, tape stop...) moved here from the bottom bar's FX
-        "throws" -> DockBtn("TOSS", { state.showFx = !state.showFx }, tag = "dock-throws", on = state.showFx, onColor = C.Pink)
+        "throws" -> DockBtn("THROWS", { state.showFx = !state.showFx }, tag = "dock-throws", on = state.showFx, onColor = C.Pink)
         "xy" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val pad = state.project.sel
             DockBtn("XY", { if (state.project.kit[pad].isNotEmpty()) state.cycleXy(pad) }, tag = "dock-xy", onColor = C.Pink)

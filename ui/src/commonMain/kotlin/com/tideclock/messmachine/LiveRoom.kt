@@ -544,7 +544,7 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
                 s.engine.preview(out, null, 0)
                 heard = out; heardAt = s.nanoTime(); heardNotes = null
                 playing = which; takeV++
-                s.say("$name, on a ${if (vox) "voice" else "pluck"} from the library. Record a take to hear it on you.")
+                s.say("$name, on a ${if (vox) "voice" else "pluck"} from Sounds. Record a take to hear it on you.")
             }
         }
     }

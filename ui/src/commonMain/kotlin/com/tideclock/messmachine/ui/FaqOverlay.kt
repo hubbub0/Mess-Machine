@@ -130,18 +130,19 @@ fun BoxScope.FaqOverlay(state: AppState) {
 
 /** The speed guide's stops: what to ring, and one line about it. */
 val SPEED_STOPS = listOf(
-    "topbar" to "The top bar: Play, Stop, Rec, Undo, the tempo, What the FAQ (tap it, then tap anything) and the menu.",
-    // review fix (Dec 19): Live is a tab now (this line has no recorded voice until it is voiced again; it shows as text)
-    // MM-P207 (Dec 23): Bail is the Play tab now (this line has no recorded voice until it is voiced again; it shows as text)
-    "tab-Pads" to "The tabs: Play, Synth, Seq, Perform, Sounds and Live. A tap on Play closes everything open and lands on the pads.",
-    // MM-P135 (Dec 18): the swipes changed, so this line has no recorded voice until it is voiced again (it shows as text)
+    // Dec 23 (Tyler: "tons and tons of stuff missing from the tutorial and guide"): rewritten for the app as it is now.
+    // A line whose words changed has no recorded voice until What the FAQ voices it again (tools/voice); it shows as text.
+    // The Classic-only stops (Menu, Pack, the side dock) left: the FAQ explains those keys on a Classic layout.
+    "topbar" to "The top bar: Play, Stop, Rec, Undo, the tempo, the loop key and the menu. Swipe Rec down for Automation, left for Capture: the last 8 bars you played, even with Rec off.",
+    "undo" to "Undo: tap for the last change. Swipe left for a bar, right for a loop pass, up for Redo. Hold it to take back everything since Play.",
+    "tab-Pads" to "The tabs: Pads, Synth, Seq, Perform, Sounds and Live. A tap on Pads closes everything open and lands on the pads.",
     "loop-open" to "The loop key: tap it for loops A to H from any page. Swipe up for the next loop, down for the one before, left to double, right to clone into the next loop.",
-    "pad-0" to "Pads: tap to play, hold to keep playing, draw a circle for the pad's XY. Empty pads: top corner records, bottom corner picks a sound.",
-    "open-padmenu" to "The bottom bar stays under the page. Classic layout: Menu, then tap anything for its settings (swipe right off a pad, then Edit, for its Edit tray). Then Pack, Hold, Repeat, Chords and the key.",
-    "pack-toggle" to "Pack opens the picked pad's FannyPack under its row: the Padiano, live FX faders, an LFO and XY, whichever you packed.",
-    "dock-open" to "The side dock (Classic layout): Lock, Hold, the pitch wheel, the filter, Repeat and whatever else you put on it.",
-    "perform-handle" to "The perform row: swipe it up for Lock, the pitch wheel, the filter, Repeat's rate and pattern, Toss and whatever else you put on it. Drag it left or right to move it and the bottom rows to that edge.",
-    "tab-Steps" to "Steps: tap or slide to paint steps; tap a sound's name for row tools; Auto shows recorded moves as lanes you can draw.",
+    "pad-0" to "Pads: tap to play, draw a circle for the pad's XY. Swipe a pad up to mute it, down for its Padiano, left for its Sample sheet, right for its FX. Empty pads swipe too.",
+    "face-beat-row" to "Under the pads: Face opens a face you play with your fingers. Beatbox learns your mouth drums and plays the pads with them.",
+    "bottomdock" to "The bottom bar: Hold, Chords, Repeat and Mute in the same place on every tab, then MIDI, Mixer, Re-pitch, Drop and the key. Hold a key for its settings.",
+    "perform-handle" to "The perform row: swipe it up for Lock, the pitch wheel, the filter, Repeat's rate and pattern, Throws and whatever else you put on it. Drag it left or right to move it and the bottom rows to that edge.",
+    "tab-Steps" to "Seq: tap or slide to paint steps, hold a step for its sheet, tap a sound's name for row tools. Roll, beside Steps, draws notes with lengths.",
+    "tab-Live" to "Live: play and sing through the pedals and Vox, and record bars of yourself in the pool. With wired headphones you hear yourself live.",
     "notes" to "The ladybug on the Menu key: tap it, talk, tap it again, and a note for Claude waits on the phone. Notes and replies are in the menu.",
 )
 

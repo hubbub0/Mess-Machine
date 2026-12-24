@@ -42,7 +42,8 @@ val START_LINES = listOf(
     "Tap a pad. It plays. Tap a few at once.",
     // MM-P109 (Dec 16): the card names Rec, the key that makes the loop your own
     "Press Play, then tap Rec and tap pads: that is your loop.",
-    "Swipe a pad right, then Edit, for its settings.",
+    // Dec 23: the pad swipes most people reach for first (Edit on the FX strip opens everything about the pad)
+    "Swipe a pad down for a keyboard, right for its effects. Edit there opens everything about it.",
 )
 
 /** A small, simple ladybug: red shell, black head, a centre line and four spots. [hot] rings it while listening. */
