@@ -1617,7 +1617,9 @@ class AppState(
     /** Build 108: a MIDI key's velocity (1..127) plays and records how hard it was hit. */
     fun midiDown(note: Int, vel: Int) {
         hitVel = (vel.coerceIn(1, 127) / 127f)
-        try { midiDown(note) } finally { hitVel = -1f }
+        // fix list F6: MIDI has no touch screen delay, so the Rec trim leaves its presses alone
+        engine.trimOff = true
+        try { midiDown(note) } finally { hitVel = -1f; engine.trimOff = false }
     }
 
     fun midiDown(note: Int) {
@@ -1638,7 +1640,8 @@ class AppState(
         midiHeld[note] = kid
         melodicDown(kid, pad, intArrayOf(p))
     }
-    fun midiUp(note: Int) {
+    fun midiUp(note: Int) { engine.trimOff = true; try { midiUpNow(note) } finally { engine.trimOff = false } }
+    private fun midiUpNow(note: Int) {
         val t = midiHeldT.remove(note)
         if (t != null) {
             when (t.kind) { "pad" -> padUp(t.a); "key" -> pianoUp(t.a, t.b); "slot" -> slotUp(t.a, t.b); "act" -> if (t.id == "shift") midiShift = false }

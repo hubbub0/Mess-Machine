@@ -569,7 +569,13 @@ class Engine(private val rate: Int) {
     /** latch = keep sounding (and repeating) after the finger lifts, until unlatch(id). */
     fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean, latch: Boolean) { down(id, pad, pitches, mel, latch, -1f) }
     /** Build 108: vel 0..1 is how hard it was hit (a MIDI key, a 16 Levels pad); below 0 = a plain tap, played as before. */
-    fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean, latch: Boolean, vel: Float) { send(arrayOf<Any?>("down", id, pad, pitches, mel, nanoTime() - touchLeadNanos, latch, vel)) }
+    fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean, latch: Boolean, vel: Float) { if (trimOff) send(arrayOf<Any?>("down", id, pad, pitches, mel, nanoTime(), latch, vel, false)) else send(arrayOf<Any?>("down", id, pad, pitches, mel, nanoTime() - touchLeadNanos, latch, vel)) }
+    /**
+     * Fix list F6 (Dec 23): true while a press comes from MIDI (set around it by the caller, on the same thread): MIDI has
+     * no touch screen delay, so the Rec trim leaves it alone.
+     */
+    @JvmField var trimOff = false
+    private fun lead(): Long = if (trimOff) 0L else touchLeadNanos
 
     /**
      * MM-P144/P145: a note or hit heard from the mic. It sounds now, but Rec writes it at atNanos (when it was sung, from
@@ -587,7 +593,7 @@ class Engine(private val rate: Int) {
     @Volatile @JvmField var echoClock = -1L
 
     fun unlatch(id: Int) { send(arrayOf<Any?>("unlatch", id)) }
-    fun up(id: Int) { send(arrayOf<Any?>("up", id, nanoTime() - touchLeadNanos)) }
+    fun up(id: Int) { send(arrayOf<Any?>("up", id, nanoTime() - lead())) }
     /** Nov 22 (Tyler: a swipe cancels its own hit): the press under this id fades out at once and its recorded hit goes. */
     fun cancel(id: Int) { send(arrayOf<Any?>("cancel", id)) }
 
@@ -874,7 +880,7 @@ class Engine(private val rate: Int) {
                 restHomes(S)
                 held.clear(); freeOn = false; beatOn = false
             }
-            "down" -> { if (c.size <= 8) lastHitWaitNanos = renderNanos - (c[5] as Long) - touchLeadNanos; hits++; padDown(S!!, c[1] as Int, c[2] as Int, c[3] as IntArray, c[4] as Boolean, c[5] as Long, renderNanos, c.size > 6 && (c[6] as Boolean), if (c.size > 7) c[7] as Float else -1f) }
+            "down" -> { if (c.size <= 8) lastHitWaitNanos = renderNanos - (c[5] as Long) - touchLeadNanos else if (c[8] == false) lastHitWaitNanos = renderNanos - (c[5] as Long); hits++; padDown(S!!, c[1] as Int, c[2] as Int, c[3] as IntArray, c[4] as Boolean, c[5] as Long, renderNanos, c.size > 6 && (c[6] as Boolean), if (c.size > 7) c[7] as Float else -1f) }
             "cancel" -> {
                 val h = held.remove(c[1] as Int) ?: return
                 // a true fast fade, even for a held synth or a sustained pad (their own release would linger)
