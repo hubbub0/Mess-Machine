@@ -2494,7 +2494,8 @@ class AppState(
                 for (a in P.steps.values) for (j in old until n) a[j] = a[j % old]
                 for (l in P.notes.values) {
                     val base = l.filter { it.s < old }
-                    for (rep in 1 until n / old) l.addAll(base.map { Project.Note(it.s + rep * old, it.p, it.l) })
+                    // fix list F11: a length that is not a whole number of copies (3 bars to 4) fills its last part too
+                    for (rep in 1 until (n + old - 1) / old) l.addAll(base.filter { it.s + rep * old < n }.map { Project.Note(it.s + rep * old, it.p, minOf(it.l, n - it.s - rep * old)) })
                 }
                 for (a in P.motion.values) for (j in old until n) a[j] = a[j % old]
             } else {
