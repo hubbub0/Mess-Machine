@@ -47,6 +47,12 @@ import kotlinx.coroutines.launch
 object SettingsDoor {
     /** How long a hold takes, the same 0.55 s the Undo and Repeat rings fill over. */
     const val HOLD_MS = 550L
+    /**
+     * Fix list E8 (Dec 23 review: a slow, firm tap on Hold or Chords opened the tray instead of switching): a key that
+     * also switches or acts on a tap (dock keys, Perform Row keys, readouts, every Btn with a door) needs 0.8 s held.
+     * Lifting before the ring is full is always the tap, however long the press was.
+     */
+    const val KEY_HOLD_MS = 800L
 
     /** What the tray shows while its kind is "door". */
     var panel by mutableStateOf<DoorPanel?>(null)
@@ -81,7 +87,7 @@ object SettingsDoor {
 }
 
 /** One key in a door tray: what used to be a line in a hold menu. */
-class DoorItem(val label: String, val tag: String, val enabled: Boolean = true, val danger: Boolean = false, val group: String? = null, val act: () -> Unit)
+class DoorItem(val label: String, val tag: String, val enabled: Boolean = true, val danger: Boolean = false, val group: String? = null, val icon: String? = null, val act: () -> Unit)
 
 /** What a door tray holds: its title and family, then its keys or its own content. */
 class DoorPanel(
@@ -140,7 +146,7 @@ fun DoorBody(state: AppState, p: DoorPanel) {
             if (group != null) T(group.uppercase(), size = 10.sp, color = C.Dim, spacing = .12.em, family = Stencil, lines = 1, modifier = Modifier.padding(top = 4.dp))
             Wrap(gap = 6.dp) {
                 for (it in keys) Btn(it.label, { SettingsDoor.close(state); it.act() }, small = true, enabled = it.enabled,
-                    tier = if (it.danger) Tier.Danger else Tier.Normal, tag = it.tag, family = if (it.danger) Family.Record else null)
+                    tier = if (it.danger) Tier.Danger else Tier.Normal, tag = it.tag, family = if (it.danger) Family.Record else null, icon = it.icon)
             }
         }
     }
@@ -150,19 +156,20 @@ fun DoorBody(state: AppState, p: DoorPanel) {
  * MM-P210: a key's touch when its tag has settings: a tap does the key's job, a hold fills the ring and opens the
  * settings. A slide cancels both, so a page still scrolls under it. The press shows on the key like a click.
  */
-fun Modifier.doorPress(src: MutableInteractionSource, enabled: Boolean, onTap: () -> Unit, onDoor: () -> Unit): Modifier = composed {
+fun Modifier.doorPress(src: MutableInteractionSource, enabled: Boolean, onTap: () -> Unit, onDoor: () -> Unit, holdMs: Long = SettingsDoor.KEY_HOLD_MS): Modifier = composed {
     val ring = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val tap by rememberUpdatedState(onTap)
     val door by rememberUpdatedState(onDoor)
     this.undoRing(ring)
-        .semantics { onClick { if (enabled) tap(); enabled }; onLongClick("Settings") { door(); true } }
+        // Fix list E2: one node with its words, as clickable() makes (the dock keys had lost their HOLD and CHORDS names)
+        .semantics(mergeDescendants = true) { onClick { if (enabled) tap(); enabled }; onLongClick("Settings") { door(); true } }
         .then(if (!enabled) Modifier else Modifier.pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 val press = PressInteraction.Press(down.position)
                 scope.launch { src.emit(press) }
-                val fill: Job = scope.launch { fillRing(ring) }
+                val fill: Job = scope.launch { fillRing(ring, holdMs) }
                 val slop = viewConfiguration.touchSlop
                 var moved = false
                 suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.follow(): Boolean {
@@ -173,7 +180,7 @@ fun Modifier.doorPress(src: MutableInteractionSource, enabled: Boolean, onTap: (
                         if (c.isConsumed || (c.position - down.position).getDistance() > slop) { moved = true; return false }
                     }
                 }
-                val early = withTimeoutOrNull(SettingsDoor.HOLD_MS) { follow() }
+                val early = withTimeoutOrNull(holdMs) { follow() }
                 when {
                     early == true && !moved -> { fill.cancel(); scope.launch { ring.snapTo(0f); src.emit(PressInteraction.Release(press)) }; tap() }
                     early == null -> {

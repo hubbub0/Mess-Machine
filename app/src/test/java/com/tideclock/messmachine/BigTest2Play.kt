@@ -545,13 +545,21 @@ class BigTest2Play : BigTestBase() {
         rule.runOnUiThread { state.pickPadSize("big") }; settle()
         val bigW = rule.onNodeWithTag("pad-row-0").fetchSemanticsNode().boundsInRoot.width
         rule.runOnUiThread { state.pickPadSize("medium") }; settle()
+        val fillW = rule.onNodeWithTag("pad-row-0").fetchSemanticsNode().boundsInRoot.width
+        // MM-P203 (Dec 23, Tyler: "approved as a setting"): with Pads grow into free room on (the default), Medium with
+        // nothing open takes the free width, as wide as Big
+        assertTrue("Pads grow is on out of the box", state.padFill.on)
+        assertTrue("Medium grows to Big's width with nothing open ($fillW vs $bigW)", fillW >= bigW - 4f)
+        // and the setting off brings back MM-P63 (Dec 9): with nothing open, each size is visibly different
+        rule.runOnUiThread { state.padFill.switch() }; settle()
+        assertFalse(state.padFill.on)
         val fitW = rule.onNodeWithTag("pad-row-0").fetchSemanticsNode().boundsInRoot.width
-        // MM-P63 (Dec 9): with nothing open, each size is visibly different
-        assertTrue("Medium pads are narrower than Big with nothing open ($fitW vs $bigW)", fitW < bigW - 4f)
+        assertTrue("Pads grow off: Medium pads are narrower than Big with nothing open ($fitW vs $bigW)", fitW < bigW - 4f)
         rule.runOnUiThread { state.pickPadSize("small") }; settle()
         val smallW = rule.onNodeWithTag("pad-row-0").fetchSemanticsNode().boundsInRoot.width
         assertTrue("Small pads are narrower than Medium ($smallW vs $fitW)", smallW < fitW - 4f)
-        rule.runOnUiThread { state.pickPadSize("medium") }; settle()
+        rule.runOnUiThread { state.padFill.switch(); state.pickPadSize("medium") }; settle()
+        assertTrue(state.padFill.on)
         at("bank-1").performClick(); settle()
         assertEquals("a slim bank chip picks its bank", 1, state.bank)
         at("bank-0").performClick(); settle()
@@ -2119,7 +2127,9 @@ class BigTest2Play : BigTestBase() {
         println("PADIANO header $header dp, ${pr.width / d} dp wide, synth pad ${pad + 1}")
         assertTrue("the header is at least one row shorter than its old 170 dp ($header)", header <= 122f)
         val strip = box("pmode-$pad-chips")
-        assertTrue("Notes / In key / Chords is a slim strip (${strip.height / d} dp)", strip.height / d <= 32f)
+        // MM-P229 (Dec 23): Notes / In key / Chords is a whole 44 dp key now, not the old 24 dp slim strip (the header grows
+        // about 18 dp for it); it is still one row, never a tall block
+        assertTrue("Notes / In key / Chords is one 44 dp row of keys (${strip.height / d} dp)", strip.height / d >= 44f && strip.height / d <= 56f)
         fun shown(t: String) = rule.onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty()
         // Dec 19 review: the close key too, wherever a Padiano shows one (the grid's, the desk's and the Synth tab's have none)
         val keys = listOf("piano-sing-$pad", "glide-$pad", "piano-xy-$pad", "piano-set-$pad") +

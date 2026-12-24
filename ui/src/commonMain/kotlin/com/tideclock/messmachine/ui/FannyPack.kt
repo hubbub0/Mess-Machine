@@ -293,9 +293,11 @@ fun FxSettingsCard(state: AppState, pad: Int, t: Int, name: String) {
         }
         SliderRow(if (t == com.tideclock.messmachine.engine.Engine.T_FILTER) "How much it cuts" else "Amount", state.fxSend["$pad:$t"] ?: 0f, 0f..1f, { "${(it * 100).toInt()}%" }, { v -> state.fxSendTo(pad, t, v, true) }, { state.fxSendTo(pad, t, state.fxSend["$pad:$t"] ?: 0f, false) }, accent = vialColor(t))
         // MM-P219 (Dec 23): the reverb's Size is the mess's own (Damp and Size below); a pad's Verb is how much it sends
-        if (k.isNotEmpty() && t == com.tideclock.messmachine.engine.Engine.T_ECHO) Wrap(Modifier.padding(top = 4.dp, bottom = 4.dp), gap = 6.dp) {
+        // Fix list E13 (MM-P209): the echo's time is a pick-one, so it is the slider of stops
+        if (k.isNotEmpty() && t == com.tideclock.messmachine.engine.Engine.T_ECHO) Row(Modifier.padding(top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             T("TIME", size = 11.sp, color = C.Dim, spacing = .1.em)
-            for ((ti, n) in listOf(0 to "1/16", 1 to "1/8", 2 to "3/16", 3 to "1/4")) Btn(n, { state.setEdit(k, e.copy().also { it.echoT = ti }, true) }, on = e.echoT == ti, small = true, tag = "fx-echo-$ti")
+            PickRow(listOf("1/16", "1/8", "3/16", "1/4").mapIndexed { ti, n -> Triple(n, "fx-echo-$ti") { state.setEdit(k, e.copy().also { it.echoT = ti }, true) } },
+                e.echoT, Modifier.weight(1f), tag = "echotime-chips", onColor = vialColor(t))
         }
         // MM-P99 (Dec 16): the effect's own controls, shared with its throw (the echo's time above stays this sound's own)
         val E = com.tideclock.messmachine.engine.Engine

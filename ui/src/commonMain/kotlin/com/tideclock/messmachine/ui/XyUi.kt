@@ -19,6 +19,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -149,8 +150,9 @@ fun ThrowVial(state: AppState, id: String, label: String, color: Color, modifier
         // Dec 16 (MM-P89, Tyler: "this is confusing having the edit behind a little hold button"): the lamp, and a pin
         // under it: pinned, the throw stays on after you let go; unpinned, it plays while held. Editing is the panel's Edit key.
         val pinned = s.behave != "held"
-        Column(Modifier.padding(top = 4.dp).clickable { state.changeFx(id, s.copy(behave = if (pinned) "held" else "stays")) }.tagged("fxpin-$id").padding(horizontal = 2.dp, vertical = 3.dp),
-            horizontalAlignment = Alignment.CenterHorizontally) {
+        // Fix list E2 (MM-P229): the lamp and pin are one touch box as wide as the throw's column and 44 real dp tall
+        Column(Modifier.padding(top = 4.dp).fillMaxWidth().heightIn(min = 44.rdp).clickable { state.changeFx(id, s.copy(behave = if (pinned) "held" else "stays")) }.tagged("fxpin-$id").padding(horizontal = 2.dp, vertical = 3.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Canvas(Modifier.size(12.dp)) {
                 val r = size.minDimension / 2
                 drawCircle(Color.Black.copy(alpha = .6f), r, center)

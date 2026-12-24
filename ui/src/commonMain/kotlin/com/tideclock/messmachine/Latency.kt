@@ -106,13 +106,16 @@ class Latency(private val s: AppState, private val prefs: Settings) {
     }
 
     /** One line for the Latency sheet and the notes: the trim, what the speaker tests saved, and the recording clock. */
-    fun line(): String {
+    fun line(): String = lines().joinToString("; ")
+
+    /** Fix list E4: the same as three short readouts (the Latency sheet shows one a line, no sentence to read). */
+    fun lines(): List<String> {
         val saved = ROUTES.mapNotNull { r -> speakerMsFor(r).takeIf { it > 0 }?.let { "$r ${it.toInt()} ms" } }
         val clock = (s.audio as? com.tideclock.messmachine.platform.AudioChain)?.recClock?.takeIf { it.isNotEmpty() } ?: "buffers"
         val k = s.engine.hitLog.gridCount()
         val off = s.engine.hitLog.gridOffset()
         val grid = if (k == 0 || off.isNaN()) "no hits played over the loop yet" else "last $k hits over the loop land ${kotlin.math.round(off * 60000.0 / maxOf(20, s.project.bpm) / 4).toInt()} ms from the 16ths (middle, late is plus)"
-        return "Rec goes by $clock, trim $trimMs ms; $grid; speaker tests kept: " + (if (saved.isEmpty()) "none" else saved.joinToString(", "))
+        return listOf("Rec goes by $clock, trim $trimMs ms", grid, "speaker tests kept: " + (if (saved.isEmpty()) "none" else saved.joinToString(", ")))
     }
 
     companion object {

@@ -121,6 +121,12 @@ object SwipeMarks {
     /** What the chip says for a finger on [tag]: every swipe, or the one it is heading for, or the hold's word. */
     data class Chip(val tag: String, val text: String, val going: Boolean)
 
+    /**
+     * Fix list E9: a control whose marks belong on its cap, not on the words under it (the Pads tab: its clean-screen
+     * mark struck through PADS), by tag: the cap's height in dp from the top. The marks are drawn inside it.
+     */
+    val capHeight = HashMap<String, Float>()
+
     /** MM-P232: controls that show their name in the chip while held (a vial whose word is hidden on a phone), by tag. */
     val names = HashMap<String, String>()
 
@@ -187,8 +193,8 @@ fun Modifier.undoRing(ring: Animatable<Float, AnimationVector1D>): Modifier = th
 }
 
 /** Starts the hold ring filling (a press), from empty. */
-suspend fun fillRing(ring: Animatable<Float, AnimationVector1D>) {
-    ring.snapTo(0f); ring.animateTo(1f, tween(550, easing = LinearEasing))
+suspend fun fillRing(ring: Animatable<Float, AnimationVector1D>, ms: Long = 550L) {
+    ring.snapTo(0f); ring.animateTo(1f, tween(ms.toInt(), easing = LinearEasing))
 }
 
 /**

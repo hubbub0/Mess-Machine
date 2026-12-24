@@ -127,3 +127,8 @@ face-pick-reset | a word key under the Face's sound picker list
 throws-pick | MM-P190 word key, the twin of the chord Smash's Pick chords
 throws-smash | MM-P190 word key, the twin of the chord Smash's Smash
 repeat-map-* | the Repeat key's moves in its menu: each row is a choice list named by its word
+menu-short | Fix list E2 (Dec 23): the pad menu's Short name key, now in MM-P210's door tray (it was a dropdown line, never audited); it opens a name field, and no picture means "name" yet
+mess-new | Fix list E2 (Dec 23): New mess became MM-P209's DangerKey (Sure? on the second tap); no picture means "new" yet
+rectrim-later | Fix list E2 (Dec 23): MM-P201's Rec trim stepper (5 ms later), a tight word key like the other steppers
+rectrim-earlier | Fix list E2 (Dec 23): MM-P201's Rec trim stepper (5 ms earlier), a tight word key like the other steppers
+rectrim-test | Fix list E2 (Dec 23): MM-P201's shortcut to the Latency sheet beside the trim; the stopwatch is the delay test's (MM-P217, one icon one meaning)

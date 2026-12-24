@@ -315,7 +315,15 @@ internal fun PedalKnobsBody(state: AppState, p: Pedals.Pedal) {
         if (p.what.isNotEmpty()) T(p.what, size = 12.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(bottom = 4.dp).tagged("pedal-what"))
         if (p.id == "tuner") T("A440. It listens while the Pedal Station is open and the Tuner is on. It changes nothing in the sound.", size = 12.sp, color = C.Cream, weight = FontWeight.Medium)
         for ((i, name) in p.knobs.withIndex()) {
-            SliderRow(name, state.pedalKnob(p.id, i), 0f..1f, { Pedals.label(p.id, i, it) }, { x -> state.setPedalKnob(p.id, i, x); state.liveRoom.touched("pedals") }, {}, accent = col)
+            // Fix list E13 (MM-P209): the Verb's type is a pick-one (room, spring, shimmer), so it is the slider of stops
+            if (p.id == "verb" && i == 0) {
+                val stops = listOf(0f, .5f, 1f)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    T(name.uppercase(), size = 11.sp, color = C.Dim, spacing = .1.em)
+                    PickRow(stops.mapIndexed { k, v -> Triple(Pedals.label(p.id, 0, v), "pedal-verb-type-$k") { state.setPedalKnob(p.id, 0, v); state.liveRoom.touched("pedals") } },
+                        Pedals.verbType(state.pedalKnob(p.id, 0)), Modifier.weight(1f), tag = "verbtype-chips", onColor = col)
+                }
+            } else SliderRow(name, state.pedalKnob(p.id, i), 0f..1f, { Pedals.label(p.id, i, it) }, { x -> state.setPedalKnob(p.id, i, x); state.liveRoom.touched("pedals") }, {}, accent = col)
         }
     }
 }

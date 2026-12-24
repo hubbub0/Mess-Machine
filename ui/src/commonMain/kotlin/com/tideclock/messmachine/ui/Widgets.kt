@@ -187,7 +187,15 @@ fun Modifier.lcd(lit: Boolean = false): Modifier = this.drawBehind {
  * A bakelite key in a worn metal bezel. Nov 21 video: the lamp sits in the metal lip under the cap, not on the cap, so
  * the word and icon stay centred; keys that only do something (no on or off) have no lamp at all.
  */
-fun Modifier.bakelite(on: Boolean, lamp: Color, pressed: Boolean, danger: Boolean = false, brass: Boolean = false, lamped: Boolean = true, tint: Color? = null, fill: Boolean = false): Modifier = this.drawWithCache {
+fun Modifier.bakelite(on: Boolean, lamp: Color, pressed: Boolean, danger: Boolean = false, brass: Boolean = false, lamped: Boolean = true, tint: Color? = null, fill: Boolean = false,
+                      /** Fix list E6: the key's own seed (its tag), so its wobble and drip are the same at every width; 0 = by size. */
+                      deco: Int = 0,
+                      /** Fix list E6: a drip may hang off this key (no lamp, no up or down mark, not a dock key); off unless asked. */
+                      drip: Boolean = false,
+                      /** Fix list E6: stitches along the cap's top (off where an up mark sits: a bar on top means swipe up). */
+                      stitches: Boolean = true,
+                      /** Fix list E7: a tiny screw head in the cap's top right says "hold me for settings" (MM-P210's door). */
+                      doorMark: Boolean = false): Modifier = this.drawWithCache {
     // Nov 21 (lag): the brushes and scuffs are worked out once per size and state, not on every redraw of every key
     val r = CornerRadius(7.dp.toPx())
     val bez = 2.5.dp.toPx()
@@ -212,7 +220,7 @@ fun Modifier.bakelite(on: Boolean, lamp: Color, pressed: Boolean, danger: Boolea
     // all worked out here once per size and state, so an idle key never redraws
     val shadowOff = Offset(1.5.dp.toPx(), 2.5.dp.toPx())
     val shadowCol = C.skin.shadow?.let { Color(it) }?.takeIf { it.alpha > 0f }?.copy(alpha = .8f) ?: Color.Black.copy(alpha = .6f)
-    val keySeed = (size.width * 7 + size.height * 13).toInt()
+    val keySeed = if (deco != 0) deco else (size.width * 7 + size.height * 13).toInt()
     val pen = 1.3.dp.toPx()
     // the ink: a shaky pen line round the bezel, and a fainter second stroke a hair off, as the pen went round twice
     val ink = keyInkPath(size, r.x, .55.dp.toPx(), keySeed)
@@ -224,9 +232,11 @@ fun Modifier.bakelite(on: Boolean, lamp: Color, pressed: Boolean, danger: Boolea
         val tw = (size.width - bez * 2 - 8.dp.toPx()) / n; val th = minOf(5.dp.toPx(), capH * .22f); val x0 = bez + 4.dp.toPx()
         for (i in 0 until n) { moveTo(x0 + i * tw, capBot); lineTo(x0 + i * tw + tw / 2f, capBot - th - penWob(keySeed + i, .6.dp.toPx())); lineTo(x0 + (i + 1) * tw, capBot); close() }
     } else null
-    // a filled action key: one slow drip of its own colour hanging off the cap over the lip, on about half the keys
-    val drip = if (fill && tint != null && !danger && !pressed && (keySeed ushr 3) % 2 == 0) Path().apply {
-        val dx = bez + 10.dp.toPx() + ((keySeed ushr 5) % 100) / 100f * (size.width - bez * 2 - 20.dp.toPx()).coerceAtLeast(1f)
+    // a filled action key: one slow drip of its own colour hanging off the cap over the lip, on about half the keys.
+    // Fix list E6 (Dec 23 review): never on a key with a lamp or an up or down mark, never on the dock, and always in the
+    // cap's left third, so it can never sit on the lamp bead or read as a swipe mark
+    val drip = if (drip && fill && tint != null && !danger && !pressed && !lamped && (keySeed ushr 3) % 2 == 0) Path().apply {
+        val dx = bez + 9.dp.toPx() + ((keySeed ushr 5) and 0xFF) / 255f * ((size.width - bez * 2) / 3f - 12.dp.toPx()).coerceAtLeast(0f)
         val dw = 3.2.dp.toPx(); val dl = (lip * .9f + 2.dp.toPx())
         moveTo(dx - dw, capBot - 1f)
         cubicTo(dx - dw * .6f, capBot + dl * .5f, dx - dw * .9f, capBot + dl, dx, capBot + dl)
@@ -248,12 +258,19 @@ fun Modifier.bakelite(on: Boolean, lamp: Color, pressed: Boolean, danger: Boolea
         drawRoundRect(cap, topLeft = Offset(bez, bez), size = Size(size.width - bez * 2, capH), cornerRadius = capR)
         // wear: a few pale scuffs on the cap, the same on every redraw for a given size
         for (sc in scuffs) drawLine(Color.White.copy(alpha = sc[4]), Offset(sc[0], sc[1]), Offset(sc[2], sc[3]), strokeWidth = 1f)
-        if (lamped && size.width > 40.dp.toPx()) drawLine(Color.White.copy(alpha = if (fill) .32f else .16f), Offset(bez + 7.dp.toPx(), stitchY), Offset(size.width - bez - 7.dp.toPx(), stitchY), strokeWidth = 1.dp.toPx(), pathEffect = stitchFx)
+        if (stitches && lamped && size.width > 40.dp.toPx()) drawLine(Color.White.copy(alpha = if (fill) .32f else .16f), Offset(bez + 7.dp.toPx(), stitchY), Offset(size.width - bez - 7.dp.toPx(), stitchY), strokeWidth = 1.dp.toPx(), pathEffect = stitchFx)
         if (teeth != null) { drawPath(teeth, PenPaper); drawPath(teeth, PenInk, style = Stroke(pen * .8f, join = androidx.compose.ui.graphics.StrokeJoin.Round)) }
         if (brass) for (sx in listOf(bez + 5.dp.toPx(), size.width - bez - 5.dp.toPx())) {
             val c = Offset(sx, capTop + 5.dp.toPx())
             drawCircle(Hw.MetalLow, screwR * 1.15f, c); drawCircle(Hw.MetalHi, screwR, c)
             drawLine(PenInk, Offset(c.x - screwR * .7f, c.y + screwR * .3f), Offset(c.x + screwR * .7f, c.y - screwR * .3f), 1.2f)
+        }
+        // Fix list E7: the door's screw head, small and quiet (the swipe marks' rest strength), in the cap's top right
+        if (doorMark && !brass) {
+            val c = Offset(size.width - bez - 5.dp.toPx(), capTop + 5.dp.toPx()); val sr = screwR * .8f
+            drawCircle(Color.Black.copy(alpha = .5f * SwipeMarks.REST * 2f), sr * 1.25f, c)
+            drawCircle(Hw.MetalHi.copy(alpha = SwipeMarks.REST * 1.6f), sr, c)
+            drawLine(PenInk.copy(alpha = .8f), Offset(c.x - sr * .7f, c.y + sr * .3f), Offset(c.x + sr * .7f, c.y - sr * .3f), 1.1f)
         }
         // the pen line round it all, then the drip over the line, as if it ran after the ink dried
         drawPath(ink2, PenInk.copy(alpha = .35f), style = Stroke(pen * .7f))
@@ -590,7 +607,10 @@ fun Btn(
     val pressed by src.collectIsPressedAsState()
     val fam = keyFamily(family, tag, icon, text, tier)
     // MM-P210: a key whose tag has settings opens them on a hold, with the fill ring; a tap still does its job
-    val door = SettingsDoor.doorFor(LocalApp.current, tag)
+    val app = LocalApp.current
+    val door = SettingsDoor.doorFor(app, tag)
+    // Fix list E6: the key's swipe marks, so its decoration keeps clear of them
+    val marks = if (tag != null && app != null) app.swipeWashFor(tag).keys else emptySet()
     val touch = if (door != null) Modifier.doorPress(src, enabled, onClick, door) else Modifier.clickable(src, indication = null, enabled = enabled) { onClick() }
     if (UiLook.panel) {
         // the hardware panel: a bakelite key, engraved words, a lamp under it for on. At least 40 real dp tall at any view size.
@@ -615,7 +635,8 @@ fun Btn(
                 .then(if (UiFlags.s2Shape) Modifier.onSizeChanged { keyW = it.width / dens.density } else Modifier)
                 .offset(0.dp, if (pressed && enabled) 2.dp else 0.dp)
                 .bakelite(on, lamp, pressed && enabled, danger = tier == Tier.Danger, brass = tier == Tier.Primary, lamped = lamped,
-                    tint = keyTile, fill = keyTile != null)
+                    tint = keyTile, fill = keyTile != null, deco = (tag ?: text).hashCode(), drip = marks.none { it == "up" || it == "down" },
+                    stitches = "up" !in marks, doorMark = door != null)
                 .alpha(if (enabled) 1f else .4f)
                 .then(touch)
                 .then(if (tag != null) Modifier.tagged(tag) else Modifier)
@@ -1010,6 +1031,8 @@ fun PickSlider(
     icons: Boolean = true,
     /** MM-P151 (Dec 19): half as tall, each stop's small icon beside its word (the word alone when a stop is narrow). */
     slim: Boolean = false,
+    /** Fix list E2: wrap into rows when a stop would be under 44 dp wide; false keeps one row (a compact header row). */
+    wrap: Boolean = true,
 ) {
     val n = stops.size.coerceAtLeast(1)
     var drag by remember { mutableStateOf(-1) }
@@ -1020,49 +1043,63 @@ fun PickSlider(
     // MM-P74 F1: room for the icon as it really draws (bigger than asked on a 1x screen), so the picked stop's label
     // clears its block's lip instead of being cut off
     val drawn = maxOf(iconDp, inlaySide(iconDp, androidx.compose.ui.platform.LocalDensity.current))
-    val h = if (slim) 24.dp else if (hasIcon) drawn + 26.dp else (40f * UiLook.big).rdp
+    // Fix list E2 (MM-P229): a stop is a 44 real dp touch box at least (it was 40, under the audit's line)
+    val h = if (slim) 24.dp else if (hasIcon) drawn + 26.dp else maxOf(44f, 40f * UiLook.big).rdp
+    val pad = if (slim) 2.dp else 3.dp
+    // Fix list E2 (MM-P229): a stop is never under 44 real dp wide either. When the row cannot give every stop 44 dp
+    // (8 stops in a tray on a folded phone), the track wraps into even rows (8 = 4 + 4) and the block moves on the grid.
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+    val fits = if (slim || !wrap) n else ((maxWidth - pad * 2) / 44.rdp).toInt().coerceIn(1, n)
+    val rows = (n + fits - 1) / fits
+    val cols = (n + rows - 1) / rows
     androidx.compose.foundation.layout.BoxWithConstraints(
-        modifier.fillMaxWidth().height(h + if (slim) 4.dp else 6.dp).alpha(if (enabled) 1f else .45f)
+        Modifier.fillMaxWidth().height(h * rows + pad * 2).alpha(if (enabled) 1f else .45f)
             .drawBehind {
                 val r = CornerRadius(7.dp.toPx())
                 // the track: milled into the plate like the tab slot, dark under its top edge
                 drawRoundRect(if (UiLook.panel) Color(0xFF14110F) else C.Card2, cornerRadius = r)
                 drawRoundRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .55f), Color.Transparent), endY = 10.dp.toPx()), cornerRadius = r)
                 drawRoundRect(Color.White.copy(alpha = .08f), topLeft = Offset(0f, size.height - 1.5f), size = Size(size.width, 1.5f))
-                // a notch between stops, so the track reads as a row of places to land
-                for (i in 1 until n) { val x = size.width * i / n; drawLine(Color.White.copy(alpha = .07f), Offset(x, 8.dp.toPx()), Offset(x, size.height - 8.dp.toPx()), 1.dp.toPx()) }
+                // a notch between stops, so the track reads as a row of places to land (and a line between wrapped rows)
+                val rowH = size.height / rows
+                for (rw in 0 until rows) for (i in 1 until cols) { val x = size.width * i / cols; drawLine(Color.White.copy(alpha = .07f), Offset(x, rw * rowH + 8.dp.toPx()), Offset(x, (rw + 1) * rowH - 8.dp.toPx()), 1.dp.toPx()) }
+                for (rw in 1 until rows) drawLine(Color.White.copy(alpha = .07f), Offset(8.dp.toPx(), rw * rowH), Offset(size.width - 8.dp.toPx(), rw * rowH), 1.dp.toPx())
             }
-            .then(if (enabled) Modifier.pointerInput(n, picked) {
+            .then(if (enabled) Modifier.pointerInput(n, picked, cols) {
+                fun at(o: Offset) = ((o.y / size.height * rows).toInt().coerceIn(0, rows - 1) * cols + (o.x / size.width * cols).toInt().coerceIn(0, cols - 1)).coerceIn(0, n - 1)
                 detectHorizontalDragGestures(
-                    onDragStart = { o -> drag = (o.x / size.width * n).toInt().coerceIn(0, n - 1) },
+                    onDragStart = { o -> drag = at(o) },
                     onDragEnd = { val d = drag; drag = -1; if (d >= 0 && d != picked) pick(d) },
                     onDragCancel = { drag = -1 },
-                ) { ch, _ -> drag = (ch.position.x / size.width * n).toInt().coerceIn(0, n - 1) }
+                ) { ch, _ -> drag = at(ch.position) }
             } else Modifier)
             .then(if (tag != null) Modifier.tagged(tag) else Modifier)
-            .padding(if (slim) 2.dp else 3.dp),
+            .padding(pad),
     ) {
-        val w = maxWidth / n
+        val w = maxWidth / cols
         // slim: the icons only when each stop has room for one beside its word
         val slimIcons = slim && w >= 64.dp
-        val x by androidx.compose.animation.core.animateDpAsState(w * shown.coerceIn(0, n - 1), androidx.compose.animation.core.tween(140), label = "pick")
+        val x by androidx.compose.animation.core.animateDpAsState(w * (shown.coerceIn(0, n - 1) % cols), androidx.compose.animation.core.tween(140), label = "pick")
+        val y by androidx.compose.animation.core.animateDpAsState(h * (shown.coerceIn(0, n - 1) / cols), androidx.compose.animation.core.tween(140), label = "pickRow")
         // the raised block that slides to the pick
         if (shown in 0 until n) Box(
-            Modifier.offset(x = x).size(w, h).let {
+            Modifier.offset(x = x, y = y).size(w, h).let {
                 // MM-P15: the pick wears its family's hue (its icon's, else the group's own colour), brighter, with a cream outline
                 if (UiLook.panel) { val g = stops.getOrNull(shown)?.second?.let { n -> Icons.groupOf(n) }?.let { tileFill(it) } ?: pickHue(onColor)
                     it.bakelite(true, onColor, false, lamped = false, tint = g, fill = g != null).pickedOutline() } else it.sticker(pickHue(onColor) ?: onColor, shadow = 2.dp, border = 2.dp, borderColor = C.Cream)
             },
         )
-        Row(Modifier.fillMaxWidth().height(h)) {
-            for ((i, st) in stops.withIndex()) {
+        Column(Modifier.fillMaxWidth()) {
+        for (rw in 0 until rows) Row(Modifier.fillMaxWidth().height(h)) {
+            for (i in rw * cols until minOf(n, (rw + 1) * cols)) {
+                val st = stops.getOrElse(i) { "" to null }
                 val on = i == shown
                 val res = if (icons && (!slim || slimIcons)) st.second?.let { Icons.named(it) } else null
                 if (slim) {
                     val g = if (on) ((if (icons) st.second?.let { n -> Icons.groupOf(n) }?.let { tileFill(it) } else null) ?: pickHue(onColor)) else null
                     val wc = if (UiLook.panel) (if (g != null) capInk(g) else if (on) lerp(Hw.Engrave, onColor, .35f) else Hw.Engrave.copy(alpha = .75f)) else if (on) ink(onColor) else C.Cream
                     Row(
-                        Modifier.weight(1f).fillMaxHeight()
+                        Modifier.width(w).fillMaxHeight()
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled) { if (i != picked) pick(i) }
                             .then(tags.getOrNull(i)?.let { Modifier.tagged(it) } ?: Modifier)
                             .semantics { selected = i == picked },
@@ -1072,10 +1109,8 @@ fun PickSlider(
                         T(st.first.uppercase(), size = (10f * UiLook.big).sp, color = wc, lines = 1, spacing = 0.em,
                             family = if (UiLook.panel) Block else Archivo, weight = if (UiLook.panel) FontWeight.Black else FontWeight.ExtraBold)
                     }
-                    continue
-                }
-                Column(
-                    Modifier.weight(1f).fillMaxHeight()
+                } else Column(
+                    Modifier.width(w).fillMaxHeight()
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled) { if (i != picked) pick(i) }
                         .then(tags.getOrNull(i)?.let { Modifier.tagged(it) } ?: Modifier)
                         .semantics { selected = i == picked }
@@ -1091,6 +1126,8 @@ fun PickSlider(
                 }
             }
         }
+        }
+    }
     }
 }
 

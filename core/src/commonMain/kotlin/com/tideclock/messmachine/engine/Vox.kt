@@ -58,6 +58,8 @@ object Vox {
         val rate = take.rate
         val tail = if ("skull" in on) (rate * (.6 + 2.4 * k("skull", 0))).toInt() else 0
         var x = take.data.copyOf(take.data.size + tail)
+        // Fix list E1: the live mic's DC blocker when an organ is on, as live play does (MM-P193, MM-P194)
+        if (on.any { organ(it) != null }) Pedals.micDcBlock(x, rate)
         if ("throat" in on) x = throat(x, rate, k("throat", 0), k("throat", 1), root, scale, shiftSemis(k("throat", 2)))
         if ("mouth" in on) mouth(x, rate, k("mouth", 0), k("mouth", 1))
         if ("lungs" in on) lungs(x, rate, k("lungs", 0), k("lungs", 1))

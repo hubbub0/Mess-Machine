@@ -92,6 +92,12 @@ object Pedals {
         val x = take.data.copyOf(take.data.size + tail)
         val board = Board(rate)
         board.configure(on, knobs, bpm)
+        // Fix list E1: start the take's reverb at its set Size and pre-delay, as live play does on a fresh mic (reset
+        // snaps them); before, a take glided over the first 30 ms from the reverb's built-in values
+        board.reset()
+        // Fix list E1: the same 20 Hz DC blocker the live rig puts on the mic when a pedal is on (MM-P194), so the take
+        // gets exactly the chain you heard live (MM-P193)
+        if (board.anyOn()) micDcBlock(x, rate)
         board.process(x, 0, x.size)
         // keep it out of clipping without changing its shape
         var peak = 0f
@@ -99,6 +105,17 @@ object Pedals {
         if (peak > .98f) { val g = .98f / peak; for (i in x.indices) x[i] *= g }
         return Sample(take.key, x, rate)
     }
+
+    /**
+     * MM-P194 / Fix list E1: the live mic's DC blocker (20 Hz, one pole), run over a whole take (its silent tail too).
+     * The live rig runs the same filter sample by sample ([LiveRig.mixInto]); takes run it too, so live = take (MM-P193).
+     */
+    fun micDcBlock(x: FloatArray, rate: Int) {
+        val r = micDcR(rate); var px = 0f; var py = 0f
+        for (i in x.indices) { val v = x[i]; val y = v - px + r * py; px = v; py = y; x[i] = y }
+    }
+    /** The DC blocker's pole at this rate. */
+    fun micDcR(rate: Int): Float = exp(-2 * PI * 20.0 / rate).toFloat()
 
     /** The note a frequency is nearest, and how many cents it is off (-50..50), for the tuner. */
     fun noteOf(hz: Float): Pair<String, Int> {

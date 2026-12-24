@@ -3650,10 +3650,10 @@ public class EngineTest {
         LiveRig r8 = new LiveRig(lr); r8.source = play; r8.on = true;
         r8.set(on, kn, java.util.Collections.emptySet(), new java.util.HashMap<>(), 120, 1f);
         float[] live8 = new float[voice.length];
+        // (Fix list E1: live is stereo since MM-P218, the reverb's width riding beside the chain as left = mid + side,
+        // right = mid - side; a take is mono, so the take must equal the live mid, (left + right) / 2)
         for (int b = 0; b < voice.length / 256; b++) { java.util.Arrays.fill(out, 0f); r8.mixInto(out, 256); for (int i = 0; i < 256; i++) live8[b * 256 + i] = (out[i * 2] + out[i * 2 + 1]) * .5f; }
-        // the live mic goes through a 20 Hz DC blocker first when anything plays on it (MM-P194); the take gets the same here
-        float[] blocked = new float[voice.length]; { float rr = (float) Math.exp(-2 * Math.PI * 20.0 / lr), x1 = 0, y1 = 0; for (int i = 0; i < voice.length; i++) { float y = voice[i] - x1 + rr * y1; x1 = voice[i]; y1 = y; blocked[i] = y; } }
-        Sample take8 = Pedals.INSTANCE.run(new Sample("t", blocked, lr), new java.util.HashSet<>(on), kn, 120);
+        Sample take8 = Pedals.INSTANCE.run(new Sample("t", voice, lr), new java.util.HashSet<>(on), kn, 120);
         double err = 0, sig = 0;
         for (int i = 0; i < live8.length; i++) { double d = live8[i] - take8.data[i]; err += d * d; sig += take8.data[i] * take8.data[i]; }
         double db = 10 * Math.log10(Math.max(1e-20, err) / Math.max(1e-20, sig));

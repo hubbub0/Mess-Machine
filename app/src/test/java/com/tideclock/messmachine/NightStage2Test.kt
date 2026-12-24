@@ -156,7 +156,8 @@ class NightStage2Test {
         assertEquals("up: the Edit tray, bone", Family.Tools, w0["up"])
         assertEquals("Rec swipes down to Automation and left to Capture (MM-P226), red", mapOf("down" to Family.Record, "left" to Family.Record), state.swipeWashFor("rec"))
         assertEquals("the loop readout swipes both ways, yellow", Family.Transport, state.swipeWashFor("loop-open")["left"])
-        assertEquals("a settings key swipes up, bone", mapOf("up" to Family.Tools), state.swipeWashFor("hold-toggle"))
+        // MM-P210 (Dec 23): settings open on a hold now, so a dock key with settings washes no edge
+        assertEquals("a settings key no longer swipes up", emptyMap<String, Family>(), state.swipeWashFor("hold-toggle"))
         shot("n2-01-play-wash-specimen")
         // an empty pad never washes, even picked
         val empty = (0 until 16).firstOrNull { state.project.kit[it].isEmpty() }

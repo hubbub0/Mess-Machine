@@ -110,29 +110,30 @@ fun PerformRow(state: AppState) {
 private fun PerformBody(state: AppState) {
     @Suppress("UNUSED_VARIABLE") val lv = state.liveV
     val items = state.dockItems.toList().filter { it !in com.tideclock.messmachine.PERFORM_SKIP }
+    // Fix list E13: the row's picker tray goes with the row
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { if (SettingsDoor.panel?.key == "perform-pick") SettingsDoor.close(state) } }
     Column(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             // Nov 24 (Tyler's video: "repeat and toss can be made a little bit shorter, a little bit smaller"): keys share the
             // row but stop at a key's width, so on a wide screen they do not stretch into long bars
             for (t in items) if (t != "pitch" && t != "filter") Box(Modifier.weight(1f, fill = false).widthIn(max = 104.dp)) { PerformKey(state, t) }
             Spacer(Modifier.weight(.01f))
-            var pick by remember { mutableStateOf(false) }
-            Box {
-                Btn("⋯", { pick = true }, small = true, tight = true, tag = "perform-edit", enabled = !state.locked, modifier = Modifier.width(44.dp))
-                DropdownMenu(expanded = pick, onDismissRequest = { pick = false }, modifier = Modifier.background(C.Ink)) {
-                    T("IN THE PERFORM ROW", size = 11.sp, color = C.Yellow, spacing = .08.em, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
-                    for ((id, name) in DOCK_TYPES) if (id !in com.tideclock.messmachine.PERFORM_SKIP) {
-                        DropdownMenuItem(
-                            text = { T((if (id in state.dockItems) "✓ " else "    ") + name, size = 14.sp, weight = FontWeight.Medium) },
-                            onClick = { state.toggleDockItem(id) },
-                            modifier = Modifier.tagged("perform-pick-$id"),
-                        )
-                    }
-                }
-            }
+            // Fix list E13 (MM-P210: no settings in dropdowns): what the row holds opens in the one bottom tray, as switches
+            Btn("⋯", { state.openDoorTray("perform-pick", "In the Perform Row", Family.Play) { PerformPickBody(state) } }, small = true, tight = true, tag = "perform-edit",
+                enabled = !state.locked, modifier = Modifier.width(44.dp))
         }
         if ("pitch" in items) SidePitch(state)
         if ("filter" in items) SideFilter(state)
+    }
+}
+
+/** Fix list E13: the Perform Row's keys to show, one switch each, in the door tray (it stays open while you pick). */
+@Composable
+private fun PerformPickBody(state: AppState) {
+    @Suppress("UNUSED_VARIABLE") val lv = state.liveV
+    Wrap(gap = 6.dp) {
+        for ((id, name) in DOCK_TYPES) if (id !in com.tideclock.messmachine.PERFORM_SKIP)
+            Btn(name, { state.toggleDockItem(id) }, on = id in state.dockItems, small = true, tag = "perform-pick-$id")
     }
 }
 

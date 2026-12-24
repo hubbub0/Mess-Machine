@@ -346,10 +346,12 @@ fun Transport(state: AppState) {
     // get at least 37 dp at 344 and 38 at 369; the tempo and the loop key give up a little of their share for it
     val wide = topClick()
     val panel = state.look == "panel"
-    val bpmW = if (panel) (if (wide) 1.5f else 1.2f) else .8f
-    val loopW = if (panel) (if (wide) 2.1f else 1.7f) else 1.2f
-    // MM-P216: one word size for the whole top bar, from its longest word and a key's width (BarWords.kt)
     val song = P.songLen() > 0
+    // Fix list E15 (Dec 23 review): with a song the Song/Loop key makes eight, so the tempo and loop key give up a little
+    // more and the keys keep about 38 dp at 369 (they fell to 36)
+    val bpmW = if (panel) (if (wide) 1.5f else if (song) .9f else 1.2f) else .8f
+    val loopW = if (panel) (if (wide) 2.1f else if (song) 1.1f else 1.7f) else 1.2f
+    // MM-P216: one word size for the whole top bar, from its longest word and a key's width (BarWords.kt)
     val topWords = listOfNotNull(if (state.playing) "Pause" else "Play", "Stop", "Rec", "Undo", if (song) (if (P.songMode) "Song" else "Loop") else null,
         if (wide) "Click" else null, if (wide) countKeyLabel(2) else null, if (wide) "FAQ" else null, "Menu")
     val keyCount = topWords.size
@@ -643,7 +645,7 @@ fun RecBtn(state: AppState, modifier: Modifier = Modifier) {
     // MM-P10 (Dec 4, Tyler: "a downswipe to the record button that basically turns on and off all automation recording"):
     // a quick swipe down flips Automation; the small red lamp in Rec's corner shows it is on (MM-P15: red, the Record family)
     // MM-P226: a quick swipe left is Capture: the last 8 bars of pad and Padiano hits into the loop, Rec or not
-    Box(modifier.quickSwipeDown { state.pickAutoRec(!state.autoRec) }.quickSwipeLeft { state.capture.capture() }.tagged("rec-box")) {
+    Box(modifier.quickSwipeDown { state.pickAutoRec(!state.autoRec) }.quickSwipeLeft(onShort = { state.say("Swipe further left to Capture.") }) { state.capture.capture() }.tagged("rec-box")) {
         BarBtn(state, "● Rec", "Rec", { state.setLive { rec = !rec } }, on = state.live.rec, onColor = C.Riot, tag = "rec", tier = Tier.Primary, word = "Rec", modifier = Modifier.fillMaxWidth().recGlow(state, pulse))
         if (state.autoRec) Box(Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 3.dp).size(7.dp).background(Family.Record.color, androidx.compose.foundation.shape.CircleShape).tagged("rec-auto-lamp"))
     }
@@ -876,6 +878,7 @@ fun TabSlot(state: AppState, modifier: Modifier) {
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 val capH = 40.rdp.value * UiLook.big  // Nov 22 sizing: one size in real dp, not grown with the screen
+                if (play) SwipeMarks.capHeight["tab-${t.label}"] = capH
                 Box(
                     Modifier.fillMaxWidth().height(capH.dp).let { if (on) it.bakelite(true, C.Yellow, false, lamped = false, tint = Family.Places.color, fill = true).pickedOutline().padding(bottom = UiLook.lip) else it },
                     contentAlignment = Alignment.Center,
@@ -940,9 +943,11 @@ fun LoopStrip(state: AppState) {
             // Nov 24 (Tyler's video: "song feels a little bit too big"): the Loop and Song switch is only as wide as its words
             // MM-P64: Song mode opens at Caterpillar
             if (state.opens(com.tideclock.messmachine.Feat.SONG)) PickSlider(listOf("Loop" to null, (if (P.songMode) "Song on" else "Song") to null), if (state.songOpen) 1 else 0, { state.songOpen = it == 1 },
-                Modifier.width(190.dp), tags = listOf("loop-tab-loop", "loop-song"), tag = "loopside-chips", onColor = C.Yellow, icons = false)
-            Spacer(Modifier.weight(1f))
-            if (state.songOpen) SongPlayKeys(state)
+                Modifier.width(if (state.songOpen && UiLook.widthDp < 560) 132.dp else 190.dp), tags = listOf("loop-tab-loop", "loop-song"), tag = "loopside-chips", onColor = C.Yellow, icons = false)
+            // Fix list E15 (Dec 23 review): the song's keys share what is left, so the close screw keeps its 48 dp (it was
+            // squeezed to 5 dp wide with a song open)
+            // (on a phone the Loop and Song slider gives up some width for them, so the strip stays one row tall)
+            if (state.songOpen) Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { SongPlayKeys(state) } else Spacer(Modifier.weight(1f))
             // MM-P50: the strip's 8 dp plus 6 puts the X where every sheet's is (14 dp in from the edge)
             CloseScrew({ state.loopStripOpen = false }, tag = "loop-close", label = "Close the loops", small = true, modifier = Modifier.padding(end = 6.dp))
         }

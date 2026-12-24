@@ -44,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
@@ -860,8 +861,8 @@ fun PadMenu(state: AppState, i: Int) {
     val k = P.kit[i]
     if (state.padMenu != i) return
     val items = ArrayList<DoorItem>()
-    fun item(label: String, tag: String, enabled: Boolean = true, danger: Boolean = false, group: String? = null, onClick: () -> Unit) {
-        items.add(DoorItem(label, tag, enabled, danger, group, onClick))
+    fun item(label: String, tag: String, enabled: Boolean = true, danger: Boolean = false, group: String? = null, icon: String? = null, onClick: () -> Unit) {
+        items.add(DoorItem(label, tag, enabled, danger, group, icon, onClick))
     }
     val recHere = state.micOn && state.micPad == i
     if (k.isEmpty()) {
@@ -877,7 +878,7 @@ fun PadMenu(state: AppState, i: Int) {
         item(if (state.levelsPad == i) "16 Levels: off" else "16 Levels", "menu-levels", group = g1) { state.switchLevels(i) }
         item(if (P.mutes.contains(k)) "Unmute" else "Mute", "menu-mute-$i", group = g1) { state.toggleMute(k) }
         item(if (P.solos.contains(k)) "Unsolo" else "Solo", "menu-solo-$i", group = g1) { state.toggleSolo(k) }
-        item("XY: ${state.xyOf(i).name}", "menu-xy", group = g1) { state.selectPad(i, false); state.overlay = Overlay.Xy(i) }
+        item("XY: ${state.xyOf(i).name}", "menu-xy", group = g1, icon = "XY square") { state.selectPad(i, false); state.overlay = Overlay.Xy(i) }
         item("Route: " + (if (P.opt(i).route == 0) "mix" else "bus ${P.opt(i).route}"), "menu-route", group = g1) { state.cycleRoute(i) }
         item(if (recHere) "Stop recording" else "Record onto it", "menu-record", enabled = !state.micOn || recHere, group = g2) { state.askRecord(i) }
         if (!recHere) item("Auto sample", "menu-autosample", enabled = !state.micOn, group = g2) { state.askAutoSample(i) }
@@ -897,13 +898,41 @@ fun PadMenu(state: AppState, i: Int) {
 /** MM-P216: a pad's name at the grid's one size, up to three lines (the line height [padNameSize] measured with). */
 @Composable
 private fun PadName(text: String, sp: Float, color: Color, modifier: Modifier, up: Boolean = false) {
-    androidx.compose.material3.Text(
-        // its own height, even past a small pad's edge, so a third line is never dropped for an ellipsis (with the key
-        // panel open the names sit at the top of pads only about 64 dp tall)
-        text, modifier = modifier.wrapContentHeight(if (up) Alignment.Top else Alignment.Bottom, unbounded = true), color = color, maxLines = 3,
-        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-        style = androidx.compose.ui.text.TextStyle(fontFamily = Archivo, fontWeight = FontWeight.Black, fontSize = sp.sp, lineHeight = (sp * 1.15f).sp),
-    )
+    // Fix list E10 (Dec 23 review: "BASEME / NT KICK" at 344 dp and with a row open): a name breaks only at a space. Its
+    // longest word shrinks first (to the 9 sp floor), then its letters squash sideways (to 60%) until the word fits the pad
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.wrapContentHeight(if (up) Alignment.Top else Alignment.Bottom, unbounded = true)) {
+        val tm = androidx.compose.ui.text.rememberTextMeasurer()
+        val wPx = constraints.maxWidth
+        val face = Archivo
+        val fit = remember(text, sp, wPx, face) {
+            fun style(z: Float) = androidx.compose.ui.text.TextStyle(fontFamily = face, fontWeight = FontWeight.Black, fontSize = z.sp, lineHeight = (z * 1.15f).sp)
+            fun widest(z: Float) = text.split(" ").maxOfOrNull { w -> if (w.isEmpty()) 0 else tm.measure(w, style(z), maxLines = 1, softWrap = false).size.width } ?: 0
+            var z = sp
+            if (wPx != androidx.compose.ui.unit.Constraints.Infinity) while (z > PAD_NAME_MIN && widest(z) > wPx) z -= .5f
+            z = z.coerceAtLeast(minOf(sp, PAD_NAME_MIN))
+            val w = widest(z)
+            z to (if (wPx != androidx.compose.ui.unit.Constraints.Infinity && w > wPx) (wPx / w.toFloat()).coerceAtLeast(.6f) else 1f)
+        }
+        val (z, f) = fit
+        androidx.compose.material3.Text(
+            // its own height, even past a small pad's edge, so a third line is never dropped for an ellipsis (with the key
+            // panel open the names sit at the top of pads only about 64 dp tall)
+            text, modifier = if (f < 1f) Modifier.squashToWidth(f) else Modifier, color = color, maxLines = 3,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            style = androidx.compose.ui.text.TextStyle(fontFamily = Archivo, fontWeight = FontWeight.Black, fontSize = z.sp, lineHeight = (z * 1.15f).sp),
+        )
+    }
+}
+
+/**
+ * Fix list E10: lays the text out [f] times wider than the room (so its lines wrap as if the room were that wide), then
+ * squashes it sideways to fit the room. The layout keeps the room's width.
+ */
+private fun Modifier.squashToWidth(f: Float): Modifier = this.layout { m, c ->
+    val inner = if (c.hasBoundedWidth) (c.maxWidth / f).toInt() else androidx.compose.ui.unit.Constraints.Infinity
+    val p = m.measure(c.copy(minWidth = 0, maxWidth = inner))
+    val w = kotlin.math.ceil(p.width * f).toInt().let { if (c.hasBoundedWidth) it.coerceAtMost(c.maxWidth) else it }
+    layout(w, p.height) { p.placeWithLayer(0, 0) { scaleX = f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, .5f) } }
 }
 
 /** A pad's name size: smaller for long words, so a word never breaks in the middle. */
