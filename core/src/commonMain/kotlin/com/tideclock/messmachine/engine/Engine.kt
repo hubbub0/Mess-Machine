@@ -309,7 +309,6 @@ class Engine(private val rate: Int) {
     private var stutLen = 2f
     /** How long a gate's edge takes, in seconds (Dec 15, MM-P82). */
     private fun stutSteps(): Int = maxOf(1, stutLen.toInt())
-    private var tapeAt = 0.0
     private var wCrush = 0f; private var wDirt = 0f; private var wRing = 0f; private var wGate = 0f; private var wSend = 0f
     // MM-P99 round 2 (Dec 16): Flanger (a short swept delay fed back into itself) and Auto-pan (the mix swings left and
     // right in time with the beat)
@@ -350,12 +349,13 @@ class Engine(private val rate: Int) {
     private fun fxSet(S: Snapshot?, n: String, on: Boolean) {
         when (n) {
             "stutter" -> {
-                if (on && playing && !fxStut) { val L = stutSteps(); stutA = lastStep - (lastStep % L); stutB = step }
+                if (on && playing && !fxStut) { val L = stutSteps(); stutA = lastStep - (lastStep % L); stutB = step; stutterStart() }
                 fxStut = on && playing
             }
             "tape" -> {
-                if (on && playing && !fxTape) tapeAt = nextStepAt
-                fxTape = on && playing
+                // MM-P223: from the press, the last moments of the mix slow down like tape (stopped or playing)
+                if (on && !fxTape) { tapePos = frame.toDouble(); tapeT = 0L }
+                fxTape = on
             }
             "oct" -> fxOct = on
             "rev" -> fxRev = on
@@ -682,6 +682,7 @@ class Engine(private val rate: Int) {
         for (k in 0 until frames * 2) out[k] += dryBuf[k]
         if (!bypassMaster) master(out, frames)
         for (k in 0 until frames * 2) out[k] += busBuf[k]
+        tapeStutter(out, frames)
         if (!bypassMaster) limiter(out, frames)
         // MM-P105: a mono copy of what was played, for Unplay (the buffer is made off the audio thread)
         val tb = tapBuf
@@ -892,6 +893,8 @@ class Engine(private val rate: Int) {
                 val nl = maxOf(.5f, minOf(8f, c[1] as Float))
                 // a new length while held: loop the new length from where it is now, so it never jumps or speeds up on its own
                 if (fxStut && stutSteps() != maxOf(1, nl.toInt())) { val L = maxOf(1, nl.toInt()); stutA = lastStep - (lastStep % L); stutB = step }
+                // MM-P223: a new length while held loops the new length from the moment playing now
+                if (fxStut) { stutFrom = stutRead(frame); stutLenF = maxOf(.5f, nl) * spbNow }
                 stutLen = nl
             }
             "famt" -> { val k = fxIndex(c[1] as String); if (k >= 0) mixAmt[k] = maxOf(0f, minOf(1f, c[2] as Float)) }
@@ -1184,24 +1187,19 @@ class Engine(private val rate: Int) {
         // MM-P140: the Live pool's mark, the first loop top after the copy started
         if (step == 0 && tapMark < 0 && tapBuf != null) tapMark = tapN + (frame - tapBlock0).toInt()
         if (stopAfter >= 0 && fired >= stopAfter) { playing = false; return }
-        var spb = spb(S); var rateMul = oct()
-        var mute = false
-        if (fxTape) {
-            val f = minOf(1.0, maxOf(0.0, (nextStepAt - tapeAt) / (1.1 * rate)))
-            rateMul *= 1 - .82 * f
-            spb = spb / maxOf(.18, 1 - .82 * f)
-            mute = f >= .97
-        }
+        // MM-P223 (Dec 23): Tape stop and Stutter work on the real mix after it is made (tapeStutter), so the step clock
+        // keeps its time under them and the beat comes back exactly where the bar is
+        val spb = spb(S); val rateMul = oct()
+        val mute = false
         var s = step
         // MM-P99: Repeats lets the stutter go by itself after that many turns
         val stRep = FxParams.stutRepeats(fxp[FxParams.STUT_REP])
         if (fxStut && stRep > 0 && step - stutB >= stRep * stutSteps()) fxStut = false
-        if (fxStut) { s = stutA + (step - stutB).mod(stutSteps()); if (s >= len) s = 0 }
         lastStep = s
         val s0 = s
         val at = nextStepAt - frame + (if (s % 2 == 1) S.swing / 100.0 * spb * .5 else 0.0)
         val delay = maxOf(0L, jRound(at))
-        tapeNow = fxTape
+        tapeNow = false
         if (P != null && !mute) {
             for (t in P.tracks) {
                 if (!t.pad.audible) continue
@@ -1221,8 +1219,7 @@ class Engine(private val rate: Int) {
                 else if (t.steps[ts] && (t.chance == null || plays(t.chance!![ts].toInt()))) {
                     dbl.loop(ti, frame + delay, ts, pi, recNow)
                     // 32nd-note stutter: each hit plays again half a step later, both cut short so they never pile up
-                    if (fxStut && stutLen < 1f) { val g = minOf(t.gap[ts].toDouble(), .5) * spb / rate; trigger(t.pad, rateMul, g, false, t.gain!![ts], delay, false); trigger(t.pad, rateMul, g, false, t.gain!![ts], delay + jRound(spb * .5), false) }
-                    else trigger(t.pad, rateMul, t.gap[ts] * spb / rate, false, t.gain!![ts], delay, false)
+                    trigger(t.pad, rateMul, t.gap[ts] * spb / rate, false, t.gain!![ts], delay, false)
                 }
                 // hits between the sixteenths, at their tick inside this step
                 val offs = t.offs
@@ -1240,7 +1237,7 @@ class Engine(private val rate: Int) {
                 while (k < nt.size) {
                     if (!dbl.skip(t.pad.key, pi, ts, -1, nt[k], frame + delay, spb)) {
                         dbl.loop(ti, frame + delay, ts, pi, recNow)
-                        trigger(t.pad, rateMul * 2.0.pow(nt[k] / 12.0), (if (fxStut) minOf(nt[k + 1], 2) else nt[k + 1]) * spb / rate, noteGate, .78f, delay, false)
+                        trigger(t.pad, rateMul * 2.0.pow(nt[k] / 12.0), nt[k + 1] * spb / rate, noteGate, .78f, delay, false)
                     }
                     k += 2
                 }
@@ -2357,6 +2354,60 @@ class Engine(private val rate: Int) {
             val g = 10f.pow(-grDb / 20) * makeup
             out[k * 2] = l * g
             out[k * 2 + 1] = r * g
+        }
+    }
+
+    /*
+     * MM-P223 (Dec 23): the last 4 s of the mix (made once) for Tape stop and Stutter. Tape stop reads it from the press
+     * on a slowing curve, so everything still ringing (tails, held notes) bends down too, then fades out. Stutter repeats
+     * the real audio from the start of the loop length it is on (as the steps used to: lined up to its length), so a held
+     * pad keeps sounding. Both cross-fade in and out over 5 ms; the steps never stop, so letting go lands on the bar.
+     */
+    private val capL = FloatArray(4 * rate); private val capR = FloatArray(4 * rate)
+    private var tapePos = 0.0; private var tapeT = 0L; private var tapeX = 0f
+    private var stutFrom = 0L; private var stutLenF = 1.0; private var stutX = 0f
+    private val xfK = (1 - exp(-1.0 / (.005 * rate))).toFloat()
+
+    /** Where the stutter's loop starts: the step its length lines up to, as the step clock saw it (no swing). */
+    private fun stutterStart() {
+        val ls = maxOf(.5f, stutLen)
+        stutLenF = ls * spbNow
+        val lastAt = nextStepAt - spbNow
+        val back = if (ls < 1f) 0 else lastStep % maxOf(1, ls.toInt())
+        stutFrom = maxOf(frame - capL.size + stutLenF.toLong() + 8, jRound(lastAt - back * spbNow))
+    }
+    /** The frame the stutter is repeating at absolute frame t. */
+    private fun stutRead(t: Long): Long { val rel = t - stutFrom; return if (rel < 0) t else stutFrom + (rel % maxOf(1L, stutLenF.toLong())) }
+
+    private fun tapeStutter(out: FloatArray, frames: Int) {
+        val b = frame - frames
+        val n = capL.size
+        for (k in 0 until frames) { val i = ((b + k) % n).toInt(); capL[i] = out[k * 2]; capR[i] = out[k * 2 + 1] }
+        if (!fxStut && !fxTape && stutX < 1e-5f && tapeX < 1e-5f) { stutX = 0f; tapeX = 0f; return }
+        val tapeLen = 1.1 * rate
+        for (k in 0 until frames) {
+            val t = b + k
+            stutX += ((if (fxStut) 1f else 0f) - stutX) * xfK
+            tapeX += ((if (fxTape) 1f else 0f) - tapeX) * xfK
+            var l = out[k * 2]; var r = out[k * 2 + 1]
+            if (stutX > 1e-5f) {
+                val i = (stutRead(t) % n).toInt()
+                l += (capL[i] - l) * stutX; r += (capR[i] - r) * stutX
+            }
+            if (tapeX > 1e-5f) {
+                if (fxTape) tapeT++
+                val f = tapeT / tapeLen
+                val sp = maxOf(0.0, 1 - f)
+                if (tapePos > t) tapePos = t.toDouble()
+                if (tapePos < t - n + 2) tapePos = (t - n + 2).toDouble()
+                val ip = floor(tapePos).toLong(); val fr = (tapePos - ip).toFloat()
+                val i0 = (ip % n).toInt(); val i1 = ((ip + 1) % n).toInt()
+                val g = minOf(1.0, maxOf(0.0, (1 - f) * 8)).toFloat()
+                val tl = (capL[i0] + (capL[i1] - capL[i0]) * fr) * g; val tr = (capR[i0] + (capR[i1] - capR[i0]) * fr) * g
+                l += (tl - l) * tapeX; r += (tr - r) * tapeX
+                if (fxTape) tapePos += sp
+            }
+            out[k * 2] = l; out[k * 2 + 1] = r
         }
     }
 
