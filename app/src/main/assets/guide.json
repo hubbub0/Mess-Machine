@@ -1,22 +1,20 @@
 {
-  "title": "The big sweep: faster sound, new reverb, cleaner keys",
+  "title": "Jam key and your drawn Faces",
   "thisBuild": [
-    "Hold a key for its settings: a small ring fills under your finger, then the settings open. A tiny screw in a key's corner means it has settings. The old flick up is gone. Pads, the Padiano, XY and the Face never open settings on a hold.",
-    "One word, one job: Throws are the master effects, Toss only means delete, Sounds is the sound picker, Pads is the tab. Pick-one key rows are now sliders with stops.",
-    "New reverb everywhere (pads, the Verb pedal, the Vox Skull): smoother, no flutter, one Size for the whole mess. Settings, Sound has an Old reverb switch, and the Perform master page has a New verb / Old verb slider beside Duck, to compare.",
-    "Master: Squash is a real bus compressor and stays about as loud as you set it. A limiter sits at the end. Duck sinks the reverb and echo tails while pads play. Tape stop and Stutter work on the real mix. New Freeze throw holds the reverb while you play over it.",
-    "Capture: swipe left on Rec and the last bars you played become a loop, even with Rec off.",
-    "Live: the live chain follows the page you are on, a Duck knob for your voice, Hear me live, and takes sound like what you heard. Throws can reach your voice (Settings, Sound and speed).",
-    "Sound path: the speaker wakes the sound thread, the buffer starts small and grows only when it must. The tutorial, FAQ, speed guide and lessons are all rewritten for this app."
+    "Jam key: tap the key readout on the dock, then Listen. Pick What's playing or Mic. It shows the key it hears, how sure it is, the next best key and the last 4 chords. Use this key sets the mess to it (Undo puts it back). Keep on keeps listening after the panel closes.",
+    "While it listens, the dock readout shows a small ear and the key it hears.",
+    "Sounds now show their key (or their note, for one-note sounds) in the Sounds list, a pad's Sounds door and the sample sheet.",
+    "The Face skins Shed Head, Runny, Door Mouth and Root Egg are now your drawings: ink on cream, the same shapes and parts. Classic is unchanged. Each eye got a small bolt for eye Hold, since the drawings had no spot for it.",
+    "Everything from the Dec 23 sweep is still in: hold a key for its settings, the new reverb, Squash, Capture by swiping left on Rec."
   ],
   "watch": [
-    "Please send one Latency note from the Fold (Settings, Latency, then the bug button). I want out 28 ms or less, 0 short reads, 0 underruns, and the Rec line saying 'Rec goes by measured (timestamps)'.",
-    "Play the old reverb messes: does the new reverb sound better or just different? Flip Old reverb to compare.",
-    "Hold dock keys like Hold and Chords: a quick tap must still switch them. Tell me if settings open when you meant to tap."
+    "Play your ukulele into Listen with Mic: does it land on the key you are in within a few seconds?",
+    "Play each drawn Face: does every part answer where your finger lands?",
+    "Still wanted: one Latency note from the Fold (Settings, Latency, then the bug button)."
   ],
   "limits": [
-    "Many guide voice clips still say the old words. They read correctly as text until they are re-recorded.",
-    "Settings and some Live pages have more controls than the target; trimming them is for the next sweep.",
-    "Nothing in this build has been heard on a phone yet: the new reverb, Squash loudness and the small buffer most of all."
+    "Listen can swap a key with its twin that has the same notes (C major and A minor). The panel always names both.",
+    "On the drawn Faces the jaw no longer drops; the mouth is part of the picture.",
+    "Nothing in this build has been heard on a phone yet: Listen with a real mic most of all."
   ]
 }
