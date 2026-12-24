@@ -138,7 +138,7 @@ fun RecStrip(state: AppState) {
     // records into; Clean and Dry room sit together with "next takes" under them (on the Sample sheet they act on that take)
     Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp).tagged("live-strip")) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn(if (recording) "■ Stop" else "● Rec $which", { if (which == "pool") room.poolRec() else room.rec(which) }, on = recording, onColor = C.Riot, icon = "Rec",
+            Btn(if (recording) "■ Stop" else "● Rec", { if (which == "pool") room.poolRec() else room.rec(which) }, on = recording, onColor = C.Riot, icon = "Rec",
                 tag = "live-rec", modifier = Modifier.weight(1.25f))
             Btn(countKeyLabel(state.countInBars), { state.cycleCountIn() }, on = state.countInBars > 0, icon = "Count in", tag = "live-count", small = true, tight = true, modifier = Modifier.weight(1f))
             Btn("Clean", { room.switchClean() }, on = state.unplay, onColor = C.Teal, icon = "Ghost", tag = "live-clean", small = true, tight = true, modifier = Modifier.weight(1f))
@@ -288,7 +288,8 @@ fun TakeStrip(state: AppState, which: String) {
                 Btn(if (playingHere) "■ Stop" else "▶ Play", { room.playTake(which) }, on = playingHere, icon = if (playingHere) "Stop" else "Play", tag = "$which-play", small = true, modifier = Modifier.weight(1f))
                 // Dec 19 review: Send goes to the first empty pad, not the picked one; the pad key steps to the next pad
                 val pad = room.sendPad()
-                Btn("Send to pad ${pad + 1}", { room.sendTake(which, pad) }, icon = "Record to pad", tag = "$which-send", small = true, modifier = Modifier.weight(1.4f))
+                // MM-P216 (Dec 23): "Send" (it was cut to SEND T...); the pad it goes to is on the Pad key beside it
+                Btn("Send", { room.sendTake(which, pad) }, icon = "Record to pad", tag = "$which-send", small = true, modifier = Modifier.weight(1.4f))
                 Btn("Pad ${pad + 1}", { room.nextSendPad() }, icon = "Pads", tag = "$which-send-pad", small = true, tight = true)
                 Btn("Drop", { room.dropTake(which) }, icon = "Clear", tier = Tier.Danger, tag = "$which-drop", small = true)
             }

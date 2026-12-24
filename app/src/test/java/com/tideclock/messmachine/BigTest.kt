@@ -5085,7 +5085,8 @@ class BigTest {
         at("live-view-pool").performClick(); settle()
         for (t in listOf("live-strip", "live-rec", "live-clean", "live-count", "live-dry", "live-next", "pool-click", "pool-text")) rule.onNodeWithTag(t).assertExists()
         // Dec 19 review: Rec says what it records into; Clean and Dry room sit together over "next takes"
-        assertTrue("Rec names the pool", rule.onAllNodesWithText("Rec pool", substring = true, ignoreCase = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        // MM-P216 (Dec 23): Rec says just Rec (REC P... was cut); the part showing is named by the Live view's slider
+        assertTrue("Rec reads Rec, whole", rule.onAllNodesWithText("● Rec", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         run {
             val cl = rule.onNodeWithTag("live-clean").fetchSemanticsNode().boundsInRoot
             val dr = rule.onNodeWithTag("live-dry").fetchSemanticsNode().boundsInRoot
@@ -5112,7 +5113,7 @@ class BigTest {
         // the stations have no Rec of their own now
         at("live-view-pedals").performClick(); settle()
         rule.onNodeWithTag("live-rec").assertExists()
-        assertTrue("Rec names the Pedal Station", rule.onAllNodesWithText("Rec pedals", substring = true, ignoreCase = true, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue("Rec reads Rec on the Pedal Station too", rule.onAllNodesWithText("● Rec", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         assertTrue("no Rec in the Pedal Station", rule.onAllNodesWithTag(listOf("pedals", "rec").joinToString("-")).fetchSemanticsNodes().isEmpty())
         // a take in a ringing room with a hum, kept in the station: Dry room on the strip makes it again, and back
         val sr = 44100

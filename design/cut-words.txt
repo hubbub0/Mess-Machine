@@ -1,0 +1,4 @@
+# MM-P216 (Dec 23): words the usability audit (AuditTest) may find cut off with "...", one per line:
+#   <width> | <the cut text as the audit prints it> | <why it is allowed, and the card that will fix it>
+# <width> is the audit's name for it (w344, w369, w411, w707, w368-view70, w707-view70, w822-land-view70) or * for every width.
+# Any other cut word fails the audit. Keep this list short and shrinking.
