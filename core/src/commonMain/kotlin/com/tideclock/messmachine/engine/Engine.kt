@@ -326,6 +326,11 @@ class Engine(private val rate: Int) {
     private var fxPunch = false; private var fxRadio = false; private var wPunch = 0f; private var wRadio = 0f
     private var envF = 0f; private var envS = 0f; private val rz = DoubleArray(8); private var noiseS = 22222
     private var ringPh = 0.0; private var ringHz = 220.0; private var gatePh = 0.0
+    // MM-P221 (Dec 23): Dirty, Formant and Radio keep the mix's loudness (each its own make-up), and the master XY
+    // filter turns itself down when its resonant peak would make the mix louder than it was
+    private val dirtMk = MakeUp(rate); private val formMk = MakeUp(rate); private val radioMk = MakeUp(rate)
+    private var xyIn = 0f; private var xyOut = 0f; private var xyG = 1f
+    private val xyA = (1 - exp(-1.0 / (.03 * rate))).toFloat(); private val xyGa = (1 - exp(-1.0 / (.01 * rate))).toFloat(); private val xyGr = (1 - exp(-1.0 / (.2 * rate))).toFloat()
     private val dlyL: FloatArray
     private val dlyR: FloatArray
     private var dlyW = 0
@@ -395,6 +400,26 @@ class Engine(private val rate: Int) {
         @JvmField var recPat = -1; @JvmField var recAt = -1; @JvmField var recId = 0; @JvmField var recFine = false
         @JvmField var at = 0.0
         @JvmField var voices: MutableList<Voice> = ArrayList()
+    }
+
+    /**
+     * MM-P221: an effect's make-up gain: what went in and what came out, each as a running power over about 0.3 s, and
+     * the gain that makes them equal (0.1 to 4 times), itself gliding so it never pumps.
+     */
+    internal class MakeUp(rate: Int) {
+        private val a = (1 - exp(-1.0 / (.3 * rate))).toFloat(); private val ga = (1 - exp(-1.0 / (.05 * rate))).toFloat()
+        private var pin = 0f; private var pout = 0f; private var g = 1f; private var n = 0
+        fun gain(l: Float, r: Float, ol: Float, or: Float): Float {
+            val pi = l * l + r * r; val po = ol * ol + or * or
+            // just switched on: a plain running mean first (right within a few milliseconds), then the slow follower
+            n++
+            val k = if (n * a < 1f) 1f / n else a
+            pin += (pi - pin) * k; pout += (po - pout) * k
+            val t = sqrt((pin + 1e-10f) / (pout + 1e-10f)).coerceIn(.1f, 4f)
+            g = if (n < 480) t else g + (t - g) * ga
+            return g
+        }
+        fun idle() { n = 0; pin = 0f; pout = 0f }
     }
 
     /**
@@ -2191,16 +2216,25 @@ class Engine(private val rate: Int) {
             var l = out[i * 2]; var r = out[i * 2 + 1]
             if (!idle) {
                 if (filt) {
+                    val il = l; val ir = r
                     val yl = b0 * l + b1 * fzL[0] + b2 * fzL[1] - a1 * fzL[2] - a2 * fzL[3]
                     fzL[1] = fzL[0]; fzL[0] = l; fzL[3] = fzL[2]; fzL[2] = yl; l = yl
                     val yr = b0 * r + b1 * fzR[0] + b2 * fzR[1] - a1 * fzR[2] - a2 * fzR[3]
                     fzR[1] = fzR[0]; fzR[0] = r; fzR[3] = fzR[2]; fzR[2] = yr; r = yr
-                }
+                    // MM-P221: when the resonant peak makes it louder than what went in, it is turned down to match
+                    // (never up: a closed filter stays quiet)
+                    xyIn += (il * il + ir * ir - xyIn) * xyA; xyOut += (l * l + r * r - xyOut) * xyA
+                    val tg = if (xyOut > xyIn) sqrt((xyIn + 1e-12f) / (xyOut + 1e-12f)) else 1f
+                    xyG += (tg - xyG) * (if (tg < xyG) xyGa else xyGr)
+                    l *= xyG; r *= xyG
+                } else xyG = 1f
                 if (wDirt > 1e-4f) {
                     var dl = (tanh((dK * l).toDouble()) * dN).toFloat(); var dr = (tanh((dK * r).toDouble()) * dN).toFloat()
                     if (dA < 1f) { mdL += (dl - mdL) * dA; mdR += (dr - mdR) * dA; dl = mdL; dr = mdR }
-                    l = l * (1 - wDirt) + dl * .55f * wDirt; r = r * (1 - wDirt) + dr * .55f * wDirt
-                }
+                    // MM-P221: make-up so Dirty is as loud as the mix it dirties (it used to jump 5 to 12 dB)
+                    val g = dirtMk.gain(l, r, dl, dr)
+                    l = l * (1 - wDirt) + dl * g * wDirt; r = r * (1 - wDirt) + dr * g * wDirt
+                } else dirtMk.idle()
                 if (wRing > 1e-4f) { val m = sin(ringPh).toFloat(); l = l * (1 - wRing) + l * m * wRing; r = r * (1 - wRing) + r * m * wRing }
                 ringPh += ringInc; if (ringPh > 2 * PI) ringPh -= 2 * PI
                 if (newFx) {
@@ -2215,8 +2249,9 @@ class Engine(private val rate: Int) {
                     if (wForm > 1e-4f) {
                         val fl = (bq(fz, 0, bp1, l.toDouble()) + .7 * bq(fz, 4, bp2, l.toDouble())).toFloat() * 2.5f
                         val fr = (bq(fz, 8, bp1, r.toDouble()) + .7 * bq(fz, 12, bp2, r.toDouble())).toFloat() * 2.5f
-                        l = l * (1 - wForm) + fl * wForm; r = r * (1 - wForm) + fr * wForm
-                    }
+                        val g = formMk.gain(l, r, fl, fr)
+                        l = l * (1 - wForm) + fl * g * wForm; r = r * (1 - wForm) + fr * g * wForm
+                    } else formMk.idle()
                     hbL[hbW] = l; hbR[hbW] = r
                     if (wHarm > 1e-4f) {
                         val p2 = (hPh + .5) % 1.0
@@ -2238,9 +2273,10 @@ class Engine(private val rate: Int) {
                         noiseS = noiseS * 1664525 + 1013904223
                         val nz = (noiseS shr 8) / 8388608f
                         val mono = bq(rz, 0, rBp, ((l + r) * .5).toDouble()).toFloat() * 1.6f
-                        val y = (tanh((mono * 2.2).toDouble()) * .7).toFloat() + nz * rHiss
+                        val y0 = (tanh((mono * 2.2).toDouble()) * .7).toFloat()
+                        val y = y0 * radioMk.gain(l, r, y0, y0) + nz * rHiss
                         l = l * (1 - wRadio) + y * wRadio; r = r * (1 - wRadio) + y * wRadio
-                    }
+                    } else radioMk.idle()
                     if (wPan > 1e-4f) {
                         val g = (sin(2 * PI * panPh) * panW * wPan).toFloat()
                         l *= 1 - maxOf(0f, g); r *= 1 + minOf(0f, g)
