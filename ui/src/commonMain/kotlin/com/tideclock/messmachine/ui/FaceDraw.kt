@@ -36,10 +36,11 @@ import kotlin.math.sin
  */
 
 internal fun DrawScope.drawFace(state: AppState, f: FaceState, fit: FaceLayout.Fit, n: Int, tick: Long, held: List<String>, tm: TextMeasurer, numFont: FontFamily? = null,
-    zones: List<FaceLayout.Zone> = FaceLayout.zones(n)) {
+    zones: List<FaceLayout.Zone> = FaceLayout.zones(n), art: androidx.compose.ui.graphics.ImageBitmap? = null) {
     @Suppress("UNUSED_VARIABLE") val frame = tick  // read so the face redraws on each frame of a reaction
-    // MM-P181: the other skins draw themselves (FaceSkins.kt); the glow on the grabbable parts is the same for all
-    if (f.skin.isNotEmpty()) { drawSkin(f.skin, state, f, fit, n, held, tm, numFont, zones); drawFaceGlow(state, f, fit, held, zones); return }
+    // MM-P181: the other skins draw themselves (FaceSkins.kt). MM-P234: they are Tyler's drawings, so their parts carry
+    // no outlines (the drawings have none, and each part lights itself as it plays): only edit mode's parts glow
+    if (f.skin.isNotEmpty()) { drawSkin(f.skin, state, f, fit, n, held, tm, numFont, zones, art); drawFaceGlow(state, f, fit, held, zones, quiet = true); return }
     val now = state.nanoTime()
     val sec = (now % 600_000_000_000L) / 1e9f
     fun age(key: String): Float = f.hitAt[key]?.let { (now - it) / 1e9f } ?: 99f
@@ -454,7 +455,7 @@ internal fun faceKick(f: FaceState, now: Long): Float {
 }
 
 /** The glow on every part you can grab (MM-P133), on any skin; in edit mode the parts with a sound glow yellow. */
-internal fun DrawScope.drawFaceGlow(state: AppState, f: FaceState, fit: FaceLayout.Fit, held: List<String>, zones: List<FaceLayout.Zone>) {
+internal fun DrawScope.drawFaceGlow(state: AppState, f: FaceState, fit: FaceLayout.Fit, held: List<String>, zones: List<FaceLayout.Zone>, quiet: Boolean = false) {
     val now = state.nanoTime()
     val sec = (now % 600_000_000_000L) / 1e9f
     val s = fit.s
@@ -465,6 +466,7 @@ internal fun DrawScope.drawFaceGlow(state: AppState, f: FaceState, fit: FaceLayo
     for (z in zones) {
         if (z.id.startsWith("lip-")) continue
         val isHeld = z.id in held
+        if (quiet && !f.editing) continue
         val (col, a) = when {
             f.editing -> if (FaceLayout.editFor(z.id) != null) C.Yellow to (if (z.id.startsWith("lip-") || z.id.startsWith("fill-") || z.id.startsWith("gadget-") || z.id.startsWith("lid-")) 0f else base + .2f) else C.Dim to .18f
             z.id == "rec" -> C.Riot to (if (state.live.rec) 1f else base)

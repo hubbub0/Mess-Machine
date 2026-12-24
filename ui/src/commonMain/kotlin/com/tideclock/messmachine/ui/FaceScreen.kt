@@ -154,8 +154,8 @@ object FaceLayout {
 
     fun hit(zs: List<Zone>, u: Float, v: Float): Zone? = zs.firstOrNull { it.contains(u, v) }
 
-    /** MM-P181: a skin's touch areas: Classic's, with the parts that skin draws elsewhere moved (FaceSkins.kt). */
-    fun zonesFor(skin: String, n: Int): List<Zone> { val m = FaceSkins.moved(skin); return zones(n).map { m[it.id] ?: it } }
+    /** MM-P181: a skin's touch areas. MM-P234: a drawn skin's sit on its drawing's parts (FaceArtData.kt); Classic's are these. */
+    fun zonesFor(skin: String, n: Int): List<Zone> = FaceSkins.zones(skin, n) ?: zones(n)
 
     /**
      * MM-P181 edit mode: the sound a tap on a touch area changes (the teeth and their filling and lips change the row's
@@ -249,6 +249,8 @@ fun FaceScreen(state: AppState, piece: Boolean = false) {
     var skinsOpen by remember { mutableStateOf(false) }
     val tm = rememberTextMeasurer()
     val monoFace = Mono  // read here: a resource font can only be loaded while composing
+    // MM-P234: a drawn skin's picture (loaded here for the same reason)
+    val artImg = FaceArt.of(skin)?.let { org.jetbrains.compose.resources.imageResource(it.img) }
     @Suppress("UNUSED_VARIABLE") val v = state.version
     BoxWithConstraints(Modifier.fillMaxSize().background(C.Paper).tagged("face-page")) {
         val dens = LocalDensity.current
@@ -294,11 +296,16 @@ fun FaceScreen(state: AppState, piece: Boolean = false) {
                         }
                     }
                     fun toothAt(u: Float, vv: Float): Int {
+                        if (skin.isNotEmpty()) return FaceArt.toothAt(skin, n, u, vv)
                         if (u < FaceLayout.MOUTH_L || u > FaceLayout.MOUTH_R || vv < FaceLayout.UP_T - 1f || vv > FaceLayout.LOW_B + 1f) return -1
                         val i = floor((u - FaceLayout.MOUTH_L) / FaceLayout.toothW(n)).toInt()
                         if (i < 1 || i > n) return -1
                         return (if (vv < FaceLayout.ROW_SPLIT) 0 else 100) + i - 1
                     }
+                    // MM-P234: a drawn skin's strings run where they are drawn (down the cables, drool and roots, across the tongue)
+                    val beardBox = zones.first { it.id == "beard" }.bounds()
+                    fun tierAt(u: Float, vv: Float) = if (skin.isNotEmpty()) FaceArt.tierAt(skin, u, vv) else FaceLayout.tierOf(vv)
+                    fun onBeard(u: Float, vv: Float) = if (skin.isNotEmpty()) u in beardBox.left - 4f..beardBox.right + 4f && vv in beardBox.top - 4f..beardBox.bottom + 4f else u in 24f..76f
                     fun browV(zone: String, vv: Float) = (1f - (vv - (zones.firstOrNull { it.id == zone }?.b ?: 36f)) / 13.5f).coerceIn(0f, 1f)
                     fun down(id: PointerId, u: Float, vv: Float, t: Long) {
                         val z = FaceLayout.hit(zones, u, vv) ?: return
@@ -333,7 +340,7 @@ fun FaceScreen(state: AppState, piece: Boolean = false) {
                             "stache-m" -> f.bendTo(0f, true)
                             "brow-l" -> f.browTo(0, browV("brow-l", vv))
                             "brow-r" -> f.browTo(1, browV("brow-r", vv))
-                            "beard" -> { ft.tier = FaceLayout.tierOf(vv); f.strum(ft.tier) }
+                            "beard" -> { ft.tier = tierAt(u, vv); f.strum(ft.tier) }
                             "ear-l" -> f.earDown()
                             "ear-r" -> { if (!f.earPlay()) ft.dead = true }
                             "bag-l", "bag-r" -> { f.wake() }
@@ -360,8 +367,8 @@ fun FaceScreen(state: AppState, piece: Boolean = false) {
                             "brow-l" -> f.browTo(0, browV("brow-l", vv))
                             "brow-r" -> f.browTo(1, browV("brow-r", vv))
                             "beard" -> {
-                                val k = FaceLayout.tierOf(vv)
-                                if (k != ft.tier && u in 24f..76f) {
+                                val k = tierAt(u, vv)
+                                if (k != ft.tier && onBeard(u, vv)) {
                                     // every string crossed sounds, in the order the finger crossed them
                                     val step = if (k > ft.tier) 1 else -1
                                     var j = ft.tier + step
@@ -414,7 +421,7 @@ fun FaceScreen(state: AppState, piece: Boolean = false) {
                 }
             },
         ) {
-            drawFace(state, f, fit, n, tick, held, tm, monoFace, zones)
+            drawFace(state, f, fit, n, tick, held, tm, monoFace, zones, artImg)
         }
         // the tagged parts, for What the FAQ and the big test (they take no touches)
         for (z in zones) {
