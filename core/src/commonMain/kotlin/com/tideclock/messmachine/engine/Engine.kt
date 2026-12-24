@@ -927,9 +927,12 @@ class Engine(private val rate: Int) {
                 val nl = maxOf(.5f, minOf(8f, c[1] as Float))
                 // a new length while held: loop the new length from where it is now, so it never jumps or speeds up on its own
                 if (fxStut && stutSteps() != maxOf(1, nl.toInt())) { val L = maxOf(1, nl.toInt()); stutA = lastStep - (lastStep % L); stutB = step }
-                // MM-P223: a new length while held loops the new length from the moment playing now
-                if (fxStut) { stutFrom = stutRead(frame); stutLenF = maxOf(.5f, nl) * spbNow }
+                // MM-P223, fix list F1 (Dec 23): only a real change of length moves the repeat (the vial resends the same
+                // length on every wobble of the finger); the new length lines up to its own grid on the real mix, like a
+                // fresh press, and cross-fades over from the old repeat
+                val changed = nl != stutLen
                 stutLen = nl
+                if (fxStut && changed) stutterStart()
             }
             "famt" -> { val k = fxIndex(c[1] as String); if (k >= 0) mixAmt[k] = maxOf(0f, minOf(1f, c[2] as Float)) }
             "gatelen" -> {}
@@ -2436,36 +2439,61 @@ class Engine(private val rate: Int) {
      */
     private val capL = FloatArray(4 * rate); private val capR = FloatArray(4 * rate)
     private var tapePos = 0.0; private var tapeT = 0L; private var tapeX = 0f
+    /*
+     * Fix list F1 (Dec 23): the bit Stutter repeats is copied out of the 4 s ring into a buffer of its own (two, made
+     * once, used in turn), so the ring keeps writing the real mix (Tape stop and a new length read it) and the repeat can
+     * never reach into frames the ring has not written this time round. A new length starts the other buffer and the
+     * repeat cross-fades over from the old one in 5 ms.
+     */
+    private val stbN = (3.1 * rate).toInt()
+    private val stbL = arrayOf(FloatArray(stbN), FloatArray(stbN)); private val stbR = arrayOf(FloatArray(stbN), FloatArray(stbN))
+    private var stbCur = 0
     private var stutFrom = 0L; private var stutLenF = 1.0; private var stutX = 0f
+    /** The repeat being left (a length change), its buffer and how far the cross-fade to the new one has come (1 = done). */
+    private var oFrom = 0L; private var oLen = 1L; private var oBuf = 1; private var oX = 1f
     private val xfK = (1 - exp(-1.0 / (.005 * rate))).toFloat()
 
     /** Where the stutter's loop starts: the step its length lines up to, as the step clock saw it (no swing). */
     private fun stutterStart() {
+        if (stutX > 1e-5f) { oFrom = stutFrom; oLen = maxOf(1L, stutLenF.toLong()); oBuf = stbCur; oX = 0f; stbCur = 1 - stbCur } else oX = 1f
         val ls = maxOf(.5f, stutLen)
-        stutLenF = ls * spbNow
+        stutLenF = minOf(ls * spbNow, (stbN - 1).toDouble())
         val lastAt = nextStepAt - spbNow
         val back = if (ls < 1f) 0 else lastStep % maxOf(1, ls.toInt())
         stutFrom = maxOf(frame - capL.size + stutLenF.toLong() + 8, jRound(lastAt - back * spbNow))
+        // what of the bit has played already comes from the ring (the frames before this block); the rest is copied as it plays
+        val n = capL.size; val bl = stbL[stbCur]; val br = stbR[stbCur]
+        val end = minOf(frame, stutFrom + stutLenF.toLong())
+        var t = stutFrom
+        while (t < end) { val i = (t % n).toInt(); val j = (t - stutFrom).toInt(); bl[j] = capL[i]; br[j] = capR[i]; t++ }
     }
-    /** The frame the stutter is repeating at absolute frame t. */
-    private fun stutRead(t: Long): Long { val rel = t - stutFrom; return if (rel < 0) t else stutFrom + (rel % maxOf(1L, stutLenF.toLong())) }
 
     private fun tapeStutter(out: FloatArray, frames: Int) {
         val b = frame - frames
         val n = capL.size
-        // once Stutter has heard the whole bit it repeats, the capture stops, so that bit is never written over
-        val stopAt = if (fxStut) stutFrom + stutLenF.toLong() else Long.MAX_VALUE
-        for (k in 0 until frames) { if (b + k >= stopAt) break; val i = ((b + k) % n).toInt(); capL[i] = out[k * 2]; capR[i] = out[k * 2 + 1] }
+        for (k in 0 until frames) { val i = ((b + k) % n).toInt(); capL[i] = out[k * 2]; capR[i] = out[k * 2 + 1] }
         if (!fxStut && !fxTape && stutX < 1e-5f && tapeX < 1e-5f) { stutX = 0f; tapeX = 0f; return }
         val tapeLen = 1.1 * rate
+        val sLen = maxOf(1L, stutLenF.toLong()); val sl = stbL[stbCur]; val sr = stbR[stbCur]
         for (k in 0 until frames) {
             val t = b + k
             stutX += ((if (fxStut) 1f else 0f) - stutX) * xfK
             tapeX += ((if (fxTape) 1f else 0f) - tapeX) * xfK
             var l = out[k * 2]; var r = out[k * 2 + 1]
             if (stutX > 1e-5f) {
-                val i = (stutRead(t) % n).toInt()
-                l += (capL[i] - l) * stutX; r += (capR[i] - r) * stutX
+                // the bit's first pass plays (and is kept) as it happens; after that it repeats from its own buffer
+                val rel = t - stutFrom
+                var ql = l; var qr = r
+                if (rel >= 0 && rel < sLen) { sl[rel.toInt()] = l; sr[rel.toInt()] = r }
+                else if (rel >= sLen) { val j = (rel % sLen).toInt(); ql = sl[j]; qr = sr[j] }
+                if (oX < 1f) {
+                    oX += (1f - oX) * xfK; if (oX > .9999f) oX = 1f
+                    val orel = t - oFrom
+                    val pl = if (orel >= oLen) stbL[oBuf][(orel % oLen).toInt()] else l
+                    val pr = if (orel >= oLen) stbR[oBuf][(orel % oLen).toInt()] else r
+                    ql = pl + (ql - pl) * oX; qr = pr + (qr - pr) * oX
+                }
+                l += (ql - l) * stutX; r += (qr - r) * stutX
             }
             if (tapeX > 1e-5f) {
                 if (fxTape) tapeT++
