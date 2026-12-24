@@ -108,5 +108,22 @@ class SoundTypes(
         fun title(type: String): String = Library.TYPES.firstOrNull { it[0] == type }?.get(1) ?: "Other"
         /** The pixel icon for a type (Icons.kt "Type kick" and so on); null for none. */
         fun icon(type: String): String? = if (type.isEmpty()) null else "Type $type"
+
+        /**
+         * MM-P217 (Dec 23): the icon for one sound: its type's, made sharper by its name where a drawn instrument exists
+         * (a clap is not a snare, a tom and a crash have their own), and a synth pad shows its synth's kind (Analog, FM,
+         * Wavetable...), since "keys" said nothing. [synthKind] is the kind's name for a synth pad.
+         */
+        fun iconFor(type: String, key: String?, synthKind: String? = null): String? {
+            if (synthKind != null) return synthKind
+            val n = key.orEmpty().substringAfterLast('/').lowercase()
+            return when {
+                type == "snare" && "clap" in n -> "Clap"
+                type == "perc" && "tom" in n -> "Tom"
+                type == "perc" && "cowbell" in n -> "Cowbell"
+                type == "hat" && ("crash" in n || "open" in n || "ride" in n || "cymbal" in n) -> "Open hat"
+                else -> icon(type)
+            }
+        }
     }
 }

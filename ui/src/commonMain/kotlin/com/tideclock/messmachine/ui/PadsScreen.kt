@@ -286,7 +286,7 @@ private fun dockKeys(state: AppState): ArrayList<DockKey> {
                 }
             })
             if (state.opens(com.tideclock.messmachine.Feat.MIXER)) keys.add(DockKey("mixer-key", 6, listOf("Mixer")) { m ->
-                BarBtn(state, "Mixer", "Desk", { state.switchMixerView() }, on = state.mixerOn && state.tab == com.tideclock.messmachine.Tab.Steps, onColor = C.Teal,
+                BarBtn(state, "Mixer", "Mixer", { state.switchMixerView() }, on = state.mixerOn && state.tab == com.tideclock.messmachine.Tab.Steps, onColor = C.Teal,
                     enabled = !state.locked, tag = "mixer-key", word = "Mixer", modifier = m)
             })
             if (state.tab != com.tideclock.messmachine.Tab.Synth && state.opens(com.tideclock.messmachine.Feat.REPITCH)) keys.add(DockKey("repitch-key", 6, listOf("Re-pitch")) { m ->

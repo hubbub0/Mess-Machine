@@ -361,7 +361,8 @@ fun XyHoldKey(on: Boolean, zone: HoldZone, tag: String, modifier: Modifier = Mod
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
     ) {
-        Icons.named("Hold")?.let { InlayIcon(it, 20.dp, true, "Hold") }
+        // MM-P217 (Dec 23): the XY's Hold is a clamp (it holds the dot where you let go), not the note Hold's open hand
+        Icons.named("XY hold")?.let { InlayIcon(it, 20.dp, true, "Hold") }
         T("HOLD", size = 9.sp, color = if (on) C.Ink else C.Cream, lines = 1, spacing = 0.em)
     }
 }

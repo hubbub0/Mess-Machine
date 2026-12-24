@@ -43,7 +43,7 @@ object Icons {
         "Kick" to (Res.drawable.ic_kick to "source"), "Snare" to (Res.drawable.ic_snare to "source"), "Closed hat" to (Res.drawable.ic_hat_closed to "source"),
         "Open hat" to (Res.drawable.ic_open_hat to "source"), "Clap" to (Res.drawable.ic_clap to "source"), "Tom" to (Res.drawable.ic_tom to "source"),
         "Cowbell" to (Res.drawable.ic_cowbell to "source"), "Zap" to (Res.drawable.ic_zap to "source"),
-        "Type kick" to (Res.drawable.ic_kick to "source"), "Type snare" to (Res.drawable.ic_clap to "source"), "Type hat" to (Res.drawable.ic_hats_cymbals to "source"),
+        "Type kick" to (Res.drawable.ic_kick to "source"), "Type snare" to (Res.drawable.ic_snare to "source"), "Type hat" to (Res.drawable.ic_hats_cymbals to "source"),
         "Type perc" to (Res.drawable.ic_percussion to "source"), "Type bass" to (Res.drawable.ic_bass to "source"), "Type lead" to (Res.drawable.ic_leads to "source"),
         "Type pad" to (Res.drawable.ic_pads_drones to "source"), "Type voice" to (Res.drawable.ic_voices_bodies to "source"), "Type fx" to (Res.drawable.ic_fx_noise to "source"),
         "Type chop" to (Res.drawable.ic_chops_phrases to "source"), "Type keys" to (Res.drawable.ic_tones_chords to "source"), "Drum engine" to (Res.drawable.ic_drum_engine to "source"),
@@ -59,6 +59,9 @@ object Icons {
         "Live" to (Res.drawable.ic_live to "place"),
         // MM-P150 (Dec 19): the Face key under the pads, the Face itself small (tools/icons/icons_face.py)
         "Face" to (Res.drawable.ic_face to "place"),
+        // MM-P217 (Dec 23, tools/icons/icons_dec23.py): Hear me live's headphones, the delay test's stopwatch, the XY's clamp
+        "Headphones" to (Res.drawable.ic_headphones to "place"), "Stopwatch" to (Res.drawable.ic_stopwatch to "tool"),
+        "XY hold" to (Res.drawable.ic_xy_hold to "shape"),
         // Dec 16 (MM-P90, the Key box)
         "Scale" to (Res.drawable.ic_scale to "place"), "Root" to (Res.drawable.ic_root to "place"), "Chord colour" to (Res.drawable.ic_chord_colour to "place"),
         "Repeat" to (Res.drawable.ic_repeat to "play"),

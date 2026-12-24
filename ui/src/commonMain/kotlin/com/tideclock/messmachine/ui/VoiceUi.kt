@@ -183,8 +183,8 @@ fun LivePlayPanel(state: AppState) {
                 return@Column
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Btn(if (v.testing) "Testing..." else "Delay test", { v.startTest() }, on = v.testing, onColor = C.Yellow, small = true, icon = "Tempo", tag = "live-test")
-                Btn(if (v.liveOn) "Live on" else "Hear me live", { v.switchLive() }, on = v.liveOn, onColor = C.Pink, enabled = v.liveOn || v.testPassed, small = true, icon = "Pedal station", tag = "live-switch")
+                Btn(if (v.testing) "Testing..." else "Delay test", { v.startTest() }, on = v.testing, onColor = C.Yellow, small = true, icon = "Stopwatch", tag = "live-test")
+                Btn(if (v.liveOn) "Live on" else "Hear me live", { v.switchLive() }, on = v.liveOn, onColor = C.Pink, enabled = v.liveOn || v.testPassed, small = true, icon = "Headphones", tag = "live-switch")
             }
             val ms = v.testMs
             T(if (v.testing) "Listening for two seconds..." else if (ms < 0 && v.testVerdict.isEmpty()) "Plug in wired headphones, then run the delay test."
