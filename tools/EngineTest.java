@@ -3487,7 +3487,9 @@ public class EngineTest {
         LiveRig r8 = new LiveRig(lr); r8.source = play; r8.on = true;
         r8.set(on, kn, java.util.Collections.emptySet(), new java.util.HashMap<>(), 120, 1f);
         float[] live8 = new float[voice.length];
-        for (int b = 0; b < voice.length / 256; b++) { java.util.Arrays.fill(out, 0f); r8.mixInto(out, 256); for (int i = 0; i < 256; i++) live8[b * 256 + i] = out[i * 2]; }
+        // (Fix list E1: live is stereo since MM-P218, the reverb's width riding beside the chain as left = mid + side,
+        // right = mid - side; a take is mono, so the take must equal the live mid, (left + right) / 2)
+        for (int b = 0; b < voice.length / 256; b++) { java.util.Arrays.fill(out, 0f); r8.mixInto(out, 256); for (int i = 0; i < 256; i++) live8[b * 256 + i] = (out[i * 2] + out[i * 2 + 1]) * .5f; }
         Sample take8 = Pedals.INSTANCE.run(new Sample("t", voice, lr), new java.util.HashSet<>(on), kn, 120);
         double err = 0, sig = 0;
         for (int i = 0; i < live8.length; i++) { double d = live8[i] - take8.data[i]; err += d * d; sig += take8.data[i] * take8.data[i]; }

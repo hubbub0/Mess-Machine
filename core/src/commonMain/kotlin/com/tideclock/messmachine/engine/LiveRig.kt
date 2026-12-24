@@ -125,7 +125,7 @@ class LiveRig(@JvmField val rate: Int) {
     private var xfN = 0
     private var fadeInFrom = 0f
     private var fadeIn = false
-    private val micR = exp(-2 * PI * 20.0 / rate).toFloat(); private var micX = 0f; private var micY = 0f
+    private val micR = Pedals.micDcR(rate); private var micX = 0f; private var micY = 0f
 
     /** Every pedal, as a running chain (MM-P117). Configured from the screen's thread, run here. */
     private val board = Pedals.Board(rate)
