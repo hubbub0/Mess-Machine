@@ -157,7 +157,8 @@ class BigTest3Menus : BigTestBase() {
         // (Tyler's reason) it is held at the count it had then, so it can shrink but not grow.
         // Fix list E3: counted again after the live builder's merge, which added a key Tyler approved on each page (MM-P212's
         // compact Live key on Pool, Pedals and Vox; MM-P227's Layer key beside Rec on the Pool), so the plain pool joins
-        val heldAt = mapOf("Live: pool" to 14, "Live: pool, live panel" to 16, "Live: pedals" to 23, "Live: pedals, take" to 27, "Live: pedals, knobs" to 29,
+        // (pedals, knobs: 30 since Fix list E13 made the Verb's type a pick-one slider, MM-P209's rule; it was a fader)
+        val heldAt = mapOf("Live: pool" to 14, "Live: pool, live panel" to 16, "Live: pedals" to 23, "Live: pedals, take" to 27, "Live: pedals, knobs" to 30,
             "Live: vox" to 16, "Live: vox, knobs" to 18)
         for ((n, l) in pages) {
             val over = l.size > 12

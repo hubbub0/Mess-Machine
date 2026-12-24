@@ -11,7 +11,7 @@ import com.tideclock.messmachine.AppState
  * tags: one per stop, in the order Notes, In key, Chords.
  */
 @Composable
-fun NoteModeSwitch(state: AppState, tags: List<String>, modifier: Modifier = Modifier, tag: String? = null, slim: Boolean = false, icons: Boolean = true) {
+fun NoteModeSwitch(state: AppState, tags: List<String>, modifier: Modifier = Modifier, tag: String? = null, slim: Boolean = false, icons: Boolean = true, wrap: Boolean = true) {
     @Suppress("UNUSED_VARIABLE") val v = state.version
     val modes = listOf("notes", "inkey", "chords")
     PickSlider(
@@ -24,6 +24,7 @@ fun NoteModeSwitch(state: AppState, tags: List<String>, modifier: Modifier = Mod
         onColor = C.Pink,
         slim = slim,
         icons = icons,
+        wrap = wrap,
         // MM-P84 (Dec 16): the piano pictures, with and without black keys
     )
 }

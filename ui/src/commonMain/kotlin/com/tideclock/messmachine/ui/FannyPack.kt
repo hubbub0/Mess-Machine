@@ -297,7 +297,7 @@ fun FxSettingsCard(state: AppState, pad: Int, t: Int, name: String) {
         if (k.isNotEmpty() && t == com.tideclock.messmachine.engine.Engine.T_ECHO) Row(Modifier.padding(top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             T("TIME", size = 11.sp, color = C.Dim, spacing = .1.em)
             PickRow(listOf("1/16", "1/8", "3/16", "1/4").mapIndexed { ti, n -> Triple(n, "fx-echo-$ti") { state.setEdit(k, e.copy().also { it.echoT = ti }, true) } },
-                e.echoT, Modifier.weight(1f), tag = "fx-echo-time", onColor = vialColor(t))
+                e.echoT, Modifier.weight(1f), tag = "echotime-chips", onColor = vialColor(t))
         }
         // MM-P99 (Dec 16): the effect's own controls, shared with its throw (the echo's time above stays this sound's own)
         val E = com.tideclock.messmachine.engine.Engine

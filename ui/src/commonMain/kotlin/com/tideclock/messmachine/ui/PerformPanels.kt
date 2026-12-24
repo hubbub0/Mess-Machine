@@ -119,7 +119,7 @@ fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
             T(if (state.xyHP) "THIN\nFILTER" else "MUD\nFILTER", size = 13.sp, color = Hw.Brass, spacing = .1.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
             // Fix list E13 (MM-P209): the filter pair is a pick-one, so it is the slider
             PickRow(listOf(Triple("Low pass", "xy-lowpass") { state.switchXyHP(false) }, Triple("High pass", "xy-highpass") { state.switchXyHP(true) }),
-                if (state.xyHP) 1 else 0, Modifier.weight(1.4f), tag = "xy-filter", icons = listOf("Low pass", "High pass"), onColor = C.Teal)
+                if (state.xyHP) 1 else 0, Modifier.weight(1.4f), tag = "xyfilter-chips", icons = listOf("Low pass", "High pass"), onColor = C.Teal)
         }
         XyPad(state, xyHeight)
     }
@@ -141,7 +141,7 @@ fun DuckKnob(state: AppState) {
         // Fix list E12 (Dec 23 review: the reverb A/B was buried in Settings): the same Old reverb setting, flipped here
         // while the loop plays (MM-P218, the lead's call for Tyler's A/B)
         PickRow(listOf(Triple("New verb", "verb-new") { state.engineFx.switchOldReverb(false) }, Triple("Old verb", "verb-old") { state.engineFx.switchOldReverb(true) }),
-            if (state.engineFx.oldReverb) 1 else 0, Modifier.weight(1f), tag = "verb-ab", onColor = C.Teal)
+            if (state.engineFx.oldReverb) 1 else 0, Modifier.weight(1f), tag = "verbab-chips", onColor = C.Teal)
     }
 }
 
@@ -400,7 +400,8 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
                     // MM-P25 (Dec 7): Notes / In key / Chords, one setting shared with the Roll and every other Padiano
                     // MM-P229 (Dec 23): a whole key tall (40 real dp, words only), not the 24 dp slim strip, so each stop is a
                     // 44 dp touch box
-                    NoteModeSwitch(state, listOf("pmode-notes-$pad", "pmode-inkey-$pad", "pmode-chords-$pad"), Modifier.weight(1.45f), tag = "pmode-$pad-chips", icons = false)
+                    NoteModeSwitch(state, listOf("pmode-notes-$pad", "pmode-inkey-$pad", "pmode-chords-$pad"), Modifier.weight(1.45f), tag = "pmode-$pad-chips", icons = false,
+                        wrap = false)  // Fix list E18: the compact header stays one row (MM-P229 made it 44 dp tall)
                     // MM-P163: the fold tab at the header's top right (40 dp: the slim strip beside it needs the room)
                     FoldTab(state, com.tideclock.messmachine.Folds.PADIANO, "fold-padiano-$pad", width = 40f)
                 }
