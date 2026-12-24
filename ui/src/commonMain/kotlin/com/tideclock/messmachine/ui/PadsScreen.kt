@@ -148,8 +148,8 @@ fun PadsScreen(state: AppState) {
         if (CARD_SHELF_SHOWN && state.cardShelf && !state.keysMode && !state.stepMode && !state.showFx && state.keyboards.isEmpty()) CardShelf(state)
         if (!state.keysMode && state.keyboards.isEmpty()) {
             Help(
-                "Tap a pad to play it. On an empty pad, the top corner records and the bottom corner picks a sound; or swipe it left for a synth, up for Sounds, right to record after a count, down to record now. Swipe a pad with a sound up to mute it, down for its Padiano, right for its FX (Edit there opens everything about it). " +
-                    "The key, by the bank numbers, sets the scale and chords. Repeat rolls whatever you hold, and with Rec on while playing, every hit lands in the loop.",
+                "Tap a pad to play it. On an empty pad, the top corner records and the bottom corner picks a sound; or swipe it left for a synth, up for Sounds, right to record after a count, down to record now. Swipe a pad with a sound up to mute it, down for its Padiano, left for its Sample sheet, right for its FX (Edit there opens everything about it). " +
+                    "The key, on the bar at the bottom, sets the scale and chords. Repeat rolls whatever you hold, and with Rec on while playing, every hit lands in the loop.",
                 modifier = Modifier.padding(top = 14.dp),
             )
         }
