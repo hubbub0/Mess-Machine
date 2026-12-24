@@ -159,6 +159,16 @@ object Pedals {
      */
     class Board(@JvmField val rate: Int) {
         private val on = BooleanArray(ALL.size)
+        /*
+         * Fix list F4 (Dec 23): each pedal fades in and out over 30 ms (live play switching chains turns every pedal off
+         * at once), so a ringing Verb or Delay fades instead of cutting; a pedal that faded all the way out is emptied the
+         * moment it comes back on, so no frozen old tail plays out on the new note. A board that has not run yet starts
+         * with its pedals as set (a take is not faded in).
+         */
+        private val gv = FloatArray(ALL.size)
+        private val stale = BooleanArray(ALL.size)
+        private var started = false
+        private val fadeStep = 1f / (.03f * rate)
         private val kn = Array(ALL.size) { ALL[it].defs.copyOf() }
         private val chain = IntArray(CHAIN.size) { i -> ALL.indexOfFirst { it.id == CHAIN[i] } }
         private val one = FloatArray(1)
@@ -218,7 +228,9 @@ object Pedals {
                 val p = ALL[i]
                 on[i] = p.id in onIds
                 val src = knobs[p.id]
-                for (j in p.defs.indices) kn[i][j] = (src?.getOrNull(j) ?: p.defs[j]).coerceIn(0f, 1f)
+                // F4: a pedal turned off with no knobs sent keeps its own while it fades out
+                if (src != null || on[i]) for (j in p.defs.indices) kn[i][j] = (src?.getOrNull(j) ?: p.defs[j]).coerceIn(0f, 1f)
+                if (!started) gv[i] = if (on[i]) 1f else 0f
             }
             val b = maxOf(40, bpm)
             // Squash: fast attack, a quarter-second release, ratio up to 10 to 1, then make-up gain from Level
@@ -260,6 +272,8 @@ object Pedals {
 
         /** True when any pedal that changes the sound is on. */
         fun anyOn(): Boolean { for (i in 1 until on.size) if (on[i]) return true; return false }
+        /** F4: on, or still fading out. */
+        private fun anyRunning(): Boolean { for (i in 1 until on.size) if (on[i] || gv[i] > 0f) return true; return false }
 
         /** Run [n] samples of [x] from [off] through the chain, in place. Allocates nothing. */
         fun process(x: FloatArray, off: Int, n: Int) = process(x, off, n, null, null)
@@ -272,14 +286,26 @@ object Pedals {
 
         /** MM-P228: and a duck gain per sample (sample i - off) on the Delay's and the Verb's wet (live play's Duck). */
         fun process(x: FloatArray, off: Int, n: Int, sideOut: FloatArray?, duck: FloatArray?) {
-            if (!anyOn()) { if (sideOut != null) sideOut.fill(0f, 0, n); return }
+            started = true
+            if (!anyRunning()) { if (sideOut != null) sideOut.fill(0f, 0, n); return }
             for (i in off until off + n) {
                 side = 0f
                 dk = if (duck != null) duck[i - off] else 1f
                 var v = x[i]
-                for (c in chain) if (on[c]) v = when (c) {
-                    SQUASH -> squash(v); OCT -> octave(v); SYNTH -> synth(v); DRIVE -> drive(v); FUZZ -> fuzz(v); WAH -> wah(v)
-                    CRUSH -> crush(v); CHORUS -> chorus(v); TREM -> trem(v); DELAY -> delay(v); VERB -> verb(v); else -> v
+                for (c in chain) {
+                    var g = gv[c]
+                    if (on[c]) {
+                        if (stale[c]) { clearPedal(c); stale[c] = false }
+                        if (g < 1f) { g += fadeStep; if (g > 1f) g = 1f; gv[c] = g }
+                    } else {
+                        if (g <= 0f) continue
+                        g -= fadeStep; if (g <= 0f) { g = 0f; stale[c] = true }; gv[c] = g
+                    }
+                    val y = when (c) {
+                        SQUASH -> squash(v); OCT -> octave(v); SYNTH -> synth(v); DRIVE -> drive(v); FUZZ -> fuzz(v); WAH -> wah(v)
+                        CRUSH -> crush(v); CHORUS -> chorus(v); TREM -> trem(v); DELAY -> delay(v); VERB -> verb(v); else -> v
+                    }
+                    if (g >= 1f) v = y else { v += (y - v) * g; if (c == VERB) side *= g }
                 }
                 x[i] = v
                 if (sideOut != null) sideOut[i - off] = side
@@ -445,7 +471,26 @@ object Pedals {
         }
 
         /** Empty every tank and echo (a new take). */
+        /** F4: empty one pedal (it faded all the way out and is coming back on). Audio thread; makes nothing. */
+        private fun clearPedal(c: Int) {
+            when (c) {
+                SQUASH -> sqEnv = 0f
+                DRIVE -> drZ = 0f
+                FUZZ -> { fzX = 0f; fzY = 0f; fzX2 = 0f; fzY2 = 0f }
+                WAH -> { wEnv = 0f; wx1 = 0.0; wx2 = 0.0; wy1 = 0.0; wy2 = 0.0; wN = 0 }
+                DELAY -> { dBuf.fill(0f); dW = 0; dLp = 0f }
+                VERB -> { clearOldVerb(); rv.clear(); side = 0f; for (b in sDisp) b.fill(0f); sDI.fill(0); sLoop.fill(0f); sW = 0; sLp = 0f; sHp = 0f; sLenF = -1f }
+                CHORUS -> { chBuf.fill(0f); chW = 0 }
+                OCT -> { oct.reset(); ocLp1 = 0f; ocLp2 = 0f }
+                CRUSH -> { crN = 0; crHeld = 0f }
+                SYNTH -> { tracker.reset(); syHz = 0.0; syF = 0.0; syQuiet = 0; syEnv = 0f; syAmp = 0f; syL1 = 0f; syL2 = 0f }
+            }
+        }
+        /** The old room and shimmer (Settings' Old reverb): every comb and all-pass emptied. */
+        private fun clearOldVerb() { for (b in combs) b.fill(0f); for (b in aps) b.fill(0f); cI.fill(0); aI.fill(0); cZ.fill(0f); shimmer.reset(); shimLp = 0f; shimX = 0f; shimY = 0f }
+
         fun reset() {
+            for (i in ALL.indices) { gv[i] = if (on[i]) 1f else 0f; stale[i] = false }
             sqEnv = 0f; drZ = 0f; wEnv = 0f; wx1 = 0.0; wx2 = 0.0; wy1 = 0.0; wy2 = 0.0; wN = 0
             dBuf.fill(0f); dW = 0; dLp = 0f
             for (b in combs) b.fill(0f); for (b in aps) b.fill(0f); rv.clear(); side = 0f; cI.fill(0); aI.fill(0); cZ.fill(0f); shimmer.reset(); shimLp = 0f; shimX = 0f; shimY = 0f; fzX = 0f; fzY = 0f; fzX2 = 0f; fzY2 = 0f
