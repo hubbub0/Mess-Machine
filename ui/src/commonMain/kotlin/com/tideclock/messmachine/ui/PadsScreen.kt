@@ -860,8 +860,8 @@ fun PadMenu(state: AppState, i: Int) {
     val k = P.kit[i]
     if (state.padMenu != i) return
     val items = ArrayList<DoorItem>()
-    fun item(label: String, tag: String, enabled: Boolean = true, danger: Boolean = false, group: String? = null, onClick: () -> Unit) {
-        items.add(DoorItem(label, tag, enabled, danger, group, onClick))
+    fun item(label: String, tag: String, enabled: Boolean = true, danger: Boolean = false, group: String? = null, icon: String? = null, onClick: () -> Unit) {
+        items.add(DoorItem(label, tag, enabled, danger, group, icon, onClick))
     }
     val recHere = state.micOn && state.micPad == i
     if (k.isEmpty()) {
@@ -877,7 +877,7 @@ fun PadMenu(state: AppState, i: Int) {
         item(if (state.levelsPad == i) "16 Levels: off" else "16 Levels", "menu-levels", group = g1) { state.switchLevels(i) }
         item(if (P.mutes.contains(k)) "Unmute" else "Mute", "menu-mute-$i", group = g1) { state.toggleMute(k) }
         item(if (P.solos.contains(k)) "Unsolo" else "Solo", "menu-solo-$i", group = g1) { state.toggleSolo(k) }
-        item("XY: ${state.xyOf(i).name}", "menu-xy", group = g1) { state.selectPad(i, false); state.overlay = Overlay.Xy(i) }
+        item("XY: ${state.xyOf(i).name}", "menu-xy", group = g1, icon = "XY square") { state.selectPad(i, false); state.overlay = Overlay.Xy(i) }
         item("Route: " + (if (P.opt(i).route == 0) "mix" else "bus ${P.opt(i).route}"), "menu-route", group = g1) { state.cycleRoute(i) }
         item(if (recHere) "Stop recording" else "Record onto it", "menu-record", enabled = !state.micOn || recHere, group = g2) { state.askRecord(i) }
         if (!recHere) item("Auto sample", "menu-autosample", enabled = !state.micOn, group = g2) { state.askAutoSample(i) }

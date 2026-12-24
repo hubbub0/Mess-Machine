@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,7 +36,8 @@ fun LiveMonitorHook(state: AppState) {
     androidx.compose.runtime.LaunchedEffect(wired) { if (wired) room.liveFoldShut = false }
     if (!room.liveFoldShut && (wired || v.liveOn || v.testing || room.liveFoldOpen)) {
         // Dec 19 review: once open it can fold again, with the chevron on its own line at the top
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp).clickable(onClickLabel = "Fold Hear yourself live") { room.liveFoldShut = true; room.liveFoldOpen = false }
+        // Fix list E2 (MM-P229): both lines are 44 real dp touch boxes at least
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp).heightIn(min = 44.rdp).clickable(onClickLabel = "Fold Hear yourself live") { room.liveFoldShut = true; room.liveFoldOpen = false }
             .tagged("live-fold-close").padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             T("Hear yourself live", size = 12.sp, color = C.Dim, lines = 1, modifier = Modifier.weight(1f))
@@ -49,7 +51,7 @@ fun LiveMonitorHook(state: AppState) {
         wired -> "Hear yourself live"
         else -> "Plug in wired headphones to play live"
     }
-    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp).sticker(C.Well, radius = 8.dp, shadow = 0.dp, border = 1.dp, borderColor = C.Dim)
+    Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp).heightIn(min = 44.rdp).sticker(C.Well, radius = 8.dp, shadow = 0.dp, border = 1.dp, borderColor = C.Dim)
         .clickable(onClickLabel = "Open Hear yourself live") { room.liveFoldOpen = true; room.liveFoldShut = false }.tagged("live-fold").padding(horizontal = 10.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         T(line, size = 13.sp, color = C.Cream, weight = FontWeight.Medium, lines = 1, modifier = Modifier.weight(1f))

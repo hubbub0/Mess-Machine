@@ -1010,6 +1010,8 @@ fun PickSlider(
     icons: Boolean = true,
     /** MM-P151 (Dec 19): half as tall, each stop's small icon beside its word (the word alone when a stop is narrow). */
     slim: Boolean = false,
+    /** Fix list E2: wrap into rows when a stop would be under 44 dp wide; false keeps one row (a compact header row). */
+    wrap: Boolean = true,
 ) {
     val n = stops.size.coerceAtLeast(1)
     var drag by remember { mutableStateOf(-1) }
@@ -1020,49 +1022,63 @@ fun PickSlider(
     // MM-P74 F1: room for the icon as it really draws (bigger than asked on a 1x screen), so the picked stop's label
     // clears its block's lip instead of being cut off
     val drawn = maxOf(iconDp, inlaySide(iconDp, androidx.compose.ui.platform.LocalDensity.current))
-    val h = if (slim) 24.dp else if (hasIcon) drawn + 26.dp else (40f * UiLook.big).rdp
+    // Fix list E2 (MM-P229): a stop is a 44 real dp touch box at least (it was 40, under the audit's line)
+    val h = if (slim) 24.dp else if (hasIcon) drawn + 26.dp else maxOf(44f, 40f * UiLook.big).rdp
+    val pad = if (slim) 2.dp else 3.dp
+    // Fix list E2 (MM-P229): a stop is never under 44 real dp wide either. When the row cannot give every stop 44 dp
+    // (8 stops in a tray on a folded phone), the track wraps into even rows (8 = 4 + 4) and the block moves on the grid.
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+    val fits = if (slim || !wrap) n else ((maxWidth - pad * 2) / 44.rdp).toInt().coerceIn(1, n)
+    val rows = (n + fits - 1) / fits
+    val cols = (n + rows - 1) / rows
     androidx.compose.foundation.layout.BoxWithConstraints(
-        modifier.fillMaxWidth().height(h + if (slim) 4.dp else 6.dp).alpha(if (enabled) 1f else .45f)
+        Modifier.fillMaxWidth().height(h * rows + pad * 2).alpha(if (enabled) 1f else .45f)
             .drawBehind {
                 val r = CornerRadius(7.dp.toPx())
                 // the track: milled into the plate like the tab slot, dark under its top edge
                 drawRoundRect(if (UiLook.panel) Color(0xFF14110F) else C.Card2, cornerRadius = r)
                 drawRoundRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .55f), Color.Transparent), endY = 10.dp.toPx()), cornerRadius = r)
                 drawRoundRect(Color.White.copy(alpha = .08f), topLeft = Offset(0f, size.height - 1.5f), size = Size(size.width, 1.5f))
-                // a notch between stops, so the track reads as a row of places to land
-                for (i in 1 until n) { val x = size.width * i / n; drawLine(Color.White.copy(alpha = .07f), Offset(x, 8.dp.toPx()), Offset(x, size.height - 8.dp.toPx()), 1.dp.toPx()) }
+                // a notch between stops, so the track reads as a row of places to land (and a line between wrapped rows)
+                val rowH = size.height / rows
+                for (rw in 0 until rows) for (i in 1 until cols) { val x = size.width * i / cols; drawLine(Color.White.copy(alpha = .07f), Offset(x, rw * rowH + 8.dp.toPx()), Offset(x, (rw + 1) * rowH - 8.dp.toPx()), 1.dp.toPx()) }
+                for (rw in 1 until rows) drawLine(Color.White.copy(alpha = .07f), Offset(8.dp.toPx(), rw * rowH), Offset(size.width - 8.dp.toPx(), rw * rowH), 1.dp.toPx())
             }
-            .then(if (enabled) Modifier.pointerInput(n, picked) {
+            .then(if (enabled) Modifier.pointerInput(n, picked, cols) {
+                fun at(o: Offset) = ((o.y / size.height * rows).toInt().coerceIn(0, rows - 1) * cols + (o.x / size.width * cols).toInt().coerceIn(0, cols - 1)).coerceIn(0, n - 1)
                 detectHorizontalDragGestures(
-                    onDragStart = { o -> drag = (o.x / size.width * n).toInt().coerceIn(0, n - 1) },
+                    onDragStart = { o -> drag = at(o) },
                     onDragEnd = { val d = drag; drag = -1; if (d >= 0 && d != picked) pick(d) },
                     onDragCancel = { drag = -1 },
-                ) { ch, _ -> drag = (ch.position.x / size.width * n).toInt().coerceIn(0, n - 1) }
+                ) { ch, _ -> drag = at(ch.position) }
             } else Modifier)
             .then(if (tag != null) Modifier.tagged(tag) else Modifier)
-            .padding(if (slim) 2.dp else 3.dp),
+            .padding(pad),
     ) {
-        val w = maxWidth / n
+        val w = maxWidth / cols
         // slim: the icons only when each stop has room for one beside its word
         val slimIcons = slim && w >= 64.dp
-        val x by androidx.compose.animation.core.animateDpAsState(w * shown.coerceIn(0, n - 1), androidx.compose.animation.core.tween(140), label = "pick")
+        val x by androidx.compose.animation.core.animateDpAsState(w * (shown.coerceIn(0, n - 1) % cols), androidx.compose.animation.core.tween(140), label = "pick")
+        val y by androidx.compose.animation.core.animateDpAsState(h * (shown.coerceIn(0, n - 1) / cols), androidx.compose.animation.core.tween(140), label = "pickRow")
         // the raised block that slides to the pick
         if (shown in 0 until n) Box(
-            Modifier.offset(x = x).size(w, h).let {
+            Modifier.offset(x = x, y = y).size(w, h).let {
                 // MM-P15: the pick wears its family's hue (its icon's, else the group's own colour), brighter, with a cream outline
                 if (UiLook.panel) { val g = stops.getOrNull(shown)?.second?.let { n -> Icons.groupOf(n) }?.let { tileFill(it) } ?: pickHue(onColor)
                     it.bakelite(true, onColor, false, lamped = false, tint = g, fill = g != null).pickedOutline() } else it.sticker(pickHue(onColor) ?: onColor, shadow = 2.dp, border = 2.dp, borderColor = C.Cream)
             },
         )
-        Row(Modifier.fillMaxWidth().height(h)) {
+        Column(Modifier.fillMaxWidth()) {
+        for (rw in 0 until rows) Row(Modifier.fillMaxWidth().height(h)) {
             for ((i, st) in stops.withIndex()) {
+                if (i / cols != rw) continue
                 val on = i == shown
                 val res = if (icons && (!slim || slimIcons)) st.second?.let { Icons.named(it) } else null
                 if (slim) {
                     val g = if (on) ((if (icons) st.second?.let { n -> Icons.groupOf(n) }?.let { tileFill(it) } else null) ?: pickHue(onColor)) else null
                     val wc = if (UiLook.panel) (if (g != null) capInk(g) else if (on) lerp(Hw.Engrave, onColor, .35f) else Hw.Engrave.copy(alpha = .75f)) else if (on) ink(onColor) else C.Cream
                     Row(
-                        Modifier.weight(1f).fillMaxHeight()
+                        Modifier.width(w).fillMaxHeight()
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled) { if (i != picked) pick(i) }
                             .then(tags.getOrNull(i)?.let { Modifier.tagged(it) } ?: Modifier)
                             .semantics { selected = i == picked },
@@ -1075,7 +1091,7 @@ fun PickSlider(
                     continue
                 }
                 Column(
-                    Modifier.weight(1f).fillMaxHeight()
+                    Modifier.width(w).fillMaxHeight()
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled) { if (i != picked) pick(i) }
                         .then(tags.getOrNull(i)?.let { Modifier.tagged(it) } ?: Modifier)
                         .semantics { selected = i == picked }
@@ -1091,6 +1107,8 @@ fun PickSlider(
                 }
             }
         }
+        }
+    }
     }
 }
 

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -480,7 +481,9 @@ private fun PresetRow(name: String, aim: String, what: String, picked: Boolean, 
  */
 @Composable
 fun SettingsScrew(onClick: () -> Unit, tag: String, open: Boolean, label: String, modifier: Modifier = Modifier, color: Color = C.Yellow) {
-    Box(modifier.size(40.dp).clickable(onClickLabel = label) { onClick() }.tagged(tag).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+    // Fix list E2 (MM-P229): a 44 real dp touch box round the 26 dp screw, kept 44 dp even where its label row is
+    // shorter (the Vox chart's labels at 344 dp; it then reaches 1 or 2 dp past the row, over empty chart)
+    Box(modifier.requiredSize(44.rdp).clickable(onClickLabel = label) { onClick() }.tagged(tag).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(26.dp)) {
             val c = center; val r = size.minDimension / 2
             if (open) drawCircle(color.copy(alpha = .45f), r * 1.35f, c)

@@ -394,3 +394,9 @@ w822-land-view70 | scrollpane | Dec 23 baseline
 w822-land-view70 | ±2 | Dec 23 baseline
 w822-land-view70 | ⋯ | Dec 23 baseline
 w822-land-view70 | ☆ | Dec 23 baseline
+w344 | Pin | Fix list E2: 44 dp tall, but as wide as its throw's column: 8 throws share a row on a phone (16 on the open Fold), 33 to 41 dp each; wider would push the vials into three rows (MM-P99's two) or overlap the next pin
+w369 | Pin | Fix list E2: 44 dp tall, but as wide as its throw's column: 8 throws share a row on a phone (16 on the open Fold), 33 to 41 dp each; wider would push the vials into three rows (MM-P99's two) or overlap the next pin
+w411 | Pin | Fix list E2: 44 dp tall, but as wide as its throw's column: 8 throws share a row on a phone (16 on the open Fold), 33 to 41 dp each; wider would push the vials into three rows (MM-P99's two) or overlap the next pin
+w707 | Pin | Fix list E2: 44 dp tall, but as wide as its throw's column: 8 throws share a row on a phone (16 on the open Fold), 33 to 41 dp each; wider would push the vials into three rows (MM-P99's two) or overlap the next pin
+w707-view70 | Pin | Fix list E2: 44 dp tall, but as wide as its throw's column: 8 throws share a row on a phone (16 on the open Fold), 33 to 41 dp each; wider would push the vials into three rows (MM-P99's two) or overlap the next pin
+w368-view70 | ACID | Fix list E2: a synth mode stop in the compact row beside the tile (MM-P178, Tyler: keep that space), 43 dp wide at 70% view like its listed neighbours POLY, FULL and SIMPLE; it stays one row on purpose
