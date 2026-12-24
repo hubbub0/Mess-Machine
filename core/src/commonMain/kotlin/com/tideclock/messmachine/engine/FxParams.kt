@@ -42,7 +42,11 @@ object FxParams {
     const val PUNCH_SUS = 25
     const val RADIO_BAND = 26
     const val RADIO_HISS = 27
-    const val N = 28
+    /** MM-P219 (Dec 23): the shared reverb's Size, one per mess (it was each sound's own, and the last hit won). */
+    const val VERB_SIZE = 28
+    /** MM-P228 (Dec 23): Duck, how far the reverb and echo tails sink while the pads play. */
+    const val DUCK = 29
+    const val N = 30
 
     @JvmField val ALL: Array<Knob> = arrayOf(
         Knob("echo", "Time", .4f, arrayOf("1/16", "1/8", "3/16", "1/4", "3/8", "1/2")),
@@ -76,6 +80,9 @@ object FxParams {
         Knob("punch", "Sustain", .5f),
         Knob("radio", "Band", .35f),
         Knob("radio", "Hiss", .3f),
+        // Dec 23 sweep
+        Knob("verb", "Size", .5f),
+        Knob("duck", "Duck", 0f),
     )
 
     /** The effects that have controls, in the order "fxp" writes them. */
@@ -101,6 +108,7 @@ object FxParams {
             ECHO_TONE, DIRT_TONE -> if (v > .97f) "open" else "${(toneHz(v) / 1000f).let { if (it >= 1) "${fmt(it)} kHz" else "${(it * 1000).roundToInt()} Hz" }}"
             GATE_SMOOTH -> "${(smoothSec(v) * 1000).roundToInt()} ms"
             FLANGE_RATE -> "${fmt(flangeHz(v).toFloat())} Hz"
+            VERB_SIZE -> "${fmt(Verb.t60(v, Verb.PAD))} s"
             PUNCH_ATK, PUNCH_SUS -> { val x = ((v - .5f) * 200).roundToInt(); if (x == 0) "as is" else if (x > 0) "+$x" else "$x" }
             else -> "${(v * 100).roundToInt()}%"
         }

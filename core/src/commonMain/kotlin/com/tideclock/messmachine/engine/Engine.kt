@@ -1414,7 +1414,6 @@ class Engine(private val rate: Int) {
         v.fxChorus = e.chorus.toFloat(); v.fxWob = e.wob.toFloat(); v.fxWobRate = e.wobRate.toFloat()
         v.wobPh = 0.0; v.chPh = 0.0; v.chW = 0; v.crushCnt = 0; v.crushVal = 0f; v.dTone = 0f; v.bendMul = 1.0; v.volMul = 1f; v.panX = e.pan
         if (v.chUsed) { v.chBuf.fill(0f); v.chUsed = false }
-        if (e.rvb > 0 || (ps.index >= 0 && ps.index < Project.SLOTS && padRvb[ps.index] > 0)) rvbSizeT = e.rvbSize.toFloat()
         if (e.echo > 0 || (ps.index >= 0 && ps.index < Project.SLOTS && padEcho[ps.index] > 0)) sEchoDiv = e.echoT
         triggers++
         setFilter(v, e.tone)
@@ -1485,7 +1484,6 @@ class Engine(private val rate: Int) {
         v.fxChorus = e.chorus.toFloat(); v.fxWob = e.wob.toFloat(); v.fxWobRate = e.wobRate.toFloat()
         v.wobPh = 0.0; v.chPh = 0.0; v.chW = 0; v.crushCnt = 0; v.crushVal = 0f; v.dTone = 0f; v.bendMul = 1.0; v.volMul = 1f; v.panX = e.pan
         if (v.chUsed) { v.chBuf.fill(0f); v.chUsed = false }
-        if (e.rvb > 0 || (ps.index >= 0 && ps.index < Project.SLOTS && padRvb[ps.index] > 0)) rvbSizeT = e.rvbSize.toFloat()
         if (e.echo > 0 || (ps.index >= 0 && ps.index < Project.SLOTS && padEcho[ps.index] > 0)) sEchoDiv = e.echoT
         triggers++
         setFilter(v, e.tone)
@@ -1854,7 +1852,7 @@ class Engine(private val rate: Int) {
     private val apR: Array<FloatArray> = Array(2) { a -> FloatArray(maxOf(1, (ALLP[a] + 23) * rate / 44100)) }
     private val combI = IntArray(4); private val apI = IntArray(2)
     private val combZL = FloatArray(4); private val combZR = FloatArray(4)
-    private var rvbSize = .5f; private var rvbSizeT = .5f
+    private var rvbSize = .5f
     private val sEchoL: FloatArray
     private val sEchoR: FloatArray
     private var sEchoW = 0
@@ -1879,7 +1877,8 @@ class Engine(private val rate: Int) {
         else if (busHold > 0) busHold -= frames
         if (peak < 1e-7f && busHold <= 0 && busLevel < 1e-6f) return
         busLevel = 0f
-        rvbSize += (rvbSizeT - rvbSize) * .1f
+        // MM-P219: one Size for the mess (was the last hit's own)
+        rvbSize += (fxp[FxParams.VERB_SIZE] - rvbSize) * .1f
         val fb = .72f + rvbSize * .26f; val damp = fxp[FxParams.VERB_DAMP].coerceIn(0f, .95f); val wet = .9f
         // MM-P99: the echo's Feedback and Tone reach the pads' echo too (its time stays each sound's own)
         val eFb = minOf(.9f, .45f * FxParams.echoFbMul(fxp[FxParams.ECHO_FB])); val eTone = fxp[FxParams.ECHO_TONE]
