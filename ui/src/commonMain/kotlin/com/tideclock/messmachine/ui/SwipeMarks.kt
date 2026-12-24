@@ -121,8 +121,12 @@ object SwipeMarks {
     /** What the chip says for a finger on [tag]: every swipe, or the one it is heading for, or the hold's word. */
     data class Chip(val tag: String, val text: String, val going: Boolean)
 
+    /** MM-P232: controls that show their name in the chip while held (a vial whose word is hidden on a phone), by tag. */
+    val names = HashMap<String, String>()
+
     fun chipFor(live: SwipeWash.Live?, undoHeld: Boolean, extra: (String) -> Map<String, String>? = { null }): Chip? {
         val l = live ?: return null
+        names[l.tag]?.let { return Chip(l.tag, it, true) }
         // the Repeat key's words follow its remap (RepeatKeyUi.kt), so they come from the state
         val w = extra(l.tag) ?: words(l.tag) ?: return null
         if (l.tag == "undo" && undoHeld) return Chip(l.tag, "LET GO: ALL SINCE PLAY", true)
