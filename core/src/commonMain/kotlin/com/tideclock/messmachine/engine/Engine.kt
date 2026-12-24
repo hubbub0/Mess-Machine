@@ -2427,14 +2427,19 @@ class Engine(private val rate: Int) {
         val S0 = snap.load()
         val sq = if (S0 == null) .5f else maxOf(0f, minOf(1f, S0.squash)); val lvl = if (S0 == null) 1f else S0.level
         val thrDb = -20f * sq; val ratio = 1 + 6 * sq; val knee = 6f; val slope = 1 - 1 / ratio
-        // the make-up rises faster than the squeeze: at .5 about the old bus's +1.9 dB, at 1 +16 dB (into the limiter)
-        val makeDb = 2.5f * sq + 13.5f * sq * sq * sq * sq
+        // fix list F12 (Dec 23): the make-up keeps the loudness level as Squash rises (it was +16 dB at 1, into the
+        // limiter, so full Squash played about 7 dB louder than .5 and an old mess at .8 to 1 opened 5 to 11 dB louder);
+        // .5 keeps about the old bus's +2.1 dB, 1 gets MAKE_TOP dB and sits about 1 dB under .5 (measured on a drum loop)
+        val makeDb = MAKE_TOP * sq * sq
         val makeup = 10f.pow(makeDb / 20) * lvl
         if (sq < .01f) { if (makeup != 1f) for (k in 0 until frames * 2) out[k] *= makeup; return }
+        // over .5 the detector catches the hits sooner (1 ms down to 0.1 ms at 1), so full Squash really lowers the
+        // peaks against the body instead of only adding level; .5 and under stay as the bus always was
+        val atk = if (sq <= .5f) compAtk else (1 - exp(-1.0 / ((.001 - .0009 * (sq - .5) * 2) * rate))).toFloat()
         for (k in 0 until frames) {
             val l = out[k * 2]; val r = out[k * 2 + 1]
             val x = maxOf(abs(l), abs(r))
-            compEnv += (x - compEnv) * (if (x > compEnv) compAtk else compRel)
+            compEnv += (x - compEnv) * (if (x > compEnv) atk else compRel)
             val xd = 20 * kotlin.math.log10(compEnv + 1e-9f)
             val over = xd - thrDb
             val grDb = if (over <= -knee / 2) 0f else if (over >= knee / 2) over * slope else slope * (over + knee / 2) * (over + knee / 2) / (2 * knee)
