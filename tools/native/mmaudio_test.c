@@ -75,8 +75,43 @@ static void route_test(void) {
     printf("route: %d reopens mid-play, %ld device id reads from another thread, %ld odd\n", reopened, atomic_load(&reads), atomic_load(&odd));
 }
 
+/* ---------------- wake (MM-P202) ---------------- */
+static void wake_test(void) {
+    fake_set_device(3);
+    fake_set_exclusive(1);
+    jint burst = Java_com_tideclock_messmachine_NativeOut_open(env, NULL, RATE, BLOCK + 192);
+    CHECK(burst == 192, "wake: burst %d", burst);
+    jlong p[13];
+    Java_com_tideclock_messmachine_NativeOut_parts(env, NULL, 0, RATE, p);
+    CHECK(p[3] == burst, "wake: device buffer %lld frames on the exclusive path, want one burst", (long long) p[3]);
+    /* AudioOut's start: one engine block plus one device burst */
+    Java_com_tideclock_messmachine_NativeOut_setFill(env, NULL, BLOCK + burst);
+    int blocks = 3 * RATE / BLOCK;
+    for (int b = 0; b < blocks; b++) {
+        /* a little render work, like the engine's */
+        volatile float x = 0; for (int k = 0; k < 20000; k++) x += k * 1e-9f; block[0] = x * 0;
+        if (Java_com_tideclock_messmachine_NativeOut_write(env, NULL, block, BLOCK, RATE) < 0) { CHECK(0, "wake: stream died"); break; }
+    }
+    Java_com_tideclock_messmachine_NativeOut_parts(env, NULL, 0, RATE, p);
+    long dry = (long) p[10], sig = (long) p[11], tim = (long) p[12];
+    Java_com_tideclock_messmachine_NativeOut_close(env, NULL);
+    printf("wake: %d blocks with the ring at %d frames: %ld short reads, woken %ld times by the callback, %ld by the timer\n", blocks, BLOCK + burst, dry, sig, tim);
+    /* the shared cloud machine is noisy: a short read or two is the machine, many is the design */
+    CHECK(dry <= 3, "wake: %ld short reads in 3 s", dry);
+    CHECK(sig > 10 * (tim + 1), "wake: the timer woke the writer %ld times against %ld signals", tim, sig);
+    /* shared path: two bursts */
+    fake_set_exclusive(0);
+    Java_com_tideclock_messmachine_NativeOut_open(env, NULL, RATE, BLOCK + 192);
+    Java_com_tideclock_messmachine_NativeOut_parts(env, NULL, 0, RATE, p);
+    CHECK(p[3] == 2 * burst, "wake: device buffer %lld frames on the shared path, want two bursts", (long long) p[3]);
+    CHECK(p[7] == 0, "wake: shared stream says exclusive");
+    Java_com_tideclock_messmachine_NativeOut_close(env, NULL);
+    fake_set_exclusive(1);
+}
+
 int main(int argc, char **argv) {
     const char *only = argc > 1 ? argv[1] : "";
+    if (!*only || !strcmp(only, "wake")) wake_test();
     if (!*only || !strcmp(only, "route")) route_test();
     if (fails) { printf("NATIVE TEST: %d failed\n", fails); return 1; }
     printf("NATIVE TEST: all good\n");
