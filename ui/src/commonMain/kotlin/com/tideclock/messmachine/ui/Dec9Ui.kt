@@ -125,9 +125,11 @@ fun LoopKey(state: AppState, modifier: Modifier, wide: Boolean, free: Boolean = 
             .tagged(if (wide) "loop-key" else "loop-open"),
         contentAlignment = Alignment.Center,
     ) {
-        Row(Modifier.padding(horizontal = if (wide) 50.dp else 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 4.dp)) {
+        // MM-P230 (Dec 23): on the top bar the ring is a little smaller (22 dp, was 26) and the padding 4, so "4 BARS" keeps
+        // its 10 sp instead of shrinking to 7.7 sp
+        Row(Modifier.padding(horizontal = if (wide) 50.dp else 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (wide) 8.dp else 3.dp)) {
             // the loop as a ring of its bars
-            Canvas(Modifier.size(if (wide) 40.dp else 26.dp).tagged("loop-ring")) { loopRing(bars, playingBar, amber, state.loopAtBar) }
+            Canvas(Modifier.size(if (wide) 40.dp else 22.dp).tagged("loop-ring")) { loopRing(bars, playingBar, amber, state.loopAtBar) }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 T(text, size = if (text.length > 2) (if (wide) 15 else 12).sp else (if (wide) 26 else 20).sp, color = amber, lines = 1, family = if (panel) Lcd else Mono, weight = FontWeight.Bold,
                     modifier = Modifier.tagged("position"))
