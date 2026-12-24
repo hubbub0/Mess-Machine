@@ -257,7 +257,7 @@ object Pedals {
             vMix = kn[VERB][2]
             // MM-P194: the shimmer's own loop gain (4 combs x 1 / (1 - feedback) x 0.03 x this) kept under 0.6 at every Size
             vShimFb = if (vType == 2) minOf(.55f, .6f * (1 - vFb) / .12f) else 0f
-            run { val sh = vType == 2; rv.set(Verb.t60(size, if (sh) Verb.SHIMMER else Verb.ROOM), if (sh) 12000f else 8000f, .004f + .02f * size, if (sh) .6f else 0f) }
+            run { val sh = vType == 2; rv.set(Verb.t60(size, if (sh) Verb.SHIMMER else Verb.ROOM), if (sh) 12000f else 8000f, .004f + .02f * size, if (sh) .6f else 0f); if (!started) rv.snap() }
             sLen = ((.03 + size * .035) * rate).toInt().coerceIn(8, sLoop.size - 2)
             sFb = .6f + size * .3f
             // Chorus: 0.1 to 3 wobbles a second, the delay swinging up to 12 ms either side of 14 ms
