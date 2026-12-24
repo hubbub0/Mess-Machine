@@ -1360,38 +1360,44 @@ class AppState(
             version++
         }
         var any = false
+        capture.tick()  // MM-P226: a Capture's hits land here, as one change
         while (true) {
             val ev = engine.pollRec() ?: break
-            val P = project.pats[ev.pat]
-            if (ev.type == Engine.RecEvent.STEP) {
-                // remember, per hit, whether it turned the step on, so a swipe takes back only its own hit
-                if (ev.hit != 0) hitNew[ev.hit] = !P.step(ev.key, ev.step)
-                P.setStep(ev.key, ev.step, true); P.setStrength(ev.key, ev.step, ev.strength())
-            }
-            else if (ev.type == Engine.RecEvent.OFF) {
-                val t = ev.step.mod(P.len * Project.TICKS)
-                if (ev.hit != 0) hitNew[ev.hit] = !(if (t % Project.TICKS == 0) P.step(ev.key, t / Project.TICKS) else P.hasOff(ev.key, ev.step))
-                P.addOff(ev.key, ev.step)
-            }
-            else if (ev.type == Engine.RecEvent.CANCEL) {
-                if (hitNew.remove(ev.hit) == true) {
-                    if (ev.len == 1) { val t = ev.step.mod(P.len * Project.TICKS); if (t % Project.TICKS == 0) P.setStep(ev.key, t / Project.TICKS, false) else P.removeOff(ev.key, ev.step) }
-                    else P.setStep(ev.key, ev.step, false)
-                }
-            }
-            else {
-                val notes = P.notes(ev.key)
-                for (q in ev.pitches!!) {
-                    notes.removeAll { it.s == ev.step && it.p == q }
-                    notes.add(Project.Note(ev.step, q, ev.len))
-                }
-            }
+            applyRec(ev)
             any = true
         }
         if (hitNew.size > 64) hitNew.keys.take(32).toList().forEach { hitNew.remove(it) }
         if (any) { if (taking()) { changed(false); if (!takeOpen) takeBefore = hist.getOrNull(hi); takeOpen = true } else changed(true) }
         if (takeOpen && !taking()) { takeOpen = false; lastTakeBefore = takeBefore; commitUndo(true); sync?.localChanged(true); undoFlags() }
         syncTick()
+    }
+
+    /** One recorded hit or note into the mess, as Rec writes it (MM-P226: Capture writes its hits through here too). */
+    internal fun applyRec(ev: Engine.RecEvent) {
+        val P = project.pats[ev.pat]
+        if (ev.type == Engine.RecEvent.STEP) {
+            // remember, per hit, whether it turned the step on, so a swipe takes back only its own hit
+            if (ev.hit != 0) hitNew[ev.hit] = !P.step(ev.key, ev.step)
+            P.setStep(ev.key, ev.step, true); P.setStrength(ev.key, ev.step, ev.strength())
+        }
+        else if (ev.type == Engine.RecEvent.OFF) {
+            val t = ev.step.mod(P.len * Project.TICKS)
+            if (ev.hit != 0) hitNew[ev.hit] = !(if (t % Project.TICKS == 0) P.step(ev.key, t / Project.TICKS) else P.hasOff(ev.key, ev.step))
+            P.addOff(ev.key, ev.step)
+        }
+        else if (ev.type == Engine.RecEvent.CANCEL) {
+            if (hitNew.remove(ev.hit) == true) {
+                if (ev.len == 1) { val t = ev.step.mod(P.len * Project.TICKS); if (t % Project.TICKS == 0) P.setStep(ev.key, t / Project.TICKS, false) else P.removeOff(ev.key, ev.step) }
+                else P.setStep(ev.key, ev.step, false)
+            }
+        }
+        else {
+            val notes = P.notes(ev.key)
+            for (q in ev.pitches!!) {
+                notes.removeAll { it.s == ev.step && it.p == q }
+                notes.add(Project.Note(ev.step, q, ev.len))
+            }
+        }
     }
 
     /** Build 105: while Rec plays, everything recorded is one take, and one Undo takes the whole take back. */
@@ -4642,6 +4648,8 @@ class AppState(
 
     /** MM-P140: the Live tab's state: the stations' takes, presets, the held tuner, the pool, Unplay's lines. */
     val liveRoom = LiveRoom(this, plat)
+    /** MM-P226: Capture, the last 8 bars of pad and Padiano hits into the loop, Rec or not (Capture.kt). */
+    val capture = Capture(this)
     /** MM-P166: the recording strip's ears (level, peak, note, key) for pad takes. MM-P165: an empty pad's four swipes. */
     val takeStrip = TakeStrip(this, plat)
     val emptyPads = EmptyPads(this)
@@ -6490,7 +6498,7 @@ class AppState(
      */
     fun swipeWashFor(tag: String): Map<String, com.tideclock.messmachine.ui.Family> = when {
         tag in DOCK_FLICK -> if (opens(Feat.PERFORM)) mapOf("up" to com.tideclock.messmachine.ui.Family.Tools) else emptyMap()
-        tag == "rec" -> mapOf("down" to com.tideclock.messmachine.ui.Family.Record)
+        tag == "rec" -> mapOf("down" to com.tideclock.messmachine.ui.Family.Record, "left" to com.tideclock.messmachine.ui.Family.Record)
         // Dec 9 (MM-P38): the loop key swipes all four ways
         (tag == "loop-open" || tag == "loop-key") && !opens(Feat.LOOP_SWIPES) -> emptyMap()
         tag == "loop-open" || tag == "loop-key" -> com.tideclock.messmachine.ui.Family.Transport.let { f -> mapOf("up" to f, "down" to f, "left" to f, "right" to f) }
