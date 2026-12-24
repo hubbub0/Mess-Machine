@@ -413,12 +413,14 @@ fun XyEditor(state: AppState, pad: Int) {
         Wrap(Modifier.padding(top = 6.dp, bottom = 12.dp), gap = 6.dp) {
             for (p in state.allXy()) Btn(p.name, { state.setXy(pad, p) }, on = x.name == p.name, onColor = C.Teal, small = true, tag = "xy-preset-${p.name}")
         }
+        // MM-P209 (Dec 23): Two-way or Four-way, and the size, are pick-one sliders above the switches
+        PickRow(listOf(Triple("Two-way", "xy-two") { state.setXy(pad, x.copy(four = false)) }, Triple("Four-way", "xy-four") { state.setXy(pad, x.copy(four = true, size = maxOf(1, x.size))) }),
+            if (x.four) 1 else 0, Modifier.padding(bottom = 6.dp), onColor = C.Teal)
+        val sizes = (if (x.four) 1 else 0)..2
+        PickRow(sizes.map { z -> Triple(listOf("Small", "Medium", "Large")[z], "xy-size-$z") { state.setXy(pad, x.copy(size = z)) } }, sizes.indexOf(x.size), Modifier.padding(bottom = 6.dp), onColor = C.Teal)
         Wrap(Modifier.padding(bottom = 10.dp), gap = 6.dp) {
-            Btn("Two-way", { state.setXy(pad, x.copy(four = false)) }, on = !x.four, onColor = C.Pink, small = true, tag = "xy-two")
-            Btn("Four-way", { state.setXy(pad, x.copy(four = true, size = maxOf(1, x.size))) }, on = x.four, onColor = C.Pink, small = true, tag = "xy-four")
             Btn(if (x.spring) "Springs back" else "Stays put", { state.setXy(pad, x.copy(spring = !x.spring)) }, small = true, tag = "xy-spring")
             Btn(if (x.ring) "Ring" else "Square", { state.setXy(pad, x.copy(ring = !x.ring)) }, small = true, tag = "xy-shape")
-            for (z in (if (x.four) 1 else 0)..2) Btn("SML"[z].toString(), { state.setXy(pad, x.copy(size = z)) }, on = x.size == z, small = true, modifier = Modifier.widthIn(min = 40.dp))
             Btn(if (x.steps) "Pitch: scale steps" else "Pitch: smooth", { state.setXy(pad, x.copy(steps = !x.steps)) }, small = true, tag = "xy-steps")
         }
         val labels = if (x.four) listOf("Right →", "Up ↑", "Left ←", "Down ↓") else listOf("Across →", "Up ↑")
@@ -443,7 +445,7 @@ fun XyEditor(state: AppState, pad: Int) {
             }, {}, accent = C.Teal)
         }
         Wrap(Modifier.padding(top = 10.dp, bottom = 12.dp), gap = 6.dp) {
-            Btn("Save as mine", { state.saveMyXy(x) }, small = true, color = C.Teal, tag = "xy-save")
+            Btn("Save as mine", { state.saveMyXy(x) }, small = true, tag = "xy-save")
         }
         PadXy(state, pad, Modifier.padding(bottom = 20.dp), tag = "xy-try")
     }

@@ -824,7 +824,7 @@ fun HoldBar(state: AppState, modifier: Modifier = Modifier) {
                 family = if (UiLook.panel) Lcd else Mono, weight = if (UiLook.panel) FontWeight.Normal else FontWeight.Bold, lines = 1)
         }
         Btn("+", { state.changeHoldCount(state.holdCount + 1) }, small = true, tight = true, enabled = state.holdCount < 8, tag = "hold-up", modifier = Modifier.widthIn(min = 44.dp))
-        Btn("Let go", { state.releaseHolds() }, small = true, tight = true, color = C.Riot, enabled = state.latched.isNotEmpty(), tag = "hold-release")
+        Btn("Let go", { state.releaseHolds() }, small = true, tight = true, enabled = state.latched.isNotEmpty(), tag = "hold-release")
     }
 }
 

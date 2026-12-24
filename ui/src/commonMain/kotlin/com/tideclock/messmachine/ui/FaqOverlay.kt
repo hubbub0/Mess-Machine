@@ -118,7 +118,7 @@ fun BoxScope.FaqOverlay(state: AppState) {
                 T(line.name, size = 17.sp, color = C.Yellow, modifier = Modifier.padding(top = 4.dp).tagged("faq-name"))
                 T(line.text, size = 15.sp, color = C.Cream, modifier = Modifier.padding(top = 2.dp).tagged("faq-text"))
                 val lesson = line.lesson?.let { id -> Tutorials.all.firstOrNull { it.id == id } }
-                if (lesson != null) Btn("Lesson: ${lesson.title}", { state.switchFaq(false); state.startTutorial(lesson) }, small = true, color = C.Teal, tag = "faq-lesson",
+                if (lesson != null) Btn("Lesson: ${lesson.title}", { state.switchFaq(false); state.startTutorial(lesson) }, small = true, tag = "faq-lesson",
                     modifier = Modifier.padding(top = 8.dp))
             }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

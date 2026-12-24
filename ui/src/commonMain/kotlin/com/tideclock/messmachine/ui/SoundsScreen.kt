@@ -207,8 +207,8 @@ fun SoundRow(state: AppState, s: Library.Sound, target: Int, picking: Boolean) {
             T(if (s.key in state.favs) "★" else "☆", size = 22.sp, color = C.Yellow, modifier = Modifier.clickable { state.toggleFav(s.key) }.padding(horizontal = 10.dp, vertical = 6.dp))
             if (s.cab == "mine") {
                 Btn("Share", { state.shareSoundWav(s.key) }, small = true, modifier = Modifier.padding(end = 8.dp), tag = "share-${s.key}")
-                var sure by remember { mutableStateOf(false) }
-                Btn(if (sure) "Sure?" else "Toss", { if (sure) state.removeFromBench(s.key) else { sure = true } }, small = true, color = if (sure) C.Riot else C.Ink, modifier = Modifier.padding(end = 8.dp))
+                // MM-P209: the one delete rule (a Workbench sound cannot come back: two taps, "Sure?")
+                DangerKey("Toss", { state.removeFromBench(s.key) }, modifier = Modifier.padding(end = 8.dp), tag = "bench-toss-${s.key}")
             }
             if (onPad == target) Note("here", color = C.Yellow)
             else Btn("Pad ${target + 1}", {

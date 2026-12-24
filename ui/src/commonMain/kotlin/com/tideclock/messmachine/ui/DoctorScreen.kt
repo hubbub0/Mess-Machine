@@ -203,12 +203,9 @@ fun DoctorScreen(state: AppState, key: String) {
             Btn("Snap", { snap = !snap }, on = snap, onColor = C.Teal, small = true, tight = true, icon = "Magnet", tag = "dk-snap")
             Btn("Keep", { state.saveEditAsNew(key) }, small = true, tight = true, icon = "Bottle it", tag = "dk-keep")
             Btn("Share", { state.shareSoundWav(key) }, small = true, tight = true, icon = "Share", tag = "dk-share")
-            if (inBench) Btn(if (sureToss) "Sure?" else "Toss", {
-                if (sureToss) { state.overlay = null; state.removeFromBench(key) } else sureToss = true
-            }, small = true, tight = true, icon = "Toss", tag = "dk-toss")
-            Btn(if (sureReset) "Sure?" else "Reset", {
-                if (sureReset) { val n = SoundEdit(); e = n; state.setEdit(key, n, true); state.preview(key); sureReset = false } else sureReset = true
-            }, small = true, tight = true, icon = "Skull", tag = "dk-reset")
+            // MM-P209: the one delete rule; tossing a Workbench sound cannot be undone (two taps), Reset can (one tap, Undo)
+            if (inBench) DangerKey("Toss", { state.overlay = null; state.removeFromBench(key) }, tight = true, icon = "Toss", tag = "dk-toss")
+            DangerKey("Reset", { val n = SoundEdit(); e = n; state.setEdit(key, n, true); state.preview(key) }, undoable = true, tight = true, icon = "Skull", tag = "dk-reset")
         }
         // three tabs (Nov 29): Play (how it plays), Chop, Shape. The FX are the pad's (its vial strip); Trim and Tools are gone,
         // their keys are under the wave or in these three
@@ -233,18 +230,18 @@ fun DoctorScreen(state: AppState, key: String) {
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("${cuts.count { it > e.st && it < e.en } + 1} slices", size = 13.sp, color = C.Yellow, modifier = Modifier.weight(1f))
                 Btn("Clear", { cuts = emptyList() }, small = true, tight = true, tier = Tier.Danger, tag = "chop-clear")
-                Btn("Chop to pads", { state.chopToPads(key, cuts, chopMode == "note"); state.overlay = null }, small = true, color = C.Pink, icon = "Chop to pads", tag = "chop-go")
+                Btn("Chop to pads", { state.chopToPads(key, cuts, chopMode == "note"); state.overlay = null }, small = true, icon = "Chop to pads", tag = "chop-go")
             }
             // Nov 28 (Tyler): the slices back into one sound, as they play now
             val slices = state.slicesOnPads(key)
             if (slices.size >= 2) Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.End) {
-                Btn("Join ${slices.size} slices", { state.joinSlices(key); state.overlay = null }, small = true, color = C.Pink, icon = "Join", tag = "join-slices")
+                Btn("Join ${slices.size} slices", { state.joinSlices(key); state.overlay = null }, small = true, icon = "Join", tag = "join-slices")
             }
         }
         if (dtab == "play") {
             // Nov 26 (Tyler): Re-pitch, the sound's one note to C (keys then play the notes they say) or its key into the mess's key
             Row(Modifier.fillMaxWidth().padding(bottom = 4.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Btn(if (e.apKind.isEmpty()) "Re-pitch" else "Again", { state.repitch(key) { e = state.project.edit(key).copy() } }, color = C.Pink, small = true, icon = "Tuning fork", tag = "repitch")
+                Btn(if (e.apKind.isEmpty()) "Re-pitch" else "Again", { state.repitch(key) { e = state.project.edit(key).copy() } }, small = true, icon = "Tuning fork", tag = "repitch")
                 if (e.apKind.isNotEmpty()) Btn("Undo", { state.unpitch(key); e = state.project.edit(key).copy() }, small = true, tight = true, icon = "Undo", tag = "unpitch")
                 // MM-P29 (Dec 7, Tyler): one line, the note it heard and whether it is sure ("Heard A3, sure"); a sound it
                 // was not sure of stays as it was. Before it listened this session, the move that is on the sound.
@@ -282,7 +279,7 @@ fun DoctorScreen(state: AppState, key: String) {
                 val bars = listOf(.25 to "1 beat", .5 to "2 beats", 1.0 to "1 bar", 2.0 to "2 bars", 4.0 to "4 bars")
                 PickSlider(bars.map { it.second to (if (it.first < 1.0) "Fit beat" else "Fit bar") }, bars.indexOfFirst { it.first == fitBars }.coerceAtLeast(0), { fitBars = bars[it].first },
                     Modifier.weight(1f), tag = "fit-chips", onColor = C.Teal)
-                Btn("Fit", { state.fitToTempo(key, fitBars); e = state.project.edit(key).copy() }, small = true, tight = true, color = C.Pink, icon = "Coffin", tag = "fit-go")
+                Btn("Fit", { state.fitToTempo(key, fitBars); e = state.project.edit(key).copy() }, small = true, tight = true, icon = "Coffin", tag = "fit-go")
             }
             // SE-5, SE-7: what Hold (and a finger, for Sustain) does with it
             T("WHEN IT IS HELD", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))

@@ -469,19 +469,21 @@ fun GlideTray(state: AppState, pad: Int) {
     val o = state.project.opt(pad)
     Column(Modifier.fillMaxWidth()) {
         SliderRow("Glide time", o.glideT.toFloat(), 0f..1f, { "${(it * 1000).toInt()} ms" }, { v -> state.setPadOpt(pad, commit = false) { glideT = v.toDouble() } }, { state.setPadOpt(pad) {} }, accent = C.Teal)
-        Wrap(gap = 6.dp) {
-            Btn("Always", { state.setPadOpt(pad) { legato = false } }, on = !o.legato, onColor = C.Teal, small = true, tag = "glide-always-$pad")
-            Btn("Legato only", { state.setPadOpt(pad) { legato = true } }, on = o.legato, onColor = C.Teal, small = true, tag = "glide-legato-$pad")
-        }
+        // MM-P209 (Dec 23): pick-one groups are sliders
+        PickRow(listOf(Triple("Always", "glide-always-$pad") { state.setPadOpt(pad) { legato = false } }, Triple("Legato only", "glide-legato-$pad") { state.setPadOpt(pad) { legato = true } }),
+            if (o.legato) 1 else 0, onColor = C.Pink)
     }
 }
 
 @Composable
 fun PadianoSettings(state: AppState) {
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).sticker(C.Well, shadow = 0.dp, border = 2.dp, borderColor = C.Teal).padding(8.dp)) {
-        Wrap(gap = 6.dp) {
-            Btn("Squares", { state.switchPadianoKeys(false) }, on = !state.padianoKeys, onColor = C.Teal, small = true, tag = "pset-squares")
-            Btn("Keyboard", { state.switchPadianoKeys(true) }, on = state.padianoKeys, onColor = C.Teal, small = true, tag = "pset-keys")
+        // MM-P209 (Dec 23): Squares or Keyboard is a pick-one slider; Teeth stays a switch beside it
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.weight(1f)) {
+                PickRow(listOf(Triple("Squares", "pset-squares") { state.switchPadianoKeys(false) }, Triple("Keyboard", "pset-keys") { state.switchPadianoKeys(true) }),
+                    if (state.padianoKeys) 1 else 0, onColor = C.Pink)
+            }
             // MM-P142: Teeth changes how the keys look, never where they are, so it works with both
             Btn("Teeth", { state.face.switchTeeth() }, on = state.face.teeth, onColor = C.Pink, small = true, tag = "pset-teeth")
         }
@@ -493,12 +495,12 @@ fun PadianoSettings(state: AppState) {
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
             T("SIZE", size = 11.sp, color = C.Dim, spacing = .1.em)
-            for ((z, n) in listOf("S", "M", "L", "XL", "Full").withIndex()) Btn(n, { state.changePadianoSize(z) }, on = state.padianoSize == z, small = true, tag = "pset-size-$z", modifier = Modifier.widthIn(min = 40.dp))
+            Box(Modifier.weight(1f)) { PickRow(listOf("S", "M", "L", "XL", "Full").mapIndexed { z, n -> Triple(n, "pset-size-$z") { state.changePadianoSize(z) } }, state.padianoSize, onColor = C.Pink) }
         }
         // its own line: beside Size the third button ran off the edge on a phone
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
             T("ROWS", size = 11.sp, color = C.Dim, spacing = .1.em)
-            for (r in 1..3) Btn("$r", { state.changePadianoRows(r) }, on = state.padianoRows == r, small = true, tag = "pset-rows-$r", modifier = Modifier.widthIn(min = 40.dp))
+            Box(Modifier.weight(1f)) { PickRow((1..3).map { r -> Triple("$r", "pset-rows-$r") { state.changePadianoRows(r) } }, state.padianoRows - 1, onColor = C.Pink) }
         }
     }
 }

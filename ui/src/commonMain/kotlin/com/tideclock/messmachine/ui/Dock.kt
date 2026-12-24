@@ -155,12 +155,14 @@ private fun PerformKey(state: AppState, t: String) {
     }
 }
 
-/** A word beside a sideways slider that is a key itself (the wheel's range, the filter's target): 32 dp tall. */
+/**
+ * A readout beside a sideways slider that is a key itself (the wheel's range, the filter's target): 34 dp tall.
+ * MM-P209 (Dec 23): no longer a bare word; a small LCD readout in its bezel, so it reads as a thing you can press.
+ * MM-P210: a hold opens its slider's settings (the wheel's or the filter's tray).
+ */
 @Composable
 private fun SideWord(text: String, color: androidx.compose.ui.graphics.Color, tag: String, onClick: () -> Unit) {
-    Box(Modifier.heightIn(min = 34.dp).widthIn(min = 44.dp).clickable { onClick() }.tagged(tag).padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
-        T(text, size = 10.sp, color = color, family = Mono, lines = 1)
-    }
+    LcdKey(text, color, tag, Modifier.heightIn(min = 34.dp).widthIn(min = 44.dp), onClick)
 }
 
 /** A slider lying on its side: drag along it. From the middle out when [centred] (the pitch wheel), else from the left. */
@@ -348,9 +350,8 @@ private fun DockBtn(label: String, onClick: () -> Unit, tag: String, on: Boolean
  */
 @Composable
 private fun DockWord(text: String, color: androidx.compose.ui.graphics.Color, tag: String, onClick: () -> Unit) {
-    Box(Modifier.fillMaxWidth().heightIn(min = 32.dp).clickable { onClick() }.tagged(tag), contentAlignment = Alignment.Center) {
-        T(text, size = 10.sp, color = color, family = Mono, lines = 1)
-    }
+    // MM-P209 (Dec 23): a small LCD readout, not a bare word (a bare word is never a button)
+    LcdKey(text, color, tag, Modifier.fillMaxWidth().heightIn(min = 32.dp).padding(top = 2.dp), onClick)
 }
 
 @Composable

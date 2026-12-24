@@ -40,10 +40,9 @@ fun MouthScreen(state: AppState) {
         PanelHeading("LOUDNESS MOVES", modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
         Select(xyTarget(state.mouthLevelTo).name, XY_TARGETS.map { it.id to it.name }, { state.pickMouthLevel(it) }, tag = "mouth-level-to", rowIcon = { id -> xyTargetIcon(id) })
         PanelHeading("WHEN YOU GO QUIET", modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-        Wrap(Modifier.tagged("mouth-quiet-chips"), gap = 6.dp) {
-            Btn("Stay put", { state.switchMouthStay(true) }, on = state.mouthStay, onColor = C.Teal, small = true, tag = "mouth-stay")
-            Btn("Spring back", { state.switchMouthStay(false) }, on = !state.mouthStay, onColor = C.Teal, small = true, tag = "mouth-letgo")
-        }
+        // MM-P209 (Dec 23): pick-one groups are sliders
+        PickRow(listOf(Triple("Stay put", "mouth-stay") { state.switchMouthStay(true) }, Triple("Spring back", "mouth-letgo") { state.switchMouthStay(false) }),
+            if (state.mouthStay) 0 else 1, tag = "mouth-quiet-chips", icons = listOf("Stay", "Spring"), onColor = C.Teal)
         SliderRow("Sensitivity", -state.mouthGate, 20f..70f, { "quiet under -${it.toInt()} dB" }, { state.changeMouthGate(-it) }, {}, accent = C.Pink)
         T(" ", size = 30.sp)
     }

@@ -115,7 +115,7 @@ fun BoxScope.TutorOverlay(state: AppState) {
 @Composable
 fun LearnScreen(state: AppState) {
     ScrollPane(hPad = 14.dp, vPad = 0.dp) {
-        Btn("Speed guide: the whole app in a minute", { state.startSpeedGuide() }, small = true, color = C.Teal, tag = "learn-speed", modifier = Modifier.padding(bottom = 12.dp))
+        Btn("Speed guide: the whole app in a minute", { state.startSpeedGuide() }, small = true, tag = "learn-speed", modifier = Modifier.padding(bottom = 12.dp))
         // MM-P66 (Tyler's go, Dec 13): the lesson jars are the level meter now, one jar per level, Skip ahead under them
         // (MM-P59's bonus packs wait, Tyler, Dec 9)
         LevelJars(state)

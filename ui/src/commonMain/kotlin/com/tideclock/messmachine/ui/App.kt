@@ -270,9 +270,9 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
                         verticalAlignment = Alignment.CenterVertically) {
                         T(msg, color = ink(Family.Tools.color), size = 14.sp, modifier = Modifier.weight(1f, fill = false).padding(vertical = 3.dp))
                         // after a clear: Undo right here, so the clear buttons don't need to ask first
-                        if (state.toastUndo) Btn("Undo", { state.undo(); state.toast = null }, small = true, color = C.Ink, tag = "toast-undo", modifier = Modifier.padding(start = 10.dp))
+                        if (state.toastUndo) Btn("Undo", { state.undo(); state.toast = null }, small = true, tag = "toast-undo", modifier = Modifier.padding(start = 10.dp))
                         // Dec 9 (MM-P51): after an Undo, Redo right here for its few seconds
-                        if (state.toastRedo) Btn("Redo", { state.redo(); state.toast = null }, small = true, color = C.Ink, tag = "toast-redo", modifier = Modifier.padding(start = 10.dp))
+                        if (state.toastRedo) Btn("Redo", { state.redo(); state.toast = null }, small = true, tag = "toast-redo", modifier = Modifier.padding(start = 10.dp))
                     }
                 }
             }
@@ -303,7 +303,7 @@ fun StartScreen(state: AppState) {
             }
         }
         Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Btn("Make a mess", { state.overlay = null }, color = C.Yellow, tag = "start-go")
+            Btn("Make a mess", { state.overlay = null }, tag = "start-go")
             Btn("Take a lesson", { state.overlay = Overlay.Learn }, tag = "start-learn")
         }
     }
@@ -849,8 +849,8 @@ fun QuickNoteBar(state: AppState, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         T(if (heard.isEmpty()) "● Listening. Talk, then tap the bug." else "● " + heard.takeLast(90), color = C.Cream, size = 13.sp, lines = 2, modifier = Modifier.weight(1f, fill = false))
-        Btn("Keep", { state.quickStop() }, small = true, color = C.Ink, tag = "quick-save", modifier = Modifier.padding(start = 8.dp))
-        Btn("Drop", { state.quickDrop() }, small = true, color = C.Ink, tier = Tier.Quiet, tag = "quick-drop", modifier = Modifier.padding(start = 4.dp))
+        Btn("Keep", { state.quickStop() }, small = true, tag = "quick-save", modifier = Modifier.padding(start = 8.dp))
+        Btn("Drop", { state.quickDrop() }, small = true, tier = Tier.Quiet, tag = "quick-drop", modifier = Modifier.padding(start = 4.dp))
     }
 }
 
@@ -861,8 +861,8 @@ fun UpdateBar(state: AppState) {
     Row(Modifier.fillMaxWidth().background(C.Teal).tagged("update-bar").padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         T(if (u.busy) u.status else "Build ${u.latest} is ready.", color = C.Ink, size = 13.sp, lines = 2, modifier = Modifier.weight(1f))
         if (!u.busy) {
-            Btn("Update", { state.installUpdate() }, small = true, color = C.Ink, tag = "update-go", modifier = Modifier.padding(start = 8.dp))
-            Btn("Later", { u.later = true }, small = true, color = C.Teal, tier = Tier.Quiet, tag = "update-later", modifier = Modifier.padding(start = 4.dp))
+            Btn("Update", { state.installUpdate() }, small = true, tag = "update-go", modifier = Modifier.padding(start = 8.dp))
+            Btn("Later", { u.later = true }, small = true, tier = Tier.Quiet, tag = "update-later", modifier = Modifier.padding(start = 4.dp))
         }
     }
 }
@@ -921,7 +921,7 @@ private fun LoopSide(state: AppState, bars: Int) {
             Btn("Clear loop", { state.clearSlot() }, small = true, tight = true, enabled = P.pat().used(), tier = Tier.Danger, tag = "loop-clear", icon = "Clear loop")
             Btn("Auto", { state.movesOpen = !state.movesOpen }, on = state.movesOpen, onColor = C.Teal, small = true, tight = true, tag = "moves-open", icon = "Auto")
             if (P.pat().hasMotion()) Btn("Clear auto", { state.clearMoves() }, small = true, tight = true, tier = Tier.Danger, icon = "Clear auto", tag = "clear-moves")
-            Btn("Bottle it", { state.bottleIt() }, small = true, tight = true, color = C.Pink, enabled = P.pat().used(), tag = "bottle", icon = "Bottle it")
+            Btn("Bottle it", { state.bottleIt() }, small = true, tight = true, enabled = P.pat().used(), tag = "bottle", icon = "Bottle it")
         }
         // the bars of this loop: pick the one Steps and Roll show. MM-P23: drawn as the inchworm, keeping the old keys' tags
         if (bars > 1) Inchworm(state, barStripModel(state), "loopstrip-bars", { b -> if (b == 1) "page2" else "page-${b + 1}" }, { state.pickBar(it) })

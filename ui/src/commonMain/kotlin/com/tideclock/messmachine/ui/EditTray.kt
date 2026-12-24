@@ -75,7 +75,7 @@ fun EditTray(state: AppState, pad: Int) {
             "sound" -> {
                 val recHere = state.micOn && state.micPad == pad
                 Wrap(gap = 6.dp) {
-                    Btn("Hear it", { state.preview(k) }, color = col, tag = "menu-hear")
+                    Btn("Hear it", { state.preview(k) }, tag = "menu-hear")
                     if (Project.isSynth(k)) Btn("◎ Synth", { state.closeEdit(); state.tab = Tab.Synth }, tag = "menu-synth")
                     else Btn("✂ Sample", { state.closeEdit(); state.overlay = Overlay.Doctor(k) }, tag = "menu-doctor")
                     // the scratch synth (no bank, no grid square) keeps only what makes sense off the grid

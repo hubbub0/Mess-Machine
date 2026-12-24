@@ -135,6 +135,6 @@ fun MovesPanel(state: AppState, onClose: () -> Unit = { state.movesOpen = false 
             for ((sp, n) in listOf(4 to "Beat", 8 to "Half bar", 16 to "Bar")) Btn(n, { span = sp }, on = span == sp, onColor = C.Yellow, small = true, tight = true, tag = "moves-span-$sp")
         }
         SliderRow("Strength", strength, 0f..1f, { "${(it * 100).toInt()}%" }, { strength = it }, { }, accent = C.Yellow)
-        Btn("Stamp the shape", { state.stampLane(lane, shape, span, strength) }, small = true, color = C.Teal, tag = "moves-stamp")
+        Btn("Stamp the shape", { state.stampLane(lane, shape, span, strength) }, small = true, tag = "moves-stamp")
     }
 }

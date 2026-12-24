@@ -94,7 +94,7 @@ fun NotesScreen(state: AppState) {
                     Btn("🎤 Speak", {
                         speak()
                     }, small = true, color = C.Teal)
-                    Btn(if (state.notes.keyless) "Send to Tyler" else "Send to Claude", { state.saveNote(cat, topic, text, true); text = ""; topic = "" }, small = true, color = C.Pink)
+                    Btn(if (state.notes.keyless) "Send to Tyler" else "Send to Claude", { state.saveNote(cat, topic, text, true); text = ""; topic = "" }, small = true)
                     Btn("Keep on phone", { state.saveNote(cat, topic, text, false); text = ""; topic = "" }, small = true)
                 }
                 T(
@@ -113,8 +113,8 @@ fun NotesScreen(state: AppState) {
         Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             T("Your notes", size = 16.sp, modifier = Modifier.weight(1f))
             val waiting = state.waitingNotes.size
-            if (waiting > 0) Btn("Send all ($waiting)", { state.sendAllNotes() }, small = true, color = C.Pink, tag = "notes-sendall")
-            if (!state.notes.keyless) Btn(if (state.notes.checking) "Checking…" else "Check for replies", { state.checkNotes() }, small = true, color = C.Teal, enabled = !state.notes.checking)
+            if (waiting > 0) Btn("Send all ($waiting)", { state.sendAllNotes() }, small = true, tag = "notes-sendall")
+            if (!state.notes.keyless) Btn(if (state.notes.checking) "Checking…" else "Check for replies", { state.checkNotes() }, small = true, enabled = !state.notes.checking)
         }
         if (state.notes.lastCheck.isNotEmpty()) Note(state.notes.lastCheck, modifier = Modifier.padding(bottom = 8.dp))
         if (state.notes.notes.isEmpty()) T("No notes yet.", size = 13.sp, color = C.Dim, weight = FontWeight.Medium)
@@ -136,10 +136,8 @@ fun NotesScreen(state: AppState) {
                         }
                     }
                     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (n.issue == 0) Btn(if (n.sent) "Send again" else "Send", { state.sendNote(n) }, small = true, color = C.Pink)
-                        Btn(if (sureDel == n.id) "Really delete?" else "Delete", {
-                            if (sureDel == n.id) { sureDel = null; state.notes.remove(n.id) } else { sureDel = n.id }
-                        }, small = true, color = if (sureDel == n.id) C.Riot else C.Card2)
+                        if (n.issue == 0) Btn(if (n.sent) "Send again" else "Send", { state.sendNote(n) }, small = true)
+                        DangerKey("Delete", { sureDel = null; state.notes.remove(n.id) }, tag = "note-del-${n.id}")
                     }
                 }
             }
@@ -224,7 +222,7 @@ fun NoteKeyCard(state: AppState) {
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp).tagged("notekey-field"),
                 )
                 Wrap(Modifier.padding(top = 8.dp)) {
-                    Btn("Save key", { state.notes.saveKey(key); key = ""; state.say("Key saved. Send now posts notes from inside the app.") }, small = true, color = C.Teal, enabled = key.length > 20, tag = "notekey-save")
+                    Btn("Save key", { state.notes.saveKey(key); key = ""; state.say("Key saved. Send now posts notes from inside the app.") }, small = true, enabled = key.length > 20, tag = "notekey-save")
                     if (state.notes.hasKey) Btn("Remove key", { state.notes.forgetKey(); state.say("Key removed. Send opens GitHub again.") }, small = true, tier = Tier.Danger, tag = "notekey-forget")
                 }
                 T("The key stays on this phone and can only file issues on that one repo. When it runs out, Send says so.", size = 11.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
