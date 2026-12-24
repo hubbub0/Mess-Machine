@@ -370,11 +370,15 @@ class Engine(private val rate: Int) {
             "harm" -> fxHarm = on
             "punch" -> fxPunch = on
             "radio" -> fxRadio = on
+            // MM-P224 (Dec 23): hold and the pads' reverb keeps ringing what it has; let go and it fades from there
+            "freeze" -> fxFreeze = on
         }
     }
 
     /** Which effects are held right now, for the UI and tests. */
-    fun fxActive(): Boolean = fxStut || fxTape || fxOct || fxRev || fxCrush || fxDirt || fxRing || fxGate || fxEcho || fxFlange || fxPan || fxForm || fxHarm || fxPunch || fxRadio || xyOn
+    fun fxActive(): Boolean = fxStut || fxTape || fxOct || fxRev || fxCrush || fxDirt || fxRing || fxGate || fxEcho || fxFlange || fxPan || fxForm || fxHarm || fxPunch || fxRadio || fxFreeze || xyOn
+    /** MM-P224: the Freeze throw is held. */
+    private var fxFreeze = false
 
     /** MM-P225 (Dec 23, Settings "Throws reach my voice"): the live mic joins the mix before the master throws and squash. */
     @Volatile @JvmField var throwsReachVoice = false
@@ -1890,7 +1894,7 @@ class Engine(private val rate: Int) {
         // MM-P195 (Dec 23): after the last send the spaces keep running until their longest delay has had time to give
         // back what went in (a 10 ms click used to go in and get trapped: the space switched off before its first echo)
         val old = Verb.useOld
-        if (peak >= 1e-7f) busHold = maxOf(if (old) combR[3].size else verb.longest(), dt) + frames
+        if (peak >= 1e-7f || fxFreeze) busHold = maxOf(if (old) combR[3].size else verb.longest(), dt) + frames
         else if (busHold > 0) busHold -= frames
         if (peak < 1e-7f && busHold <= 0 && busLevel < 1e-6f) return
         busLevel = 0f
@@ -1898,7 +1902,9 @@ class Engine(private val rate: Int) {
         rvbSize += (fxp[FxParams.VERB_SIZE] - rvbSize) * .1f
         val fb = .72f + rvbSize * .26f; val damp = fxp[FxParams.VERB_DAMP].coerceIn(0f, .95f); val wet = .9f
         // MM-P218: the new reverb (Verb.kt) unless Settings asks for the old one; same Size and Damp knobs
-        if (!old) verb.set(Verb.t60(rvbSize, Verb.PAD), Verb.dampHz(damp), .008f, 0f)
+        if (!old) { verb.set(Verb.t60(rvbSize, Verb.PAD), Verb.dampHz(damp), .008f, 0f); if (verb.isFrozen != fxFreeze) verb.freeze(fxFreeze) }
+        // the old design's freeze: no input, its combs held near full, no damping
+        val oFb = if (fxFreeze) .997f else fb; val oDamp = if (fxFreeze) 0f else damp; val oIn = if (fxFreeze) 0f else .03f
         // MM-P99: the echo's Feedback and Tone reach the pads' echo too (its time stays each sound's own)
         val eFb = minOf(.9f, .45f * FxParams.echoFbMul(fxp[FxParams.ECHO_FB])); val eTone = fxp[FxParams.ECHO_TONE]
         val eA = if (eTone > .97f) 1f else (1 - exp(-2 * PI * FxParams.toneHz(eTone) / rate)).toFloat()
@@ -1906,15 +1912,15 @@ class Engine(private val rate: Int) {
             var yl = 0f; var yr = 0f
             if (!old) { verb.process(rvbIn[k * 2], rvbIn[k * 2 + 1]); yl = verb.outL; yr = verb.outR }
             else {
-            val inp = (rvbIn[k * 2] + rvbIn[k * 2 + 1]) * .03f
+            val inp = (rvbIn[k * 2] + rvbIn[k * 2 + 1]) * oIn
             for (c in 0 until 4) {
                 val bl = combL[c]; val br = combR[c]
                 val i = combI[c]
                 val ol = bl[i]; val or = br[i]
-                combZL[c] = ol * (1 - damp) + combZL[c] * damp
-                combZR[c] = or * (1 - damp) + combZR[c] * damp
-                bl[i] = inp + combZL[c] * fb
-                br[i] = inp + combZR[c] * fb
+                combZL[c] = ol * (1 - oDamp) + combZL[c] * oDamp
+                combZR[c] = or * (1 - oDamp) + combZR[c] * oDamp
+                bl[i] = inp + combZL[c] * oFb
+                br[i] = inp + combZR[c] * oFb
                 combI[c] = (i + 1) % bl.size
                 yl += ol; yr += or
             }
@@ -2532,7 +2538,7 @@ class Engine(private val rate: Int) {
         // Phaser sweeps, Freeze holds the sound where it is)
         const val T_PUMP = 20; const val T_WARM = 21; const val T_PHASER = 22; const val T_FREEZE = 23; const val NT = 24
         /** The perform effects, in the order the buttons show them. */
-        @JvmField val FXN = arrayOf("stutter", "echo", "crush", "tape", "gate", "dirty", "ring", "oct", "rev", "flange", "pan", "formant", "harm", "punch", "radio")
+        @JvmField val FXN = arrayOf("stutter", "echo", "crush", "tape", "gate", "dirty", "ring", "oct", "rev", "flange", "pan", "formant", "harm", "punch", "radio", "freeze")
         private val ZERO9 = FloatArray(FXN.size)
 
         /** Velocity 0..1 to a level: soft hits stay audible, a full hit is a little over a plain tap. */

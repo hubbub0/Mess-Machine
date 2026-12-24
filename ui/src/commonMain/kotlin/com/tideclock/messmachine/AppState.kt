@@ -110,10 +110,12 @@ val FX_NAMES = listOf(
     // MM-P99 round 2 (Dec 16): new throws
     "flange" to "Flanger", "pan" to "Auto-pan", "formant" to "Formant", "harm" to "Harmony",
     "punch" to "Punch", "radio" to "Radio",
+    // MM-P224 (Dec 23): hold and the reverb keeps ringing what it has
+    "freeze" to "Freeze",
 )
 
 /** MM-P99 (Dec 16): throws that only work on the whole mix (no pad or bus target). */
-val MIX_ONLY = setOf("formant", "harm", "punch", "radio")
+val MIX_ONLY = setOf("formant", "harm", "punch", "radio", "freeze")
 
 /**
  * What a key or knob on a MIDI controller is mapped to (the MIDI map). kind "pad": a is the pad's place in the bank
