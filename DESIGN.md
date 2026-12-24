@@ -128,6 +128,8 @@ Rewritten at the end of every session and at each step of a long job (BT-2). Rea
 
 One line each, dated, with the reason and who decided (BT-2). Older decisions live in the plan sections below.
 
+- 2026-12-23 Tyler, 6:30 PM (full sweep proposal, doc RNyFzvt3U6dHuFDXzvXXYk): approved MM-P193 to P233 except P204 (rejected: Steps keeps 16 steps folded). P203 approved as a setting with an off switch (his concern: pads that get very wide lose vertical reach). P205 plus a full update of the tutorial and guide. P209 plus: button styles should carry Mess Machine's character, they feel out of place now. P210 never on playing surfaces (pads, XY and anything held while playing); if holds cause trouble, fall back to one swipe direction, a swipe up always opens settings. Asked for a critical review after the build.
+- 2026-12-23 Claude's calls on the open questions (Tyler told): P218 ships with an Old reverb switch in Settings for A/B instead of the EXP build; P219 is a mess-level Verb Size; P222 limiter has no look-ahead; P226 Capture goes on a free Rec swipe, else the dock.
 - 2026-12-22 Tyler, 9:35 PM, on the Dec 22 proposals doc: "everything is approved... use the notes that I said" (MM-P165
   to P181). His notes: the Sing badge sits inside the pad and never adds a gap between rows; Snap Glide is an option of
   the existing Snap control, not a new button; Force into key gets a direction setting (nearest, up, down); Face skins
