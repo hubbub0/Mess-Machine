@@ -177,6 +177,16 @@ class BigTestGuide23 : BigTestBase() {
         for (d in listOf("play", "chop", "shape")) { at("dtab-$d").performClick(); sweep("Sample $d") }
         for (o in listOf(Overlay.Settings, Overlay.Files, Overlay.Learn, Overlay.Tempo, Overlay.Notes, Overlay.AudioCheck)) { rule.runOnUiThread { state.overlay = o }; sweep("$o") }
         rule.runOnUiThread { state.overlay = null }; settle()
+        // the hold trays (MM-P210): a loop's, a song bar's, and a step's sheet
+        tab("Steps")
+        rule.runOnUiThread { state.openStepSheet(state.project.kit[0], 0) }; sweep("step sheet")
+        rule.runOnUiThread { state.stepSheet = null }; settle()
+        strip(); rule.runOnUiThread { state.slotMenu = 0 }; sweep("loop's hold tray")
+        rule.runOnUiThread { state.slotMenu = -1 }; settle()
+        rule.runOnUiThread { state.openSong() }; settle()
+        rule.runOnUiThread { state.barMenu = 0 }; sweep("song bar's hold tray")
+        rule.runOnUiThread { state.barMenu = -1; state.songOpen = false; state.loopStripOpen = false }; settle()
+        tab("Pads")
         rule.onNodeWithTag("menu").performClick(); sweep("top menu")
         println("GUIDE FAQ MISSING: $missing")
         assertTrue("controls with no FAQ line: $missing", missing.isEmpty())
