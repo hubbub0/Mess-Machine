@@ -37,7 +37,7 @@ class EngineFx(private val s: AppState, private val prefs: com.tideclock.messmac
     }
 
     /** commit = the finger let go (saved then). */
-    fun setLiveDuck(v: Float, commit: Boolean) {
+    fun moveLiveDuck(v: Float, commit: Boolean) {
         liveDuck = v.coerceIn(0f, 1f); s.engine.liveDuck = liveDuck
         if (commit) prefs.edit().putFloat("liveDuck", liveDuck).apply()
     }

@@ -388,10 +388,9 @@ class Engine(private val rate: Int) {
     // master bus
     private var compEnv = 0f
     /** MM-P222: the compressor's slow follower, the limiter's gain, and the buffer the reverb and echo return in. */
-    private var compSlow = 0f
-    private var limG = 1f
+    private var limEnv = 0f
     private val limRel: Float
-    private val compRelSlow: Float
+    private val limAtk = (1 - exp(-1.0 / (.001 * rate))).toFloat()
     private var busBuf = FloatArray(0)
     private val compAtk: Float
     private val compRel: Float
@@ -418,11 +417,11 @@ class Engine(private val rate: Int) {
     }
 
     /**
-     * MM-P221: an effect's make-up gain: what went in and what came out, each as a running power over about 0.3 s, and
-     * the gain that makes them equal (0.1 to 4 times), itself gliding so it never pumps.
+     * MM-P221: an effect's make-up gain: what went in and what came out, each as a running power over about a second, and
+     * the gain that makes them equal (0.1 to 32 times), itself gliding over 0.3 s so it never pumps with the beat.
      */
     internal class MakeUp(rate: Int) {
-        private val a = (1 - exp(-1.0 / (.3 * rate))).toFloat(); private val ga = (1 - exp(-1.0 / (.05 * rate))).toFloat()
+        private val a = (1 - exp(-1.0 / (1.0 * rate))).toFloat(); private val ga = (1 - exp(-1.0 / (.3 * rate))).toFloat()
         private var pin = 0f; private var pout = 0f; private var g = 1f; private var n = 0
         fun gain(l: Float, r: Float, ol: Float, or: Float): Float {
             val pi = l * l + r * r; val po = ol * ol + or * or
@@ -430,7 +429,7 @@ class Engine(private val rate: Int) {
             n++
             val k = if (n * a < 1f) 1f / n else a
             pin += (pi - pin) * k; pout += (po - pout) * k
-            val t = sqrt((pin + 1e-10f) / (pout + 1e-10f)).coerceIn(.1f, 4f)
+            val t = sqrt((pin + 1e-10f) / (pout + 1e-10f)).coerceIn(.1f, 32f)
             g = if (n < 480) t else g + (t - g) * ga
             return g
         }
@@ -1654,8 +1653,9 @@ class Engine(private val rate: Int) {
             if (dirt0 > 1) dirt0 = 1f; if (crush0 > 1) crush0 = 1f; if (chorus0 > 1) chorus0 = 1f
             val pump = if (p >= 0) padPump[p] else 0f; val warm = if (p >= 0) warmS[p] else 0f; val phaser = if (p >= 0) phasS[p] else 0f
             val warm0 = if (p >= 0) warmZ[p] else 0f; val phaser0 = if (p >= 0) phasZ[p] else 0f
-            // Dirt and Crush are worked out at the larger of the two ends and blended in, so they fade in and out
-            val dirtM = maxOf(dirt, dirt0); val crushM = maxOf(crush, crush0)
+            // Dirt and Crush are worked out at the most they will reach and blended in, so they fade in and out smoothly
+            val dirtM = minOf(1f, maxOf(maxOf(dirt, dirt0), v.fxDirt + (if (p >= 0) dirtTop[p] else 0f)))
+            val crushM = minOf(1f, maxOf(maxOf(crush, crush0), v.fxCrush + (if (p >= 0) crushTop[p] else 0f)))
             val freeze = p >= 0 && padFreeze[p] > .5f
             if (!freeze) v.frzA = -1.0
             // where we are in the beat, for Pump: steps since the loop's top, a beat is four steps
@@ -1783,18 +1783,21 @@ class Engine(private val rate: Int) {
                 }
                 smp *= env * (vol0 + (vol - vol0) * fr)
                 var sl = smp; var sr = smp
+                // MM-P220: the chorus line is always fed, so a Chorus that fades in reads real sound, not an empty line
+                if (p >= 0) { v.chBuf[v.chW and 2047] = smp; v.chUsed = true }
                 if (chorus > 0 || chorus0 > 0) {
-                    val cb = v.chBuf; v.chUsed = true
-                    cb[v.chW and 2047] = smp
+                    val cb = v.chBuf
+                    if (p < 0) { cb[v.chW and 2047] = smp; v.chUsed = true }
                     val m = sin(v.chPh)
                     val dl = (.012 + .006 * m) * rate; val dr = (.012 - .006 * m) * rate
                     val tl = chRead(cb, v.chW - dl); val tr = chRead(cb, v.chW - dr)
-                    v.chW++
+                    if (p < 0) v.chW++
                     v.chPh += chInc
                     val ca = chorus0 + (chorus - chorus0) * fr
                     sl = smp * (1 - .5f * ca) + tl * .7f * ca
                     sr = smp * (1 - .5f * ca) + tr * .7f * ca
                 }
+                if (p >= 0) v.chW++
                 val o = (off + k) * 2
                 val ol = sl * gl; val or = sr * gr
                 dst[o] += ol
@@ -1999,6 +2002,8 @@ class Engine(private val rate: Int) {
     private val rvbSm = FloatArray(Project.SLOTS); private val rvbZ = FloatArray(Project.SLOTS)
     private val echoSm = FloatArray(Project.SLOTS); private val echoZ = FloatArray(Project.SLOTS)
     private val volS = FloatArray(Project.SLOTS) { 1f }; private val volZ = FloatArray(Project.SLOTS) { 1f }
+    /** The drive Dirt and Crush are worked out at while they fade (fixed, so the fade never steps): the most they will reach. */
+    private val dirtTop = FloatArray(Project.SLOTS); private val crushTop = FloatArray(Project.SLOTS)
     private fun glideTo(t: Float, s: FloatArray, z: FloatArray, p: Int, k: Float) {
         z[p] = s[p]; val d = t - s[p]
         s[p] = if (d > -1e-4f && d < 1e-4f) t else s[p] + d * k
@@ -2178,6 +2183,8 @@ class Engine(private val rate: Int) {
             glideTo(padDirt[p], dirtS, dirtZ, p, fk); glideTo(padCrush[p], crushS, crushZ, p, fk); glideTo(padChorus[p], chorS, chorZ, p, fk)
             glideTo(padRing[p], ringS, ringZ, p, fk); glideTo(padWarm[p], warmS, warmZ, p, fk); glideTo(padPhaser[p], phasS, phasZ, p, fk)
             glideTo(padRvb[p], rvbSm, rvbZ, p, fk); glideTo(padEcho[p], echoSm, echoZ, p, fk); glideTo(padVol[p], volS, volZ, p, fk)
+            dirtTop[p] = if (padDirt[p] >= dirtTop[p] || dirtS[p] < 1e-3f) padDirt[p] else dirtTop[p]
+            crushTop[p] = if (padCrush[p] >= crushTop[p] || crushS[p] < 1e-3f) padCrush[p] else crushTop[p]
             // roll: this pad's held notes retrigger, from every 2 steps up to every quarter step
             val roll = m[T_ROLL]
             if (roll > .05f && ps != null) {
@@ -2351,25 +2358,24 @@ class Engine(private val rate: Int) {
     }
 
     /**
-     * MM-P222 (Dec 23): Squash, a real bus compressor. Squash 0 does nothing; at 1 it holds the mix from -24 dB at 8 to 1
-     * (a 6 dB soft knee). The detector follows the louder side with a 1 ms attack and a release that follows the music
-     * (quick after a hit, slower under a long squeeze: two followers, the larger one wins). Its make-up is automatic, from
-     * the threshold and ratio, times Level. The old soft clip is gone: the peak limiter after it catches what is left.
+     * MM-P222 (Dec 23): Squash, a real bus compressor. Squash 0 does nothing; .5 is where the bus always sat (-10 dB, 4 to
+     * 1) and 1 holds the mix from -20 dB at 7 to 1, all with a 6 dB soft knee. The detector follows the louder side with a
+     * 1 ms attack and a quick 50 ms release, so the gaps between hits come up (that is what makes it dense). The make-up is
+     * automatic, times Level. The old soft clip is gone: the peak limiter after it catches what is left.
      */
     private fun master(out: FloatArray, frames: Int) {
         val S0 = snap.load()
         val sq = if (S0 == null) .5f else maxOf(0f, minOf(1f, S0.squash)); val lvl = if (S0 == null) 1f else S0.level
-        val thrDb = -24f * sq; val ratio = 1 + 7 * sq; val knee = 6f; val slope = 1 - 1 / ratio
-        val makeDb = -thrDb * slope * .5f
+        val thrDb = -20f * sq; val ratio = 1 + 6 * sq; val knee = 6f; val slope = 1 - 1 / ratio
+        // the make-up rises faster than the squeeze: at .5 about the old bus's +1.9 dB, at 1 +16 dB (into the limiter)
+        val makeDb = 2.5f * sq + 13.5f * sq * sq * sq * sq
         val makeup = 10f.pow(makeDb / 20) * lvl
         if (sq < .01f) { if (makeup != 1f) for (k in 0 until frames * 2) out[k] *= makeup; return }
         for (k in 0 until frames) {
             val l = out[k * 2]; val r = out[k * 2 + 1]
             val x = maxOf(abs(l), abs(r))
             compEnv += (x - compEnv) * (if (x > compEnv) compAtk else compRel)
-            compSlow += (x - compSlow) * (if (x > compSlow) compAtk else compRelSlow)
-            val e = maxOf(compEnv, compSlow * .7f)
-            val xd = 20 * kotlin.math.log10(e + 1e-9f)
+            val xd = 20 * kotlin.math.log10(compEnv + 1e-9f)
             val over = xd - thrDb
             val grDb = if (over <= -knee / 2) 0f else if (over >= knee / 2) over * slope else slope * (over + knee / 2) * (over + knee / 2) / (2 * knee)
             val g = 10f.pow(-grDb / 20) * makeup
@@ -2426,7 +2432,9 @@ class Engine(private val rate: Int) {
     private fun tapeStutter(out: FloatArray, frames: Int) {
         val b = frame - frames
         val n = capL.size
-        for (k in 0 until frames) { val i = ((b + k) % n).toInt(); capL[i] = out[k * 2]; capR[i] = out[k * 2 + 1] }
+        // once Stutter has heard the whole bit it repeats, the capture stops, so that bit is never written over
+        val stopAt = if (fxStut) stutFrom + stutLenF.toLong() else Long.MAX_VALUE
+        for (k in 0 until frames) { if (b + k >= stopAt) break; val i = ((b + k) % n).toInt(); capL[i] = out[k * 2]; capR[i] = out[k * 2 + 1] }
         if (!fxStut && !fxTape && stutX < 1e-5f && tapeX < 1e-5f) { stutX = 0f; tapeX = 0f; return }
         val tapeLen = 1.1 * rate
         for (k in 0 until frames) {
@@ -2456,17 +2464,18 @@ class Engine(private val rate: Int) {
     }
 
     /**
-     * MM-P222: a peak limiter in place of the 0.8 soft clip. No look-ahead (nothing is delayed): the gain drops at once to
-     * keep the louder side under the ceiling and comes back over about 80 ms. A last hard ceiling at 1 for safety.
+     * MM-P222: a peak limiter in place of the 0.8 soft clip. No look-ahead (nothing is delayed). It follows the louder
+     * side's peak (a 1 ms rise, an 80 ms fall) and turns the gain, never the wave: up to 0.8 nothing happens, above it the
+     * level bends smoothly toward the 0.99 ceiling, so a harder hit is still a little louder. A last hard stop at 1.
      */
     private fun limiter(out: FloatArray, frames: Int) {
         for (k in 0 until frames) {
             val l = out[k * 2]; val r = out[k * 2 + 1]
             val x = maxOf(abs(l), abs(r))
-            val need = if (x * limG > LIM_CEIL) LIM_CEIL / x else limG
-            limG = if (need < limG) need else limG + (1f - limG) * limRel
-            out[k * 2] = (l * limG).coerceIn(-1f, 1f)
-            out[k * 2 + 1] = (r * limG).coerceIn(-1f, 1f)
+            limEnv += (x - limEnv) * (if (x > limEnv) limAtk else limRel)
+            val g = if (limEnv <= LIM_KNEE) 1f else (LIM_KNEE + (LIM_CEIL - LIM_KNEE) * tanh(((limEnv - LIM_KNEE) / (LIM_CEIL - LIM_KNEE)).toDouble()).toFloat()) / limEnv
+            out[k * 2] = (l * g).coerceIn(-1f, 1f)
+            out[k * 2 + 1] = (r * g).coerceIn(-1f, 1f)
         }
     }
 
@@ -2485,8 +2494,7 @@ class Engine(private val rate: Int) {
         clickHiSlot = PadSlot(-2, "click", clickHi, SoundEdit.DEFAULT, true)
         clickLoSlot = PadSlot(-2, "click", clickLo, SoundEdit.DEFAULT, true)
         compAtk = (1 - exp(-1.0 / (.001 * rate))).toFloat()
-        compRel = (1 - exp(-1.0 / (.06 * rate))).toFloat()
-        compRelSlow = (1 - exp(-1.0 / (.4 * rate))).toFloat()
+        compRel = (1 - exp(-1.0 / (.05 * rate))).toFloat()
         limRel = (1 - exp(-1.0 / (.08 * rate))).toFloat()
         dlyL = FloatArray((2.0 * rate).toInt())
         dlyR = FloatArray((2.0 * rate).toInt())
@@ -2502,8 +2510,9 @@ class Engine(private val rate: Int) {
     companion object {
         /** A step's level for ghost, normal and accent (normal is what every step played at before build 108). */
         @JvmField val STEP_GAIN = floatArrayOf(.42f, .85f, 1f)
-        /** MM-P222: the limiter's ceiling (about -0.3 dBFS). */
-        private const val LIM_CEIL = .966f
+        /** MM-P222: the limiter's knee and ceiling. */
+        private const val LIM_KNEE = .8f
+        private const val LIM_CEIL = .99f
 
         /** One wave value: ph 0..1 through the cycle. */
         @JvmStatic
