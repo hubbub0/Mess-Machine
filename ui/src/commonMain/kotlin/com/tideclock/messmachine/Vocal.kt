@@ -68,6 +68,7 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
 
     /** Another part of the app takes the mic (a take, Mouth control, a quick note): everything here lets go of it. */
     fun yieldMic() {
+        s.jam.yieldMic()  // MM-P235
         if (singPad >= 0) stopSing()
         if (beatListening) stopBeat()
         if (testing) endTest(false)

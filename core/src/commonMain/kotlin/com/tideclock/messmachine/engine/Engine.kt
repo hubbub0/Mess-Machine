@@ -615,6 +615,8 @@ class Engine(private val rate: Int) {
     @JvmField val echo = EchoGuard(rate)
     /** Tests only: the clock the echo copy is stamped with (-1 uses the real one). */
     @Volatile @JvmField var echoClock = -1L
+    /** MM-P235: the jam key's ear, fed the mix at the end of each block while [KeyEar.fromMix] is on (the live mic through the rig). */
+    @JvmField val keyEar = KeyEar(rate)
 
     fun unlatch(id: Int) { send(arrayOf<Any?>("unlatch", id)) }
     fun up(id: Int) { send(arrayOf<Any?>("up", id, nanoTime() - lead())) }
@@ -740,6 +742,7 @@ class Engine(private val rate: Int) {
             if (tb != null) { var n = tapN; for (k in 0 until frames) { if (n >= tb.size) break; tb[n++] = (out[k * 2] + out[k * 2 + 1] + dryBuf[k * 2] + dryBuf[k * 2 + 1] + busBuf[k * 2] + busBuf[k * 2 + 1]) * .5f }; tapN = n }
             lr!!.tapNow = if (tb != null && tapN < tb.size) tapN else -1
             lr.duck = liveDuck
+            lr.keyEar = keyEar
             lr.mixInto(out, frames)
         }
         effects(N, out, busBuf, frames)
@@ -758,11 +761,14 @@ class Engine(private val rate: Int) {
                 // where the copy is, so a take kept from the live mic can be lined up against it exactly (the pool)
                 lr.tapNow = if (tb != null && tapN < tb.size) tapN else -1
                 lr.duck = liveDuck
+                lr.keyEar = keyEar
                 lr.mixInto(out, frames)
                 // it lands after the master's limiter, so the sum gets the same soft ceiling: loud singing bends, never cracks
                 if (lr.on) for (k in 0 until frames * 2) out[k] = soft(out[k])
             }
         }
+        // MM-P235: the jam key hears what leaves the speaker (nothing made: every buffer is the ear's own)
+        if (keyEar.fromMix) keyEar.feedStereo(out, frames)
         uiFrame = frame - frames
         uiNanos = nanos
         // MM-P141: a count on its own is not the loop playing

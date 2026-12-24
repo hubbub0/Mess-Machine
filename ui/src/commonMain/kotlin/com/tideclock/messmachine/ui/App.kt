@@ -141,6 +141,7 @@ fun MessMachineApp(state: AppState, ticker: Boolean = true) {
             else if (ok && pad == com.tideclock.messmachine.MIC_FOR_MOUTH) state.switchMouth(true)
             else if (ok && pad == com.tideclock.messmachine.MIC_FOR_HUNT) state.huntListen()
             else if (ok && pad == com.tideclock.messmachine.MIC_FOR_TUNER) state.startTuner()
+            else if (ok && pad == com.tideclock.messmachine.MIC_FOR_JAM) state.jam.micAllowed()
             else if (ok && pad <= com.tideclock.messmachine.MIC_FOR_SING && pad >= com.tideclock.messmachine.MIC_FOR_LIVE) state.vocal.micAllowed(pad)
             // MM-P140: Rec in the Pedal Station, Vox or the live pool asked for it
             else if (pad == com.tideclock.messmachine.MIC_FOR_POOL) state.liveRoom.allowed(ok)

@@ -72,7 +72,7 @@ fun SoundsScreen(state: AppState, pickFor: Int?) {
     // MM-P78 (Dec 13): in Hunt, the Sounds tab lists only the sounds you own (your cards)
     val list: List<Library.Sound> = (when {
         // a key counts too, so "d minor" finds every loop that fits a mess in D minor
-        q.isNotBlank() -> state.lib.sounds.filter { it.title.contains(q.trim(), ignoreCase = true) || it.group.contains(q.trim(), ignoreCase = true) || com.tideclock.messmachine.engine.KeyFinder.both(it.mkey).contains(q.trim(), ignoreCase = true) }
+        q.isNotBlank() -> state.lib.sounds.filter { it.title.contains(q.trim(), ignoreCase = true) || it.group.contains(q.trim(), ignoreCase = true) || (state.soundKeys.known(it.key) ?: "").contains(q.trim(), ignoreCase = true) }
         mode == "fav" -> state.lib.sounds.filter { it.key in state.favs }
         mode == "type" -> state.lib.sounds.filter { s ->
             (state.soundsType.isEmpty() || s.type == state.soundsType) && state.soundsTags.all { it in s.tags }
@@ -197,7 +197,8 @@ fun SoundRow(state: AppState, s: Library.Sound, target: Int, picking: Boolean) {
                     // a loop says its tempo and length; a mic take the tempo it was recorded at; and the key when it is sure
                     if (s.bpm > 0) "${s.beats} beats at ${jround(s.bpm)} bpm"
                     else (if (s.cab == "mine") state.bench.item(s.key)?.bpm ?: 0.0 else 0.0).takeIf { it > 0 }?.let { "made at ${jround(it)} bpm" },
-                    com.tideclock.messmachine.engine.KeyFinder.both(s.mkey).takeIf { it.isNotEmpty() },
+                    // MM-P235: the key (or a one-shot's note), measured once where the sound had none
+                    state.soundKeys.label(s.key).takeIf { it.isNotEmpty() },
                     state.lib.cab(s.cab).name.takeIf { it.isNotEmpty() },
                     if (s.cab == "mine") state.vaultLine(s.key) else null,
                     s.tags.joinToString(" ").takeIf { it.isNotEmpty() },

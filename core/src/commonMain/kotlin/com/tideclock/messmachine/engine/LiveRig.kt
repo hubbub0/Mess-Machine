@@ -83,6 +83,8 @@ class LiveRig(@JvmField val rate: Int) {
     @Volatile @JvmField var captureTapOffset = Int.MIN_VALUE
     /** Set by the engine before each block: how many samples its copy holds after this block, -1 when it keeps none. */
     @JvmField var tapNow = -1
+    /** MM-P235: the engine's jam key ear, set by the engine each block; fed the live mic while its fromLive is on. */
+    @JvmField var keyEar: KeyEar? = null
     fun captureStart(seconds: Int) { capN = 0; captureTapOffset = Int.MIN_VALUE; capBuf = FloatArray(rate * seconds) }
     /** The take so far (empty when none was started); stops taking. */
     fun captureStop(): FloatArray { val b = capBuf ?: return FloatArray(0); capBuf = null; return b.copyOf(minOf(capN, b.size)) }
@@ -257,6 +259,9 @@ class LiveRig(@JvmField val rate: Int) {
         var ew = earW
         for (i in 0 until want) { ear[(ew and (EAR - 1).toLong()).toInt()] = inBuf[i]; ew++ }
         earW = ew
+        // MM-P235: the jam key's Mic source while live play has the mic (after the Mic level, before any effect)
+        val ke = keyEar
+        if (ke != null && ke.fromLive) ke.feed(inBuf, 0, want)
         if (!on) { level = 0f; return }
         val a = p
         // MM-P194: a DC blocker on the mic before the chain (a phone mic's small offset fed the shimmer's runaway)
