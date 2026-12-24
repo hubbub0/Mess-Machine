@@ -1678,7 +1678,11 @@ class Engine(private val rate: Int) {
             val pump = if (p >= 0) padPump[p] else 0f; val warm = if (p >= 0) warmS[p] else 0f; val phaser = if (p >= 0) phasS[p] else 0f
             val warm0 = if (p >= 0) warmZ[p] else 0f; val phaser0 = if (p >= 0) phasZ[p] else 0f
             // Dirt and Crush are worked out at the most they will reach and blended in, so they fade in and out smoothly
-            val dirtM = minOf(1f, maxOf(maxOf(dirt, dirt0), v.fxDirt + (if (p >= 0) dirtTop[p] else 0f)))
+            // fix list F3 (Dec 23): the top glides back down once the fader settles, so the drive at a fader value no longer
+            // depends on the way the fader came; Dirt's drive runs on a line from the block's start top to its end top
+            val dirtM1 = minOf(1f, maxOf(dirt, v.fxDirt + (if (p >= 0) dirtTop[p] else 0f)))
+            val dirtM0 = minOf(1f, maxOf(dirt0, v.fxDirt + (if (p >= 0) dirtTopZ[p] else 0f)))
+            val dirtM = maxOf(dirtM0, dirtM1)
             val crushM = minOf(1f, maxOf(maxOf(crush, crush0), v.fxCrush + (if (p >= 0) crushTop[p] else 0f)))
             val freeze = p >= 0 && padFreeze[p] > .5f
             if (!freeze) v.frzA = -1.0
@@ -1689,7 +1693,8 @@ class Engine(private val rate: Int) {
             var phC = 0f
             if (phaser > 0 || phaser0 > 0) { phC = (.55 + .4 * sin(v.phPh)).toFloat(); v.phPh += 2 * PI * .35 * (n - k) / rate }
             val beat0 = if (playing) (this.step - countLeft - (nextStepAt - (frame + k)) / spbV) else (frame + k) / spbV
-            val drive = 1 + dirtM * 9 * driveMul; val driveN = (1 / tanh(drive.toDouble())).toFloat()
+            val drive1 = 1 + dirtM1 * 9 * driveMul; val driveN1 = (1 / tanh(drive1.toDouble())).toFloat()
+            val drive0 = 1 + dirtM0 * 9 * driveMul; val driveN0 = (1 / tanh(drive0.toDouble())).toFloat()
             val hold = maxOf(1, ((1 + crushM * 11) * holdMul).toInt())
             val step = if (crushM > 0) 2.0.pow((-maxOf(1f, 15 - crushM * 12 + bitShift * crushM)).toDouble()).toFloat() else 0f
             val glideOn = p >= 0
@@ -1765,9 +1770,11 @@ class Engine(private val rate: Int) {
                 val fr = if (glideOn) ((frame + k - blockStart).toFloat() / blockLen).coerceIn(0f, 1f) else 1f
                 if (dirtM > 0) {
                     val da = dirt0 + (dirt - dirt0) * fr
+                    val dm = dirtM0 + (dirtM1 - dirtM0) * fr
+                    val drive = drive0 + (drive1 - drive0) * fr; val driveN = driveN0 + (driveN1 - driveN0) * fr
                     var dd = tanh((smp * drive).toDouble()).toFloat() * driveN * (1 - da * .35f)
                     if (dToneA < 1f) { v.dTone += (dd - v.dTone) * dToneA; dd = v.dTone }
-                    smp += (dd - smp) * (da / dirtM)
+                    if (dm > 1e-6f) smp += (dd - smp) * minOf(1f, da / dm)
                 }
                 if (crushM > 0) {
                     if (--v.crushCnt <= 0) { v.crushCnt = hold; v.crushVal = jRound(smp / step) * step }
@@ -2027,7 +2034,13 @@ class Engine(private val rate: Int) {
     private val echoSm = FloatArray(Project.SLOTS); private val echoZ = FloatArray(Project.SLOTS)
     private val volS = FloatArray(Project.SLOTS) { 1f }; private val volZ = FloatArray(Project.SLOTS) { 1f }
     /** The drive Dirt and Crush are worked out at while they fade (fixed, so the fade never steps): the most they will reach. */
-    private val dirtTop = FloatArray(Project.SLOTS); private val crushTop = FloatArray(Project.SLOTS)
+    private val dirtTop = FloatArray(Project.SLOTS); private val crushTop = FloatArray(Project.SLOTS); private val dirtTopZ = FloatArray(Project.SLOTS)
+    /** Fix list F3: once its fader has settled, a top above it glides down to it (12 ms), so only the value decides the sound. */
+    private fun topAfter(top: Float, target: Float, s: Float, k: Float): Float = when {
+        target >= top || s < 1e-3f -> target
+        abs(s - target) < 1e-3f -> { val d = top - target; if (d < 1e-4f) target else top - d * k }
+        else -> top
+    }
     private fun glideTo(t: Float, s: FloatArray, z: FloatArray, p: Int, k: Float) {
         z[p] = s[p]; val d = t - s[p]
         s[p] = if (d > -1e-4f && d < 1e-4f) t else s[p] + d * k
@@ -2207,8 +2220,9 @@ class Engine(private val rate: Int) {
             glideTo(padDirt[p], dirtS, dirtZ, p, fk); glideTo(padCrush[p], crushS, crushZ, p, fk); glideTo(padChorus[p], chorS, chorZ, p, fk)
             glideTo(padRing[p], ringS, ringZ, p, fk); glideTo(padWarm[p], warmS, warmZ, p, fk); glideTo(padPhaser[p], phasS, phasZ, p, fk)
             glideTo(padRvb[p], rvbSm, rvbZ, p, fk); glideTo(padEcho[p], echoSm, echoZ, p, fk); glideTo(padVol[p], volS, volZ, p, fk)
-            dirtTop[p] = if (padDirt[p] >= dirtTop[p] || dirtS[p] < 1e-3f) padDirt[p] else dirtTop[p]
-            crushTop[p] = if (padCrush[p] >= crushTop[p] || crushS[p] < 1e-3f) padCrush[p] else crushTop[p]
+            dirtTopZ[p] = dirtTop[p]
+            dirtTop[p] = topAfter(dirtTop[p], padDirt[p], dirtS[p], fk)
+            crushTop[p] = topAfter(crushTop[p], padCrush[p], crushS[p], fk)
             // roll: this pad's held notes retrigger, from every 2 steps up to every quarter step
             val roll = m[T_ROLL]
             if (roll > .05f && ps != null) {
