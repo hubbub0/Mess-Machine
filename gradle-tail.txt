@@ -1,0 +1,600 @@
+BigTest3Menus > faqSpeedGuideAndMoves STANDARD_OUT
+    FAQ MISSING: []
+
+NightStage4Test > stage4Cards STANDARD_OUT
+    SCREEN s4-synth-368 736x1810
+
+BigTest3Menus > faqSpeedGuideAndMoves STANDARD_OUT
+    SCREEN 73-speed-guide 822x1782
+
+NightStage4Test > stage4Cards STANDARD_OUT
+    SCREEN s4-perform-368 736x1810
+
+BigTest3Menus > faqSpeedGuideAndMoves STANDARD_OUT
+    SCREEN 74-moves-lane 822x1782
+
+BigTest3Menus > faqSpeedGuideAndMoves PASSED
+
+NightStage4Test > stage4Cards STANDARD_OUT
+    SCREEN s4-perform-master 736x1810
+    SCREEN s4-perform-pad 736x1810
+    SCREEN s4-perform-scratch 736x1810
+    SCREEN s4-steps-scratch 736x1810
+    SCREEN s4-mixer-scratch 736x1810
+
+BigTest3Menus > designCheck STANDARD_OUT
+    # Design check
+
+    Targets: 5 tabs, about 12 controls per screen outside the playing surface, menus of 8.
+
+    | Screen | Controls | |
+    |---|---|---|
+    | Play: Pads | 4 | ok |
+    | Play: loops | 4 | ok |
+    | Steps | 3 | ok |
+    | Roll | 3 | ok |
+    | Sounds | 9 | ok |
+    | Synth: none | 13 | over, with a reason |
+    | Synth: simple | 12 | ok |
+    | Synth: full | 12 | ok |
+    | Messes | 10 | ok |
+    | Settings | 43 | over, with a reason |
+    | Tempo | 6 | ok |
+    | Notes for Claude | 9 | ok |
+    | Latency | 3 | ok |
+    | Sample: play | 20 | over, with a reason |
+    | Sample: chop | 14 | over, with a reason |
+    | Sample: shape | 13 | over, with a reason |
+    | Live: pool | 14 | OVER, held at 14 (MM-P231, needs a reason) |
+    | Live: pool, live panel | 16 | OVER, held at 16 (MM-P231, needs a reason) |
+    | Live: pedals | 23 | OVER, held at 23 (MM-P231, needs a reason) |
+    | Live: pedals, take | 27 | OVER, held at 27 (MM-P231, needs a reason) |
+    | Live: pedals, knobs | 30 | OVER, held at 30 (MM-P231, needs a reason) |
+    | Live: vox | 16 | OVER, held at 16 (MM-P231, needs a reason) |
+    | Live: vox, knobs | 18 | OVER, held at 18 (MM-P231, needs a reason) |
+    | Perform | 8 | ok |
+
+    Tabs: 6. Pad menu: 8 items.
+
+    ## Labels on more than one screen
+
+    - CLICK: Play, Tempo (reason in exceptions)
+    - Close: Messes, Settings, Tempo, Notes for Claude, Latency, Sample, Live (reason in exceptions)
+    - Fold: Synth, Sample, Live (reason in exceptions)
+    - SET UP: Notes for Claude, Perform (reason in exceptions)
+
+    ## Every screen
+
+    - **Play: Pads:** [row of short buttons], CLICK, FACE, BEATBOX
+    - **Play: loops:** [row of short buttons], CLICK, FACE, BEATBOX
+    - **Steps:** [chips: seqview-chips], RANDOM, CLEAR LOOP A
+    - **Roll:** [chips: seqview-chips], [chips: notelen-chips], [row of short buttons]
+    - **Sounds:** BY TYPE, BY JAR, STARRED, PACKS, [chips: type-chips], [chips: mood-chips], Search every jar, [each row: ☆], [each row: PAD]
+    - **Synth: none:** [picker: synth-pad], [picker: nosynth-preset], TO PAD 9, OVER 1, [chips: synthview-chips], [chips: synthmode-chips], Fold, [chips: synthkind-chips], [chips: pmode-64-chips], SING, GLIDE, [row of short buttons], Padiano settings
+    - **Synth: simple:** [picker: synth-pad], [picker: synth-preset], PADS, [chips: synthview-chips], [chips: synthmode-chips], Fold, [chips: synthkind-chips], [chips: pmode-8-chips], SING, GLIDE, [row of short buttons], Padiano settings
+    - **Synth: full:** [picker: synth-pad], [picker: synth-preset], PADS, [chips: synthview-chips], [chips: synthmode-chips], Fold, [chips: synthkind-chips], GLIDE, [chips: pmode-8-chips], SING, [row of short buttons], Padiano settings
+    - **Messes:** Close, [row of short buttons], SAVE, NEW MESS, LOOP A ONCE, LOOP A ×4, THE SONG, [chips: daw-chips], OPEN A MESS FILE, SHARE THIS MESS
+    - **Settings:** Close, CHECK FOR UPDATES, FULL, ARPGIO, Everything on, Kids mode, [chips: padsize-chips], Pads grow into free room (Medium), [chips: skin-chips], [chips: look-chips], Words under icons, Tabs in a slot (off: keys), Words on plates (off: stamped), Large keys, [chips: layout-chips], [chips: playlayout-chips], Keep playing when I leave, Pad buzz, Visual click: the picked pad flashes on the beat, Record exactly where I hit (off: snap to 16ths), Auto trim new recordings, Unplay: take the app's own sound out of mic takes, Ignore the speaker while recording (experimental: phone echo cancel, can sound thinner), Force into key: no notes outside the key, Auto-pitch new sounds, Flick up off a button for its settings, [chips: undotap-chips], What the FAQ talks in lessons, TEST, LATER, EARLIER, LATENCY, Smooth screen (off: 60 a second, more time for sound), Steady buffer (off: tight, lower latency), Fast sound path, AAudio (now: not started), Old reverb (as it was before Dec 23), Throws reach my voice (live mic through the master throws), [chips: glow-chips], Pad swipes, [picker: swipe-up], [picker: swipe-down], [picker: swipe-left], [picker: swipe-right]
+    - **Tempo:** Close, [row of short buttons], TAP, CLICK, COUNT-IN: OFF, HEAR STEPS ON TAP
+    - **Notes for Claude:** Close, SHOWS ON EACH NEW BUILD, [chips: category-chips], What happened, or what you want. You can start with "wishlist:" or "discuss keys:" too., SPEAK, SEND TO CLAUDE, KEEP ON PHONE, SET UP, CHECK FOR REPLIES
+    - **Latency:** Close, RUN THE SPEAKER TEST, SAVE AS A NOTE
+    - **Sample: play:** Close, Fold, HEAR, LOOP, ZOOM, SNAP, KEEP, SHARE, RESET, [chips: dtab-chips], RE-PITCH, Notes for Claude, [chips: pitch-chips], BAKE IT, [chips: fit-chips], FIT, [chips: held-chips], REVERSE, LOOP ALWAYS, STOP ON LET GO
+    - **Sample: chop:** Close, Fold, HEAR, LOOP, ZOOM, SNAP, KEEP, SHARE, RESET, [chips: dtab-chips], [chips: chop-chips], [chips: slice-chips], CLEAR, CHOP TO PADS
+    - **Sample: shape:** Close, Fold, HEAR, LOOP, ZOOM, SNAP, KEEP, SHARE, RESET, [chips: dtab-chips], NORMALIZE, DE-HISS, [chips: choke-chips]
+    - **Live: pool:** REC, LAYER, COUNT, CLEAN, DRY ROOM, LIVE, POOL, PEDALS, VOX, Plug in wired headphones to play live ▸, 1 BAR, 2 BARS, 4 BARS, DRY
+    - **Live: pool, live panel:** REC, LAYER, COUNT, CLEAN, DRY ROOM, LIVE, POOL, PEDALS, VOX, [picker: live-fold-close], DELAY TEST, HEAR ME LIVE, 1 BAR, 2 BARS, 4 BARS, DRY
+    - **Live: pedals:** REC, COUNT, CLEAN, DRY ROOM, LIVE, POOL, PEDALS, VOX, Fold, PRESETS, SAVE MINE, Tuner, Squash settings, Drive settings, Fuzz settings, Wah settings, Delay settings, Verb settings, Chorus settings, Tremolo settings, Octave settings, Crush settings, Synth settings
+    - **Live: pedals, take:** REC, COUNT, CLEAN, DRY ROOM, LIVE, POOL, PEDALS, VOX, Fold, PLAY, SEND, PAD 10, DROP, PRESETS, SAVE MINE, Tuner, Squash settings, Drive settings, Fuzz settings, Wah settings, Delay settings, Verb settings, Chorus settings, Tremolo settings, Octave settings, Crush settings, Synth settings
+    - **Live: pedals, knobs:** REC, COUNT, CLEAN, DRY ROOM, LIVE, POOL, PEDALS, VOX, Fold, PLAY, SEND, PAD 10, DROP, PRESETS, SAVE MINE, Tuner, Squash settings, Drive settings, Fuzz settings, Wah settings, Delay settings, Verb settings, Chorus settings, Tremolo settings, Octave settings, Crush settings, Synth settings, OFF, Close, [chips: verbtype-chips]
+    - **Live: vox:** REC, COUNT, CLEAN, DRY ROOM, LIVE, POOL, PEDALS, VOX, Fold, PRESETS, SAVE MINE, Skull settings, Mouth settings, Throat settings, Breath settings, Lungs settings
+    - **Live: vox, knobs:** REC, COUNT, CLEAN, DRY ROOM, LIVE, POOL, PEDALS, VOX, Fold, PRESETS, SAVE MINE, Skull settings, Mouth settings, Throat settings, Breath settings, Lungs settings, OFF, Close
+    - **Perform:** MASTER, PAD, SET UP, AUTOMATION, Pin, PICK THROWS, [chips: verbab-chips], [chips: xyfilter-chips]
+
+
+BigTest3Menus > designCheck PASSED
+
+NightStage4Test > stage4Cards STANDARD_OUT
+    SCREEN s4-roll-scratch 736x1810
+
+BigTest3Menus > build96LoopsWheelXyFaders STANDARD_OUT
+    SCREEN 80-loop-strip-waiting 822x1782
+
+NightStage4Test > stage4Cards STANDARD_OUT
+    SCREEN s4-jars 736x1810
+
+BigTest3Menus > build96LoopsWheelXyFaders STANDARD_OUT
+    SCREEN 81-fx-picker-and-wobble 822x1782
+
+BigTest3Menus > build96LoopsWheelXyFaders PASSED
+
+NightStage4Test > stage4Cards STANDARD_OUT
+    SCREEN s4-fx-strip 736x1810
+    SCREEN s4-fx-full 736x1810
+
+BigTest3Menus > fannyPackFxStripRowToolsAndWheel STANDARD_OUT
+    SCREEN 67b-lfo-strip 822x1782
+
+NightStage4Test > stage4Cards PASSED
+
+BigTest3Menus > fannyPackFxStripRowToolsAndWheel STANDARD_OUT
+    SCREEN 67-fannypack-fx-strip 822x1782
+    SCREEN 68-steps-row-tools 822x1782
+    SCREEN 69-pitch-wheel 822x1782
+
+BigTest3Menus > fannyPackFxStripRowToolsAndWheel PASSED
+
+BigTest3Menus > playingKeepsGoingInTheBackgroundUntilStopped STANDARD_OUT
+    SCREEN 51-settings-background 822x1782
+
+BigTest3Menus > playingKeepsGoingInTheBackgroundUntilStopped PASSED
+
+BigTest3Menus > build97MenuThenTap STANDARD_OUT
+    SCREEN 82-settings-tray-wheel 822x1782
+    SCREEN 83-auto-from-a-fader 822x1782
+
+BigTest3Menus > build97MenuThenTap PASSED
+
+BigTest3Menus > longerLoopsDesksPicturesAndBuzz STANDARD_OUT
+    SCREEN 47-steps-eight-bars 822x1782
+    SCREEN 48-desk-copy 822x1782
+    SCREEN 49-messes-with-pictures 822x1782
+
+BigTest3Menus > longerLoopsDesksPicturesAndBuzz PASSED
+
+BigTest3Menus > build99ProLooks STANDARD_OUT
+    SCREEN 84-panel-classic-layout 822x1782
+    SCREEN 85-look-classic 822x1782
+
+BigTest3Menus > build99ProLooks PASSED
+
+BigTest3Menus > midiRoundTwoAndStepMode STANDARD_OUT
+    SCREEN 70-midi-map-round-two 822x1782
+    SCREEN 70b-midi-map-tucked 822x1782
+
+BigTest3Menus > midiRoundTwoAndStepMode PASSED
+
+BigTest3Menus > build100FinerGrid STANDARD_OUT
+    SCREEN 86-finer-grid-marks 822x1782
+    SCREEN 87-auto-whole-loop 822x1782
+
+BigTest3Menus > build100FinerGrid PASSED
+
+BigTest3Menus > moveAPadOntoAnotherToSwap PASSED
+
+NightStage6Test > voxBody STANDARD_OUT
+    SCREEN n6-12-vox 736x1810
+
+BigTest3Menus > audioCheckTimesTapsAndSavesANote STANDARD_OUT
+    SCREEN 50-audio-check 822x1782
+    SCREEN p201-audio-check-trim 822x1782
+
+NightStage6Test > voxBody PASSED
+
+BigTest3Menus > audioCheckTimesTapsAndSavesANote STANDARD_OUT
+    SCREEN p201-settings-rectrim 822x1782
+
+BigTest3Menus > audioCheckTimesTapsAndSavesANote PASSED
+
+BigTest3Menus > midiNotesHitPadsAndKeys PASSED
+
+BigTest3Menus > helpShowsOnceThenBehindTheQuestionMark PASSED
+
+NightStage6Test > synthObjects STANDARD_OUT
+    SCREEN n6-01-synth-objects 736x1810
+
+BigTest3Menus > menusEverywhereAndThePitchStrip STANDARD_OUT
+    LONGPRESS steps-name-0 menu while held=0
+    LONGPRESS steps-name-0 menu after lift=0
+    SCREEN 39-steps-pitch-strip 822x1782
+    LONGPRESS loop-0 menu while held=-1
+    LONGPRESS loop-0 menu after lift=-1
+    LONGPRESS bar-0 menu while held=-1
+    LONGPRESS bar-0 menu after lift=-1
+
+BigTest3Menus > menusEverywhereAndThePitchStrip PASSED
+
+NightStage6Test > synthObjects STANDARD_OUT
+    SCREEN n6-02-holding-resonance 736x1810
+    SCREEN n6-03-sine-shut-furrowed 736x1810
+
+BigTest3Menus > build84Pack STANDARD_OUT
+    SCREEN 61-chord-set-slots 822x1782
+
+NightStage6Test > synthObjects STANDARD_OUT
+    SCREEN n6-04-square-open-driven 736x1810
+
+BigTest3Menus > build84Pack STANDARD_OUT
+    SCREEN 62-roll-octave-up 822x1782
+
+NightStage6Test > synthObjects STANDARD_OUT
+    SCREEN n6-05-morph-slow-attack 736x1810
+
+BigTest3Menus > build84Pack STANDARD_OUT
+    SCREEN 63-empty-pad-picker 822x1782
+
+NightStage6Test > synthObjects STANDARD_OUT
+    SCREEN n6-06-midi-learn-brow 736x1810
+
+BigTest3Menus > build84Pack STANDARD_OUT
+    SCREEN 64-steps-painted 822x1782
+
+NightStage6Test > synthObjects STANDARD_OUT
+    SCREEN n6-07-stage 736x1810
+
+BigTest3Menus > build84Pack STANDARD_OUT
+    SCREEN 65-midi-map-list 822x1782
+
+NightStage6Test > synthObjects STANDARD_OUT
+    SCREEN n6-08-classic 736x1810
+
+BigTest3Menus > build84Pack STANDARD_OUT
+    SCREEN 66-notes-categories-and-key 822x1782
+
+BigTest3Menus > build84Pack PASSED
+
+NightStage6Test > synthObjects STANDARD_OUT
+    SCREEN n6-09b-fm-neck-held 736x1810
+    SCREEN n6-09-fm-body 736x1810
+    SCREEN n6-10-body-fm 736x1810
+    SCREEN n6-10-body-wave 736x1810
+    SCREEN n6-10-body-drum 736x1810
+    SCREEN n6-10-body-pluck 736x1810
+    SCREEN n6-13-fm-eye-held 736x1810
+    SCREEN n6-14-pluck-belly 736x1810
+
+NightStage6Test > synthObjects PASSED
+
+NightStage6Test > pedalStation STANDARD_OUT
+    SCREEN n6-11-pedal-station 736x1810
+
+NightStage6Test > pedalStation PASSED
+
+RealtimeTest > realtimeHeartbeatAndARefreshedToken PASSED
+
+RealtimeTest > realtimePresenceIsClampedAndFollowsDiffs PASSED
+
+RealtimeTest > realtimeJoinCarriesTheTokenAndMyPresenceKey PASSED
+
+RealtimeTest > realtimeADroppedSocketDropsEveryChannelAndJoiningAgainReconnects PASSED
+
+RealtimeTest > realtimeARefusedJoinSaysWhy PASSED
+
+RealtimeTest > realtimeTrackAtMostEveryTwoSecondsAndOnlyWhenItChanged PASSED
+
+RealtimeTest > realtimeOpsAndMetaBroadcasts PASSED
+
+BigTestFaces24 > dec24FacesFolded STANDARD_OUT
+    SCREEN dec24-face-shed-344 688x1764
+    SCREEN dec24-face-runny-344 688x1764
+    SCREEN dec24-face-door-344 688x1764
+    SCREEN dec24-face-root-344 688x1764
+
+BigTestFaces24 > dec24FacesFolded PASSED
+
+BigTestFaces24 > dec24FacesDrawn STANDARD_OUT
+    SCREEN dec24-face-shed 822x1782
+
+TogetherTest > liveEditArrivesAtOnceAndWhoIsHere STANDARD_OUT
+    SCREEN together-09-shaping-too 822x1782
+
+BigTestFaces24 > dec24FacesDrawn STANDARD_OUT
+    SCREEN dec24-face-runny 822x1782
+
+TogetherTest > liveEditArrivesAtOnceAndWhoIsHere STANDARD_OUT
+    SCREEN together-10-who-is-here 822x1782
+
+TogetherTest > liveEditArrivesAtOnceAndWhoIsHere PASSED
+
+TogetherTest > reviewerSignsInWithAPassword PASSED
+
+TogetherTest > togetherLeaveKeepsMyCopy PASSED
+
+TogetherTest > togetherInviteJoinAndBothEdit STANDARD_OUT
+    SCREEN together-01-share-sheet 822x1782
+    SCREEN together-02-invite-made 822x1782
+    SCREEN together-03-invite-signed-out 822x1782
+
+BigTestFaces24 > dec24FacesDrawn STANDARD_OUT
+    SCREEN dec24-face-door 822x1782
+
+TogetherTest > togetherInviteJoinAndBothEdit STANDARD_OUT
+    SCREEN together-04-join-question 822x1782
+    SCREEN together-05-mia-messes 822x1782
+    SCREEN together-06-mia-share-sheet 822x1782
+
+TogetherTest > togetherInviteJoinAndBothEdit PASSED
+
+TogetherTest > togetherUndoTakesBackOnlyMine PASSED
+
+TogetherTest > noServerNoSessionNoLinks PASSED
+
+TogetherTest > linkListenThenMakeItMine STANDARD_OUT
+    SCREEN together-11-share-link 822x1782
+    SCREEN together-12-shared-link 822x1782
+
+TogetherTest > linkListenThenMakeItMine PASSED
+
+BigTestFaces24 > dec24FacesDrawn STANDARD_OUT
+    SCREEN dec24-face-root 822x1782
+
+TogetherTest > historyRestoreForEveryone STANDARD_OUT
+    SCREEN together-13-history 822x1782
+
+TogetherTest > historyRestoreForEveryone PASSED
+
+TogetherTest > deleteAccountSaysWhatGoesAndWantsAFreshCode STANDARD_OUT
+    SCREEN together-15-delete-account 822x1782
+
+TogetherTest > deleteAccountSaysWhatGoesAndWantsAFreshCode PASSED
+
+TogetherTest > liveSocketDownThePollCarriesEverything PASSED
+
+TogetherTest > togetherPasteALinkAndASoundOfMine PASSED
+
+TogetherTest > togetherKilledAndReopenedLosesNothing PASSED
+
+TogetherTest > togetherRemovedMemberKeepsACopy STANDARD_OUT
+    SCREEN together-07-remove-question 822x1782
+    SCREEN together-08-blocked-people 822x1782
+
+TogetherTest > togetherRemovedMemberKeepsACopy PASSED
+
+BigTestFaces24 > dec24FacesDrawn STANDARD_OUT
+    SCREEN dec24-face-shed-lit 822x1782
+    SCREEN dec24-face-runny-lit 822x1782
+
+TogetherTest > togetherTypeTheCode PASSED
+
+BigTestFaces24 > dec24FacesDrawn STANDARD_OUT
+    SCREEN dec24-face-door-lit 822x1782
+
+TogetherTest > reportAMessAndAPersonWithBlock STANDARD_OUT
+    SCREEN together-14-report 822x1782
+
+TogetherTest > reportAMessAndAPersonWithBlock PASSED
+
+BigTestFaces24 > dec24FacesDrawn STANDARD_OUT
+    SCREEN dec24-face-root-lit 822x1782
+
+BigTestFaces24 > dec24FacesDrawn PASSED
+
+TogetherTest > togetherHeldEditComesInAtTheNextLoop PASSED
+
+BigTestFaces24 > dec24FacesWide STANDARD_OUT
+    SCREEN dec24-face-shed-wide 1680x1800
+
+TogetherTest > liveRemovedMemberLosesTheChannel PASSED
+
+BigTestFaces24 > dec24FacesWide STANDARD_OUT
+    SCREEN dec24-face-runny-wide 1680x1800
+
+TogetherTest > vaultGiveASoundOfMine STANDARD_OUT
+    SCREEN together-16-vault 822x1782
+
+TogetherTest > vaultGiveASoundOfMine PASSED
+
+BigTestFaces24 > dec24FacesWide STANDARD_OUT
+    SCREEN dec24-face-door-wide 1680x1800
+    SCREEN dec24-face-root-wide 1680x1800
+
+BigTestFaces24 > dec24FacesWide PASSED
+
+BigTestLayout23 > topBarTabsAndClick369 STANDARD_OUT
+    LAYOUT23 369 top key play 40.5 dp
+    LAYOUT23 369 top key stop 41.0 dp
+    LAYOUT23 369 top key rec 41.0 dp
+    LAYOUT23 369 top key undo 41.0 dp
+    LAYOUT23 369 top key menu 41.0 dp
+
+VoiceTest > delayTestAndLiveSwitch STANDARD_OUT
+    SCREEN voice-03-live-panel 822x1782
+
+VoiceTest > delayTestAndLiveSwitch PASSED
+
+BigTestLayout23 > topBarTabsAndClick369 STANDARD_OUT
+    SCREEN l23-06-menu-faq-first 738x1810
+
+VoiceTest > beatboxHitPathDropsEchoesPlaysHitsTrainsSilently PASSED
+
+BigTestLayout23 > topBarTabsAndClick369 STANDARD_OUT
+    SCREEN l23-07-click-key-count-1 738x1810
+    LAYOUT23 369 tab tab-Pads 56.5 dp
+    LAYOUT23 369 tab tab-Synth 56.5 dp
+    LAYOUT23 369 tab tab-Steps 57.0 dp
+    LAYOUT23 369 tab tab-Perform 57.0 dp
+    LAYOUT23 369 tab tab-Sounds 57.0 dp
+    LAYOUT23 369 tab tab-Live 57.0 dp
+
+VoiceTest > beatboxCardAndLateHits STANDARD_OUT
+    SCREEN voice-02-beatbox-card 822x1782
+
+VoiceTest > beatboxCardAndLateHits PASSED
+
+BigTestLayout23 > topBarTabsAndClick369 STANDARD_OUT
+    SCREEN l23-08-before-play-tab 738x1810
+
+VoiceTest > singLandsWhereYouSang STANDARD_OUT
+    SCREEN voice-01-padiano-sing 822x1782
+
+BigTestLayout23 > topBarTabsAndClick369 STANDARD_OUT
+    SCREEN l23-09-after-play-tab 738x1810
+
+VoiceTest > singLandsWhereYouSang PASSED
+
+VoiceTest > beatboxTrainingIsSilentAndKeepsTheAppsSound STANDARD_OUT
+    SCREEN voice-04-beatbox-lit 822x1782
+
+VoiceTest > beatboxTrainingIsSilentAndKeepsTheAppsSound PASSED
+
+BigTestLayout23 > topBarTabsAndClick369 STANDARD_OUT
+    SCREEN l23-10-clean-screen 738x1810
+    SCREEN l23-dock-play-369 738x1810
+    SCREEN l23-dock-synth-369 738x1810
+    LAYOUT23 369 dock play {hold-toggle=12.0, chords-toggle=109.0, repeat-toggle=206.0, mute-key=303.0} synth {hold-toggle=12.0, chords-toggle=109.0, repeat-toggle=206.0, mute-key=303.0}
+
+BigTestLayout23 > topBarTabsAndClick369 PASSED
+
+BigTestLayout23 > padsGrowOnTheOpenFold707 STANDARD_OUT
+    LAYOUT23 707 grid 88.0% of the width, pads 48.4% of the height, pad 148.0 x 92.0 dp, band 36.0 dp
+    SCREEN l23-04-pads-fill-707 1414x1644
+    SCREEN l23-dock-play-707 1414x1644
+    SCREEN l23-dock-synth-707 1414x1644
+    LAYOUT23 707 dock play {hold-toggle=12.0, chords-toggle=172.0, repeat-toggle=332.0, mute-key=492.0} synth {hold-toggle=12.0, chords-toggle=172.0, repeat-toggle=332.0, mute-key=492.0}
+
+BigTestLayout23 > padsGrowOnTheOpenFold707 PASSED
+
+BigTestLayout23 > padsGrowAndNamesFit369 STANDARD_OUT
+    LAYOUT23 369 pads 49.7% of the height, band 36.0 dp, pad 75.0 x 105.0 dp
+    LAYOUT23 369 pad name sizes [9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0, 9.0]; tiny strings on Play: 0 []
+    SCREEN l23-01-pads-fill-369 738x1810
+    SCREEN l23-02-padiano-shrinks-back-369 738x1810
+    SCREEN l23-03-settings-padfill-off 738x1810
+
+BigTestLayout23 > padsGrowAndNamesFit369 PASSED
+
+BigTestLayout23 > narrowPhone344 STANDARD_OUT
+    LAYOUT23 344 pads 46.8% of the height, band 36.5 dp, pad 69.0 x 86.0 dp
+    LAYOUT23 344 tiny strings on Play: 0 []
+    SCREEN l23-05-play-344 688x1600
+    SCREEN l23-dock-play-344 688x1600
+    SCREEN l23-dock-synth-344 688x1600
+    LAYOUT23 344 dock play {hold-toggle=12.0, chords-toggle=99.0, repeat-toggle=186.0, mute-key=273.0} synth {hold-toggle=12.0, chords-toggle=99.0, repeat-toggle=186.0, mute-key=273.0}
+
+BigTestLayout23 > narrowPhone344 PASSED
+
+BigTestLayout23 > padNamesRead STANDARD_OUT
+    LAYOUT23 pad 1 Basement Kick ink Color(0.9019608, 0.8745098, 0.79607844, 1.0, sRGB IEC61966-2.1) shade 0.05
+    LAYOUT23 pad 2 Wet Clap ink Color(0.9019608, 0.8745098, 0.79607844, 1.0, sRGB IEC61966-2.1) shade 0.05
+    LAYOUT23 pad 3 Lid Hat ink Color(0.9019608, 0.8745098, 0.79607844, 1.0, sRGB IEC61966-2.1) shade 0.05
+    LAYOUT23 pad 4 Garage Snare ink Color(0.9019608, 0.8745098, 0.79607844, 1.0, sRGB IEC61966-2.1) shade 0.0
+    LAYOUT23 pad 5 Tom of Doom ink Color(0.9019608, 0.8745098, 0.79607844, 1.0, sRGB IEC61966-2.1) shade 0.05
+    LAYOUT23 pad 6 Bubble Pop ink Color(0.9019608, 0.8745098, 0.79607844, 1.0, sRGB IEC61966-2.1) shade 0.0
+    LAYOUT23 pad 7 Spring Doink ink Color(0.9019608, 0.8745098, 0.79607844, 1.0, sRGB IEC61966-2.1) shade 0.0
+    LAYOUT23 pad 8 Wobble Chord ink Color(0.9019608, 0.8745098, 0.79607844, 1.0, sRGB IEC61966-2.1) shade 0.0
+    LAYOUT23 pad 9 Trash Can Crash ink Color(0.9019608, 0.8745098, 0.79607844, 1.0, sRGB IEC61966-2.1) shade 0.05
+    LAYOUT23 pad 10 Bottle Rim ink Color(0.9019608, 0.8745098, 0.79607844, 1.0, sRGB IEC61966-2.1) shade 0.05
+    LAYOUT23 pad 11 Shaker ink Color(0.9019608, 0.8745098, 0.79607844, 1.0, sRGB IEC61966-2.1) shade 0.0
+    LAYOUT23 pad 12 Mono bass ink Color(0.9019608, 0.8745098, 0.79607844, 1.0, sRGB IEC61966-2.1) shade 0.0
+    LAYOUT23 pad 13 Glass Harp ink Color(0.9019608, 0.8745098, 0.79607844, 1.0, sRGB IEC61966-2.1) shade 0.0
+    LAYOUT23 pad 14 Whimsy loop 1 ink Color(0.9019608, 0.8745098, 0.79607844, 1.0, sRGB IEC61966-2.1) shade 0.0
+    LAYOUT23 pad 15 Nether loop 1 ink Color(0.9019608, 0.8745098, 0.79607844, 1.0, sRGB IEC61966-2.1) shade 0.0
+    LAYOUT23 pad 16 Singing Bowl ink Color(0.9019608, 0.8745098, 0.79607844, 1.0, sRGB IEC61966-2.1) shade 0.0
+    SCREEN l23-14-pad-names 738x1810
+
+BigTestLayout23 > padNamesRead PASSED
+
+BigTestLayout23 > touchBoxesVialsAndTray369 STANDARD_OUT
+    LAYOUT23 369 tray bottom 752.5 dock top 752.5
+    LAYOUT23 369 tiny strings with the Edit tray FX drawer: 1 [SETTINGS (8.91 sp)]
+    SCREEN l23-11-vial-name-chip 738x1810
+    LAYOUT23 vial at Rect.fromLTRB(95.0, 1145.0, 138.0, 1329.0)
+    SCREEN l23-12-edit-tray-on-dock 738x1810
+    SCREEN l23-13-key-readout 738x1810
+
+BigTestLayout23 > touchBoxesVialsAndTray369 PASSED
+
+ChordShowTest > rootChordShowsWhereItIs PASSED
+
+ChordShowTest > higherChordFoldsOntoTheScreen PASSED
+
+ChordShowTest > pressedNotesAreNotRelit PASSED
+
+ExitReportsTest > firstStartIsHistoryThenAFreezeIsSent PASSED
+
+ExitReportsTest > ordinaryEndingsAndBackgroundCleanupSendNothing PASSED
+
+HuntTest > huntFlow STANDARD_OUT
+    SCREEN hunt-01-start 736x1810
+    SCREEN hunt-02-sheet 736x1810
+    SCREEN hunt-03-battle-done 736x1810
+    SCREEN hunt-03b-tools 736x1810
+    SCREEN hunt-04-take 736x1810
+
+HuntTest > huntFlow PASSED
+
+IdleRedrawTest > idleScreensStopDrawing SKIPPED
+
+JavaRandomTest > sameDraws PASSED
+
+LevelsTest > levelsFlow STANDARD_OUT
+    SCREEN levels-01-grub 736x1810
+    SCREEN levels-02-inchworm-card 736x1810
+    SCREEN levels-03-inchworm 736x1810
+    SCREEN levels-04-learn 736x1810
+
+LevelsTest > levelsFlow PASSED
+
+LevelsTest > anUpdateKeepsEverything PASSED
+
+NightStage1Test > nightStage1Flow STANDARD_OUT
+    SCREEN night1-01-specimen-play 736x1810
+    SCREEN night1-02-ladybug-listening 736x1810
+    SCREEN night1-03-everything-open 736x1810
+    SCREEN night1-04-back-to-play 736x1810
+    SCREEN night1-05-padiano-icons 736x1810
+    SCREEN night1-06-steps-bank-muted 736x1810
+    SCREEN night1-07-mixer-bank-muted 736x1810
+    SCREEN night1-08-mixer-fader 736x1810
+    SCREEN night1-09-repitch-line 736x1810
+    SCREEN night1-10-sixteen-pads 736x1810
+
+NightStage1Test > nightStage1Flow PASSED
+
+NightStage1Test > chordsFollowEveryScaleAndChordType STANDARD_OUT
+    SCREEN night1-p34-plain-major 736x1810
+    SCREEN night1-p34-after-minor 736x1810
+    SCREEN night1-p34-key-panel 736x1810
+
+NightStage1Test > chordsFollowEveryScaleAndChordType PASSED
+
+NightStage1Test > newLayoutTextNamesOnlyItsKeys PASSED
+
+NightStage3Test > barsOctopusAndNoteMode STANDARD_OUT
+    SCREEN night3-01-steps-bar-strip 736x1810
+    SCREEN night3-02-row-clear-asks 736x1810
+    SCREEN night3-03-roll-header-in-key 736x1810
+    SCREEN night3-04-padiano-octopus-chords 736x1810
+
+NightStage3Test > barsOctopusAndNoteMode PASSED
+
+NightStage5Test > creaturesPickLoopsBarsAndBanks STANDARD_OUT
+    SCREEN s5-01-caterpillar-and-inchworm 736x1810
+    SCREEN s5-02-steps-inchworm-playing 736x1810
+    SCREEN s5-03-play-earthworm-muted 736x1810
+
+NightStage5Test > creaturesPickLoopsBarsAndBanks PASSED
+
+PlayBuildTest > theHubbubNoteIsTheShapeTheDropBoxTakes PASSED
+
+PlayBuildTest > playIsUpdatedByThePlayStore PASSED
+
+PlayBuildTest > theSideloadBuildIsUnchanged PASSED
+
+PlayBuildTest > playNotesNeedNoKeyAndAskForNoReplies PASSED
+
+PlayBuildTest > thePlayManifestDropsTheInstallPermissions PASSED
+
+SynthFullTest > ufoBeams STANDARD_OUT
+    SCREEN p21-01-ufo 736x1810
+    SCREEN p21-02-four-beams 736x1810
+    SCREEN p21-03-shape-2 736x1810
+    SCREEN p21-03-shape-3 736x1810
+    SCREEN p21-03-shape-4 736x1810
+    SCREEN p21-04-cauldron 736x1810
+    SCREEN p21-05-classic 736x1810
+    SCREEN p21-06-stage 736x1810
+
+SynthFullTest > ufoBeams PASSED
+
+UnplayTest > takesLoseTheLoop PASSED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/bigtest-1798122943215.json
+[Incubating] Problems report is available at: file:///home/runner/work/Mess-Machine/Mess-Machine/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 10m 27s
+55 actionable tasks: 54 executed, 1 up-to-date
