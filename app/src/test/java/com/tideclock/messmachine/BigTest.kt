@@ -1247,8 +1247,13 @@ class BigTest : BigTestBase() {
         at("tray-done").performClick(); settle()
         assertTrue("the swipe did not also shut the pack", 1 in state.keyboards)
         rule.runOnUiThread { state.togglePack(1) }; settle()
-        // swipe up on Hold: its tray is one short bar, how many and Let go
+        // MM-P210 (Dec 23): a swipe up on Hold no longer opens its settings (the dock flick is gone) ...
         rule.onNodeWithTag("hold-toggle").performTouchInput { down(center); moveBy(Offset(0f, -height * 1.4f)); up() }; settle()
+        assertEquals("a swipe up on a dock key opens nothing", null, state.tray)
+        // ... a hold does, with the fill ring: its tray is one short bar, how many and Let go
+        rule.onNodeWithTag("hold-toggle").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(900); settle()
+        rule.onNodeWithTag("hold-toggle").performTouchInput { up() }; settle()
         assertEquals("hold", state.tray)
         for (t in listOf("hold-down", "hold-count", "hold-up", "hold-release", "tray-done")) at(t).assertExists()
         val trayH = rule.onNodeWithTag("tray").fetchSemanticsNode().boundsInRoot.height
@@ -1732,7 +1737,8 @@ class BigTest : BigTestBase() {
         assertTrue("the lamp goes", rule.onAllNodesWithTag("rec-auto-lamp").fetchSemanticsNodes().isEmpty())
         // MM-P16 (was MM-P11's marks): which edges carry a swipe wash
         assertEquals(setOf("down", "left"), state.swipeWashFor("rec").keys)
-        assertEquals(setOf("up"), state.swipeWashFor("hold-toggle").keys)
+        // MM-P210 (Dec 23): dock keys no longer flick up for their settings (a hold with the ring opens them), so no wash
+        assertEquals(emptySet<String>(), state.swipeWashFor("hold-toggle").keys)
         assertEquals(setOf("up", "down", "left", "right"), state.swipeWashFor("loop-open").keys)
         val padDirs = listOf("up", "down", "left", "right").filter { state.swipeDoes(it) }.toSet()
         val selD = state.project.sel - state.bank * com.tideclock.messmachine.engine.Project.BANK
@@ -2162,7 +2168,16 @@ class BigTest : BigTestBase() {
         val p0 = rule.onNodeWithTag("pad-0").fetchSemanticsNode().boundsInRoot
         val p4 = rule.onNodeWithTag("pad-4").fetchSemanticsNode().boundsInRoot
         assertTrue("the icon sits inside its pad", icon.boundsInRoot.right <= p0.right && icon.boundsInRoot.bottom <= p0.bottom)
-        assertTrue("rows of pads stay square and close (${p4.top - p0.bottom})", p4.top - p0.bottom < 20f * rule.density.density && kotlin.math.abs(p0.width - p0.height) < 2f)
+        // MM-P203 (Dec 23): with Pads grow on (the default) Medium pads take the free room, at most 1.4 times as tall as
+        // wide and at least 64 dp, so they are not square by design; with it off they are square again (MM-P170's rule)
+        val dd = rule.density.density
+        assertTrue("rows of pads stay close (${p4.top - p0.bottom})", p4.top - p0.bottom < 20f * dd)
+        assertTrue("grown pads stay within 1.4 x their width and 64 dp+ (${p0.width / dd} x ${p0.height / dd} dp)", p0.height <= p0.width * 1.4f + 2f && p0.height / dd >= 63.5f)
+        rule.runOnUiThread { state.padFill.switch() }; settle()
+        val q0 = rule.onNodeWithTag("pad-0").fetchSemanticsNode().boundsInRoot
+        val q4 = rule.onNodeWithTag("pad-4").fetchSemanticsNode().boundsInRoot
+        assertTrue("Pads grow off: rows of pads stay square and close (${q4.top - q0.bottom}, ${q0.width} x ${q0.height})", q4.top - q0.bottom < 20f * dd && kotlin.math.abs(q0.width - q0.height) < 2f)
+        rule.runOnUiThread { state.padFill.switch() }; settle()
         assertEquals("MM-P171: the band is half see-through", .5f, com.tideclock.messmachine.ui.PRINT_SOFT, 0f)
 
         // MM-P172: the loop key's up and down step through the loops; + Bar and - Bar sit in the strip
