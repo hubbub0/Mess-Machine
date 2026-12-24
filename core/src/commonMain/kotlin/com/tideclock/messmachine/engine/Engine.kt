@@ -373,7 +373,14 @@ class Engine(private val rate: Int) {
             "punch" -> fxPunch = on
             "radio" -> fxRadio = on
             // MM-P224 (Dec 23): hold and the pads' reverb keeps ringing what it has; let go and it fades from there
-            "freeze" -> fxFreeze = on
+            "freeze" -> {
+                // fix list F16 (Dec 23): Freeze with nothing in the reverb grabs the mix first: for 100 ms the pads' sound
+                // goes into the reverb at half level, then it holds that (with a reverb already ringing over about -50 dB it holds
+                // what it has)
+                if (on && !fxFreeze && rvbLev < 3e-3f) { grabLeft = GRAB_N; grabAt = 0 }
+                if (!on) grabLeft = 0
+                fxFreeze = on
+            }
         }
     }
 
@@ -381,6 +388,9 @@ class Engine(private val rate: Int) {
     fun fxActive(): Boolean = fxStut || fxTape || fxOct || fxRev || fxCrush || fxDirt || fxRing || fxGate || fxEcho || fxFlange || fxPan || fxForm || fxHarm || fxPunch || fxRadio || fxFreeze || xyOn
     /** MM-P224: the Freeze throw is held. */
     private var fxFreeze = false
+    /** Fix list F16: frames of the Freeze grab still to go, how far it has come, and the reverb's own last level. */
+    private var grabLeft = 0; private var grabAt = 0; private var rvbLev = 0f
+    private val GRAB_N = (.1 * rate).toInt(); private val GRAB_EDGE = (.01 * rate).toInt()
 
     /** MM-P225 (Dec 23, Settings "Throws reach my voice"): the live mic joins the mix before the master throws and squash. */
     @Volatile @JvmField var throwsReachVoice = false
@@ -718,7 +728,7 @@ class Engine(private val rate: Int) {
         if (busBuf.size < frames * 2) busBuf = FloatArray(frames * 2)
         busBuf.fill(0f, 0, frames * 2)
         duckBlock(out, frames)
-        soundBuses(busBuf, frames)
+        soundBuses(busBuf, out, frames)
         // MM-P225 (Dec 23, Settings "Throws reach my voice"): the live mic joins here, before the throws and the squash.
         // Unplay's copy and Beatbox's loudness are taken first, from the app's own sound, so they stay mic-free
         val lr = live
@@ -1955,25 +1965,35 @@ class Engine(private val rate: Int) {
     /** MM-P218: the pads' shared reverb, the new design (the four combs above stay for Settings' Old reverb). */
     private val verb = Verb(rate)
 
-    private fun soundBuses(out: FloatArray, frames: Int) {
+    private fun soundBuses(out: FloatArray, mixIn: FloatArray, frames: Int) {
+        val old = Verb.useOld
+        // fix list F16: the Freeze grab feeds the pads' own sound in (10 ms in and out, so it never clicks)
+        if (grabLeft > 0) {
+            for (k in 0 until frames) {
+                if (grabLeft <= 0) break
+                val e = minOf(1f, minOf(grabAt, grabLeft) / GRAB_EDGE.toFloat()) * .5f
+                rvbIn[k * 2] += mixIn[k * 2] * e; rvbIn[k * 2 + 1] += mixIn[k * 2 + 1] * e
+                grabAt++; grabLeft--
+            }
+        }
+        val frz = fxFreeze && grabLeft <= 0
         var peak = 0f
         for (k in 0 until frames * 2) peak = maxOf(peak, maxOf(abs(rvbIn[k]), abs(echoIn[k])))
         val div = (sEchoDiv.coerceIn(0, 3) + 1).toDouble()
         val dt = minOf((sEchoL.size - 1).toLong(), jRound(spbNow * div)).toInt()
         // MM-P195 (Dec 23): after the last send the spaces keep running until their longest delay has had time to give
         // back what went in (a 10 ms click used to go in and get trapped: the space switched off before its first echo)
-        val old = Verb.useOld
         if (peak >= 1e-7f || fxFreeze) busHold = maxOf(if (old) combR[3].size else verb.longest(), dt) + frames
         else if (busHold > 0) busHold -= frames
-        if (peak < 1e-7f && busHold <= 0 && busLevel < 1e-6f) return
-        busLevel = 0f
+        if (peak < 1e-7f && busHold <= 0 && busLevel < 1e-6f) { rvbLev = 0f; return }
+        busLevel = 0f; rvbLev = 0f
         // MM-P219: one Size for the mess (was the last hit's own)
         rvbSize += (fxp[FxParams.VERB_SIZE] - rvbSize) * .1f
         val fb = .72f + rvbSize * .26f; val damp = fxp[FxParams.VERB_DAMP].coerceIn(0f, .95f); val wet = .9f
         // MM-P218: the new reverb (Verb.kt) unless Settings asks for the old one; same Size and Damp knobs
-        if (!old) { verb.set(Verb.t60(rvbSize, Verb.PAD), Verb.dampHz(damp), .008f, 0f); if (verb.isFrozen != fxFreeze) verb.freeze(fxFreeze) }
+        if (!old) { verb.set(Verb.t60(rvbSize, Verb.PAD), Verb.dampHz(damp), .008f, 0f); if (verb.isFrozen != frz) verb.freeze(frz) }
         // the old design's freeze: no input, its combs held near full, no damping
-        val oFb = if (fxFreeze) .997f else fb; val oDamp = if (fxFreeze) 0f else damp; val oIn = if (fxFreeze) 0f else .03f
+        val oFb = if (frz) .997f else fb; val oDamp = if (frz) 0f else damp; val oIn = if (frz) 0f else .03f
         // MM-P99: the echo's Feedback and Tone reach the pads' echo too (its time stays each sound's own)
         val eFb = minOf(.9f, .45f * FxParams.echoFbMul(fxp[FxParams.ECHO_FB])); val eTone = fxp[FxParams.ECHO_TONE]
         val eA = if (eTone > .97f) 1f else (1 - exp(-2 * PI * FxParams.toneHz(eTone) / rate)).toFloat()
@@ -2007,6 +2027,7 @@ class Engine(private val rate: Int) {
             val r = (sEchoW - dt).mod(sEchoL.size)
             val el = sEchoL[r]; val er = sEchoR[r]
             sbL += (er - sbL) * eA; sbR += (el - sbR) * eA
+            rvbLev = maxOf(rvbLev, abs(yl) + abs(yr))
             sEchoL[sEchoW] = echoIn[k * 2] + sbL * eFb
             sEchoR[sEchoW] = echoIn[k * 2 + 1] + sbR * eFb
             sEchoW = (sEchoW + 1) % sEchoL.size
