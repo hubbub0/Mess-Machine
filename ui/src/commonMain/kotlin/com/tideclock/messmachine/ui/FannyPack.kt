@@ -485,44 +485,10 @@ fun LfoTray(state: AppState, pad: Int) {
  */
 @Composable
 fun RateStrip(stop: Double, col: Color, tag: String, onPick: (Double, Boolean) -> Unit) {
-    val tm = androidx.compose.ui.text.rememberTextMeasurer()
-    val idx = LFO_STOPS.indexOfFirst { it.first == stop }.coerceAtLeast(0)
-    Canvas(
-        Modifier
-            .fillMaxWidth()
-            .height(46.dp)
-            .padding(top = 6.dp)
-            .background(C.Ink)
-            .tagged(tag)
-            .pointerInput(tag) {
-                awaitEachGesture {
-                    val d = awaitFirstDown(requireUnconsumed = false)
-                    fun at(x: Float) = LFO_STOPS[((x / size.width) * LFO_STOPS.size).toInt().coerceIn(0, LFO_STOPS.size - 1)].first
-                    d.consume()
-                    var last = at(d.position.x)
-                    onPick(last, false)
-                    while (true) {
-                        val e = awaitPointerEvent()
-                        val c = e.changes.firstOrNull { it.id == d.id } ?: break
-                        if (!c.pressed) { c.consume(); break }
-                        val now = at(c.position.x)
-                        if (now != last) { last = now; onPick(now, false) }
-                        c.consume()
-                    }
-                    onPick(last, true)
-                }
-            },
-    ) {
-        val w = size.width / LFO_STOPS.size
-        for ((i, s) in LFO_STOPS.withIndex()) {
-            val on = i == idx
-            drawRect(if (on) col else C.Card2, topLeft = Offset(i * w + 2f, 2f), size = Size(w - 4f, size.height - 4f))
-            drawText(tm, s.second, topLeft = Offset(i * w + 5f, size.height * .3f),
-                style = androidx.compose.ui.text.TextStyle(color = if (on) ink(col) else C.Cream, fontSize = 10.sp, fontWeight = FontWeight.Bold))
-        }
-    }
+    // MM-P209 (Dec 23): the rate table is the pick-one slider like every other pick-one (tap a stop, or drag and let go)
+    val idx = LFO_STOPS.indexOfFirst { it.first == stop }
+    PickRow(LFO_STOPS.mapIndexed { i, s -> Triple(s.second, "$tag-$i") { onPick(s.first, false); onPick(s.first, true) } }, idx, Modifier.padding(top = 6.dp), tag = tag, onColor = C.Teal)
 }
-
 
 /** The FX strip's settings in the tray: which faders show, and straight to a fader's automation lane (Auto). */
 @Composable

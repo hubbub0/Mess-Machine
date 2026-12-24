@@ -136,9 +136,12 @@ fun PanelKey(
     // MM-P15: the family's hue (tag first, then the icon), and the lamp's own colour for the word plate when on
     val fam = keyFamily(null, tag, icon, text, tier)
     val lamp = lampFor(tag, onColor, tier == Tier.Danger)
+    // MM-P210: a dock key with settings opens them on a hold, with the fill ring (the flick up is gone)
+    val door = SettingsDoor.doorFor(state, tag)
     androidx.compose.foundation.layout.Column(
         modifier.heightIn(min = Floor.KEY.rdp)
-            .clickable(src, indication = null, enabled = enabled) { onClick() }.let { if (tag != null) it.tagged(tag) else it }
+            .then(if (door != null) androidx.compose.ui.Modifier.doorPress(src, enabled, onClick, door) else androidx.compose.ui.Modifier.clickable(src, indication = null, enabled = enabled) { onClick() })
+            .let { if (tag != null) it.tagged(tag) else it }
             .alpha(if (enabled) 1f else .4f).padding(vertical = 2.dp),
         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
     ) {

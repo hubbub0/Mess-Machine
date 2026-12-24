@@ -1,5 +1,7 @@
 package com.tideclock.messmachine.ui
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.width
@@ -258,13 +260,12 @@ fun StepSheet(state: AppState, k: String, j: Int) {
             CloseScrew({ state.stepSheet = null }, tag = "stepsheet-done")
         }
         T("HOW OFTEN", size = 10.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 6.dp))
-        Wrap(Modifier.padding(top = 4.dp)) {
-            for (v in intArrayOf(100, 75, 50, 25)) Btn(if (v == 100) "Always" else "$v%", { state.setStepChance(k, j, v) }, on = ch == v, onColor = C.Yellow, small = true, tag = "chance-$v")
-        }
+        // MM-P209 (Dec 23): every pick-one here is a slider (one value: a step is either a chance or a time round)
+        val often = intArrayOf(100, 75, 50, 25)
+        PickRow(often.map { v -> Triple(if (v == 100) "Always" else "$v%", "chance-$v") { state.setStepChance(k, j, v) } }, often.indexOf(ch), Modifier.padding(top = 4.dp), onColor = C.Teal)
         T("WHICH TIME ROUND", size = 10.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 6.dp))
-        Wrap(Modifier.padding(top = 4.dp)) {
-            for ((v, name) in listOf(101 to "1st of 2", 102 to "2nd of 2", 103 to "1st of 4", 104 to "4th of 4")) Btn(name, { state.setStepChance(k, j, v) }, on = ch == v, onColor = C.Yellow, small = true, tag = "chance-$v")
-        }
+        val rounds = listOf(101 to "1st of 2", 102 to "2nd of 2", 103 to "1st of 4", 104 to "4th of 4")
+        PickRow(rounds.map { (v, name) -> Triple(name, "chance-$v") { state.setStepChance(k, j, v) } }, rounds.indexOfFirst { it.first == ch }, Modifier.padding(top = 4.dp), onColor = C.Teal)
         // step locks: these snap back on the next step
         T("THIS STEP ONLY", size = 10.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 6.dp))
         for ((t, name, vals) in listOf(
@@ -275,17 +276,16 @@ fun StepSheet(state: AppState, k: String, j: Int) {
             val cur = pat.lock(k, t, j)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 T(name.uppercase(), size = 10.sp, color = C.Cream, modifier = Modifier.width(78.dp))
-                Wrap(Modifier.weight(1f)) {
-                    Btn("Off", { state.setStepLock(k, j, t, Float.NaN) }, on = cur.isNaN(), small = true, tight = true, tag = "lock-$t-off")
-                    for (v in vals) Btn("${(v * 100).toInt()}%", { state.setStepLock(k, j, t, v) }, on = !cur.isNaN() && kotlin.math.abs(cur - v) < .01f, onColor = C.Teal, small = true, tight = true, tag = "lock-$t-${(v * 100).toInt()}")
+                Box(Modifier.weight(1f)) {
+                    PickRow(listOf(Triple("Off", "lock-$t-off") { state.setStepLock(k, j, t, Float.NaN) }) +
+                        vals.map { v -> Triple("${(v * 100).toInt()}%", "lock-$t-${(v * 100).toInt()}") { state.setStepLock(k, j, t, v) } },
+                        if (cur.isNaN()) 0 else vals.indexOfFirst { kotlin.math.abs(cur - it) < .01f }.let { if (it < 0) -1 else it + 1 }, onColor = C.Teal)
                 }
             }
         }
         T("HOW HARD", size = 10.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 6.dp))
-        Wrap(Modifier.padding(top = 4.dp)) {
-            val st = pat.strength(k, j)
-            for ((v, name) in listOf(0 to "Quiet", 1 to "Normal", 2 to "Loud")) Btn(name, { state.setStepStrength(k, j, v) }, on = st == v, onColor = C.Pink, small = true, tag = "strength-$v")
-        }
+        val st = pat.strength(k, j)
+        PickRow(listOf(0 to "Quiet", 1 to "Normal", 2 to "Loud").map { (v, name) -> Triple(name, "strength-$v") { state.setStepStrength(k, j, v) } }, st, Modifier.padding(top = 4.dp), onColor = C.Pink)
     }
 }
 
@@ -344,10 +344,11 @@ fun StepPitchStrip(state: AppState, pad: Int, k: String, col: Color) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
             Note(if (pick < 0) "Pick a step above, then a note." else "Step ${pick + 1}: " + (now?.let { Theory.noteName(it) } ?: if (P.pat().step(k, pick)) "plain hit" else "empty"),
                 color = C.Yellow, modifier = Modifier.weight(1f))
-            Btn("◀", { base = (base - 12).coerceAtLeast(-24) }, small = true)
-            Btn("▶", { base = (base + 12).coerceAtMost(12) }, small = true)
+            // MM-P209 (Dec 23): the octave keys wear their own icons, and close is the screw, as everywhere
+            Btn("", { base = (base - 12).coerceAtLeast(-24) }, Modifier.semantics { contentDescription = "Octave down" }, small = true, tight = true, icon = "Octave down", family = Family.Play, tag = "pitch-oct-down")
+            Btn("", { base = (base + 12).coerceAtMost(12) }, Modifier.semantics { contentDescription = "Octave up" }, small = true, tight = true, icon = "Octave up", family = Family.Play, tag = "pitch-oct-up")
             Btn("Plain", { if (pick >= 0) state.setStepPitch(k, pick, null) }, small = true, enabled = pick >= 0, tag = "pitch-plain")
-            Btn("✕", { state.openStepStrip(pad) }, small = true, color = C.Riot)
+            CloseScrew({ state.openStepStrip(pad) }, tag = "pitch-strip-close", label = "Close the pitch strip")
         }
         val tm = rememberTextMeasurer()
         val monoFace = Mono  // read here: a resource font can only be loaded while composing

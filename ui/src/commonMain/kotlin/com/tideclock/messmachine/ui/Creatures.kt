@@ -180,7 +180,7 @@ fun Caterpillar(state: AppState, modifier: Modifier = Modifier) {
                         Triple("Copy to the next empty loop", "slotmenu-copy") { state.copySlotToNextEmpty(i) },
                         Triple("Clear loop $L", "slotmenu-clear") { state.clearSlotAt(i) },
                         if (P.pats[i].hasMotion()) Triple("Clear its auto", "slotmenu-moves") { state.edit { pats[i].motion.clear() } } else null,
-                    ))
+                    ), Family.Transport)
                 }
             }
         }

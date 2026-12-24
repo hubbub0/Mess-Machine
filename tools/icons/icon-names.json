@@ -446,5 +446,17 @@
  "Drop": [
   "ic_drop",
   "tool"
+ ],
+ "Headphones": [
+  "ic_headphones",
+  "place"
+ ],
+ "Stopwatch": [
+  "ic_stopwatch",
+  "place"
+ ],
+ "XY hold": [
+  "ic_xy_hold",
+  "shape"
  ]
 }

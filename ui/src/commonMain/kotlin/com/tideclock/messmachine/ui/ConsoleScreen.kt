@@ -323,7 +323,7 @@ private fun EmptyModule(msg: String) {
 @Composable
 private fun TransportModule(state: AppState) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(end = 4.dp)) {
-        Btn(if (state.playing) "❚❚" else "▶ Play", { state.togglePlay() }, color = C.Teal, on = state.playing, onColor = C.Yellow, tag = "cplay", modifier = Modifier.weight(1.2f))
+        Btn(if (state.playing) "❚❚" else "▶ Play", { state.togglePlay() }, on = state.playing, onColor = C.Yellow, tag = "cplay", modifier = Modifier.weight(1.2f))
         Btn("■", { state.stop() }, modifier = Modifier.weight(.6f))
         RecBtn(state, Modifier.weight(1f))
         Btn("${state.project.bpm} BPM", { state.overlay = Overlay.Tempo }, modifier = Modifier.weight(1.1f))

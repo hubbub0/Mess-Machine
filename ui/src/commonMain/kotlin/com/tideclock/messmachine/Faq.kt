@@ -210,7 +210,14 @@ object Faq {
         Line("dk-keep", "Keep", "Saves the sound as it is now (trim, pitch, shape) as a new sound in Your Workbench."),
         Line("dk-share", "Share", "Sends the sound as it is now as a WAV file."),
         Line("dk-toss", "Toss", "Throws this sound out of Your Workbench. Tap twice."),
-        Line("dk-reset", "Reset", "Puts every setting on this sound back to how it came. Tap twice."),
+        Line("dk-reset", "Reset", "Puts every setting on this sound back to how it came. Undo brings them back."),
+        // MM-P209 (Dec 23): the one delete rule, and the keys that follow it
+        Line("mess-new", "New mess", "Starts an empty mess. What is not saved goes, so tap twice: the key asks Sure? first."),
+        Line("mess-toss-*", "Toss", "Throws this mess file away. It cannot come back, so tap twice: the key asks Sure? first."),
+        Line("note-del-*", "Delete", "Deletes this note from the phone. Tap twice: the key asks Sure? first."),
+        Line("bench-toss-*", "Toss", "Throws this sound out of Your Workbench. Tap twice: the key asks Sure? first."),
+        // MM-P210 (Dec 23): the one door for settings
+        Line("fold-tray", "Fold", "Folds the settings tray to its title line, so the page under it gets the room. Tap again to open it."),
         Line("doc-keys", "The sound's keys", "Hear, loop, zoom, snap, keep, share, toss and reset."),
         Line("chop-equal", "Equal", "Cuts the sound into equal slices: pick how many."),
         Line("chop-auto", "Auto", "Cuts at each hit it hears. Sensitivity sets how soft a hit still counts; Gap sets how long it waits after a cut before it may cut again. On the wave, pink is how hard each moment hits, yellow is the line a hit must clear, and the shading after each cut is its wait."),

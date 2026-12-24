@@ -71,11 +71,10 @@ fun FilesScreen(state: AppState) {
                     modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                 )
                 Wrap(Modifier) {
-                    Btn(if (state.fileId == null) "Save" else "Save changes", { state.saveMess(name, false) }, color = C.Teal, small = true, tag = "mess-save")
+                    Btn(if (state.fileId == null) "Save" else "Save changes", { state.saveMess(name, false) }, small = true, tag = "mess-save")
                     if (state.fileId != null) Btn("Save as new", { state.saveMess(name, true) }, small = true)
-                    Btn(if (sureNew) "Really? Tap again" else "New mess", {
-                        if (sureNew) { sureNew = false; state.newMess() } else { sureNew = true }
-                    }, small = true, color = if (sureNew) C.Riot else C.Card2)
+                    // MM-P209: the one delete rule (a new mess throws away what is not saved: two taps, "Sure?")
+                    DangerKey("New mess", { sureNew = false; state.newMess() }, tag = "mess-new")
                 }
             }
         }
@@ -84,7 +83,7 @@ fun FilesScreen(state: AppState) {
                 T("POUR IT OUT", size = 12.sp, color = C.Yellow, spacing = .1.em)
                 Wrap(Modifier) {
                     val L = Project.LETTERS[P.cur]
-                    Btn("Loop $L once", { state.bounce(false, 1) }, small = true, color = C.Pink)
+                    Btn("Loop $L once", { state.bounce(false, 1) }, small = true)
                     Btn("Loop $L ×4", { state.bounce(false, 4) }, small = true)
                     Btn("The song", { state.bounce(true, 1) }, small = true, enabled = P.songLen() > 0)
                 }
@@ -92,7 +91,7 @@ fun FilesScreen(state: AppState) {
                 T("FOR A DAW", size = 10.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 10.dp))
                 Wrap(Modifier.padding(top = 4.dp).tagged("daw-chips")) {
                     val L = Project.LETTERS[P.cur]
-                    Btn("Stems: loop $L", { state.shareStems(false, 1) }, small = true, color = C.Teal, tag = "stems-loop")
+                    Btn("Stems: loop $L", { state.shareStems(false, 1) }, small = true, tag = "stems-loop")
                     Btn("Stems: the song", { state.shareStems(true, 1) }, small = true, enabled = P.songLen() > 0, tag = "stems-song")
                     Btn("MIDI: loop $L", { state.shareMidi(false) }, small = true, tag = "midi-loop")
                     Btn("MIDI: the song", { state.shareMidi(true) }, small = true, enabled = P.songLen() > 0, tag = "midi-song")
@@ -104,7 +103,7 @@ fun FilesScreen(state: AppState) {
                 T("SITE AND PHONE", size = 12.sp, color = C.Yellow, spacing = .1.em)
                 androidx.compose.foundation.layout.Spacer(Modifier.size(1.dp, 6.dp))
                 Wrap(Modifier) {
-                    Btn("Open a mess file", { pick(arrayOf("application/json", "text/plain", "application/octet-stream")) }, small = true, color = C.Teal)
+                    Btn("Open a mess file", { pick(arrayOf("application/json", "text/plain", "application/octet-stream")) }, small = true)
                     Btn("Share this mess", { state.shareMess() }, small = true)
                 }
             }
@@ -125,10 +124,8 @@ fun FilesScreen(state: AppState) {
                     )
                     if (state.store != null) CloudMark(state, f)
                     val rowButtons: @Composable () -> Unit = {
-                        Btn("Open", { state.openMess(f.id) }, small = true, color = C.Teal)
-                        Btn(if (sureDel == f.id) "Really toss it?" else "Toss", {
-                            if (sureDel == f.id) { sureDel = null; state.deleteMess(f.id) } else { sureDel = f.id }
-                        }, small = true, color = if (sureDel == f.id) C.Riot else C.Card2)
+                        Btn("Open", { state.openMess(f.id) }, small = true)
+                        DangerKey("Toss", { sureDel = null; state.deleteMess(f.id) }, tag = "mess-toss-${f.id}")
                     }
                     if (state.store == null) Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { rowButtons() }
                     else Wrap(Modifier.padding(top = 8.dp)) {
@@ -186,7 +183,7 @@ fun SettingsScreen(state: AppState) {
             }
             // MM-P72A: the Google Play build is updated by Play, so there is nothing to check here
             if (!state.updater.selfUpdates) Note("Updates come from Google Play.")
-            else if (state.updater.ready) Btn("Update to build ${state.updater.latest}", { state.installUpdate() }, small = true, color = C.Teal, enabled = !state.updater.busy, tag = "update-go")
+            else if (state.updater.ready) Btn("Update to build ${state.updater.latest}", { state.installUpdate() }, small = true, enabled = !state.updater.busy, tag = "update-go")
             else Btn("Check for updates", { state.updater.check(false) }, small = true, enabled = !state.updater.busy, tag = "update-check")
         }
         // MM-P78 (Dec 13, Tyler: a switch, Full mode available whenever): Full has everything open; Hunt is the game
@@ -257,17 +254,12 @@ fun LookSettings(state: AppState) {
         // build 5 of the overhaul: colour skins. The Look below is the button skin; any skin goes with any Look
         if (skins) {
         SetLabel("SKIN")
-        Wrap(Modifier.tagged("skin-chips"), gap = 6.dp) {
-            Skins.all.forEach { k ->
-                Btn(k.name, { state.pickSkin(k.id) }, on = state.skin == k.id, onColor = androidx.compose.ui.graphics.Color(k.pink), small = true, tight = true, tag = "skin-${k.id}")
-            }
-        }
+        // MM-P209 (Dec 23): pick-one groups are sliders
+        PickRow(Skins.all.map { k -> Triple(k.name, "skin-${k.id}") { state.pickSkin(k.id) } }, Skins.all.indexOfFirst { it.id == state.skin }, tag = "skin-chips")
         // the looks: Panel (the hardware keys) or Classic (Dec 7: the two Pro looks are gone)
         SetLabel("BUTTONS")
-        Wrap(Modifier.tagged("look-chips"), gap = 6.dp) {
-            Btn("Panel", { state.pickLook("panel") }, on = state.look == "panel", onColor = C.Yellow, small = true, tight = true, tag = "look-panel")
-            Btn("Classic", { state.pickLook("classic") }, on = state.look == "classic", small = true, tight = true, tag = "look-classic")
-        }
+        PickRow(listOf(Triple("Panel", "look-panel") { state.pickLook("panel") }, Triple("Classic", "look-classic") { state.pickLook("classic") }),
+            listOf("panel", "classic").indexOf(state.look), tag = "look-chips")
         }
         if (state.look != "classic") SwitchLine("Words under icons", state.proWords, { state.switchProWords() }, "look-words")
         if (state.look == "panel") SwitchLine("Tabs in a slot (off: keys)", state.tabSlot, { state.switchTabSlot() }, "look-tabslot")
@@ -278,20 +270,18 @@ fun LookSettings(state: AppState) {
         // MM-P64: layouts and My Desk open at Moth
         if (state.opens(com.tideclock.messmachine.Feat.LAYOUTS)) {
         SetLabel("LAYOUT")
-        Wrap(Modifier.tagged("layout-chips"), gap = 6.dp) {
-            Btn("New", { state.pickLayout("new") }, on = state.layout == "new", onColor = C.Teal, small = true, tight = true, tag = "layout-new")
-            Btn("Row on the side", { state.pickLayout("side") }, on = state.layout == "side", onColor = C.Teal, small = true, tight = true, tag = "layout-side")
-            Btn("Classic", { state.pickLayout("classic") }, on = state.layout == "classic", small = true, tight = true, tag = "layout-classic")
-        }
+        PickRow(listOf(Triple("New", "layout-new") { state.pickLayout("new") }, Triple("Row on the side", "layout-side") { state.pickLayout("side") },
+            Triple("Classic", "layout-classic") { state.pickLayout("classic") }), listOf("new", "side", "classic").indexOf(state.layout), tag = "layout-chips", onColor = C.Teal)
         // My Desk is a way of seeing the machine, so it lives here (Tyler, Nov 18): the Play tab shows the pads or your desk
         SetLabel("PLAY TAB SHOWS")
-        Wrap(Modifier.tagged("playlayout-chips"), gap = 6.dp) {
+        run {
             val desk = state.playView == com.tideclock.messmachine.Tab.Console
             // MM-P143: the Face is a third surface for the Play tab
             val face = !desk && state.face.saved
-            Btn("Pads", { state.face.pick(false); state.pickPlayLayout(false) }, on = !desk && !face, small = true, tight = true, tag = "layout-pads")
-            Btn("My Desk", { state.face.pick(false); state.pickPlayLayout(true) }, on = desk, onColor = C.Teal, small = true, tight = true, tag = "layout-desk")
-            Btn("Face", { state.face.pick(true); state.pickPlayLayout(false) }, on = face, onColor = C.Pink, small = true, tight = true, tag = "layout-face")
+            PickRow(listOf(Triple("Pads", "layout-pads") { state.face.pick(false); state.pickPlayLayout(false) },
+                Triple("My Desk", "layout-desk") { state.face.pick(false); state.pickPlayLayout(true) },
+                Triple("Face", "layout-face") { state.face.pick(true); state.pickPlayLayout(false) }),
+                if (desk) 1 else if (face) 2 else 0, tag = "playlayout-chips", onColor = C.Purple)
         }
         }
     }
@@ -412,7 +402,7 @@ fun TempoScreen(state: AppState) {
             T("${state.project.bpm}", size = 32.sp, family = Lcd)
             T("BPM", size = 14.sp, color = C.Dim)
             Btn("+", { state.setBpm(P.bpm + 1); bpm = state.project.bpm.toFloat() })
-            Btn("Tap", { state.tapTempo(); bpm = state.project.bpm.toFloat() }, color = C.Teal)
+            Btn("Tap", { state.tapTempo(); bpm = state.project.bpm.toFloat() })
         }
         // the tempo follows the slider as it moves; letting go makes it one undo step
         SliderRow("Tempo", bpm, 60f..180f, { "${it.roundToInt()} BPM" },

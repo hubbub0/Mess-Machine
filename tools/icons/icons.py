@@ -540,3 +540,7 @@ _n29.register(I, icon)
 # Dec 13 (MM-P75): plain Play and Stop, the Synth tab's toothy Mouth, and the Menu sheet's Screwdriver and Account
 import icons_dec13 as _d13
 I.update(_d13.D)
+
+# Dec 23 (MM-P217): Headphones (Hear me live), Stopwatch (the delay test), XY hold (a clamp)
+import icons_dec23 as _d23
+I.update(_d23.D)

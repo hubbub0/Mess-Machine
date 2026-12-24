@@ -45,7 +45,8 @@ import com.tideclock.messmachine.engine.Library
 @Composable
 fun TypeBadge(state: AppState, key: String?, size: Dp, modifier: Modifier = Modifier, fixable: Boolean = false, bare: Boolean = false) {
     val t = state.types.typeOf(key)
-    val icon = SoundTypes.icon(t)
+    // MM-P217: a synth pad shows its synth's kind; a clap, a tom or a crash its own instrument
+    val icon = SoundTypes.iconFor(t, key, if (key != null && com.tideclock.messmachine.engine.Project.isSynth(key)) state.project.synths[key]?.kind?.name else null)
     val canFix = fixable && state.types.canFix(key)
     var open by remember(key) { mutableStateOf(false) }
     if (icon == null && !canFix) return

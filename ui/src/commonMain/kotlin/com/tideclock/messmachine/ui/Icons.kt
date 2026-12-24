@@ -43,7 +43,7 @@ object Icons {
         "Kick" to (Res.drawable.ic_kick to "source"), "Snare" to (Res.drawable.ic_snare to "source"), "Closed hat" to (Res.drawable.ic_hat_closed to "source"),
         "Open hat" to (Res.drawable.ic_open_hat to "source"), "Clap" to (Res.drawable.ic_clap to "source"), "Tom" to (Res.drawable.ic_tom to "source"),
         "Cowbell" to (Res.drawable.ic_cowbell to "source"), "Zap" to (Res.drawable.ic_zap to "source"),
-        "Type kick" to (Res.drawable.ic_kick to "source"), "Type snare" to (Res.drawable.ic_clap to "source"), "Type hat" to (Res.drawable.ic_hats_cymbals to "source"),
+        "Type kick" to (Res.drawable.ic_kick to "source"), "Type snare" to (Res.drawable.ic_snare to "source"), "Type hat" to (Res.drawable.ic_hats_cymbals to "source"),
         "Type perc" to (Res.drawable.ic_percussion to "source"), "Type bass" to (Res.drawable.ic_bass to "source"), "Type lead" to (Res.drawable.ic_leads to "source"),
         "Type pad" to (Res.drawable.ic_pads_drones to "source"), "Type voice" to (Res.drawable.ic_voices_bodies to "source"), "Type fx" to (Res.drawable.ic_fx_noise to "source"),
         "Type chop" to (Res.drawable.ic_chops_phrases to "source"), "Type keys" to (Res.drawable.ic_tones_chords to "source"), "Drum engine" to (Res.drawable.ic_drum_engine to "source"),
@@ -59,6 +59,9 @@ object Icons {
         "Live" to (Res.drawable.ic_live to "place"),
         // MM-P150 (Dec 19): the Face key under the pads, the Face itself small (tools/icons/icons_face.py)
         "Face" to (Res.drawable.ic_face to "place"),
+        // MM-P217 (Dec 23, tools/icons/icons_dec23.py): Hear me live's headphones, the delay test's stopwatch, the XY's clamp
+        "Headphones" to (Res.drawable.ic_headphones to "place"), "Stopwatch" to (Res.drawable.ic_stopwatch to "tool"),
+        "XY hold" to (Res.drawable.ic_xy_hold to "shape"),
         // Dec 16 (MM-P90, the Key box)
         "Scale" to (Res.drawable.ic_scale to "place"), "Root" to (Res.drawable.ic_root to "place"), "Chord colour" to (Res.drawable.ic_chord_colour to "place"),
         "Repeat" to (Res.drawable.ic_repeat to "play"),
@@ -258,6 +261,12 @@ fun familyOfTag(tag: String?): Family? {
             t == "roll-octopus" || t in PLAY_TAGS -> Family.Play
         t.startsWith("synthkind-") || t.startsWith("scratchkind-") || t.contains("sample") || t == "repitch-key" || t == "bottle" -> Family.Source
         t == "mixer-key" || t.startsWith("fx") || t.startsWith("lfo") || t.startsWith("xy") || t.contains("-xy") || t.startsWith("knob-") || t.startsWith("obj-") -> Family.Shape
+        // MM-P209 (Dec 23): sharing, accounts, notes and updates are Tools; lessons are Places; the start key is Transport
+        t.startsWith("invite-") || t.startsWith("link-") || t.startsWith("share-") || t.startsWith("report-") || t.startsWith("acct-") ||
+            t.startsWith("del-") || t.startsWith("notes-") || t.startsWith("notekey-") || t.startsWith("cloud-") || t.startsWith("update-") ||
+            t.startsWith("mess-save") || t.startsWith("vault") -> Family.Tools
+        t == "faq-lesson" || t.startsWith("learn-") -> Family.Places
+        t == "start-go" || t == "cplay" -> Family.Transport
         t == "open-padmenu" || t == "pack-toggle" || t == "dock-more" || t == "mute-key" || t == "drop-key" || t.startsWith("settings") ||
             t.contains("-set-") || t.endsWith("-gear") || t.contains("solo") || t == "perform-edit" || t == "faq" || t == "note" -> Family.Tools
         else -> null
@@ -267,3 +276,25 @@ private val PLAY_TAGS = setOf("hold-toggle", "chords-toggle", "repeat-toggle", "
 
 /** Tile colors by icon group (the Pro looks use these too): the family's shade in this skin. */
 fun tileColor(group: String): androidx.compose.ui.graphics.Color = Family.byKey(group)?.color ?: Hw.Bake
+
+/**
+ * MM-P209 (Dec 23): a key's family from the verb or noun its words start with, for the keys no tag or icon names (the
+ * dark bakelite ones). Hear, Swap and Keep are Source (MM-P15's audit), Record is Record, Share, Send and Save are Tools,
+ * Open and New are Places, and so on. Null when nothing matches.
+ */
+fun familyOfWords(text: String): Family? {
+    val w = text.replace(Regex("[^A-Za-z0-9 ]"), " ").trim().lowercase().replace(Regex("\\s+"), " ")
+    if (w.isEmpty()) return null
+    fun starts(vararg ws: String) = ws.any { w == it || w.startsWith("$it ") }
+    return when {
+        starts("record", "rec", "stop recording", "auto sample", "automation", "arm") -> Family.Record
+        starts("clear", "toss", "delete", "reset", "remove", "drop", "sure", "really", "leave", "restore", "let go") -> Family.Record
+        starts("hear", "listen", "swap", "swap sound", "keep in", "sample", "chop", "join", "fit", "re pitch", "again", "bottle", "bake", "import", "get", "pick a sound", "sound", "sounds", "pack", "star", "starred", "unstar", "workbench") -> Family.Source
+        starts("play", "tap", "click", "count", "tempo", "go", "make a mess", "speed guide", "lesson", "faster", "slower") -> Family.Transport
+        starts("open", "new", "new mess", "loop", "song", "rough it in", "stems", "mess", "show", "back", "pad", "bank", "steps", "roll", "synth", "desk") -> Family.Places
+        starts("hold", "chords", "padiano", "keys", "keyboard", "squares", "teeth", "levels", "16 levels", "notes", "scale", "root", "octave", "sing", "singing", "mouth", "wub", "glide", "legato", "always", "poly", "mono", "quiet", "normal", "loud") -> Family.Play
+        starts("filter", "verb", "reverb", "echo", "shape", "lfo", "xy", "stamp", "two way", "four way", "ring", "square", "pitch", "fx", "springs back", "stays put", "spring back", "stay put") -> Family.Shape
+        starts("share", "send", "save", "save as", "keep", "keep my", "copy", "paste", "move", "route", "update", "later", "sign", "join", "invite", "check", "account", "key", "unmute", "mute", "solo", "unsolo", "short name", "name", "all", "done", "ok", "close") -> Family.Tools
+        else -> null
+    }
+}

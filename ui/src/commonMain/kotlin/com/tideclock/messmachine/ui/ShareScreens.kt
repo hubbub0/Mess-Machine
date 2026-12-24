@@ -67,7 +67,7 @@ fun ShareScreen(state: AppState, cid: String) {
                     T("MAKE IT TOGETHER", size = 12.sp, color = C.Yellow, spacing = .1.em)
                     T("An invite link lets one person join and change this mess with you. It works once, for 7 days.", size = 13.sp, weight = FontWeight.Medium,
                         modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
-                    Btn(if (state.shareBusy) "Making the link" else "Invite to edit", { state.inviteToEdit(cid) }, color = C.Teal, small = true, enabled = !state.shareBusy, tag = "share-invite")
+                    Btn(if (state.shareBusy) "Making the link" else "Invite to edit", { state.inviteToEdit(cid) }, small = true, enabled = !state.shareBusy, tag = "share-invite")
                     // Nov 28: the code to type on the other screen (no clipboard needed), big; the link under it
                     if (state.inviteCode.isNotEmpty()) {
                         T("CODE", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 10.dp))
@@ -108,9 +108,7 @@ fun ShareScreen(state: AppState, cid: String) {
                     }
                     PersonExtras(state, cid, m.id, name, mine)
                 }
-                if (!mine) Btn(if (sureLeave) "Really leave?" else "Leave this mess", {
-                    if (sureLeave) { sureLeave = false; state.leaveMess(cid) } else sureLeave = true
-                }, small = true, tier = if (sureLeave) Tier.Danger else Tier.Normal, tag = "mem-leave", modifier = Modifier.padding(top = 12.dp))
+                if (!mine) DangerKey("Leave this mess", { sureLeave = false; state.leaveMess(cid) }, tag = "mem-leave", modifier = Modifier.padding(top = 12.dp))
                 if (!mine) T("Leaving keeps your own copy on this phone.", size = 12.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
             }
         }
@@ -154,7 +152,7 @@ private fun InviteCard(state: AppState, s: CloudStore) {
             if (state.inviteNote.isNotEmpty()) T(state.inviteNote, size = 13.sp, color = C.Riot, weight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
             if (!signedIn) T("Sign in below to join. The invite waits.", size = 12.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
             Wrap(Modifier.padding(top = 8.dp)) {
-                if (signedIn) Btn(if (state.inviteBusy) "Joining" else "Join", { state.joinInvite() }, color = C.Teal, small = true, enabled = info != null && !state.inviteBusy, tag = "invite-join")
+                if (signedIn) Btn(if (state.inviteBusy) "Joining" else "Join", { state.joinInvite() }, small = true, enabled = info != null && !state.inviteBusy, tag = "invite-join")
                 Btn("No thanks", { state.dropInvite() }, small = true, tag = "invite-no")
             }
         }
@@ -178,7 +176,7 @@ fun AccountPeople(state: AppState) {
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp).tagged("link-field"),
             )
             Wrap(Modifier.padding(top = 6.dp)) {
-                Btn("Join", { if (state.openLinkText(typed)) typed = "" }, small = true, color = C.Teal, enabled = typed.isNotBlank(), tag = "link-open")
+                Btn("Join", { if (state.openLinkText(typed)) typed = "" }, small = true, enabled = typed.isNotBlank(), tag = "link-open")
                 Btn("Paste a link", { state.pasteLink() }, small = true, tag = "link-paste")
                 Btn(if (state.blocks == null) "People you blocked" else "Hide blocked people", { state.toggleBlocks() }, small = true, on = state.blocks != null, tag = "acct-blocks")
             }
@@ -215,7 +213,7 @@ private fun ReportCard(state: AppState, cid: String, token: String, title: Strin
             for ((id, word) in state.reportReasons) Btn(word, { state.reportReason = id }, small = true, on = state.reportReason == id, onColor = C.Yellow, tag = "report-r-$id")
         }
         Wrap(Modifier.padding(top = 8.dp)) {
-            Btn("Send report", { state.sendReport(cid, token, false) }, small = true, color = C.Teal, enabled = state.reportReason.isNotEmpty(), tag = "report-send")
+            Btn("Send report", { state.sendReport(cid, token, false) }, small = true, enabled = state.reportReason.isNotEmpty(), tag = "report-send")
             if (person) Btn("Send and block", { state.sendReport(cid, token, true) }, small = true, tier = Tier.Danger, enabled = state.reportReason.isNotEmpty(), tag = "report-send-block")
             Btn("Never mind", { state.closeReport() }, small = true, tag = "report-no")
         }
@@ -242,7 +240,7 @@ private fun ShareExtras(state: AppState, cid: String, mine: Boolean) {
             if (link != null && mode != "off" && link.share_token.isNotEmpty()) {
                 T(state.shareUrl(link.share_token), size = 12.sp, color = C.Cream, weight = FontWeight.Normal, family = Mono, modifier = Modifier.padding(top = 8.dp))
                 Wrap(Modifier.padding(top = 8.dp)) {
-                    Btn("Send the link", { state.sendShareLink(cid) }, small = true, color = C.Teal, tag = "share-link-send")
+                    Btn("Send the link", { state.sendShareLink(cid) }, small = true, tag = "share-link-send")
                     Btn("New link", { state.setShare(cid, mode, true) }, small = true, tag = "share-link-new")
                 }
             }
@@ -261,9 +259,7 @@ private fun ShareExtras(state: AppState, cid: String, mine: Boolean) {
                             T(ver.label.ifEmpty { "Kept by itself" }, size = 14.sp, lines = 1)
                             T(ver.at.take(16).replace('T', ' ') + (if (ver.by_name.isNotEmpty()) ", " + ver.by_name else ""), size = 12.sp, color = C.Dim, weight = FontWeight.Medium, lines = 1)
                         }
-                        Btn(if (sureRestore == ver.id) "Really?" else "Restore", {
-                            if (sureRestore == ver.id) { sureRestore = ""; state.restoreVersion(cid, ver.id) } else sureRestore = ver.id
-                        }, small = true, tier = if (sureRestore == ver.id) Tier.Danger else Tier.Normal, tag = "hist-restore-$n")
+                        DangerKey("Restore", { sureRestore = ""; state.restoreVersion(cid, ver.id) }, tag = "hist-restore-$n")
                     }
                 }
                 if (list.isNotEmpty()) T("Restore puts the mess back for everyone on it. What it is now is kept here as Before restore.", size = 12.sp, color = C.Dim,
@@ -294,7 +290,7 @@ private fun SharedCard(state: AppState, s: CloudStore) {
             else if (state.sharedNote.isEmpty()) T("Looking it up.", size = 13.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
             if (state.sharedNote.isNotEmpty()) T(state.sharedNote, size = 13.sp, color = C.Riot, weight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
             Wrap(Modifier.padding(top = 8.dp)) {
-                if (m != null) Btn("Listen", { state.openShared() }, color = C.Teal, small = true, tag = "shared-open")
+                if (m != null) Btn("Listen", { state.openShared() }, small = true, tag = "shared-open")
                 if (m != null && m.mode == "copy") Btn(if (state.sharedBusy) "Copying" else "Make it mine", { state.makeSharedMine() }, small = true, enabled = !state.sharedBusy, tag = "shared-mine")
                 Btn("No thanks", { state.dropShared() }, small = true, tag = "shared-no")
             }
@@ -326,7 +322,7 @@ fun DeleteAccountCard(state: AppState, s: CloudStore) {
                 T("To be sure it is you, we mail a fresh code to " + s.email() + ".", size = 12.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp, bottom = 8.dp))
                 Wrap {
                     Btn("Send me a code", { state.deleteSendCode() }, small = true, enabled = !state.delBusy, tag = "del-send")
-                    Btn("Keep my account", { state.deleteCancel() }, small = true, color = C.Teal, tag = "del-no")
+                    Btn("Keep my account", { state.deleteCancel() }, small = true, tag = "del-no")
                 }
             } else {
                 androidx.compose.material3.OutlinedTextField(
@@ -339,7 +335,7 @@ fun DeleteAccountCard(state: AppState, s: CloudStore) {
                 )
                 Wrap {
                     Btn(if (state.delBusy) "Deleting" else "Delete it all", { state.deleteGo(code) }, small = true, tier = Tier.Danger, enabled = !state.delBusy && code.length >= 6, tag = "del-go")
-                    Btn("Keep my account", { state.deleteCancel() }, small = true, color = C.Teal, tag = "del-no")
+                    Btn("Keep my account", { state.deleteCancel() }, small = true, tag = "del-no")
                 }
             }
             if (state.delNote.isNotEmpty()) T(state.delNote, size = 13.sp, color = C.Riot, weight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))
@@ -380,7 +376,7 @@ fun VaultScreen(state: AppState, key: String) {
                 )
                 Wrap(Modifier.padding(top = 4.dp)) {
                     Btn(if (agreed) "I agree: yes" else "I agree", { agreed = !agreed }, small = true, on = agreed, onColor = C.Teal, enabled = g != null, tag = "vault-agree")
-                    Btn(if (state.vaultBusy) "Sending" else "Send it", { state.vaultSend(key, credit) }, small = true, color = C.Teal,
+                    Btn(if (state.vaultBusy) "Sending" else "Send it", { state.vaultSend(key, credit) }, small = true,
                         enabled = agreed && g != null && credit.isNotBlank() && !state.vaultBusy, tag = "vault-send")
                 }
                 if (state.vaultNote.isNotEmpty()) T(state.vaultNote, size = 13.sp, color = C.Riot, weight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp))

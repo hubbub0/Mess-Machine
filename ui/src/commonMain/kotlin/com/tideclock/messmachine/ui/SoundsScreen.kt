@@ -123,7 +123,7 @@ fun SoundsScreen(state: AppState, pickFor: Int?) {
         )
         if (mode == "jar" && cab == "mine" && q.isBlank()) {
             Wrap(Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp)) {
-                Btn("Import sounds", { importer(arrayOf("audio/*")) }, small = true, color = C.Teal, tag = "import", family = Family.Source)
+                Btn("Import sounds", { importer(arrayOf("audio/*")) }, small = true, tag = "import", family = Family.Source)
                 Btn(if (state.micOn) "■ Stop recording" else "● Sample the mic", {
                     if (state.micOn) state.toggleMic()
                     else if (micPerm.granted) state.toggleMic()
@@ -176,7 +176,7 @@ fun SoundRow(state: AppState, s: Library.Sound, target: Int, picking: Boolean) {
             if (s.cab == "mine") Triple("Share it", "rowmenu-share") { state.shareSoundWav(s.key) } else null,
             // accounts: a sound of your own can be offered to the Vault (only on a build with a server, signed in)
             if (s.cab == "mine" && state.store?.state == com.tideclock.messmachine.cloud.CloudStore.IN) Triple("Give it to the Vault", "vault-give") { state.vaultOpen(s.key) } else null,
-        ))
+        ), Family.Source)
         Row(
             Modifier
                 .fillMaxWidth()
@@ -207,8 +207,8 @@ fun SoundRow(state: AppState, s: Library.Sound, target: Int, picking: Boolean) {
             T(if (s.key in state.favs) "★" else "☆", size = 22.sp, color = C.Yellow, modifier = Modifier.clickable { state.toggleFav(s.key) }.padding(horizontal = 10.dp, vertical = 6.dp))
             if (s.cab == "mine") {
                 Btn("Share", { state.shareSoundWav(s.key) }, small = true, modifier = Modifier.padding(end = 8.dp), tag = "share-${s.key}")
-                var sure by remember { mutableStateOf(false) }
-                Btn(if (sure) "Sure?" else "Toss", { if (sure) state.removeFromBench(s.key) else { sure = true } }, small = true, color = if (sure) C.Riot else C.Ink, modifier = Modifier.padding(end = 8.dp))
+                // MM-P209: the one delete rule (a Workbench sound cannot come back: two taps, "Sure?")
+                DangerKey("Toss", { state.removeFromBench(s.key) }, modifier = Modifier.padding(end = 8.dp), tag = "bench-toss-${s.key}")
             }
             if (onPad == target) Note("here", color = C.Yellow)
             else Btn("Pad ${target + 1}", {

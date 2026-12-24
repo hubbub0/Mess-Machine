@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.composed
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -103,6 +104,8 @@ object UiFlags {
     @JvmField var testing = false
     /** MM-P84 (Dec 16): in tests, every key drawn without an icon, by tag (numbers as #), for the icon check. */
     @JvmField val noIcon: MutableSet<String> = LinkedHashSet()
+    /** MM-P209 (Dec 23): every key nothing names a family for (it falls back to Tools), by tag (numbers as #). */
+    @JvmField val noFamily: MutableSet<String> = LinkedHashSet()
     /**
      * Nov 29, the web build: the app's tick runs on a timer this many ms apart instead of every frame (0, the phones).
      * Waiting for every frame keeps a browser redrawing nonstop even when nothing moves, and on the web the screen
@@ -204,16 +207,61 @@ fun Modifier.bakelite(on: Boolean, lamp: Color, pressed: Boolean, danger: Boolea
     val scuffs = List(3) { val x = bez + next() * (size.width - bez * 2 - 8f); val y = bez + next() * (capH - 4f).coerceAtLeast(1f); floatArrayOf(x, y, x + 4f + next() * 14f, y + next() * 3f, .05f + next() * .05f) }
     val lr = 2.6.dp.toPx(); val lc = Offset(size.width / 2, size.height - lip / 2 - .5.dp.toPx())
     val glow = Brush.radialGradient(listOf(lamp.copy(alpha = .6f), Color.Transparent), center = lc, radius = lr * 5f)
-    val shadowOff = Offset(0f, 2.5.dp.toPx())
+    // MM-P209 (Dec 23, Tyler: "the buttons feel a little bit out of place ... give them the character of Mess Machine"):
+    // a hard sticker shadow down and to the right (the skin's sticker shadow), and the key's own little creature detail,
+    // all worked out here once per size and state, so an idle key never redraws
+    val shadowOff = Offset(1.5.dp.toPx(), 2.5.dp.toPx())
+    val shadowCol = C.skin.shadow?.let { Color(it) }?.takeIf { it.alpha > 0f }?.copy(alpha = .8f) ?: Color.Black.copy(alpha = .6f)
+    val keySeed = (size.width * 7 + size.height * 13).toInt()
+    val pen = 1.3.dp.toPx()
+    // the ink: a shaky pen line round the bezel, and a fainter second stroke a hair off, as the pen went round twice
+    val ink = keyInkPath(size, r.x, .55.dp.toPx(), keySeed)
+    val ink2 = keyInkPath(size, r.x, .8.dp.toPx(), keySeed + 77)
+    val capTop = bez; val capBot = bez + capH
+    // Danger: a row of small teeth biting up from the cap's lower edge (the key that takes something away bites)
+    val teeth = if (danger) Path().apply {
+        val n = ((size.width - bez * 2 - 8.dp.toPx()) / 7.dp.toPx()).toInt().coerceIn(3, 9)
+        val tw = (size.width - bez * 2 - 8.dp.toPx()) / n; val th = minOf(5.dp.toPx(), capH * .22f); val x0 = bez + 4.dp.toPx()
+        for (i in 0 until n) { moveTo(x0 + i * tw, capBot); lineTo(x0 + i * tw + tw / 2f, capBot - th - penWob(keySeed + i, .6.dp.toPx())); lineTo(x0 + (i + 1) * tw, capBot); close() }
+    } else null
+    // a filled action key: one slow drip of its own colour hanging off the cap over the lip, on about half the keys
+    val drip = if (fill && tint != null && !danger && !pressed && (keySeed ushr 3) % 2 == 0) Path().apply {
+        val dx = bez + 10.dp.toPx() + ((keySeed ushr 5) % 100) / 100f * (size.width - bez * 2 - 20.dp.toPx()).coerceAtLeast(1f)
+        val dw = 3.2.dp.toPx(); val dl = (lip * .9f + 2.dp.toPx())
+        moveTo(dx - dw, capBot - 1f)
+        cubicTo(dx - dw * .6f, capBot + dl * .5f, dx - dw * .9f, capBot + dl, dx, capBot + dl)
+        cubicTo(dx + dw * .9f, capBot + dl, dx + dw * .6f, capBot + dl * .5f, dx + dw, capBot - 1f)
+        close()
+    } else null
+    val dripCol = if (tint != null) lerp(tint, Color.Black, .18f) else Color.Transparent
+    // a switch: a line of stitches along the top of its cap, the lamp's cloth label sewn on
+    val stitchY = capTop + 3.dp.toPx()
+    val stitchFx = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx()))
+    // the main key (brass): two screws holding the cap down
+    val screwR = 2.2.dp.toPx()
     onDrawBehind {
-        // shadow under the key, gone while pressed
-        if (!pressed) drawRoundRect(Color.Black.copy(alpha = .55f), topLeft = shadowOff, size = size, cornerRadius = r)
+        // the sticker shadow under the key, gone while pressed
+        if (!pressed) drawRoundRect(shadowCol, topLeft = shadowOff, size = size, cornerRadius = r)
         // the bezel: worn metal, brighter on the top edge, brass for the main key, oxblood for danger
         drawRoundRect(rim, cornerRadius = r)
         // the cap: bakelite, a soft dome of light from above, darker when pushed in; the lip below it stays metal
         drawRoundRect(cap, topLeft = Offset(bez, bez), size = Size(size.width - bez * 2, capH), cornerRadius = capR)
         // wear: a few pale scuffs on the cap, the same on every redraw for a given size
         for (sc in scuffs) drawLine(Color.White.copy(alpha = sc[4]), Offset(sc[0], sc[1]), Offset(sc[2], sc[3]), strokeWidth = 1f)
+        if (lamped && size.width > 40.dp.toPx()) drawLine(Color.White.copy(alpha = if (fill) .32f else .16f), Offset(bez + 7.dp.toPx(), stitchY), Offset(size.width - bez - 7.dp.toPx(), stitchY), strokeWidth = 1.dp.toPx(), pathEffect = stitchFx)
+        if (teeth != null) { drawPath(teeth, PenPaper); drawPath(teeth, PenInk, style = Stroke(pen * .8f, join = androidx.compose.ui.graphics.StrokeJoin.Round)) }
+        if (brass) for (sx in listOf(bez + 5.dp.toPx(), size.width - bez - 5.dp.toPx())) {
+            val c = Offset(sx, capTop + 5.dp.toPx())
+            drawCircle(Hw.MetalLow, screwR * 1.15f, c); drawCircle(Hw.MetalHi, screwR, c)
+            drawLine(PenInk, Offset(c.x - screwR * .7f, c.y + screwR * .3f), Offset(c.x + screwR * .7f, c.y - screwR * .3f), 1.2f)
+        }
+        // the pen line round it all, then the drip over the line, as if it ran after the ink dried
+        drawPath(ink2, PenInk.copy(alpha = .35f), style = Stroke(pen * .7f))
+        drawPath(ink, PenInk, style = Stroke(pen, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        if (drip != null) {
+            drawPath(drip, dripCol); drawPath(drip, PenInk, style = Stroke(pen * .7f))
+            val b = drip.getBounds(); drawCircle(Color.White.copy(alpha = .35f), 1.dp.toPx(), Offset(b.center.x - 1.dp.toPx(), b.bottom - 3.dp.toPx()))
+        }
         // the lamp: a small glass bead set in the lip, centred under the cap, that glows when on
         if (lamped) {
             if (on) drawCircle(glow, radius = lr * 5f, center = lc)
@@ -222,6 +270,22 @@ fun Modifier.bakelite(on: Boolean, lamp: Color, pressed: Boolean, danger: Boolea
             drawCircle(Color.White.copy(alpha = if (on) .55f else .18f), radius = lr * .35f, center = Offset(lc.x - lr * .3f, lc.y - lr * .35f))
         }
     }
+}
+
+/** MM-P209: a shaky pen line round a key (a rounded box), steady for a given size and seed so it never shimmers. */
+internal fun keyInkPath(size: Size, corner: Float, amt: Float, seed: Int): Path {
+    val w = size.width; val h = size.height; val c = corner.coerceAtMost(minOf(w, h) / 2f); val i = .6f
+    val pts = ArrayList<Offset>()
+    fun edge(x0: Float, y0: Float, x1: Float, y1: Float) {
+        val len = kotlin.math.hypot(x1 - x0, y1 - y0); val n = (len / 14f).toInt().coerceAtLeast(1)
+        for (k in 0 until n) { val u = k / n.toFloat(); pts.add(Offset(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u)) }
+    }
+    fun corner(cx: Float, cy: Float, a0: Float) { for (k in 0..3) { val a = (a0 + k * 30f) * (kotlin.math.PI.toFloat() / 180f); pts.add(Offset(cx + kotlin.math.cos(a) * (c - i), cy + kotlin.math.sin(a) * (c - i))) } }
+    edge(c, i, w - c, i); corner(w - c, c, -90f)
+    edge(w - i, c, w - i, h - c); corner(w - c, h - c, 0f)
+    edge(w - c, h - i, c, h - i); corner(c, h - c, 90f)
+    edge(i, h - c, i, c); corner(c, c, 180f)
+    return shakyPath(pts, amt, seed)
 }
 
 /**
@@ -520,6 +584,9 @@ fun Btn(
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
     val fam = keyFamily(family, tag, icon, text, tier)
+    // MM-P210: a key whose tag has settings opens them on a hold, with the fill ring; a tap still does its job
+    val door = SettingsDoor.doorFor(LocalApp.current, tag)
+    val touch = if (door != null) Modifier.doorPress(src, enabled, onClick, door) else Modifier.clickable(src, indication = null, enabled = enabled) { onClick() }
     if (UiLook.panel) {
         // the hardware panel: a bakelite key, engraved words, a lamp under it for on. At least 40 real dp tall at any view size.
         // Nov 22 sizing: one key size in real dp everywhere (it used to grow with the screen: huge on a tablet)
@@ -545,7 +612,7 @@ fun Btn(
                 .bakelite(on, lamp, pressed && enabled, danger = tier == Tier.Danger, brass = tier == Tier.Primary, lamped = lamped,
                     tint = keyTile, fill = keyTile != null)
                 .alpha(if (enabled) 1f else .4f)
-                .clickable(src, indication = null, enabled = enabled) { onClick() }
+                .then(touch)
                 .then(if (tag != null) Modifier.tagged(tag) else Modifier)
                 .semantics { selected = on }
                 .padding(start = if (tight) 4.dp else 10.dp, end = if (tight) 4.dp else 10.dp, top = padV, bottom = padV + UiLook.lip),
@@ -577,7 +644,8 @@ fun Btn(
     }
     // Classic keys: a key with a family is its hue, dimmed while off and full while on (picked = brighter); a key
     // without one keeps its colour. "On" never borrows pink: a pink onColor lights the key yellow, as every other switch.
-    val famBg = if (fam != null && color == C.Ink) fam.color else null
+    // MM-P209: the family always wins over a colour given by hand (hand colours bypassed the families)
+    val famBg = fam?.color
     val bg = when {
         famBg != null -> if (on) famBg else lerp(famBg, C.Ink, .55f)
         on -> if (onColor == C.Pink) C.Yellow else onColor
@@ -593,7 +661,7 @@ fun Btn(
             .offset(sink, sink)
             .sticker(bg, shadow = sh - sink, border = edge, borderColor = edgeColor, shadowColor = C.Black)
             .alpha(if (enabled) 1f else .38f)
-            .clickable(src, indication = null, enabled = enabled) { onClick() }
+            .then(touch)
             .then(if (tag != null) Modifier.tagged(tag) else Modifier)
             .semantics { selected = on }
             // tight: for buttons that share a row by weight, where 10 dp of padding each side cut the words short on narrow phones
@@ -607,7 +675,13 @@ fun Btn(
 
 /** MM-P15: a key's family. Stated by hand first, then by its tag, then by its icon or words; a danger key is Record. */
 fun keyFamily(family: Family?, tag: String?, icon: String?, text: String, tier: Tier = Tier.Normal): Family? =
-    if (!UiFlags.s2Colors) null else family ?: familyOfTag(tag) ?: familyOf(icon) ?: familyOf(text) ?: if (tier == Tier.Danger) Family.Record else null
+    if (!UiFlags.s2Colors) null else if (tier == Tier.Danger) (family ?: Family.Record)
+    // MM-P209 (Dec 23): every key has a family. After its tag, icon and words, the words' first verb decides
+    // (Hear and Swap are Source, Share and Save are Tools...), and a key nothing names is Tools (bone)
+    else family ?: familyOfTag(tag) ?: familyOf(icon) ?: familyOf(text) ?: familyOfWords(text) ?: run {
+        if (UiFlags.testing && tag != null) UiFlags.noFamily.add(tag.replace(Regex("[0-9]+"), "#"))
+        Family.Tools
+    }
 
 /**
  * MM-P27: whether a key lays out side by side (icon left, word right) rather than stacked (icon on top). Measured width
@@ -861,38 +935,47 @@ fun ChipRow(content: @Composable RowScope.() -> Unit) {
 }
 
 /**
- * Tap, or hold still and lift for a menu (like a right click). Any slide cancels both, so a page still
- * scrolls under it.
+ * Tap, or hold still for a menu (like a right click). Any slide cancels both, so a page still scrolls under it.
+ * MM-P210 (Dec 23): the hold shows the fill ring Undo and Repeat use, and opens the moment the ring is full (0.55 s),
+ * while the finger is still down; the lift then does nothing more.
  */
-fun Modifier.tapOrHold(key: Any?, onTap: () -> Unit, onHold: () -> Unit): Modifier = this.pointerInput(key) {
-    awaitEachGesture {
-        val down = awaitFirstDown(requireUnconsumed = false)
-        val slop = viewConfiguration.touchSlop
-        var moved = false
-        suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.follow(): Boolean {
-            while (true) {
-                val e = awaitPointerEvent()
-                val c = e.changes.firstOrNull { it.id == down.id } ?: return false
-                if (c.isConsumed) moved = true
-                if (!c.pressed) return true
-                if ((c.position - down.position).getDistance() > slop) moved = true
+fun Modifier.tapOrHold(key: Any?, onTap: () -> Unit, onHold: () -> Unit): Modifier = composed {
+    val ring = remember { androidx.compose.animation.core.Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val tap by androidx.compose.runtime.rememberUpdatedState(onTap)
+    val hold by androidx.compose.runtime.rememberUpdatedState(onHold)
+    this.undoRing(ring).pointerInput(key) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val slop = viewConfiguration.touchSlop
+            var moved = false
+            val fill = scope.launch { fillRing(ring) }
+            suspend fun androidx.compose.ui.input.pointer.AwaitPointerEventScope.follow(): Boolean {
+                while (true) {
+                    val e = awaitPointerEvent()
+                    val c = e.changes.firstOrNull { it.id == down.id } ?: return false
+                    if (c.isConsumed) moved = true
+                    if (!c.pressed) return true
+                    if ((c.position - down.position).getDistance() > slop) moved = true
+                    if (moved) { fill.cancel(); scope.launch { ring.snapTo(0f) } }
+                }
             }
+            val early = withTimeoutOrNull(SettingsDoor.HOLD_MS) { follow() }
+            if (early == null && !moved) { hold(); follow() }
+            else if (early == true && !moved) tap()
+            fill.cancel(); scope.launch { ring.snapTo(0f) }
         }
-        val early = withTimeoutOrNull(450) { follow() }
-        if (early == null) { if (follow() && !moved) onHold() }
-        else if (early && !moved) onTap()
     }
 }
 
-/** A small right-click style menu: a title, then items; closes itself after a pick. */
+/**
+ * A thing's own short menu, opened by a hold. MM-P210 (Dec 23): no longer a dropdown: its lines are keys in the one
+ * bottom settings tray (its title, the fold tab, the close screw), and [open] follows the tray.
+ */
 @Composable
-fun HoldMenu(open: Boolean, title: String, onClose: () -> Unit, items: List<Triple<String, String, () -> Unit>>) {
-    DropdownMenu(expanded = open, onDismissRequest = onClose, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream)) {
-        T(title.uppercase(), size = 12.sp, color = C.Yellow, lines = 1, spacing = .06.em, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-        for ((label, tag, act) in items) {
-            DropdownMenuItem(text = { T(label.uppercase(), size = 13.sp, spacing = .06.em) }, onClick = { onClose(); act() }, modifier = Modifier.tagged(tag))
-        }
-    }
+fun HoldMenu(open: Boolean, title: String, onClose: () -> Unit, items: List<Triple<String, String, () -> Unit>>, family: Family = Family.Tools) {
+    val state = LocalApp.current ?: return
+    if (open) DoorOpen(state, "hold:$title", title, family, items.map { (label, tag, act) -> DoorItem(label, tag, danger = tag.contains("clear") || tag.contains("delete"), act = act) }, onClose)
 }
 
 /** A sideways scroller whose right edge fades out while there is more to see, so a cut-off row reads as "scroll me". */
@@ -1060,3 +1143,29 @@ fun Modifier.pickedOutline(): Modifier = if (!UiFlags.s2Colors) this else this.d
 
 /** Words on a filled tile cap: dark on yellow and teal, cream on the darker tiles. */
 fun capInk(tile: Color): Color = if (tile.luminance() > .45f) Color(0xFF1A1613) else Color(0xFFF6EBD6)
+
+/**
+ * MM-P209 (Dec 23): a pick-one group as the one milled slider (the Nov 22 rule "pick-one groups are sliders", never a
+ * row of keys with lamps). Each stop is its word, its tag and what picking it does; [picked] is -1 when none is.
+ */
+@Composable
+fun PickRow(stops: List<Triple<String, String, () -> Unit>>, picked: Int, modifier: Modifier = Modifier, tag: String? = null,
+            icons: List<String?>? = null, onColor: Color = C.Yellow, enabled: Boolean = true, slim: Boolean = false) {
+    PickSlider(stops.mapIndexed { i, s -> s.first to icons?.getOrNull(i) }, picked, { i -> stops.getOrNull(i)?.third?.invoke() }, modifier,
+        tags = stops.map { it.second }, tag = tag, onColor = onColor, enabled = enabled, icons = icons != null, slim = slim)
+}
+
+/**
+ * MM-P209 (Dec 23): the one delete rule. A danger key (Record red, it bites) says what goes. When Undo can bring it back
+ * ([undoable]) one tap does it and the Undo toast follows, no question. When nothing can bring it back (a mess file, a
+ * Workbench sound, a note, an online mess) the first tap turns the same key into "Sure?" and the second does it; left
+ * alone for three seconds it goes back. No other wording ("Really toss it?" is gone).
+ */
+@Composable
+fun DangerKey(text: String, onConfirm: () -> Unit, modifier: Modifier = Modifier, undoable: Boolean = false, tag: String? = null,
+              small: Boolean = true, tight: Boolean = false, icon: String? = null, enabled: Boolean = true) {
+    var sure by remember(tag ?: text) { mutableStateOf(false) }
+    if (sure) androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(3000); sure = false }
+    Btn(if (sure) "Sure?" else text, { if (undoable || sure) { sure = false; onConfirm() } else sure = true }, modifier, small = small, tight = tight,
+        tier = Tier.Danger, tag = tag, icon = icon, enabled = enabled)
+}

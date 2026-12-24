@@ -122,7 +122,7 @@ fun CloudMark(state: AppState, f: MessFile) {
         if (state.syncNewer) T("Someone here has a newer Mess Machine. Update to see everything they do.", size = 12.sp, color = C.Yellow, weight = FontWeight.Medium,
             modifier = Modifier.padding(top = 4.dp).tagged("sync-newer"))
         val miss = s.missing(f.id)
-        if (miss > 0) Btn(if (miss == 1) "Get 1 sound now" else "Get $miss sounds now", { state.cloudGetSounds() }, small = true, color = C.Teal, tag = "sounds-get",
+        if (miss > 0) Btn(if (miss == 1) "Get 1 sound now" else "Get $miss sounds now", { state.cloudGetSounds() }, small = true, tag = "sounds-get",
             modifier = Modifier.padding(top = 6.dp))
         return
     }
@@ -138,7 +138,7 @@ fun CloudMark(state: AppState, f: MessFile) {
     }
     if (open) {
         val miss = s.missing(f.id)
-        if (miss > 0) Btn(if (miss == 1) "Get 1 sound now" else "Get $miss sounds now", { state.cloudGetSounds() }, small = true, color = C.Teal, tag = "sounds-get",
+        if (miss > 0) Btn(if (miss == 1) "Get 1 sound now" else "Get $miss sounds now", { state.cloudGetSounds() }, small = true, tag = "sounds-get",
             modifier = Modifier.padding(top = 6.dp))
     }
 }
@@ -155,9 +155,8 @@ fun CloudRowButton(state: AppState, f: MessFile, sure: Boolean, onSure: (Boolean
     if (cid.isNotEmpty() && s.state == CloudStore.IN) Btn("Share", { state.openShare(cid) }, small = true, tag = "omess-share-${cid.take(8)}")
     // a mess other people are on is not kept off the cloud from here: the owner deletes it online, the others leave (Share)
     if (cid.isNotEmpty() && state.cloudByOps(cid)) return
-    if (online) Btn(if (sure) "Really? It goes offline" else "Keep off the cloud", {
-        if (sure) { onSure(false); state.keepOffCloud(f.id, true) } else onSure(true)
-    }, small = true, color = if (sure) C.Riot else C.Card2, tag = "mess-offcloud-${f.id}")
+    // MM-P209: the one delete rule (two taps on the same key, "Sure?")
+    if (online) DangerKey("Keep off the cloud", { onSure(false); state.keepOffCloud(f.id, true) }, tag = "mess-offcloud-${f.id}")
     else Btn("Put online", { state.keepOffCloud(f.id, false) }, small = true, tag = "mess-offcloud-${f.id}")
 }
 
@@ -189,9 +188,7 @@ private fun OnlineRow(state: AppState, r: MessRow, sure: Boolean, onSure: (Boole
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Btn("Duplicate", { state.dupCloudMess(r.id) }, small = true, tag = "omess-dup-$cid")
                 Btn("Share", { state.openShare(r.id) }, small = true, tag = "omess-share-$cid")
-                if (mine) Btn(if (sure) "Really delete online?" else "Delete online", {
-                    if (sure) { onSure(false); state.deleteCloudMess(r.id) } else onSure(true)
-                }, small = true, color = if (sure) C.Riot else C.Card2, tag = "omess-del-$cid")
+                if (mine) DangerKey("Delete online", { onSure(false); state.deleteCloudMess(r.id) }, tag = "omess-del-$cid")
             }
         }
     }
@@ -247,7 +244,7 @@ private fun SignIn(state: AppState, s: CloudStore) {
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).tagged("acct-email"),
             )
             if (s.codeSentTo.isEmpty() || s.codeSentTo != email.trim()) {
-                Btn("Send me a code", { send() }, color = C.Teal, small = true, enabled = !busy && email.contains('@'), tag = "acct-send")
+                Btn("Send me a code", { send() }, small = true, enabled = !busy && email.contains('@'), tag = "acct-send")
             } else {
                 T("We mailed a code to ${s.codeSentTo}.", size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
                 OutlinedTextField(
@@ -349,7 +346,7 @@ private fun MoveAsk(state: AppState, n: Int) {
             T(if (n == 1) "PUT YOUR MESS ONLINE?" else "PUT YOUR $n MESSES ONLINE?", size = 12.sp, color = C.Yellow, spacing = .1.em)
             T("Then they open on your other phones too. From now on, every mess you save goes online.", size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
             Wrap(Modifier) {
-                Btn("All", { state.cloudMoveAll() }, color = C.Teal, small = true, tag = "cloud-move-all")
+                Btn("All", { state.cloudMoveAll() }, small = true, tag = "cloud-move-all")
                 Btn("Pick", { state.markMoveAsked(); state.refreshFiles(); state.overlay = Overlay.Files }, small = true, tag = "cloud-move-pick")
                 Btn("Not now", { state.markMoveAsked() }, small = true, tag = "cloud-move-later")
             }

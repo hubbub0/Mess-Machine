@@ -89,9 +89,12 @@ val DOCK_TYPES = listOf(
 // MM-P5 (Dec 7): Repeat is on the bottom bar in the New and Side layouts, so the perform row and its picker leave it out too
 val PERFORM_SKIP = setOf("hold", "rec", "beat", "repeat")
 
-/** Nov 22: keys on the bottom bar and the perform row whose settings a quick swipe up opens, whatever Settings says. */
-// Dec 22: the Repeat key left this set: it swipes four ways itself, and a hold opens its menu (RepeatSwipes.kt)
-val DOCK_FLICK = setOf("pack-toggle", "hold-toggle", "chords-toggle", "keysbar-open", "dock-mouth", "dock-xy")
+/**
+ * MM-P210 (Dec 23): the keys whose settings a quick swipe up opens: only the Perform Row's sideways pitch wheel and
+ * filter, which are held while playing, so a hold cannot be their door. Every other key's settings are a hold with the
+ * fill ring (ui/SettingsDoor.kt); the dock keys' flick up is gone. Upright (the side dock) they slide up, so no swipe.
+ */
+val DOCK_FLICK = setOf("dock-pitch", "dock-cut", "dock-res")
 
 /** Every module you can add, with its name. */
 val CONSOLE_TYPES = listOf(
@@ -3153,6 +3156,9 @@ class AppState(
     var editTab by mutableStateOf(prefs.getString("editTab", "sound") ?: "sound")
     fun pickEditTab(t: String) { editTab = t; prefs.edit().putString("editTab", t).apply() }
     fun closeEdit() { if (tray?.startsWith("edit:") == true) tray = null }
+
+    /** MM-P210: the pitch wheel and filter lie on their sides (the Perform Row), so a swipe up is free for their settings. */
+    fun sidewaysSliders(): Boolean = layout == "new" && barsSide.isEmpty()
 
     fun openTray(kind: String?) { tray = kind; menuArmed = false; if (kind != null) notes.trail("settings $kind") }
 
@@ -6502,7 +6508,7 @@ class AppState(
      * selected pad and has a sound (or while washAll is on); empty pads never.
      */
     fun swipeWashFor(tag: String): Map<String, com.tideclock.messmachine.ui.Family> = when {
-        tag in DOCK_FLICK -> if (opens(Feat.PERFORM)) mapOf("up" to com.tideclock.messmachine.ui.Family.Tools) else emptyMap()
+        tag in DOCK_FLICK -> if (opens(Feat.PERFORM) && sidewaysSliders()) mapOf("up" to com.tideclock.messmachine.ui.Family.Tools) else emptyMap()
         tag == "rec" -> mapOf("down" to com.tideclock.messmachine.ui.Family.Record, "left" to com.tideclock.messmachine.ui.Family.Record)
         // Dec 9 (MM-P38): the loop key swipes all four ways
         (tag == "loop-open" || tag == "loop-key") && !opens(Feat.LOOP_SWIPES) -> emptyMap()
