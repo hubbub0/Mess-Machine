@@ -113,6 +113,9 @@ class LiveRig(@JvmField val rate: Int) {
     private val board = Pedals.Board(rate)
     /** MM-P218: the reverbs' width for this block (the Verb pedal's, then the Skull's), and the Skull on the app reverb. */
     private val sideBuf = FloatArray(8192)
+    private val duckBuf = FloatArray(8192) { 1f }
+    private var dEnv = 0f; private var dGain = 1f
+    private val dA = (1 - exp(-1.0 / (.005 * rate))).toFloat(); private val dR = (1 - exp(-1.0 / (.05 * rate))).toFloat(); private val dS = (1 - exp(-1.0 / (.01 * rate))).toFloat()
     private val skullVerb = Verb(rate)
 
     // organ state
@@ -205,7 +208,15 @@ class LiveRig(@JvmField val rate: Int) {
         for (i in 0 until want) { val x = inBuf[i]; val y = x - micX + micR * micY; micX = x; micY = y; inBuf[i] = y }
         val a = p
         if (a[TH] > 0) throat(a, inBuf, want)
-        board.process(inBuf, 0, want, sideBuf)
+        // MM-P228: the duck follows the mic itself (5 ms rise, 50 ms fall), worked out for the whole block first
+        val dAmt = duck
+        val dOn = dAmt > .005f || dGain < .9999f
+        if (dOn) for (i in 0 until want) {
+            val ax = abs(inBuf[i]); dEnv += (ax - dEnv) * (if (ax > dEnv) dA else dR)
+            dGain += ((1 - dAmt * .92f * ((dEnv - .003f) / .05f).coerceIn(0f, 1f)) - dGain) * dS
+            duckBuf[i] = dGain
+        } else { dEnv = 0f; duckBuf.fill(1f, 0, want) }
+        board.process(inBuf, 0, want, sideBuf, duckBuf)
         process(a, inBuf, want)
         val vol = a[VOL]
         var pk = 0f
@@ -293,8 +304,8 @@ class LiveRig(@JvmField val rate: Int) {
             Vox.skullSet(skullVerb, a[SK + 1])
             for (i in 0 until n) {
                 val y = skullVerb.processMono(x[i])
-                sideBuf[i] += (skullVerb.outL - skullVerb.outR) * .5f * mix * Vox.SKULL_WET
-                x[i] = x[i] * (1 - mix * .5f) + y * mix * Vox.SKULL_WET
+                sideBuf[i] += (skullVerb.outL - skullVerb.outR) * .5f * mix * Vox.SKULL_WET * duckBuf[i]
+                x[i] = x[i] * (1 - mix * .5f) + y * mix * Vox.SKULL_WET * duckBuf[i]
             }
         } else if (a[SK] > 0) {
             val space = a[SK + 1]; val mix = a[SK + 2]

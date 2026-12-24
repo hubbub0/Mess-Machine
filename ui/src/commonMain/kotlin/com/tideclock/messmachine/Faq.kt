@@ -323,6 +323,7 @@ object Faq {
         Line("fx-echo-*", "Echo time", "How far apart the echoes are, in steps."),
         Line("fxin-*", "A vial's lamp", "Lit: the effect is in. Tap to take it out and put it back where it was; hold for its Auto lane."),
         Line("master-throws", "Master throws", "Effects on the whole mix (or aimed at a bus or pad): hold a vial, where you land is how much."),
+        Line("master-duck", "Duck", "The reverb and echo tails sink while the pads play, then bloom back in the gaps. Off at the left; full sinks them about 22 dB."),
         Line("fx-freeze", "Freeze", "Hold it and the pads' reverb keeps ringing what it has for as long as you hold, so you can play over it. Let go and it fades."),
         Line("fx-*", "An FX fader", "A live effect send on this pad. It stays where you leave it; with Rec on while playing, the move records."),
         Line("fxstrip-*", "FX strip", "Live faders for reverb, echo, dirty, crush, chorus, wobble and the pad's filter."),

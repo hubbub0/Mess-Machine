@@ -681,6 +681,7 @@ class Engine(private val rate: Int) {
         // through both, so a big tail pumped the drums), then everything meets the peak limiter
         if (busBuf.size < frames * 2) busBuf = FloatArray(frames * 2)
         busBuf.fill(0f, 0, frames * 2)
+        duckBlock(out, frames)
         soundBuses(busBuf, frames)
         // MM-P225 (Dec 23, Settings "Throws reach my voice"): the live mic joins here, before the throws and the squash.
         // Unplay's copy and Beatbox's loudness are taken first, from the app's own sound, so they stay mic-free
@@ -1953,7 +1954,8 @@ class Engine(private val rate: Int) {
             sEchoL[sEchoW] = echoIn[k * 2] + sbL * eFb
             sEchoR[sEchoW] = echoIn[k * 2 + 1] + sbR * eFb
             sEchoW = (sEchoW + 1) % sEchoL.size
-            val l = yl + el; val rr = yr + er
+            val dg = if (ducking) duckG[k] else 1f
+            val l = (yl + el) * dg; val rr = (yr + er) * dg
             out[k * 2] += l; out[k * 2 + 1] += rr
             busLevel = maxOf(busLevel, abs(l) + abs(rr))
         }
@@ -2340,8 +2342,9 @@ class Engine(private val rate: Int) {
             dlyR[dlyW] = r * wSend * .85f + mtR * mFb
             if (++dlyW >= dlyL.size) dlyW = 0
             if (newFx) { panPh += panInc; if (panPh >= 1) panPh -= 1 }
-            out[i * 2] = l + hl
-            out[i * 2 + 1] = r + hr
+            val dg = if (ducking) duckG[i] else 1f
+            out[i * 2] = l + hl * dg
+            out[i * 2 + 1] = r + hr * dg
         }
         // with no new throw playing, Auto-pan's beat still moves on (a pad aimed at it swings in time), a block at a time
         if (!newFx) { panPh += panInc * frames; panPh -= floor(panPh) }
@@ -2372,6 +2375,29 @@ class Engine(private val rate: Int) {
             val g = 10f.pow(-grDb / 20) * makeup
             out[k * 2] = l * g
             out[k * 2 + 1] = r * g
+        }
+    }
+
+    /*
+     * MM-P228 (Dec 23): Duck. The pads' dry sound (before any throw) is followed with a 5 ms rise and a 50 ms fall; while
+     * it is loud the reverb and echo tails (the pads' and the Echo throw's) sink, up to about -22 dB at full Duck, and
+     * bloom back within about 300 ms of a gap. The gain for each frame of the block is worked out once, here.
+     */
+    private var duckG = FloatArray(0); private var ducking = false
+    private var duckEnv = 0f; private var duckGain = 1f
+    private val duckA = (1 - exp(-1.0 / (.005 * rate))).toFloat(); private val duckR = (1 - exp(-1.0 / (.05 * rate))).toFloat()
+    private val duckS = (1 - exp(-1.0 / (.01 * rate))).toFloat()
+    private fun duckBlock(out: FloatArray, frames: Int) {
+        val amt = fxp[FxParams.DUCK]
+        if (amt < .005f && duckGain > .9999f) { ducking = false; duckEnv = 0f; return }
+        if (duckG.size < frames) duckG = FloatArray(frames * 2)
+        ducking = true
+        for (k in 0 until frames) {
+            val x = maxOf(abs(out[k * 2]), abs(out[k * 2 + 1]))
+            duckEnv += (x - duckEnv) * (if (x > duckEnv) duckA else duckR)
+            val sc = ((duckEnv - .003f) / .05f).coerceIn(0f, 1f)
+            duckGain += ((1 - amt * .92f * sc) - duckGain) * duckS
+            duckG[k] = duckGain
         }
     }
 

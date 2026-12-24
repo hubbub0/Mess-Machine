@@ -179,6 +179,8 @@ object Pedals {
         private val shimmer = Shifter(rate, .06); private var shimLp = 0f
         // MM-P218 (Dec 23): room and shimmer on the one app reverb (Verb.kt); the combs above are Settings' Old reverb
         private val rv = Verb(rate); private var side = 0f
+        /** MM-P228: this sample's duck gain on the wet of the Delay and the Verb (1 = none). */
+        private var dk = 1f
         // MM-P194 (Dec 23): a DC blocker (one-pole high pass at 40 Hz) on the octave-up feedback, so the loop can never
         // build a stuck offset (Shimmer at Size .8 and up used to grow into DC and pin the output)
         private val dcR = exp(-2 * PI * 40.0 / rate).toFloat(); private var shimX = 0f; private var shimY = 0f
@@ -252,16 +254,20 @@ object Pedals {
         fun anyOn(): Boolean { for (i in 1 until on.size) if (on[i]) return true; return false }
 
         /** Run [n] samples of [x] from [off] through the chain, in place. Allocates nothing. */
-        fun process(x: FloatArray, off: Int, n: Int) = process(x, off, n, null)
+        fun process(x: FloatArray, off: Int, n: Int) = process(x, off, n, null, null)
 
         /**
          * MM-P218: the same, and the reverb's width into [sideOut] (sample i - off; left = x + side, right = x - side) for
          * live play, which is stereo. A take stays mono.
          */
-        fun process(x: FloatArray, off: Int, n: Int, sideOut: FloatArray?) {
+        fun process(x: FloatArray, off: Int, n: Int, sideOut: FloatArray?) = process(x, off, n, sideOut, null)
+
+        /** MM-P228: and a duck gain per sample (sample i - off) on the Delay's and the Verb's wet (live play's Duck). */
+        fun process(x: FloatArray, off: Int, n: Int, sideOut: FloatArray?, duck: FloatArray?) {
             if (!anyOn()) { if (sideOut != null) sideOut.fill(0f, 0, n); return }
             for (i in off until off + n) {
                 side = 0f
+                dk = if (duck != null) duck[i - off] else 1f
                 var v = x[i]
                 for (c in chain) if (on[c]) v = when (c) {
                     SQUASH -> squash(v); OCT -> octave(v); SYNTH -> synth(v); DRIVE -> drive(v); FUZZ -> fuzz(v); WAH -> wah(v)
@@ -316,7 +322,7 @@ object Pedals {
             dLp += (e - dLp) * .5f
             dBuf[dW] = v + dLp * dFb
             dW++; if (dW == dBuf.size) dW = 0
-            return v + e * dMix
+            return v + e * dMix * dk
         }
 
         /** Room and shimmer: a Schroeder space (shimmer feeds an octave up back in); spring: a dispersive drippy tank. */
@@ -339,8 +345,8 @@ object Pedals {
             }
             if (!Verb.useOld) {
                 val y = rv.processMono(v)
-                side = (rv.outL - rv.outR) * .5f * vMix * VERB_WET
-                return v * (1 - vMix * .5f) + y * vMix * VERB_WET
+                side = (rv.outL - rv.outR) * .5f * vMix * VERB_WET * dk
+                return v * (1 - vMix * .5f) + y * vMix * VERB_WET * dk
             }
             val inp = v * .03f + shimLp * vShimFb * .03f
             var y = 0f
