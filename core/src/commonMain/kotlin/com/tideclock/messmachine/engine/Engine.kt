@@ -2272,8 +2272,11 @@ class Engine(private val rate: Int) {
             glideTo(padDirt[p], dirtS, dirtZ, p, fk); glideTo(padCrush[p], crushS, crushZ, p, fk); glideTo(padChorus[p], chorS, chorZ, p, fk)
             glideTo(padRing[p], ringS, ringZ, p, fk); glideTo(padWarm[p], warmS, warmZ, p, fk); glideTo(padPhaser[p], phasS, phasZ, p, fk)
             glideTo(padRvb[p], rvbSm, rvbZ, p, fk); glideTo(padEcho[p], echoSm, echoZ, p, fk); glideTo(padVol[p], volS, volZ, p, fk)
-            dirtTopZ[p] = dirtTop[p]
-            dirtTop[p] = topAfter(dirtTop[p], padDirt[p], dirtS[p], fk)
+            // a top that jumps up holds for the whole block (the fade in comes from the glide, as before); only a top
+            // gliding down runs on a line through the block
+            val dPrev = dirtTop[p]; val dNext = topAfter(dPrev, padDirt[p], dirtS[p], fk)
+            dirtTopZ[p] = if (dNext >= dPrev) dNext else dPrev
+            dirtTop[p] = dNext
             crushTop[p] = topAfter(crushTop[p], padCrush[p], crushS[p], fk)
             // roll: this pad's held notes retrigger, from every 2 steps up to every quarter step
             val roll = m[T_ROLL]

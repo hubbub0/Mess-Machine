@@ -2058,13 +2058,15 @@ public class EngineTest {
     Sample kick = lib.load("samples/basement-kick.wav"), snare = lib.load("samples/bw-snare.wav"), hat = lib.load("samples/pot-lid-hat.wav");
     Sample[] drums = {kick, snare, hat}; int[][] dst = {{0, 4, 8, 12}, {4, 12}, {0, 2, 4, 6, 8, 10, 12, 14}};
     SoundEdit sv = new SoundEdit(); sv.rvb = .8; SoundEdit[] deds = {null, sv, null};
-    double[] crest = new double[2], loud = new double[2]; float top = 0;
-    for (int q = 0; q < 2; q++) {
-      float[] o = loopRun(rate, 120, q == 0 ? 0 : 1, drums, dst, deds, rate * 8, null, null);
+    // fix list F12 (Dec 23): Squash 0, .5 and 1. Full Squash keeps the loudness (within 1.5 dB of .5; it was about 7 dB
+    // louder, bought with make-up into the limiter) and still lowers the crest factor (it catches the hits sooner over .5)
+    double[] crest = new double[3], loud = new double[3]; float top = 0; double[] sqs = {0, .5, 1};
+    for (int q = 0; q < 3; q++) {
+      float[] o = loopRun(rate, 120, sqs[q], drums, dst, deds, rate * 8, null, null);
       double e = 0; float p = 0; for (int i = rate * 2 * 2; i < o.length; i++) { e += o[i] * o[i]; p = Math.max(p, Math.abs(o[i])); }
       double rms = Math.sqrt(e / (o.length - rate * 4)); crest[q] = 20 * Math.log10(p / rms); loud[q] = 20 * Math.log10(rms); top = Math.max(top, p);
     }
-    check(crest[0] - crest[1] >= 6 && loud[1] >= loud[0] - .5 && top <= 1f, String.format("P222: full Squash lowers the crest factor %.1f dB (%.1f to %.1f) at %+.1f dB loudness, peak %.3f", crest[0] - crest[1], crest[0], crest[1], loud[1] - loud[0], top));
+    check(Math.abs(loud[2] - loud[1]) <= 1.5 && crest[0] - crest[2] >= 1.5 && top <= 1f, String.format("P222/F12: full Squash keeps the loudness (%+.1f dB against .5) and lowers the crest factor %.1f dB (%.1f to %.1f), peak %.3f", loud[2] - loud[1], crest[0] - crest[2], crest[0], crest[2], top));
     // MM-P223: tape stop over drums and a held chord, on at 2.34 s, off at 5.21 s
     float[] chord = new float[9 * rate]; for (int i = 0; i < chord.length; i++) chord[i] = (float) (.15 * Math.sin(2 * Math.PI * 220 * i / rate));
     SoundEdit lp = new SoundEdit(); lp.loop = true;
