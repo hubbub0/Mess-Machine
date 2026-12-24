@@ -226,7 +226,8 @@ fun SetLabel(text: String) = T(text, size = 11.sp, color = C.Dim, spacing = .1.e
 @Composable
 fun SwitchLine(label: String, on: Boolean, onToggle: () -> Unit, tag: String) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 40.dp).clickable { onToggle() }.tagged(tag)
+        // MM-P229 (Dec 23): every Settings row is 48 dp tall
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onToggle() }.tagged(tag)
             .semantics { role = androidx.compose.ui.semantics.Role.Switch; stateDescription = if (on) "on" else "off" },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -252,6 +253,8 @@ fun LookSettings(state: AppState) {
         SetLabel("PAD SIZE")
         PickSlider(listOf("Small" to null, "Medium" to null, "Big" to null), listOf("small", "medium", "big").indexOf(state.padSize).coerceAtLeast(1),
             { state.pickPadSize(listOf("small", "medium", "big")[it]) }, tags = listOf("padsize-small", "padsize-medium", "padsize-big"), tag = "padsize-chips")
+        // MM-P203 (Dec 23, Tyler: "approved as a setting"): Medium pads grow into the free room; off keeps them square
+        SwitchLine("Pads grow into free room (Medium)", state.padFill.on, { state.padFill.switch() }, "set-padfill")
         // MM-P64: skins and the button looks open at Moth
         val skins = state.opens(com.tideclock.messmachine.Feat.SKINS)
         // build 5 of the overhaul: colour skins. The Look below is the button skin; any skin goes with any Look

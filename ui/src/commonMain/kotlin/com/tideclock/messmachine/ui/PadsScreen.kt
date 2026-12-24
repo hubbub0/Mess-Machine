@@ -44,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.draw.drawBehind
@@ -82,16 +83,28 @@ fun PadsScreen(state: AppState) {
     val small = minOf(full, maxOf(full * .62f, Floor.PAD.rdp * 3.2f + 30.dp))
     // Medium never goes under the 64 real dp drum pad floor (only Small, by choice, does)
     val medium = maxOf(floor, (small + full) / 2)
-    val padW = when (state.padSize) {
-        "big" -> full
-        "small" -> small
+    val dens = androidx.compose.ui.platform.LocalDensity.current.density
+    // MM-P203: the bank row and the Face/Beatbox row, measured, so the pads know the room left between them
+    var bankH by remember { mutableStateOf(73f) }
+    var faceH by remember { mutableStateOf(60f) }
+    val fill = padFillSize(state, maxWidth.value, maxHeight.value, bankH, faceH, packs)
+    val padW = when {
+        fill != null -> fill.gridW.dp
+        state.padSize == "big" -> full
+        state.padSize == "small" -> small
         else -> minOf(medium, (maxHeight - 84.dp - 190.dp * packs).coerceIn(minOf(medium, maxOf(full * (2f / 3f), floor)), full))
     }
+    // MM-P216: one name size for all 16 pads on screen (9 sp or more, up to three lines)
+    val padH = fill?.padH ?: ((padW.value - 30f) / 4f)
+    val nameSp = padNameSize(state, (padW.value - 30f) / 4f, padH)
     ScrollPane {
         PlayViews(state)
+        // MM-P203: when the pads cannot grow any taller (1.4 times their width), the spare room goes above them, so the
+        // grid sits low by the thumbs and the band under Face and Beatbox stays small
+        if (fill != null && fill.spare > 1f) Spacer(Modifier.height(fill.spare.dp))
         // the bank numbers and the picked pad's sound. Its menu, Hold and chords are on the bottom dock, which stays on
         // screen however far down the page you are (build 84, Tyler's Nov 17 note)
-        Row(Modifier.fillMaxWidth().padding(bottom = 12.dp, end = if (state.stepMode) 4.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(if (state.stepMode) 6.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.onSizeChanged { bankH = it.height / dens }.fillMaxWidth().padding(bottom = 12.dp, end = if (state.stepMode) 4.dp else 0.dp), horizontalArrangement = Arrangement.spacedBy(if (state.stepMode) 6.dp else 3.dp), verticalAlignment = Alignment.CenterVertically) {
             if (state.stepMode) BarButtons(state) else BankButtons(state)
         }
         if (state.levelsPad >= 0) Box(Modifier.fillMaxWidth().clickable { state.switchLevels() }.tagged("levels-banner")) {
@@ -101,11 +114,12 @@ fun PadsScreen(state: AppState) {
             color = C.Yellow, modifier = Modifier.padding(bottom = 8.dp))
         // Nov 22 sizing: the pads no longer shrink a second time with View size (the density already scales them);
         // they fill the width, up to 560 real dp, so a drum pad stays well over 64 real dp on any phone
-        Box(Modifier.fillMaxWidth().widthIn(max = 560.rdp).align(Alignment.CenterHorizontally)) {
+        Box(Modifier.fillMaxWidth().widthIn(max = maxOf(560.rdp, padW)).align(Alignment.CenterHorizontally)) {
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 for (r in 0 until 4) {
                     Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = padW).fillMaxWidth().tagged("pad-row-$r"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (c in 0 until 4) if (state.stepMode) StepPad(state, r * 4 + c, Modifier.weight(1f)) else Pad(state, r * 4 + c, Modifier.weight(1f))
+                        for (c in 0 until 4) if (state.stepMode) StepPad(state, r * 4 + c, Modifier.weight(1f))
+                            else Pad(state, r * 4 + c, Modifier.weight(1f), height = fill?.padH?.dp, nameSp = nameSp)
                     }
                     // an open FannyPack drops right here, under its pad's row (one per row)
                     if (!state.keysMode && !state.stepMode) for (pad in state.keyboards.toList()) {
@@ -121,7 +135,7 @@ fun PadsScreen(state: AppState) {
         // the Face key beside Beatbox; the Face's Pads key comes back. Settings, Play tab shows still picks which opens first
         // MM-P180 (Dec 22, Tyler: "face on this side and beatbox on this side"): the bottom row of the pads area, where the
         // Face screen's own Pads key sits: Face on the left, Beatbox on the right
-        if (!state.stepMode) Row(Modifier.align(Alignment.CenterHorizontally).widthIn(max = padW).fillMaxWidth().padding(top = 10.dp).tagged("face-beat-row"),
+        if (!state.stepMode) Row(Modifier.onSizeChanged { faceH = it.height / dens }.align(Alignment.CenterHorizontally).widthIn(max = padW).fillMaxWidth().padding(top = 10.dp).tagged("face-beat-row"),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Btn("Face", { state.face.show(true) }, small = true, tight = true, icon = "Face", tag = "face-key", modifier = Modifier.widthIn(min = Floor.KEY.rdp))
             BeatboxKey(state)
@@ -310,7 +324,10 @@ fun BottomDock(state: AppState) {
     @Suppress("UNUSED_VARIABLE") val sv = state.selV
     @Suppress("UNUSED_VARIABLE") val vv = state.version
     val P = state.project
-    Column(Modifier.fillMaxWidth().rail(state).drawBehind {
+    val dockDens = androidx.compose.ui.platform.LocalDensity.current.density
+    // MM-P233: the dock's height, so the settings tray can sit right on top of it
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { TabBarRoom.dockDp = 0f } }
+    Column(Modifier.fillMaxWidth().onSizeChanged { TabBarRoom.dockDp = it.height / dockDens }.rail(state).drawBehind {
         drawLine(if (UiLook.panel) Hw.Brass else C.Teal, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 2.dp.toPx())
     }.tagged("bottomdock")) {
         if (state.keysBarOpen) KeysPanel(state)
@@ -330,6 +347,9 @@ fun BottomDock(state: AppState) {
             val over = plan.overflow.filter { !keys[it].blank }.map { keys[it].tag }.toSet()
             val moreKeys = plan.overflow.filter { !keys[it].blank }
             androidx.compose.runtime.SideEffect { if (state.dockOverflow != over) state.dockOverflow = over }
+            // MM-P216: one word size for the dock (BarWords.kt), from the words its keys can show and the slot width
+            val dockWord = barWord(keys.filter { !it.blank }.flatMap { it.words } + "More", plan.slot)
+            androidx.compose.runtime.CompositionLocalProvider(LocalBarWord provides dockWord) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
                 for (i in plan.shown) keys[i].body(Modifier.width(plan.slot.dp))
                 if (plan.overflow.isNotEmpty() && moreKeys.isEmpty()) Spacer(Modifier.width(base.dp))
@@ -349,19 +369,29 @@ fun BottomDock(state: AppState) {
                     }
                 }
             // Nov 21 fix: the chord shows only while Chords is on (it used to show the last one with Chords off)
-            val keyText = "${Theory.NN[P.root]} ${P.scale.lowercase()}" + (if (state.chordMode != "off") " · " + chordName(state.chordMode).lowercase() else "") + if (state.keysBarOpen) " ▾" else " ▴"
+            // MM-P216: the key in shorthand ("Cm"), so the readout never cuts it
+            val keyText = keyShort(P.root, P.scale) + (if (state.chordMode != "off") " · " + chordName(state.chordMode).lowercase() else "") + if (state.keysBarOpen) " ▾" else " ▴"
             // MM-P64: the key panel opens at Caterpillar
             if (!state.opens(com.tideclock.messmachine.Feat.KEY_PANEL)) Spacer(Modifier.weight(1f))
             else if (state.look == "classic") Btn(keyText, { state.switchKeysBar() }, small = true, tight = true, tier = Tier.Quiet, tag = "keysbar-open", modifier = Modifier.weight(1f))
             // Nov 21 video: in the panel Look the key reads out on an amber LCD like BPM and Loop (the pink key tile was left over)
-            else if (UiLook.panel) Box(Modifier.weight(1f).padding(start = 4.dp, end = 2.dp).heightIn(min = 40.dp).lcd().clickable { state.switchKeysBar() }.tagged("keysbar-open")
-                .padding(horizontal = 8.dp, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
-                // MM-P74 F5 (Dec 13): two lines, the root over the scale, so a narrow phone shows "C / MINOR", not "C MINOR..."
-                T(keyText.uppercase().replaceFirst(" ", "\n"), size = 12.sp, color = Hw.Amber, lines = 2, family = Lcd, weight = androidx.compose.ui.text.font.FontWeight.Normal)
+            else if (UiLook.panel) BoxWithConstraints(Modifier.weight(1f).padding(start = 4.dp, end = 2.dp).heightIn(min = 40.dp).lcd().clickable { state.switchKeysBar() }.tagged("keysbar-open")
+                .padding(horizontal = 6.dp, vertical = 4.dp), contentAlignment = Alignment.CenterStart) {
+                // MM-P74 F5 (Dec 13): two lines. MM-P216 (Dec 23): the key in shorthand ("Cm") over the chord set, in the
+                // longest form that fits ("TRIADS", "BASEMENT", "BM"), so it never ends in "..." at any width
+                val lcd = Lcd
+                val chordStyle = androidx.compose.ui.text.TextStyle(fontFamily = lcd, fontSize = 9.5.sp)
+                val room = constraints.maxWidth
+                val chord = chordLine(state.chordMode, room) { tm.measure(it, chordStyle, maxLines = 1, softWrap = false).size.width }
+                Column {
+                    T(keyShort(P.root, P.scale) + if (state.keysBarOpen) " ▾" else " ▴", size = 15.sp, color = Hw.Amber, lines = 1, family = Lcd, weight = androidx.compose.ui.text.font.FontWeight.Normal)
+                    if (chord.isNotEmpty()) T(chord, size = 9.5.sp, color = Hw.Amber.copy(alpha = .8f), lines = 1, family = Lcd, weight = androidx.compose.ui.text.font.FontWeight.Normal)
+                }
             }
             else Row(Modifier.weight(1f).clickable { state.switchKeysBar() }.tagged("keysbar-open"), verticalAlignment = Alignment.CenterVertically) {
                 PixIcon("Key and scale", 30.dp)
                 T(keyText.uppercase(), size = 11.sp, color = railText(state), lines = 1, modifier = Modifier.padding(start = 6.dp))
+            }
             }
             }
         }
@@ -519,7 +549,7 @@ fun RootDrag(state: AppState, tag: String, small: Boolean) {
                 }
             }.tagged(tag), contentAlignment = Alignment.Center) {
             T(Theory.NN[P.root], size = if (small) 15.sp else 22.sp, color = if (UiLook.panel) Hw.Amber else C.Yellow, family = if (UiLook.panel) Lcd else Mono, weight = FontWeight.Bold)
-            T("‹ ›", size = 8.sp, color = C.Dim, modifier = Modifier.align(Alignment.BottomCenter))
+            T("‹ ›", size = 9.sp, color = C.Dim, modifier = Modifier.align(Alignment.BottomCenter))  // MM-P230: 9 sp floor
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink)) {
             for ((i, n) in Theory.NN.withIndex()) DropdownMenuItem(text = { T(n, size = 15.sp, color = if (i == P.root) C.Yellow else C.Cream) }, onClick = { open = false; state.setRoot(i) })
@@ -545,8 +575,12 @@ fun chordOptions(scale: String, root: Int, all: Boolean = true): List<Pair<Strin
     return out
 }
 
+/**
+ * One pad of the grid. [height] (MM-P203): the pad's own height when Medium pads grow into the free room (else it is
+ * square). [nameSp] (MM-P216): the one name size the grid worked out for all 16 pads (else it sizes its own name).
+ */
 @Composable
-fun Pad(state: AppState, d: Int, modifier: Modifier) {
+fun Pad(state: AppState, d: Int, modifier: Modifier, height: Dp? = null, nameSp: Float? = null) {
     @Suppress("UNUSED_VARIABLE") val sv = state.selV
     val P = state.project
     var pressed by remember { mutableStateOf(false) }
@@ -584,15 +618,19 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
     val print = if (!keys && !empty) state.printOf(key) else null
     val fill = if (pressed) lerp(base, C.Cream, .55f) else base
     // words on the pad: on the jar they take the pad's colour; on Specimen glass and the Stage body they are light
-    val onPad = if (C.skin.pad == "jar") ink(fill) else C.Cream
+    // MM-P230 (Dec 23): the name in ink on a light pad, cream on a dark one, and a shade under it where neither reads
+    // at 4.5:1 (PadLayout.kt)
+    val nameInk = if (empty || keys) null else padNameInk(base, C.skin.pad)
+    val onPad = nameInk?.color ?: if (C.skin.pad == "jar") ink(fill) else C.Cream
     val onTop = if (C.skin.pad == "band") ink(fill) else onPad
+    val namesUp = state.keysBarOpen || state.tray != null
     // Nov 21: muted (or left out by Drop) pads go dark with a slash; in Mute mode every loaded pad gets a red rim
     val muted = !keys && !lv && !empty && !state.padAudible(i)
     val muteRim = !keys && !lv && !empty && state.muting
     val keyFam = if (keys && state.chordMode != "off") com.tideclock.messmachine.engine.Theory.families(com.tideclock.messmachine.engine.Theory.keyNote(d, P.scale, P.root), state.keyIdx(d), state.chordMode, P.scale, P.root) else 0
     Box(
         modifier
-            .aspectRatio(1f)
+            .then(if (height != null) Modifier.height(height) else Modifier.aspectRatio(1f))
             // MM-P168: a pad swells and brightens for a moment each time it sounds (PadLook.kt)
             .then(if (!keys && !lv && !empty) Modifier.padPulse(state, i) else Modifier)
             .scale(if (pressed) .93f else 1f)
@@ -650,6 +688,11 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
                             drawRoundRect(Color.White.copy(alpha = .16f), topLeft = Offset(5.dp.toPx(), 4.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width - 10.dp.toPx(), 4.dp.toPx()), cornerRadius = CornerRadius(2.dp.toPx()))
                         }
                     }
+                    // MM-P230: the shade under the name, where the pad is too light for cream and too dark for ink
+                    val shade = nameInk?.shade ?: 0f
+                    if (shade > 0f) drawRoundRect(Brush.verticalGradient(*(
+                        if (namesUp) arrayOf(0f to Color.Black.copy(alpha = shade), .5f to Color.Black.copy(alpha = shade), .75f to Color.Transparent, 1f to Color.Transparent)
+                        else arrayOf(0f to Color.Transparent, .38f to Color.Transparent, .62f to Color.Black.copy(alpha = shade), 1f to Color.Black.copy(alpha = shade)))), cornerRadius = r)
                     if (print != null && !hasKeys) drawPrintBand(print.first, print.second, 8.dp.toPx(), r)
                     if (pressed) drawRoundRect(C.Cream, cornerRadius = r, style = Stroke(width = 6.dp.toPx()))
                     if (state.swapFrom == i) drawRoundRect(C.Yellow, cornerRadius = r, style = Stroke(width = 5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 8f))))
@@ -760,10 +803,13 @@ fun Pad(state: AppState, d: Int, modifier: Modifier) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
             MicGlyph(onPad, if (padDp >= 64f) 22.dp else 17.dp)
-            FitT(take, size = padFont(take, state.dockOpen, padDp), color = onPad, weight = FontWeight.Black, lines = 1, modifier = Modifier.tagged("pad-take-$d"))
+            if (nameSp != null) T(take, size = nameSp.sp, color = onPad, weight = FontWeight.Black, lines = 1, modifier = Modifier.tagged("pad-take-$d"))
+            else FitT(take, size = padFont(take, state.dockOpen, padDp), color = onPad, weight = FontWeight.Black, lines = 1, modifier = Modifier.tagged("pad-take-$d"))
         }
+        // MM-P216 (Dec 23): every pad's name at the grid's one size, up to three lines, never cut
+        else if (nameSp != null && !empty) PadName(main, nameSp, onPad, if (namesUp) Modifier.align(Alignment.TopStart).padding(top = 18.dp) else Modifier.align(Alignment.BottomStart))
         else FitT(main, size = padFont(main, state.dockOpen, padDp), color = if (empty) C.Empty else onPad, weight = FontWeight.Black, lines = 2,
-            modifier = if (!empty && (state.keysBarOpen || state.tray != null)) Modifier.align(Alignment.TopStart).padding(top = 18.dp) else Modifier.align(Alignment.BottomStart))
+            modifier = if (!empty && namesUp) Modifier.align(Alignment.TopStart).padding(top = 18.dp) else Modifier.align(Alignment.BottomStart))
     }
 }
 
@@ -856,6 +902,15 @@ fun PadMenu(state: AppState, i: Int) {
     }
 }
 
+/** MM-P216: a pad's name at the grid's one size, up to three lines (the line height [padNameSize] measured with). */
+@Composable
+private fun PadName(text: String, sp: Float, color: Color, modifier: Modifier) {
+    androidx.compose.material3.Text(
+        text, modifier = modifier, color = color, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        style = androidx.compose.ui.text.TextStyle(fontFamily = Archivo, fontWeight = FontWeight.Black, fontSize = sp.sp, lineHeight = (sp * 1.15f).sp),
+    )
+}
+
 /** A pad's name size: smaller for long words, so a word never breaks in the middle. */
 fun padFont(title: String, narrow: Boolean, padDp: Float = 0f): androidx.compose.ui.unit.TextUnit {
     val longest = title.split(" ").maxOfOrNull { it.length } ?: 1
@@ -864,10 +919,10 @@ fun padFont(title: String, narrow: Boolean, padDp: Float = 0f): androidx.compose
         // middle there), and a Fold opened has room for bigger names
         val room = padDp - 16f
         val cap = (room / 6f).coerceIn(11.5f, 15f)
-        return minOf(cap, room * 1.13f / maxOf(1, longest)).coerceAtLeast(7f).sp
+        return minOf(cap, room * 1.13f / maxOf(1, longest)).coerceAtLeast(PAD_NAME_MIN).sp
     }
     val base = if (narrow) 10f else 11.5f
-    return minOf(base, (if (narrow) 66f else 78f) / maxOf(1, longest)).coerceAtLeast(7f).sp
+    return minOf(base, (if (narrow) 66f else 78f) / maxOf(1, longest)).coerceAtLeast(PAD_NAME_MIN).sp
 }
 
 /** The shared look of a small coloured square used in lists. */
