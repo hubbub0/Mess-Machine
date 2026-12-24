@@ -2290,6 +2290,29 @@ public class EngineTest {
     float[] wb = new float[384]; int most = 0; for (int i = 0; i < 400; i++) { busy.render(wb, 192); most = Math.max(most, busy.activeVoices()); }
     long bb = allocOver(busy, 2000);
     check(most > 0 && bb == 0, "P197: a busy engine (" + most + " voices, nine throws, XY) allocates nothing per block: " + bb + " bytes over 2000 blocks");
+    // fix list F7 (Dec 23): the newer busy paths too: Freeze, Tape stop, Stutter (and a length change), Duck, Old reverb on
+    // and off, Throws reach my voice, and a live rig with the Verb and Delay pedals and the Skull
+    p.fxp[FxParams.DUCK] = .8f;
+    for (int pass = 0; pass < 2; pass++) {
+      Verb.useOld = pass == 0;
+      Engine b2 = new Engine(48000);
+      b2.setSnapshot(Engine.Snapshot.build(p, lib, new Engine.Live()));
+      float[] mic = new float[48000 * 40]; for (int i = 0; i < mic.length; i++) mic[i] = (float) (.2 * Math.sin(2 * Math.PI * 220 * i / 48000.0));
+      LiveRig rig = new LiveRig(48000);
+      LiveSource ms = new LiveSource() { int at = 0; public int read(float[] buf, int frames) { for (int i = 0; i < frames; i++) buf[i] = mic[(at + i) % mic.length]; at += frames; return frames; } public int waiting() { return 192; } public void skip(int frames) {} };
+      rig.attach(ms); rig.on = true;
+      Map<String, float[]> ok = new HashMap<>(); ok.put("skull", new float[]{.6f, .4f});
+      rig.set(Arrays.asList("delay", "verb"), new HashMap<>(), Collections.singletonList("skull"), ok, 120, 1f);
+      b2.live = rig; b2.throwsReachVoice = pass == 1;
+      b2.play();
+      for (String f : new String[]{"echo", "gate", "freeze", "tape"}) b2.fx(f, true);
+      b2.stutterLength(2f); b2.fx("stutter", true);
+      float[] w2 = new float[384]; for (int i = 0; i < 400; i++) b2.render(w2, 192);
+      b2.stutterLength(4f);
+      long b2b = allocOver(b2, 2000);
+      check(b2b == 0, "F7: Freeze, Tape stop, Stutter, Duck, " + (pass == 0 ? "Old reverb" : "the new reverb, Throws reach my voice") + " and a live rig allocate nothing per block: " + b2b + " bytes over 2000 blocks");
+    }
+    Verb.useOld = false;
   }
 
   /**
