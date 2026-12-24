@@ -7,7 +7,15 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import androidx.compose.ui.test.click
 import org.junit.Test
 
 /**
@@ -172,5 +180,111 @@ class BigTestGuide23 : BigTestBase() {
         rule.onNodeWithTag("menu").performClick(); sweep("top menu")
         println("GUIDE FAQ MISSING: $missing")
         assertTrue("controls with no FAQ line: $missing", missing.isEmpty())
+    }
+    /** The speed guide (rewritten Dec 23): on the Pads page of the New layout, every stop's ring finds its control. */
+    @Test fun speedGuideFindsEveryStop() {
+        assertEquals("new", state.layout)
+        tab("Pads")
+        rule.runOnUiThread { state.startSpeedGuide() }; settle()
+        val lost = ArrayList<String>()
+        for ((i, stop) in com.tideclock.messmachine.ui.SPEED_STOPS.withIndex()) {
+            rule.runOnUiThread { state.speedStop = i }; settle()
+            val r = com.tideclock.messmachine.ui.TutHi.rects[stop.first]
+            if (r == null || r.width < 2f || r.height < 2f) lost.add(stop.first)
+            if (i == 0) shot("guide23-speed-0")
+        }
+        rule.onNodeWithTag("speed-done").performClick(); settle()
+        assertTrue("speed guide stops with nothing to ring: $lost", lost.isEmpty())
+        // no stop names a key that is gone
+        for ((_, t) in com.tideclock.messmachine.ui.SPEED_STOPS) for (w in listOf("Bail", "Toss", "Library", "What the FAQ", "flick")) assertTrue("speed guide names $w: $t", !hasWord(t, w))
+    }
+
+    private fun lessonStep() = run { state.tutTick(); settle(); state.tutTick(); state.tutStep }
+
+    /** The new Face lesson, done by touch: Face key, drums, teeth, an eye, back to the pads. */
+    @Test fun faceLessonByTouch() {
+        rule.runOnUiThread { state.startTutorial(Tutorials.byId("face")!!) }; settle()
+        at("face-key").performClick(); settle()
+        assertEquals("the Face key moves it on", 1, lessonStep())
+        for (z in listOf("cheek-r", "cheek-l", "nose")) { faceTap(z); loudest(2048) }
+        assertEquals("three drums move it on", 2, lessonStep())
+        for (k in 0 until 3) { faceTap("teeth-up"); loudest(2048) }
+        assertEquals("the teeth move it on", 3, lessonStep())
+        faceTap("eye-l"); loudest(2048)
+        assertEquals("an eye moves it on", 4, lessonStep())
+        shot("guide23-face-lesson")
+        at("face-pads").performClick(); settle(); state.tutTick(); settle()
+        assertTrue("the lesson is done", state.tut == null && "face" in state.tutsDone)
+    }
+
+    /** The new Undo lesson by touch: steps, Undo, a swipe up for Redo. */
+    @Test fun undoLessonByTouch() {
+        rule.runOnUiThread { state.startTutorial(Tutorials.byId("undo")!!) }; settle()
+        tab("Steps")
+        at("steps-0").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .1f, centerY)) }; settle()
+        rule.onNodeWithTag("steps-0").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .4f, centerY)) }; settle()
+        assertEquals("two steps move it on", 1, lessonStep())
+        rule.onNodeWithTag("undo").performClick(); settle()
+        assertEquals("Undo moves it on", 2, lessonStep())
+        rule.onNodeWithTag("undo").performTouchInput { swipeUp(durationMillis = 120) }; settle(); state.tutTick(); settle()
+        assertTrue("a swipe up (Redo) ends it", state.tut == null && "undo" in state.tutsDone)
+    }
+
+    /** The new loop key lesson by touch: a step, then swipes right (clone into B), down (back to A), left (double). */
+    @Test fun loopKeyLessonByTouch() {
+        rule.runOnUiThread { state.startTutorial(Tutorials.byId("loopkey")!!) }; settle()
+        tab("Steps")
+        at("steps-0").performTouchInput { click(androidx.compose.ui.geometry.Offset(width * .1f, centerY)) }; settle()
+        assertEquals(1, lessonStep())
+        rule.onNodeWithTag("loop-open").performTouchInput { swipeRight(durationMillis = 120) }; settle()
+        assertEquals("the clone into B moves it on (loop ${state.project.cur})", 2, lessonStep())
+        rule.onNodeWithTag("loop-open").performTouchInput { swipeDown(durationMillis = 120) }; settle()
+        assertEquals("back to A moves it on", 3, lessonStep())
+        rule.onNodeWithTag("loop-open").performTouchInput { swipeLeft(durationMillis = 120) }; settle(); state.tutTick(); settle()
+        assertTrue("the double ends it", state.tut == null && "loopkey" in state.tutsDone)
+    }
+
+    /** The new Capture lesson: Play, hits with Rec off, a swipe left on Rec, Stop. */
+    @Test fun captureLessonByTouch() {
+        rule.runOnUiThread { state.startTutorial(Tutorials.byId("capture")!!) }; settle()
+        rule.onNodeWithTag("play").performClick(); settle()
+        assertEquals(1, lessonStep())
+        val buf = FloatArray(256 * 2)
+        val spb = (state.rate * 60.0 / state.project.bpm / 4).toLong()
+        repeat(6) { h ->
+            var at = 0L
+            while (at < spb * 3) { state.engine.render(buf, 256); at += 256 }
+            state.padDown(h % 3); state.engine.render(buf, 256); state.padUp(h % 3)
+        }
+        state.engine.render(buf, 256); state.tick(System.nanoTime()); settle()
+        assertEquals("hits with Rec off move it on", 2, lessonStep())
+        assertFalse("and wrote nothing yet", state.project.pat().used())
+        rule.onNodeWithTag("rec").performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width - 4f, centerY), androidx.compose.ui.geometry.Offset(width - 204f, centerY), 120) }
+        state.engine.render(buf, 256); state.tick(System.nanoTime()); settle()
+        assertEquals("Capture moves it on", 3, lessonStep())
+        rule.onNodeWithTag("stop").performClick(); settle(); state.tutTick(); settle()
+        assertTrue("Stop ends it", state.tut == null && "capture" in state.tutsDone)
+    }
+
+    /** The new Pedals lesson: Live, Pedals, stomp Drive, its screw, close and stomp it off (the board is left as it was). */
+    @Test fun pedalsLessonByTouch() {
+        val before = state.pedalOn.toList()
+        rule.runOnUiThread { if ("drive" in state.pedalOn) state.stomp("drive") }; settle()
+        // the Live tab opens on the part last shown: start from the Pool so the slider step has something to do
+        rule.runOnUiThread { state.liveRoom.openView("pool") }; settle()
+        rule.runOnUiThread { state.startTutorial(Tutorials.byId("pedals")!!) }; settle()
+        rule.onNodeWithTag("tab-Live").performClick(); settle()
+        assertEquals(1, lessonStep())
+        at("live-view-pedals").performClick(); settle()
+        assertEquals("Pedals on the slider moves it on (${state.liveRoom.view})", 2, lessonStep())
+        at("pedal-drive").performClick(); settle()
+        assertEquals("stomping Drive moves it on", 3, lessonStep())
+        at("pedal-set-drive").performClick(); settle()
+        assertEquals("its screw moves it on", 4, lessonStep())
+        shot("guide23-pedals-lesson")
+        at("pedal-knobs-close").performClick(); settle()
+        at("pedal-drive").performClick(); settle(); state.tutTick(); settle()
+        assertTrue("closing and stomping off ends it", state.tut == null && "pedals" in state.tutsDone)
+        assertEquals("the board is as it was", before.filter { it != "drive" }, state.pedalOn.filter { it != "drive" })
     }
 }
