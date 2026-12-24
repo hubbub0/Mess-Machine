@@ -301,6 +301,59 @@ public class EngineTest {
         ce.cancel(8); ce.render(buf, 256);
         check(ce.pollRec() == null, "swipe cancel: a lifted hit stays recorded");
     }
+    // MM-P226 (Dec 23): Capture. Four bars of pad hits and a held two-note key, played with Rec off, then Capture: the same
+    // events Rec would have written with Rec on. With Rec on, Capture has nothing new. Played while stopped, the first
+    // hit lands on step 0 and the rest follow by the frame.
+    {
+      double spbC = rate * 60.0 / p.bpm / 4;
+      java.util.function.Function<Boolean, java.util.List<String>> run = recOn -> {
+        Engine ce = new Engine(rate);
+        Engine.Live cl = new Engine.Live(); cl.rec = recOn;
+        ce.setSnapshot(Engine.Snapshot.build(p, lib, cl));
+        float[] cb = new float[256 * 2];
+        ce.play();
+        int at = 0, id = 100;
+        // hits about every 2.5 steps (mid-step, so a microsecond of clock never flips a rounding), pads 1 to 3, over 4 bars
+        for (int h = 0; h < 24; h++) {
+          int to = (int) ((h * 2.5 + 1.3) * spbC / 256);
+          while (at < to) { ce.render(cb, 256); at++; }
+          if (h == 9) { ce.down(id, 7, new int[]{0, 4}, true); ce.render(cb, 256); at++; for (int k = 0; k < (int) (spbC * 2 / 256); k++) { ce.render(cb, 256); at++; } ce.up(id++); }
+          else { ce.down(id, 1 + h % 3, new int[]{0}, false); ce.render(cb, 256); at++; ce.up(id++); }
+        }
+        ce.render(cb, 256);
+        java.util.List<String> got = new java.util.ArrayList<>();
+        Engine.RecEvent ev0;
+        while ((ev0 = ce.pollRec()) != null) got.add(ev0.type + " " + ev0.key + " " + ev0.step + " " + ev0.len + " " + java.util.Arrays.toString(ev0.pitches));
+        ce.capture(); ce.render(cb, 256);
+        java.util.List<Engine.RecEvent> cap = ce.takeCaptured();
+        java.util.List<String> capS = new java.util.ArrayList<>();
+        if (cap != null) for (Engine.RecEvent c : cap) capS.add(c.type + " " + c.key + " " + c.step + " " + c.len + " " + java.util.Arrays.toString(c.pitches));
+        // recOn: what Rec wrote, then what Capture found (nothing); recOff: Capture's
+        if (recOn) { got.add("|"); got.addAll(capS); return got; }
+        return capS;
+      };
+      java.util.List<String> withRec = run.apply(true), captured = run.apply(false);
+      int bar = withRec.indexOf("|");
+      java.util.List<String> recPart = withRec.subList(0, bar), afterRec = withRec.subList(bar + 1, withRec.size());
+      java.util.List<String> a1 = new java.util.ArrayList<>(recPart), a2 = new java.util.ArrayList<>(captured);
+      java.util.Collections.sort(a1); java.util.Collections.sort(a2);
+      check(a1.size() >= 20 && a1.equals(a2), "capture: 4 bars played with Rec off, then Capture, give exactly what Rec on wrote (" + a2.size() + " events vs " + a1.size() + ")" + (a1.equals(a2) ? "" : ": rec " + a1 + " capture " + a2));
+      check(afterRec.isEmpty(), "capture: with Rec on nothing is written twice (" + afterRec.size() + " more)");
+      check(a2.stream().anyMatch(x -> x.startsWith(Engine.RecEvent.NOTES + " ") && x.endsWith("[0, 4]")), "capture: the held key comes back as a two-note chord with its length");
+      // stopped: three hits 4 steps apart; Capture puts them on 0, 4, 8
+      Engine se = new Engine(rate); se.setSnapshot(Engine.Snapshot.build(p, lib, new Engine.Live()));
+      float[] sb = new float[256 * 2];
+      for (int h = 0; h < 3; h++) { se.down(200 + h, 2, new int[]{0}, false); se.render(sb, 256); se.up(200 + h); int k = 1; while (k * 256 < 4 * spbC) { se.render(sb, 256); k++; } }
+      se.capture(); se.render(sb, 256);
+      java.util.List<Engine.RecEvent> sc = se.takeCaptured();
+      String steps = ""; if (sc != null) for (Engine.RecEvent c : sc) steps += c.step + " ";
+      check(sc != null && sc.size() == 3 && sc.get(0).step == 0 && Math.abs(sc.get(1).step - 4) <= 1 && Math.abs(sc.get(2).step - 8) <= 1, "capture: played while stopped, the first hit lands on step 1 and the rest follow at the tempo: " + steps);
+      // nothing played: an empty answer, not a missing one
+      Engine ne = new Engine(rate); ne.setSnapshot(Engine.Snapshot.build(p, lib, new Engine.Live()));
+      ne.capture(); ne.render(sb, 256);
+      java.util.List<Engine.RecEvent> nc = ne.takeCaptured();
+      check(nc != null && nc.isEmpty() && ne.takeCaptured() == null, "capture: with nothing played it answers once, empty");
+    }
     // Nov 22 (Tyler: a count-in): with a count-in the loop waits a bar of clicks at its top, then starts
     {
         Engine ke = new Engine(rate);

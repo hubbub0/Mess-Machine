@@ -165,7 +165,7 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
     private var sessionNanos = 0L
 
     /* ---- MM-P147: the delay chain, measured on the audio thread every 64 blocks ---- */
-    private val partsBuf = LongArray(10)
+    private val partsBuf = LongArray(13)
     @Volatile private var ringMs = -1.0
     @Volatile private var devBufMs = -1.0
     @Volatile private var halMs = -1.0
@@ -179,6 +179,19 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
     @Volatile private var bestOutMs = -1.0
     @Volatile private var opens = 0
     @Volatile private var driftReopens = 0
+    /* MM-P202: AAudio's own buffer, where it started (1 burst exclusive, 2 shared) and how often the device's underruns grew it */
+    @Volatile private var devStartFrames = 0
+    @Volatile private var devGrown = 0
+    @Volatile private var devShrunk = 0
+    /* MM-P202: how the writer woke this stream: the callback's signal or the backstop timer; the ring's own short reads */
+    @Volatile private var wokeSignal = 0L
+    @Volatile private var wokeTimer = 0L
+    @Volatile private var ringDry = 0L
+    /** MM-P201: the phone's own part of the delay in frames, from the timestamps; -1 until known for this stream. */
+    @Volatile private var halFrames = -1
+    /** MM-P201: what the recording clock uses now, for the Latency sheet: "measured" or "buffers only". */
+    @Volatile override var recClock = "not started"
+        private set
     private val reopenLog = ArrayDeque<String>()
 
     private fun noteReopen(why: String) {
@@ -194,9 +207,14 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
         val out = f(outputMs)
         val reopened = synchronized(reopenLog) { if (reopenLog.isEmpty()) "never reopened" else "reopened: " + reopenLog.joinToString(", ") }
         val mic = MicWatch.text()
-        if (path == "AudioTrack") return "out $out ms on AudioTrack (fast path $fastPath), buffer ${"%.1f".format(ms(bufferFrames))} ms, grown $grown given back $shrunk, $reopened; mic: $mic"
+        if (path == "AudioTrack") return "out $out ms on AudioTrack (fast path $fastPath), buffer ${"%.1f".format(ms(bufferFrames))} ms, grown $grown given back $shrunk, recording clock $recClock, $reopened; mic: $mic"
+        val devStart = if (devBurst > 0 && devStartFrames > 0) "${devStartFrames / devBurst} burst${if (devStartFrames / devBurst == 1) "" else "s"}" else "?"
+        val wokeAll = wokeSignal + wokeTimer
+        val woke = if (wokeAll > 0) "writer woken by the speaker ${wokeSignal * 100 / wokeAll}%, by its timer ${wokeTimer * 100 / wokeAll}%" else "writer not woken yet"
         return "out $out ms = app ring ${f(ringMs)} + device buffer ${f(devBufMs)} + phone ${f(halMs)} ms (timestamps); " +
-            "device buffer $devBufFrames of $devCapFrames frames, its burst $devBurst; ring ${if (extraFrames > 0) "+$extraFrames frames over its start" else "at its start"}, grown $grown given back $shrunk; " +
+            "device buffer $devBufFrames of $devCapFrames frames (started at $devStart, grown $devGrown given back $devShrunk on device underruns), its burst $devBurst; " +
+            "ring ${if (extraFrames > 0) "+$extraFrames frames over its start" else "at its start"} (one block plus one burst), grown $grown given back $shrunk, $ringDry short reads; $woke; " +
+            "recording clock $recClock; " +
             "${if (exclusive) "exclusive (MMAP)" else "shared"}, ${if (lowLatency) "low latency" else "slower path"}; opened $opens times, $reopened; " +
             "best this session ${f(bestOutMs)} ms; mic: $mic"
     }
@@ -212,12 +230,27 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
         lastLifeNanos = 0L
         // MM-P147: a new stream starts its own reading, so the top bar never shows the last stream's number
         outputMs = -1.0
-        // the ring holds one engine block plus two of the device's bursts to start, like the old path's three bursts
-        val startFill = burst + dev * 2
+        // MM-P202: the ring holds one engine block plus one of the device's bursts to start (was two bursts): the callback
+        // now wakes the writer the moment it frees room, so one burst of cushion is enough; clicks still grow it
+        val startFill = burst + dev
         var fill = startFill
         NativeOut.setFill(fill)
-        val devBuf = NativeOut.deviceBuffer()
-        fun latency() { bufferFrames = fill + devBuf; engine.setLatencyFrames(fill + devBuf) }
+        // MM-P202: AAudio's own buffer starts at one burst on the exclusive path (two when shared) and grows on its underruns
+        var devBuf = NativeOut.deviceBuffer()
+        devStartFrames = devBuf
+        val devStart = devBuf
+        var devLastXrun = System.nanoTime()
+        var xrunSeen = 0L
+        var drySeen = 0L
+        halFrames = -1
+        // MM-P201: hits played with Rec on and the playhead go by the measured delay (ring + device buffer + the phone's
+        // own part from the timestamps); before the timestamps give a number, by the buffers alone
+        fun latency() {
+            bufferFrames = fill + devBuf
+            val h = halFrames
+            recClock = if (h >= 0) "measured (timestamps)" else "buffers only (no timestamps yet)"
+            engine.setLatencyFrames(fill + devBuf + maxOf(0, h))
+        }
         latency()
         val mode = NativeOut.mode()
         path = "AAudio ($mode)"
@@ -263,7 +296,25 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
                     underruns = u
                     val now = System.nanoTime()
                     if (u > seen) repeat(minOf(u - seen, 64)) { clickAt[clickN and 63] = now; clickN++ }
-                    if (u > seen && fill < startFill + burst * growCap) { fill += burst; grown++; growVoices = maxOf(growVoices, engine.activeVoices()); NativeOut.setFill(fill); latency() }
+                    // MM-P202: the ring grows on its own short reads (the writer was late); the device's underruns grow
+                    // AAudio's buffer instead (the callback itself was late), each a burst at a time, both up to growCap
+                    val ok = NativeOut.parts(now, rate, partsBuf) == 0
+                    val dryNow = if (ok) partsBuf[10] else drySeen
+                    val xrunNow = if (ok) partsBuf[6] else xrunSeen
+                    if (ok) { wokeSignal = partsBuf[11]; wokeTimer = partsBuf[12]; ringDry = dryNow }
+                    if (dryNow > drySeen && fill < startFill + burst * growCap) { fill += burst; grown++; growVoices = maxOf(growVoices, engine.activeVoices()); NativeOut.setFill(fill); latency() }
+                    if (xrunNow > xrunSeen && devBuf < devStart + dev * growCap) {
+                        val got = NativeOut.setDeviceBuffer(devBuf + dev)
+                        if (got > devBuf) { devBuf = got; devGrown++; growVoices = maxOf(growVoices, engine.activeVoices()); latency() }
+                    }
+                    if (xrunNow > xrunSeen) devLastXrun = now
+                    else if (devBuf > devStart && now - devLastXrun > 20_000_000_000L) {
+                        // twenty clean seconds: give a burst of AAudio's buffer back
+                        val got = NativeOut.setDeviceBuffer(devBuf - dev)
+                        if (got in devStart until devBuf) { devBuf = got; devShrunk++; latency() }
+                        devLastXrun = now
+                    }
+                    drySeen = dryNow; xrunSeen = xrunNow
                     if (fill > startFill + burst * growCap) { fill = startFill + burst * growCap; NativeOut.setFill(fill); latency() }
                     if (u > seen) lastClick = now
                     else if (fill > startFill && now - lastClick > 10_000_000_000L) { fill -= burst; shrunk++; NativeOut.setFill(fill); latency(); lastClick = now }
@@ -288,7 +339,13 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
                         ringMs = partsBuf[0] * k
                         devBufMs = partsBuf[1] * k
                         val h = partsBuf[2]
-                        if (h >= 0) { val hm = h * k; halMs = if (halMs < 0) hm else halMs + (hm - halMs) * .2 }
+                        if (h >= 0) {
+                            val hm = h * k; halMs = if (halMs < 0) hm else halMs + (hm - halMs) * .2
+                            // MM-P201: the phone's part goes into the recording clock (smoothed; under 200 ms, so a bad
+                            // reading never throws every hit)
+                            val hf = (halMs * rate / 1000).toInt()
+                            if (hf in 0..rate / 5 && hf != halFrames) { halFrames = hf; latency() }
+                        }
                         devBufFrames = partsBuf[3].toInt(); devCapFrames = partsBuf[4].toInt(); devBurst = partsBuf[5].toInt()
                         exclusive = partsBuf[7] == 1L; lowLatency = partsBuf[8] == 1L
                     }
@@ -356,7 +413,13 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
         if (size <= 0) size = track.bufferSizeInFrames
         val startSize = size
         bufferFrames = size
-        engine.setLatencyFrames(size + burst)
+        // MM-P201: the recording clock goes by the track's own timestamp once it has one, by the buffer before
+        fun trackLatency() {
+            val m = outputMs
+            recClock = if (m > 0) "measured (timestamps)" else "buffers only (no timestamps yet)"
+            engine.setLatencyFrames(if (m > 0 && m < 200) (m * rate / 1000).toInt() else size + burst)
+        }
+        trackLatency()
         val buf = FloatArray(burst * 2)
         val ts = AudioTimestamp()
         var written = 0L
@@ -389,16 +452,16 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
                         val g = track.setBufferSizeInFrames(size + burst)
                         if (g > 0) { size = g; grown++; growVoices = maxOf(growVoices, engine.activeVoices()) }
                         bufferFrames = size
-                        engine.setLatencyFrames(size + burst)
+                        trackLatency()
                     }
-                    if (size > startSize + burst * growCap) { val s2 = track.setBufferSizeInFrames(startSize + burst * growCap); if (s2 > 0) { size = s2; bufferFrames = size; engine.setLatencyFrames(size + burst) } }
+                    if (size > startSize + burst * growCap) { val s2 = track.setBufferSizeInFrames(startSize + burst * growCap); if (s2 > 0) { size = s2; bufferFrames = size; trackLatency() } }
                     if (u > seen) lastClick = now
                     else if (size > startSize && now - lastClick > 10_000_000_000L) {
                         // ten clean seconds: give one burst back, so a click does not cost lag for long (Nov 18: 60 s let it creep)
                         val s = track.setBufferSizeInFrames(size - burst)
                         if (s > 0) { size = s; shrunk++ }
                         bufferFrames = size
-                        engine.setLatencyFrames(size + burst)
+                        trackLatency()
                         lastClick = now
                     }
                     seen = u
@@ -406,7 +469,7 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
                     if (track.getTimestamp(ts) && ts.framePosition > 0) {
                         val behind = written - ts.framePosition - (now - ts.nanoTime) * rate / 1e9
                         val m = behind * 1000.0 / rate
-                        if (m in 0.0..2000.0) outputMs = if (outputMs < 0) m else outputMs + (m - outputMs) * .2
+                        if (m in 0.0..2000.0) { outputMs = if (outputMs < 0) m else outputMs + (m - outputMs) * .2; trackLatency() }
                     }
                     if (n % 1024 == 0) {
                         loadPeak = peak; peak = 0.0
@@ -459,9 +522,11 @@ object NativeOut {
     external fun behind(now: Long, rate: Int): Long
     external fun mode(): String
     external fun deviceBuffer(): Int
+    /** MM-P202: AAudio's own buffer in frames (the writer thread only); returns what it took, -1 when closed. */
+    external fun setDeviceBuffer(frames: Int): Int
     /** MM-P119: the output's device id (0 when closed), to tell headphones from the speaker. */
     external fun deviceId(): Int
-    /** MM-P147: the delay's parts in frames (see mmaudio.c); 0 when filled, -1 when closed. */
+    /** MM-P147: the delay's parts in frames (see mmaudio.c; 13 longs since MM-P202); 0 when filled, -1 when closed. */
     external fun parts(now: Long, rate: Int, out: LongArray): Int
     external fun close()
 }

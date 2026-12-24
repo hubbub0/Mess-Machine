@@ -683,9 +683,11 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
         val bpm = s.project.bpm
         val bars = poolBars
         val recipe0 = recipeOf(poolChain)
-        val delayMs = measuredDelayMs
         // a live take knows where it sat against the copy, sample for sample (Vocal.lastTakeTapOffset)
         val liveOff = if (poolLive) s.vocal.lastTakeTapOffset else Int.MIN_VALUE
+        // MM-P201: what lines it up when Unplay cannot hear the beat: the delay test (live), the speaker test saved for
+        // this route, the phone's own clock, and a plain guess only when nothing is measured (was a fixed 120 ms)
+        val pd = s.latency.poolDelay(liveOff != Int.MIN_VALUE)
         poolLive = false
         val clean = s.unplay
         val dry = dryRoom
@@ -695,10 +697,10 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
             val start = if (liveOff != Int.MIN_VALUE) {
                 // the live mic: bar 1 left the speaker at the mark, and your playing on it reached the mic one measured
                 // round trip later (the delay test's number; live play only runs once it has one)
-                ((mark - liveOff).toLong() * r / engRate).toInt() + (delayMs ?: GUESS_DELAY_MS) * r / 1000
+                ((mark - liveOff).toLong() * r / engRate).toInt() + pd.ms * r / 1000
             } else {
                 // where bar 1 is in the take: the mark (in the copy) moved by how far the take lags the copy
-                val lag = if (u.matched) -u.delay else ((delayMs ?: GUESS_DELAY_MS) * r / 1000)
+                val lag = if (u.matched) -u.delay else (pd.ms * r / 1000)
                 (mark.toLong() * r / engRate).toInt() + lag
             }
             val len = (bars * 4 * 60.0 / bpm * r).toInt()
@@ -710,7 +712,7 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
             val title = "Live take ${s.bench.count("mic") + 1}"
             val key = s.bench.addSample("mic", title, Sample("live", loop.data, r), bpm.toDouble(), bars * 4)
             if (m != null) takes.adopt(key, take0, played, engRate, m.flags, recipe, title, bpm.toDouble(), bars * 4)
-            val line = (m?.line ?: u.line) + if (liveOff != Int.MIN_VALUE || !u.matched) " Lined up by ${if (delayMs != null) "your phone's measured delay" else "a guessed delay"}." else ""
+            val line = (m?.line ?: u.line) + if (liveOff != Int.MIN_VALUE || !u.matched) " Lined up by ${pd.how} (${pd.ms} ms)." else ""
             rememberLine(key, line)
             main.post {
                 s.busy = null
@@ -739,7 +741,5 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
 
     companion object {
         val VIEWS = listOf("pool", "pedals", "vox")
-        /** When nothing better is known: a typical phone's mic-to-speaker-and-back delay. [Guessing] */
-        const val GUESS_DELAY_MS = 120
     }
 }

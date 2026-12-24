@@ -97,7 +97,7 @@ object SwipeMarks {
      */
     fun words(tag: String): Map<String, String>? = when {
         tag == "undo" -> UNDO_WORDS
-        tag == "rec" -> mapOf("down" to "AUTOMATION")
+        tag == "rec" -> linkedMapOf("left" to "CAPTURE", "down" to "AUTOMATION")
         tag == "menu" -> mapOf("down" to "QUICK NOTE")
         tag == "bpm" -> mapOf("left" to "SLOWER", "right" to "FASTER")
         tag == "clean-strip" -> mapOf("up" to "BARS BACK")

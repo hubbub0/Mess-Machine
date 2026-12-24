@@ -3059,11 +3059,42 @@ class BigTest {
         assertTrue("the notes carry the lag line", state.noteDetails().contains("**Lag:**"))
         assertTrue("MM-P147: and the delay chain on the Audio line", state.noteDetails().contains("delay chain:"))
         shot("50-audio-check")
+        // MM-P202: the sheet shows the chain line; MM-P201: what Rec goes by, the trim and the kept speaker tests
+        rule.onNodeWithTag("check-chain").assertExists()
+        assertTrue("MM-P201: the notes say what Rec goes by", state.noteDetails().contains("Rec goes by"))
+        state.tapAlongMs = 70; settle()
+        val sug = state.latency.suggestedTrim()
+        assertNotNull("tap along offers a trim", sug)
+        rule.onNodeWithTag("check-trim").performScrollTo().performClick(); settle()
+        assertEquals("the sheet's key sets it", sug, state.latency.trimMs)
+        assertEquals("and moves played hits earlier by it", sug!! * 1_000_000L, state.engine.touchLeadNanos)
+        shot("p201-audio-check-trim")
+        // the speaker test is kept for the route it ran on, and the pool lines takes up by it before anything else
+        state.latency.speakerDone(41.0)
+        assertEquals(41.0, state.latency.speakerMsFor(state.latency.route()), .5)
+        val pd = state.latency.poolDelay(false)
+        assertTrue("the pool goes by the saved speaker test: ${pd.how}", pd.measured && pd.ms == 41 && pd.how.startsWith("the speaker test"))
+        // MM-P201: a counted take that rode the loop moves by Unplay's match minus the delay already in its start
+        assertEquals(441 - 0, state.latency.countedShift(true, 1920, 48000, 44100, true, -(1764 + 441)))
+        assertEquals("a counted take on its own count, no match: one measured delay", 1764, state.latency.countedShift(false, 1920, 48000, 44100, false, 0))
+        assertEquals("riding the loop with no match: it already starts on the heard bar", 0, state.latency.countedShift(true, 1920, 48000, 44100, false, 0))
         val before = state.notes.notes.size
         rule.onNodeWithTag("check-save").performScrollTo().performClick()
         settle()
         assertEquals(Overlay.Notes, state.overlay)
         assertEquals(before + 1, state.notes.notes.size)
+        // MM-P201: Settings, Sound and speed: the Rec trim row steps and offers tap along
+        state.latency.setTrim(0)
+        state.overlay = Overlay.Settings; settle()
+        rule.onNodeWithTag("set-rectrim").performScrollTo()
+        rule.onNodeWithTag("rectrim-earlier").performClick(); settle()
+        assertEquals(5, state.latency.trimMs)
+        if (state.latency.suggestedTrim() != 5) {
+            rule.onNodeWithTag("rectrim-along").performScrollTo().performClick(); settle()
+            assertEquals("Use tap along sets the suggestion", state.latency.suggestedTrim(), state.latency.trimMs)
+        }
+        shot("p201-settings-rectrim")
+        state.latency.setTrim(0); state.overlay = null; settle()
     }
 
     @Test fun playingKeepsGoingInTheBackgroundUntilStopped() {
@@ -3542,6 +3573,52 @@ class BigTest {
         assertEquals("the tempo change made during the take went with it", bpm0, state.project.bpm)
         // the Undo key's tap setting is remembered
         state.pickUndoTap("bar"); assertEquals("bar", state.undoTap); state.pickUndoTap("change")
+    }
+
+    /**
+     * MM-P226 (Dec 23): Capture. Four bars of pad hits played with Rec off, then a quick swipe left on Rec, make the same
+     * loop as the same four bars played with Rec on; one Undo takes the capture back.
+     */
+    @Test fun p226CaptureMakesTheSameLoopAsRec() {
+        tab("Pads")
+        val keys = (0 until 3).map { state.project.kit[state.bank * com.tideclock.messmachine.engine.Project.BANK + it] }
+        assertTrue("pads 1 to 3 hold sounds", keys.all { it.isNotEmpty() })
+        val spb = state.rate * 60.0 / state.project.bpm / 4
+        val buf = FloatArray(256 * 2)
+        fun loopText() = keys.joinToString(" | ") { k -> (0 until state.project.pat().len).filter { state.project.pat().step(k, it) }.joinToString(",") }
+        fun fourBars(recOn: Boolean) {
+            state.engine.stop(); state.engine.render(buf, 256); state.tick(System.nanoTime()); settle()
+            state.edit { pat().clear() }
+            state.setLive { rec = recOn }
+            state.engine.play()
+            var at = 0L
+            // a hit about every 3.75 steps, mid-step, pads 1 to 3, for four bars; each press reaches the engine at once
+            for (h in 0 until 16) {
+                val to = ((h * 3.75 + 1.4) * spb).toLong()
+                while (at < to) { state.engine.render(buf, 256); at += 256 }
+                state.padDown(h % 3); state.engine.render(buf, 256); at += 256; state.padUp(h % 3)
+            }
+            state.engine.render(buf, 256); state.tick(System.nanoTime()); settle()
+        }
+        fourBars(true)
+        val withRec = loopText()
+        assertTrue("Rec on wrote the hits: $withRec", withRec.split(" | ").all { it.isNotEmpty() })
+        fourBars(false)
+        val empty = keys.joinToString(" | ") { "" }
+        assertEquals("Rec off: the loop stays empty while playing", empty, loopText())
+        // the swipe left on Rec: Capture
+        at("rec").performTouchInput { swipe(Offset(width - 4f, center.y), Offset(width - 4f - 200f, center.y), 120) }
+        state.engine.render(buf, 256); state.tick(System.nanoTime()); settle()
+        assertEquals("Capture makes the same loop as Rec on", withRec, loopText())
+        assertFalse("and leaves Rec off", state.live.rec)
+        shot("p226-capture")
+        state.undo(); settle()
+        assertEquals("one Undo takes the capture back", empty, loopText())
+        // the hits are still kept: Capture again brings them back
+        state.capture.capture(); state.engine.render(buf, 256); state.tick(System.nanoTime()); settle()
+        assertEquals("Capture after Undo brings them back", withRec, loopText())
+        state.undo(); settle()
+        state.engine.stop(); state.engine.render(buf, 256); state.tick(System.nanoTime()); settle()
     }
 
     /** Dec 9 (MM-P35, MM-P37, MM-P38): a clean screen, the rows on the side, the loop key's clone picker. */
@@ -4102,7 +4179,7 @@ class BigTest {
         assertEquals("Menu: down for a quick note", mapOf("down" to com.tideclock.messmachine.ui.Family.Tools), state.swipeWashFor("menu"))
         assertEquals("Tempo: both sides", setOf("left", "right"), state.swipeWashFor("bpm").keys)
         assertEquals("Bail: down cleans the screen", mapOf("down" to com.tideclock.messmachine.ui.Family.Places), state.swipeWashFor("home-play"))
-        assertEquals("Rec keeps its mark", mapOf("down" to com.tideclock.messmachine.ui.Family.Record), state.swipeWashFor("rec"))
+        assertEquals("Rec keeps its marks (MM-P226: left is Capture)", mapOf("down" to com.tideclock.messmachine.ui.Family.Record, "left" to com.tideclock.messmachine.ui.Family.Record), state.swipeWashFor("rec"))
         assertTrue("keys are quiet, pads are not", com.tideclock.messmachine.ui.SwipeMarks.quiet("undo") && !com.tideclock.messmachine.ui.SwipeMarks.quiet("pad-0"))
         for (t in listOf("undo", "menu", "bpm", "rec", "home-play")) rule.onNodeWithTag(t).assertExists()
         shot("dec20-marks-rest")
@@ -4143,7 +4220,7 @@ class BigTest {
 
         // the other keys: held a moment, each shows its words
         val bpm0 = state.project.bpm
-        for ((tag, word) in listOf("menu" to "▼ QUICK NOTE", "bpm" to "◀ SLOWER   FASTER ▶", "rec" to "▼ AUTOMATION", "loop-open" to "◀ 2×   ▲ NEXT LOOP   ▼ LOOP BACK   CLONE ▶")) {
+        for ((tag, word) in listOf("menu" to "▼ QUICK NOTE", "bpm" to "◀ SLOWER   FASTER ▶", "rec" to "◀ CAPTURE   ▼ AUTOMATION", "loop-open" to "◀ 2×   ▲ NEXT LOOP   ▼ LOOP BACK   CLONE ▶")) {
             rule.mainClock.autoAdvance = false
             rule.onNodeWithTag(tag).performTouchInput { down(center) }
             rule.mainClock.advanceTimeBy(300); settle(); rule.mainClock.advanceTimeBy(100); settle()
@@ -4235,7 +4312,7 @@ class BigTest {
         assertFalse("again turns it off", state.autoRec)
         assertTrue("the lamp goes", rule.onAllNodesWithTag("rec-auto-lamp").fetchSemanticsNodes().isEmpty())
         // MM-P16 (was MM-P11's marks): which edges carry a swipe wash
-        assertEquals(setOf("down"), state.swipeWashFor("rec").keys)
+        assertEquals(setOf("down", "left"), state.swipeWashFor("rec").keys)
         assertEquals(setOf("up"), state.swipeWashFor("hold-toggle").keys)
         assertEquals(setOf("up", "down", "left", "right"), state.swipeWashFor("loop-open").keys)
         val padDirs = listOf("up", "down", "left", "right").filter { state.swipeDoes(it) }.toSet()

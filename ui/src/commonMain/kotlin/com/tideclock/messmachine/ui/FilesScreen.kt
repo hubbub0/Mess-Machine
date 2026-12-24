@@ -350,6 +350,7 @@ fun PlaySettings(state: AppState) {
             T("Latency" + if (lagNow >= 0) ": ${lagNow.toInt()} ms out" else "", size = 14.sp, color = C.Cream, modifier = Modifier.weight(1f))
             Btn("Test", { state.overlay = com.tideclock.messmachine.Overlay.AudioCheck }, small = true, tight = true, tag = "audio-check")
         }
+        RecTrimRow(state)  // MM-P201: Tap along's result as the Rec trim
         // Nov 21 (lag): the screen at 60 a second leaves more time for the sound
         SwitchLine("Smooth screen (off: 60 a second, more time for sound)", state.smoothScreen, { state.switchSmoothScreen(!state.smoothScreen) }, "set-smooth")
         SwitchLine("Steady buffer (off: tight, lower latency)", state.steadyBuffer, { state.switchSteadyBuffer(!state.steadyBuffer) }, "set-buffer")

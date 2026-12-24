@@ -1360,38 +1360,44 @@ class AppState(
             version++
         }
         var any = false
+        capture.tick()  // MM-P226: a Capture's hits land here, as one change
         while (true) {
             val ev = engine.pollRec() ?: break
-            val P = project.pats[ev.pat]
-            if (ev.type == Engine.RecEvent.STEP) {
-                // remember, per hit, whether it turned the step on, so a swipe takes back only its own hit
-                if (ev.hit != 0) hitNew[ev.hit] = !P.step(ev.key, ev.step)
-                P.setStep(ev.key, ev.step, true); P.setStrength(ev.key, ev.step, ev.strength())
-            }
-            else if (ev.type == Engine.RecEvent.OFF) {
-                val t = ev.step.mod(P.len * Project.TICKS)
-                if (ev.hit != 0) hitNew[ev.hit] = !(if (t % Project.TICKS == 0) P.step(ev.key, t / Project.TICKS) else P.hasOff(ev.key, ev.step))
-                P.addOff(ev.key, ev.step)
-            }
-            else if (ev.type == Engine.RecEvent.CANCEL) {
-                if (hitNew.remove(ev.hit) == true) {
-                    if (ev.len == 1) { val t = ev.step.mod(P.len * Project.TICKS); if (t % Project.TICKS == 0) P.setStep(ev.key, t / Project.TICKS, false) else P.removeOff(ev.key, ev.step) }
-                    else P.setStep(ev.key, ev.step, false)
-                }
-            }
-            else {
-                val notes = P.notes(ev.key)
-                for (q in ev.pitches!!) {
-                    notes.removeAll { it.s == ev.step && it.p == q }
-                    notes.add(Project.Note(ev.step, q, ev.len))
-                }
-            }
+            applyRec(ev)
             any = true
         }
         if (hitNew.size > 64) hitNew.keys.take(32).toList().forEach { hitNew.remove(it) }
         if (any) { if (taking()) { changed(false); if (!takeOpen) takeBefore = hist.getOrNull(hi); takeOpen = true } else changed(true) }
         if (takeOpen && !taking()) { takeOpen = false; lastTakeBefore = takeBefore; commitUndo(true); sync?.localChanged(true); undoFlags() }
         syncTick()
+    }
+
+    /** One recorded hit or note into the mess, as Rec writes it (MM-P226: Capture writes its hits through here too). */
+    internal fun applyRec(ev: Engine.RecEvent) {
+        val P = project.pats[ev.pat]
+        if (ev.type == Engine.RecEvent.STEP) {
+            // remember, per hit, whether it turned the step on, so a swipe takes back only its own hit
+            if (ev.hit != 0) hitNew[ev.hit] = !P.step(ev.key, ev.step)
+            P.setStep(ev.key, ev.step, true); P.setStrength(ev.key, ev.step, ev.strength())
+        }
+        else if (ev.type == Engine.RecEvent.OFF) {
+            val t = ev.step.mod(P.len * Project.TICKS)
+            if (ev.hit != 0) hitNew[ev.hit] = !(if (t % Project.TICKS == 0) P.step(ev.key, t / Project.TICKS) else P.hasOff(ev.key, ev.step))
+            P.addOff(ev.key, ev.step)
+        }
+        else if (ev.type == Engine.RecEvent.CANCEL) {
+            if (hitNew.remove(ev.hit) == true) {
+                if (ev.len == 1) { val t = ev.step.mod(P.len * Project.TICKS); if (t % Project.TICKS == 0) P.setStep(ev.key, t / Project.TICKS, false) else P.removeOff(ev.key, ev.step) }
+                else P.setStep(ev.key, ev.step, false)
+            }
+        }
+        else {
+            val notes = P.notes(ev.key)
+            for (q in ev.pitches!!) {
+                notes.removeAll { it.s == ev.step && it.p == q }
+                notes.add(Project.Note(ev.step, q, ev.len))
+            }
+        }
     }
 
     /** Build 105: while Rec plays, everything recorded is one take, and one Undo takes the whole take back. */
@@ -2833,7 +2839,7 @@ class AppState(
         val spk = if (speakerMs >= 0) "${fmt(speakerMs, 0)} ms" else "not run"
         val along = if (tapAlongMs >= 0) "$tapAlongMs ms" else "not run"
         val buf = fmt(audio.ms(audio.bufferFrames), 1)
-        return "output $out by Android's clock, buffer $buf ms, last hit waited $wait for a block, touch to app $touch, speaker test $spk, tap along $along, buffer grown ${audio.grown} and given back ${audio.shrunk}" + (if (audio.grown > 0) " (up to ${audio.growVoices} voices sounding at a growth)" else "") + ", voices cut at the limit ${engine.stolen}, steady CPU ${audio.cpuHint}, out through ${audio.path}, fast path ${audio.fastPath}, screen ${if (smoothScreen) "smooth" else "60"}"
+        return "output $out by Android's clock, buffer $buf ms, last hit waited $wait for a block, touch to app $touch, speaker test $spk, tap along $along, buffer grown ${audio.grown} and given back ${audio.shrunk}, ${latency.line()}" + (if (audio.grown > 0) " (up to ${audio.growVoices} voices sounding at a growth)" else "") + ", voices cut at the limit ${engine.stolen}, steady CPU ${audio.cpuHint}, out through ${audio.path}, fast path ${audio.fastPath}, screen ${if (smoothScreen) "smooth" else "60"}"
     }
 
     /** A short click for the tap pad and the speaker test: 3 ms of 2 kHz, loud enough for the mic. */
@@ -2853,6 +2859,7 @@ class AppState(
             main.post {
                 speakerMs = r.first
                 speakerNote = r.second
+                latency.speakerDone(r.first)
                 notes.trail("speaker test ${r.second}")
             }
         }
@@ -4642,6 +4649,10 @@ class AppState(
 
     /** MM-P140: the Live tab's state: the stations' takes, presets, the held tuner, the pool, Unplay's lines. */
     val liveRoom = LiveRoom(this, plat)
+    /** MM-P226: Capture, the last 8 bars of pad and Padiano hits into the loop, Rec or not (Capture.kt). */
+    val capture = Capture(this)
+    /** MM-P201: the measured delays kept per route, the Rec trim, and what each recording lines up by (Latency.kt). */
+    val latency = Latency(this, prefs)
     /** MM-P166: the recording strip's ears (level, peak, note, key) for pad takes. MM-P165: an empty pad's four swipes. */
     val takeStrip = TakeStrip(this, plat)
     val emptyPads = EmptyPads(this)
@@ -4715,6 +4726,7 @@ class AppState(
         // MM-P141: a counted take (the count-in ended on its downbeat) is cut to whole beats below
         val counted = beat.lastTakeCounted
         beat.lastTakeCounted = false
+        val ride = beat.lastTakeRide; val latAtStart = beat.lastTakeLatency
         // MM-P105: what the app played while the mic listened (empty when Unplay is off or nothing was kept)
         val played = engine.tapStop()
         // MM-P113, MM-P140: the Pedal Station's, Vox's and the pool's takes are the Live room's
@@ -4724,13 +4736,14 @@ class AppState(
         val engRate = engine.rate()
         worker.execute {
             // MM-P122: Unplay, and one line on what it did, for every mic take (shown now and kept with the sound)
-            val un = liveRoom.unplay(take0, played, engRate, false)
+            val un = liveRoom.unplay(take0, played, engRate, counted && !kidsMode)
             var take: Sample = un.take
             val unplayed = " " + un.line
             // MM-P141: a counted take started on the beat: cut to whole beats at this tempo, it lands in time and follows
             // the tempo like a loop (Beat.fitTake); other takes keep their length and do not follow tempo
             var beats = 0
-            if (counted && !kidsMode) { val f = Beat.fitTake(take, project.bpm.toDouble()); take = f.first; beats = f.second }
+            // MM-P201: first moved so its front is the beat you heard (Unplay's match, else the measured delay)
+            if (counted && !kidsMode) { take = Latency.shiftFront(take, latency.countedShift(ride, latAtStart, engRate, take.rate, un.matched, un.delay)); val f = Beat.fitTake(take, project.bpm.toDouble()); take = f.first; beats = f.second }
             // a take remembers the tempo the mess was at (shown with the sound; it does not make the take follow tempo)
             // MM-P69: a take in Kids mode is the voice pad's, kept apart (kind "kid") and deleted when Kids mode is cleared
             val kid = kidsMode
@@ -6490,7 +6503,7 @@ class AppState(
      */
     fun swipeWashFor(tag: String): Map<String, com.tideclock.messmachine.ui.Family> = when {
         tag in DOCK_FLICK -> if (opens(Feat.PERFORM)) mapOf("up" to com.tideclock.messmachine.ui.Family.Tools) else emptyMap()
-        tag == "rec" -> mapOf("down" to com.tideclock.messmachine.ui.Family.Record)
+        tag == "rec" -> mapOf("down" to com.tideclock.messmachine.ui.Family.Record, "left" to com.tideclock.messmachine.ui.Family.Record)
         // Dec 9 (MM-P38): the loop key swipes all four ways
         (tag == "loop-open" || tag == "loop-key") && !opens(Feat.LOOP_SWIPES) -> emptyMap()
         tag == "loop-open" || tag == "loop-key" -> com.tideclock.messmachine.ui.Family.Transport.let { f -> mapOf("up" to f, "down" to f, "left" to f, "right" to f) }

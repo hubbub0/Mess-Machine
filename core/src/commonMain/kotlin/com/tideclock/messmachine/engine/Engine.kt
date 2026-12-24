@@ -392,6 +392,8 @@ class Engine(private val rate: Int) {
         @JvmField var beats = 0
         /** Where this press was recorded (Nov 22: a swipe takes its own hit back), -1 if it wasn't. */
         @JvmField var recPat = -1; @JvmField var recAt = -1; @JvmField var recId = 0; @JvmField var recFine = false
+        /** MM-P226: this press in the hit log (Capture), -1 for none. */
+        @JvmField var logT = -1L
         @JvmField var at = 0.0
         @JvmField var voices: MutableList<Voice> = ArrayList()
     }
@@ -469,6 +471,20 @@ class Engine(private val rate: Int) {
      */
     fun setSnapshotAtWrap(s: Snapshot?, token: Int) { send(arrayOf<Any?>("arm", s, token)) }
     fun setLatencyFrames(f: Int) { latencyFrames = f }
+    /** MM-P226 Capture: every pad and key press, Rec or not, in a ring made once here (HitLog.kt). */
+    @JvmField val hitLog = HitLog()
+    @Volatile private var captured: ArrayList<RecEvent>? = null
+    /** MM-P226: Capture. The last 8 bars of presses go into the loop as Rec would have written them; read with [takeCaptured]. */
+    fun capture() { send(arrayOf<Any?>("capture")) }
+    /** MM-P226: what the last Capture made (once), or null while it has not run yet. */
+    fun takeCaptured(): List<RecEvent>? { val c = captured; if (c != null) captured = null; return c }
+    /** MM-P201: how far behind the render the speaker is now, in frames (what Rec and the playhead go by). */
+    fun latencyFrames(): Int = latencyFrames
+    /**
+     * MM-P201: the Rec trim. A pad or key press is timed this many nanoseconds before it reached the app (the touch
+     * screen's own delay), so what Rec writes moves earlier; the playhead does not move.
+     */
+    @Volatile @JvmField var touchLeadNanos = 0L
 
     fun play() { send(arrayOf<Any?>("play")) }
     /** Nov 22 (Tyler: a count-in): from a stop, this many steps of click come first, then the loop starts at its top. */
@@ -489,7 +505,7 @@ class Engine(private val rate: Int) {
     /** latch = keep sounding (and repeating) after the finger lifts, until unlatch(id). */
     fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean, latch: Boolean) { down(id, pad, pitches, mel, latch, -1f) }
     /** Build 108: vel 0..1 is how hard it was hit (a MIDI key, a 16 Levels pad); below 0 = a plain tap, played as before. */
-    fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean, latch: Boolean, vel: Float) { send(arrayOf<Any?>("down", id, pad, pitches, mel, nanoTime(), latch, vel)) }
+    fun down(id: Int, pad: Int, pitches: IntArray, mel: Boolean, latch: Boolean, vel: Float) { send(arrayOf<Any?>("down", id, pad, pitches, mel, nanoTime() - touchLeadNanos, latch, vel)) }
 
     /**
      * MM-P144/P145: a note or hit heard from the mic. It sounds now, but Rec writes it at atNanos (when it was sung, from
@@ -507,7 +523,7 @@ class Engine(private val rate: Int) {
     @Volatile @JvmField var echoClock = -1L
 
     fun unlatch(id: Int) { send(arrayOf<Any?>("unlatch", id)) }
-    fun up(id: Int) { send(arrayOf<Any?>("up", id, nanoTime())) }
+    fun up(id: Int) { send(arrayOf<Any?>("up", id, nanoTime() - touchLeadNanos)) }
     /** Nov 22 (Tyler: a swipe cancels its own hit): the press under this id fades out at once and its recorded hit goes. */
     fun cancel(id: Int) { send(arrayOf<Any?>("cancel", id)) }
 
@@ -774,11 +790,12 @@ class Engine(private val rate: Int) {
                 restHomes(S)
                 held.clear(); freeOn = false; beatOn = false
             }
-            "down" -> { if (c.size <= 8) lastHitWaitNanos = renderNanos - (c[5] as Long); hits++; padDown(S!!, c[1] as Int, c[2] as Int, c[3] as IntArray, c[4] as Boolean, c[5] as Long, renderNanos, c.size > 6 && (c[6] as Boolean), if (c.size > 7) c[7] as Float else -1f) }
+            "down" -> { if (c.size <= 8) lastHitWaitNanos = renderNanos - (c[5] as Long) - touchLeadNanos; hits++; padDown(S!!, c[1] as Int, c[2] as Int, c[3] as IntArray, c[4] as Boolean, c[5] as Long, renderNanos, c.size > 6 && (c[6] as Boolean), if (c.size > 7) c[7] as Float else -1f) }
             "cancel" -> {
                 val h = held.remove(c[1] as Int) ?: return
                 // a true fast fade, even for a held synth or a sustained pad (their own release would linger)
                 for (v in h.voices) { val hv = v.hold; v.hold = false; if (v.syn) { v.releasing = false }; startRelease(v, .006f); v.hold = hv }
+                hitLog.cancel(h.logT)
                 if (h.recPat >= 0) {
                     val re = RecEvent(RecEvent.CANCEL, h.recPat, h.pad.key, h.recAt, null, if (h.recFine) 1 else 0); re.hit = h.recId; recs.add(re)
                     dbl.disarm(h.pad.key, h.recPat, h.recAt, h.recFine)  // Fix list D1: the loop's own hit there plays again
@@ -790,6 +807,7 @@ class Engine(private val rate: Int) {
                 if (held.isEmpty()) { arpI = 0; freeOn = false }
             }
             "up" -> padUp(S!!, c[1] as Int, c[2] as Long, renderNanos)
+            "capture" -> { val cs = S ?: return; val cp = if (playing) playingPat(cs).let { if (it < 0) cs.cur else it } else cs.cur; captured = hitLog.capture(frame - latencyFrames, spb(cs), 8, cp, lenOf(cs, cp), cs.live.recExact, if (playing) nowStep(cs, renderNanos, renderNanos) else 0.0) }
             "preview" -> {
                 val s = c[1] as Sample
                 if (c.size > 5) { lastHitWaitNanos = renderNanos - (c[5] as Long); hits++ }
@@ -954,6 +972,8 @@ class Engine(private val rate: Int) {
                 }
             }
         }
+        // MM-P226: every press goes in the hit log for Capture (left out there when Rec wrote it, or under Repeat)
+        h.logT = hitLog.down(frame - latencyFrames - ((renderNanos - nanos) * (rate / 1e9)).toLong(), playing, h.at, ps.key, pitches, mel, vel, L.nr || h.recPat >= 0)
     }
 
     private fun padUp(S: Snapshot, id: Int, nanos: Long, renderNanos: Long) {
@@ -983,6 +1003,7 @@ class Engine(private val rate: Int) {
                 for (p in h.pitches) dbl.armed(h.pad.key, pi, q, false, p, frame)
             }
         }
+        hitLog.up(h.logT, frame - latencyFrames - ((renderNanos - nanos) * (rate / 1e9)).toLong(), if (playing) nowStep(S, nanos, renderNanos) else 0.0, L.rec && playing && h.mel && !L.nr && playingPat(S) >= 0)
         if (held.isEmpty()) { arpI = 0; freeOn = false }
     }
 

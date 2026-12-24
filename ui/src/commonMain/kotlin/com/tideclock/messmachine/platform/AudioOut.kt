@@ -44,4 +44,9 @@ interface AudioChain {
     fun chainText(): String
     /** The output is on Android's slower path right now (the top bar shows its number in red). */
     val slowPath: Boolean
+    /**
+     * MM-P201: what Rec and the playhead go by: "measured (timestamps)" once the phone's clock gives the whole output
+     * delay, "buffers only (no timestamps yet)" before.
+     */
+    val recClock: String get() = ""
 }

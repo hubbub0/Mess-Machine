@@ -59,6 +59,11 @@ class Beat internal constructor(private val s: AppState, private val prefs: com.
     /** The take that just started came after a count-in: it keeps its front and is cut to whole beats (see [fitTake]). */
     var lastTakeCounted = false
         internal set
+    /** MM-P201: that count rode the playing loop (the take starts on the bar line heard), and the delay then, in frames. */
+    var lastTakeRide = false
+        internal set
+    var lastTakeLatency = 0
+        internal set
 
     private var mode = NONE
     private var go: (() -> Unit)? = null
@@ -125,6 +130,8 @@ class Beat internal constructor(private val s: AppState, private val prefs: com.
 
     private fun start() {
         val g = go
+        lastTakeRide = mode == RIDE
+        lastTakeLatency = s.engine.latencyFrames()
         clear()
         lastTakeCounted = true
         g?.invoke()

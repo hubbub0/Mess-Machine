@@ -619,7 +619,8 @@ fun RecBtn(state: AppState, modifier: Modifier = Modifier) {
     val pulse = beatPulse(state)
     // MM-P10 (Dec 4, Tyler: "a downswipe to the record button that basically turns on and off all automation recording"):
     // a quick swipe down flips Automation; the small red lamp in Rec's corner shows it is on (MM-P15: red, the Record family)
-    Box(modifier.quickSwipeDown { state.pickAutoRec(!state.autoRec) }.tagged("rec-box")) {
+    // MM-P226: a quick swipe left is Capture: the last 8 bars of pad and Padiano hits into the loop, Rec or not
+    Box(modifier.quickSwipeDown { state.pickAutoRec(!state.autoRec) }.quickSwipeLeft { state.capture.capture() }.tagged("rec-box")) {
         BarBtn(state, "● Rec", "Rec", { state.setLive { rec = !rec } }, on = state.live.rec, onColor = C.Riot, tag = "rec", tier = Tier.Primary, word = "Rec", modifier = Modifier.fillMaxWidth().recGlow(state, pulse))
         if (state.autoRec) Box(Modifier.align(Alignment.TopEnd).padding(top = 3.dp, end = 3.dp).size(7.dp).background(Family.Record.color, androidx.compose.foundation.shape.CircleShape).tagged("rec-auto-lamp"))
     }
