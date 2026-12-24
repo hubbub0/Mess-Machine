@@ -10,6 +10,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -123,8 +126,12 @@ fun ClickCountKey(state: AppState, modifier: Modifier = Modifier) {
             Icons.named("Click")?.let { InlayIcon(it, 20.dp, true, "Click") }
             T("CLICK", size = 9.5.sp, color = wordColor, lines = 1, spacing = 0.em, family = Block, weight = FontWeight.Black)
         }
-        // the count-in, as on Play's corner (MM-P54)
-        CountBadge(state, Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp))
+        // the count-in, as on Play's corner (MM-P54); its own tag, so Play's count-badge stays one of a kind
+        if (state.countInBars > 0) Box(Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-2).dp).size(15.dp)
+            .background(Hw.Amber, androidx.compose.foundation.shape.CircleShape).border(1.dp, C.Ink, androidx.compose.foundation.shape.CircleShape).tagged("click-count-badge"),
+            contentAlignment = Alignment.Center) {
+            T("${state.countInBars}", size = 10.sp, color = C.Ink, lines = 1, family = Mono, weight = FontWeight.Bold)
+        }
     }
 }
 

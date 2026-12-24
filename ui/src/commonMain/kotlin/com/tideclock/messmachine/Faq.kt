@@ -84,6 +84,7 @@ object Faq {
         Line("clone-menu", "Clone to", "Pick the letter to copy this loop to."),
         Line("clone-to-*", "Clone to", "Copies this loop here, replacing what was there."),
         Line("count-badge", "Count-in", "Play counts in this many bars first when Rec is on. Change it with Count in."),
+        Line("click-count-badge", "Count-in", "How many bars recordings count in first. Swipe up or down on the Click key to change it."),
         Line("top-toast", "Message", "What just changed. Tap to put it away."),
         Line("tempo-click", "Click", "The metronome, on every beat while the loop plays."),
         Line("tempo-countin", "Count-in", "Clicks this many bars before a recording: Play from a stop with Rec on, and every mic take (pads, Pedal Station, Vox). A counted take starts on the beat and is cut to whole beats, so it plays in time. Tap for Count (off), Count 1 (one bar of clicks) or Count 2 (two bars)."),
