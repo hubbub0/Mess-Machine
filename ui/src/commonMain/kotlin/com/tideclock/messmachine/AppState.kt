@@ -4121,7 +4121,8 @@ class AppState(
     /** A finger on an effect: on = down/up, amount = where the finger is (null = the set amount). */
     fun fxPress(name: String, on: Boolean, amount: Float? = null) {
         val s = fxSet(name)
-        if (on && (name == "stutter" || name == "tape") && !playing && s.target < 0) { say("Stutter and tape stop work while the loop plays."); return }
+        // fix list F9 (Dec 23): Tape stop works stopped too (it slows whatever is still ringing); Stutter needs the step clock
+        if (on && name == "stutter" && !playing && s.target < 0) { say("Stutter works while the loop plays."); return }
         val amt = amount ?: s.amount
         when (s.behave) {
             "stays" -> if (on) {
