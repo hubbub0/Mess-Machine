@@ -184,7 +184,8 @@ fun LivePlayPanel(state: AppState) {
                 Note("This phone has no fast audio input: you hear the pedals on the take.", modifier = Modifier.tagged("live-none"))
                 return@Column
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Fix list E5: the two keys wrap onto two lines when the row is too narrow (HEAR ME LIVE was cut to "..." at 344 dp)
+            Wrap(gap = 8.dp) {
                 Btn(if (v.testing) "Testing..." else "Delay test", { v.startTest() }, on = v.testing, onColor = C.Yellow, small = true, icon = "Stopwatch", tag = "live-test")
                 // MM-P212 (Dec 23): the key shows the measured delay and always answers a tap: on, or a line saying why not
                 val ms = if (v.testMs >= 0f) " · ${v.testMs.toInt()} ms" else ""
