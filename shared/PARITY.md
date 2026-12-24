@@ -106,6 +106,9 @@ Shown under Play, My Desk and Synth. Keys share one width (44 real dp, widened t
 down to 38 real dp on a narrow screen; only then do keys go behind More, highest priority number first. Teal rule on
 top (brass in panel). Quick swipe up on Pack, Hold, Chords or the key readout opens its settings whatever
 the flick switch says (`DOCK_FLICK`). The Repeat key is not in it (Dec 22): it swipes four ways itself.
+Dec 23 (MM-P208): one order on every tab: Hold, Chords, Repeat, Mute first (same slots on Play, My Desk and Synth),
+then MIDI, Mixer, Re-pitch, Drop (classic: Menu, Pack, then the same). On Synth Re-pitch (classic: Pack) keeps an empty
+slot, so nothing after it moves; an empty slot never goes behind More. iOS: not yet. Web: not yet.
 
 | Feature | What it does | Tags | Android file | iOS | Web |
 |---|---|---|---|---|---|

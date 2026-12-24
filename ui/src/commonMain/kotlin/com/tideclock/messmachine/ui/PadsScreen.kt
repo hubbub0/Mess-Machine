@@ -251,13 +251,20 @@ fun HalfKey(text: String, icon: String, on: Boolean, onClick: () -> Unit, tag: S
     }
 }
 
-/** One key on the bottom dock: its tag, when it goes into ⋯ (higher goes first, 0 never), its words, and how it draws. */
-private class DockKey(val tag: String, val prio: Int, val words: List<String>, val body: @Composable (Modifier) -> Unit)
+/**
+ * One key on the bottom dock: its tag, when it goes into ⋯ (higher goes first, 0 never), its words, and how it draws.
+ * MM-P208: [blank] holds a key's slot on a tab where it does nothing (Re-pitch on Synth), so every key after it keeps
+ * its place.
+ */
+private class DockKey(val tag: String, val prio: Int, val words: List<String>, val blank: Boolean = false, val body: @Composable (Modifier) -> Unit)
 
 /** Dec 9 (MM-P37): the bottom dock's keys, shared by the bottom dock and the side rail. */
 private fun dockKeys(state: AppState): ArrayList<DockKey> {
         val keys = ArrayList<DockKey>()
-        if (state.layout == "classic") {
+        // MM-P208 (Dec 23, Tyler's go): one order on every tab. Hold, Chords, Repeat and Mute come first, in the same
+        // slots on Play, My Desk and Synth; the keys only some pages use come after them (MIDI, Mixer, Re-pitch, Drop)
+        val classic = state.layout == "classic"
+        if (classic) {
             keys.add(DockKey("open-padmenu", 0, listOf("Menu")) { m ->
                 // Menu, then tap anything: its settings. Menu twice: what you touched last (Nov 18)
                 Box(m, contentAlignment = Alignment.Center) {
@@ -267,31 +274,13 @@ private fun dockKeys(state: AppState): ArrayList<DockKey> {
                 }
             })
             // the picked pad's FannyPack: one tap zips it open under its row, or shut
-            if (state.tab != com.tideclock.messmachine.Tab.Synth && state.opens(com.tideclock.messmachine.Feat.PAD_SWIPES)) keys.add(DockKey("pack-toggle", 6, listOf("Pack")) { m ->
+            if (state.opens(com.tideclock.messmachine.Feat.PAD_SWIPES)) keys.add(DockKey("pack-toggle", 6, listOf("Pack"), blank = state.tab == com.tideclock.messmachine.Tab.Synth) { m ->
                 // MM-P174: the Padiano key wears Sing's badge while Sing plays a pad whose Padiano is shut
-                Box(m) {
+                if (state.tab == com.tideclock.messmachine.Tab.Synth) Spacer(m) else Box(m) {
                 BarBtn(state, "Pack", "Pack", { state.togglePack(state.project.sel) }, on = state.project.sel in state.keyboards, onColor = C.Teal,
                     enabled = !state.locked && !state.keysMode && state.project.kit.getOrNull(state.project.sel).orEmpty().isNotEmpty(), tag = "pack-toggle", word = "Pack", modifier = Modifier.fillMaxWidth())
                 SingDockBadge(state)
                 }
-            })
-        } else {
-            // Nov 29 (Tyler's review: "edit doesn't particularly need to exist anymore ... fanny pack doesn't really need to
-            // exist anymore", the swipes do both): their places go to MIDI, Mixer and Re-pitch. The pad menu still opens
-            // from a pad (hold), anchored on the MIDI key.
-            if (state.opens(com.tideclock.messmachine.Feat.MIDI)) keys.add(DockKey("midi-key", 0, listOf("MIDI")) { m ->
-                Box(m, contentAlignment = Alignment.Center) {
-                    BarBtn(state, "MIDI", "MIDI map", { state.switchMidiMap() }, on = state.midiMapOn, onColor = C.Yellow, enabled = !state.locked, tag = "midi-key", word = "MIDI", modifier = Modifier.fillMaxWidth())
-                    if (state.padMenu >= 0) PadMenu(state, state.padMenu)
-                }
-            })
-            if (state.opens(com.tideclock.messmachine.Feat.MIXER)) keys.add(DockKey("mixer-key", 6, listOf("Mixer")) { m ->
-                BarBtn(state, "Mixer", "Desk", { state.switchMixerView() }, on = state.mixerOn && state.tab == com.tideclock.messmachine.Tab.Steps, onColor = C.Teal,
-                    enabled = !state.locked, tag = "mixer-key", word = "Mixer", modifier = m)
-            })
-            if (state.tab != com.tideclock.messmachine.Tab.Synth && state.opens(com.tideclock.messmachine.Feat.REPITCH)) keys.add(DockKey("repitch-key", 6, listOf("Re-pitch")) { m ->
-                BarBtn(state, "Re-pitch", "Tuning fork", { state.repitchPicked() }, onColor = C.Pink,
-                    enabled = !state.locked && state.project.kit.getOrNull(state.project.sel).orEmpty().isNotEmpty(), tag = "repitch-key", word = "Re-pitch", modifier = m)
             })
         }
         // MM-P64: before the MIDI key opens (Moth), the pad menu (a hold on a pad) hangs off Hold instead
@@ -326,6 +315,26 @@ private fun dockKeys(state: AppState): ArrayList<DockKey> {
                 BarBtn(state, "Mute", "Mute", {}, on = state.muting, onColor = Hw.Oxblood, enabled = !state.locked, tag = "mute-key", word = "Mute", modifier = Modifier.fillMaxWidth())
             }
         })
+        if (!classic) {
+            // Nov 29 (Tyler's review: "edit doesn't particularly need to exist anymore ... fanny pack doesn't really need to
+            // exist anymore", the swipes do both): their places go to MIDI, Mixer and Re-pitch. The pad menu still opens
+            // from a pad (hold), anchored on the MIDI key.
+            if (state.opens(com.tideclock.messmachine.Feat.MIDI)) keys.add(DockKey("midi-key", 0, listOf("MIDI")) { m ->
+                Box(m, contentAlignment = Alignment.Center) {
+                    BarBtn(state, "MIDI", "MIDI map", { state.switchMidiMap() }, on = state.midiMapOn, onColor = C.Yellow, enabled = !state.locked, tag = "midi-key", word = "MIDI", modifier = Modifier.fillMaxWidth())
+                    if (state.padMenu >= 0) PadMenu(state, state.padMenu)
+                }
+            })
+            if (state.opens(com.tideclock.messmachine.Feat.MIXER)) keys.add(DockKey("mixer-key", 6, listOf("Mixer")) { m ->
+                BarBtn(state, "Mixer", "Desk", { state.switchMixerView() }, on = state.mixerOn && state.tab == com.tideclock.messmachine.Tab.Steps, onColor = C.Teal,
+                    enabled = !state.locked, tag = "mixer-key", word = "Mixer", modifier = m)
+            })
+            // MM-P208: on Synth the Re-pitch slot stays, empty, so the dock is laid out the same on every tab
+            if (state.opens(com.tideclock.messmachine.Feat.REPITCH)) keys.add(DockKey("repitch-key", 6, listOf("Re-pitch"), blank = state.tab == com.tideclock.messmachine.Tab.Synth) { m ->
+                if (state.tab == com.tideclock.messmachine.Tab.Synth) Spacer(m) else BarBtn(state, "Re-pitch", "Tuning fork", { state.repitchPicked() }, onColor = C.Pink,
+                    enabled = !state.locked && state.project.kit.getOrNull(state.project.sel).orEmpty().isNotEmpty(), tag = "repitch-key", word = "Re-pitch", modifier = m)
+            })
+        }
         if (state.opens(com.tideclock.messmachine.Feat.MUTE_DROP)) keys.add(DockKey("drop-key", 5, listOf("Drop")) { m ->
             PressKey({ down, _ -> state.drop(down) }, m) {
                 BarBtn(state, "Drop", "Drop", {}, on = state.dropOn, onColor = C.Pink, enabled = !state.locked, tag = "drop-key", word = "Drop", modifier = Modifier.fillMaxWidth())
@@ -361,16 +370,19 @@ fun BottomDock(state: AppState) {
             val base = maxOf(Floor.KEY.rdp.value, wordW, if (state.look == "panel") 46.rdp.value * UiLook.big else 38f)
             val gap = 5f
             val plan = BarPlan.plan(keys.map { it.prio }, maxWidth.value, base, gap, base, Floor.READOUT.rdp.value, Floor.KEY_TIGHT.rdp.value)
-            val over = plan.overflow.map { keys[it].tag }.toSet()
+            // MM-P208: a blank slot (Re-pitch on Synth) never goes behind More, and never brings More up on its own
+            val over = plan.overflow.filter { !keys[it].blank }.map { keys[it].tag }.toSet()
+            val moreKeys = plan.overflow.filter { !keys[it].blank }
             androidx.compose.runtime.SideEffect { if (state.dockOverflow != over) state.dockOverflow = over }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
                 for (i in plan.shown) keys[i].body(Modifier.width(plan.slot.dp))
-                if (plan.overflow.isNotEmpty()) Box(Modifier.width(base.dp), contentAlignment = Alignment.Center) {
+                if (plan.overflow.isNotEmpty() && moreKeys.isEmpty()) Spacer(Modifier.width(base.dp))
+                if (moreKeys.isNotEmpty()) Box(Modifier.width(base.dp), contentAlignment = Alignment.Center) {
                     BarBtn(state, "More", "More", { state.dockMoreOpen = true }, on = state.dockMoreOpen, onColor = C.Yellow, tag = "dock-more", word = "More", modifier = Modifier.fillMaxWidth())
                     DropdownMenu(expanded = state.dockMoreOpen, onDismissRequest = { state.dockMoreOpen = false }, modifier = Modifier.background(if (UiLook.panel) Hw.Plate else C.Ink).tagged("dock-more-menu")) {
                         Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
                             // a key in here closes the menu when the finger lifts (after it has done its job)
-                            for (i in plan.overflow) Box(Modifier.pointerInput(Unit) {
+                            for (i in moreKeys) Box(Modifier.pointerInput(Unit) {
                                 awaitEachGesture {
                                     awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                                     waitForUpOrCancellation(androidx.compose.ui.input.pointer.PointerEventPass.Final)
@@ -974,7 +986,7 @@ fun SideBars(state: AppState, side: String) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (state.tab == com.tideclock.messmachine.Tab.Pads || state.tab == com.tideclock.messmachine.Tab.Console || state.tab == com.tideclock.messmachine.Tab.Synth) {
-                for (k in dockKeys(state)) k.body(Modifier.fillMaxWidth())
+                for (k in dockKeys(state)) if (!k.blank) k.body(Modifier.fillMaxWidth())
                 Box(Modifier.fillMaxWidth().height(2.dp).background(if (UiLook.panel) Hw.Brass.copy(alpha = .5f) else C.Card2))
             }
             for (t in state.barTabs) {
