@@ -230,8 +230,21 @@ object Vox {
         }
     }
 
-    /** A small Schroeder space: four combs and two all-passes, its size the comb lengths and how long they ring. */
+    /** MM-P218: the Skull's wet level against the old space's at the same Mix. */
+    internal const val SKULL_WET = 2.1f
+    /** MM-P218: the Skull's settings on the app reverb: decay from Space, a little pre-delay as the room grows. */
+    internal fun skullSet(v: Verb, space: Float) = v.set(Verb.t60(space, Verb.SKULL), 8400f, .003f + .012f * space, 0f)
+
+    /**
+     * The Skull: the app reverb (MM-P218, Verb.kt) with Space as its decay; Settings' Old reverb keeps the small Schroeder
+     * space it was (four combs and two all-passes, its size the comb lengths and how long they ring).
+     */
     private fun skull(x: FloatArray, rate: Int, space: Float, mix: Float) {
+        if (!Verb.useOld) {
+            val v = Verb(rate); skullSet(v, space); v.snap()
+            for (i in x.indices) { val y = v.processMono(x[i]); x[i] = x[i] * (1 - mix * .5f) + y * mix * SKULL_WET }
+            return
+        }
         val sc = rate / 44100.0 * (.6 + space * .9)
         val combs = intArrayOf(1116, 1188, 1277, 1356).map { (it * sc).toInt().coerceAtLeast(8) }
         val aps = intArrayOf(556, 441).map { (it * sc).toInt().coerceAtLeast(8) }

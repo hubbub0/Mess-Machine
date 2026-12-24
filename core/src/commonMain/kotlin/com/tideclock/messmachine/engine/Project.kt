@@ -250,6 +250,12 @@ class Project {
             // MM-P176: Force into key, off in a file from before; its way is nearest unless the file says up or down
             p.forceKey = q["forceKey"] == true
             p.forceDir = when (q["forceDir"]) { "up" -> Snap.DIR_UP; "down" -> Snap.DIR_DOWN; else -> Snap.DIR_NEAREST }
+            // MM-P219 (Dec 23): a mess from before the one reverb Size takes it from the sound that sent the most to the reverb
+            val vs = Json.map(q["fxp"])["verb"]
+            if (vs !is List<*> || vs.size < 2) {
+                var best = 0.0
+                for (e in p.edits.values) if (e.rvb > best) { best = e.rvb; p.fxp[FxParams.VERB_SIZE] = e.rvbSize.toFloat().coerceIn(0f, 1f) }
+            }
             return Loaded(p, missing, newer)
         }
 

@@ -113,10 +113,12 @@ val FX_NAMES = listOf(
     // MM-P99 round 2 (Dec 16): new throws
     "flange" to "Flanger", "pan" to "Auto-pan", "formant" to "Formant", "harm" to "Harmony",
     "punch" to "Punch", "radio" to "Radio",
+    // MM-P224 (Dec 23): hold and the reverb keeps ringing what it has
+    "freeze" to "Freeze",
 )
 
 /** MM-P99 (Dec 16): throws that only work on the whole mix (no pad or bus target). */
-val MIX_ONLY = setOf("formant", "harm", "punch", "radio")
+val MIX_ONLY = setOf("formant", "harm", "punch", "radio", "freeze")
 
 /**
  * What a key or knob on a MIDI controller is mapped to (the MIDI map). kind "pad": a is the pad's place in the bank
@@ -3428,6 +3430,8 @@ class AppState(
     val mouthMic: com.tideclock.messmachine.platform.MouthIn = plat.mouthIn()
     /** MM-P144 Sing, MM-P145 Beatbox and MM-P119 live play (Vocal.kt): they share the mic above, one at a time. */
     val vocal = Vocal(this, plat, prefs)
+    /** Dec 23 sweep: Old reverb, Throws reach my voice, live Duck (EngineFx.kt). */
+    val engineFx = EngineFx(this, prefs)
     /** MM-P119: a take kept from the live mic lands like any take (Rec set micOn when it started). */
     fun liveTakeDone(take: Sample?, pad: Int) = takeArrived(take, pad)
     /** MM-P119 with MM-P113: a Live room Rec started keeping the live mic (the take banner shows, a second Rec stops it). */

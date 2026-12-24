@@ -76,6 +76,7 @@ fun FxPanel(state: AppState, xyHeight: Dp = 180.dp) {
                     }
                 }
             }
+            DuckKnob(state)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)) {
                 T(if (state.xyHP) "THIN\nFILTER" else "MUD\nFILTER", size = 13.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
                 Btn("Low pass", { state.switchXyHP(false) }, on = !state.xyHP, small = true, onColor = C.Teal)
@@ -113,12 +114,27 @@ fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
         }
         // MM-P190: pick throws, then Smash them onto My Desk
         ThrowSmashRow(state)
+        DuckKnob(state)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)) {
             T(if (state.xyHP) "THIN\nFILTER" else "MUD\nFILTER", size = 13.sp, color = Hw.Brass, spacing = .1.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
             Btn("Low pass", { state.switchXyHP(false) }, on = !state.xyHP, small = true, onColor = C.Teal)
             Btn("High pass", { state.switchXyHP(true) }, on = state.xyHP, small = true, onColor = C.Teal)
         }
         XyPad(state, xyHeight)
+    }
+}
+
+/**
+ * MM-P228 (Dec 23): Duck on the master page: the reverb and echo tails sink while the pads play and bloom back in the
+ * gaps. Kept in the mess (fxp "duck"); moving it is one undo step when the finger lets go.
+ */
+@Composable
+fun DuckKnob(state: AppState) {
+    @Suppress("UNUSED_VARIABLE") val vv = state.version
+    val k = com.tideclock.messmachine.engine.FxParams.DUCK
+    Box(Modifier.fillMaxWidth().tagged("master-duck")) {
+        SliderRow("Duck", state.fxKnob(k), 0f..1f, { if (it < .02f) "off" else "${(it * 100).toInt()}%" },
+            { v -> state.setFxKnob(k, v, false) }, { state.setFxKnob(k, state.fxKnob(k), true) }, accent = C.Teal)
     }
 }
 

@@ -250,7 +250,8 @@ class Engine(private val rate: Int) {
         @JvmField var px1 = 0f; @JvmField var px2 = 0f; @JvmField var py1 = 0f; @JvmField var py2 = 0f
         @JvmField var fxRvb = 0f; @JvmField var fxEcho = 0f; @JvmField var fxDirt = 0f; @JvmField var fxCrush = 0f; @JvmField var fxChorus = 0f; @JvmField var fxWob = 0f; @JvmField var fxWobRate = 0f; @JvmField var crushVal = 0f; @JvmField var volMul = 1f
         @JvmField var wobPh = 0.0; @JvmField var chPh = 0.0; @JvmField var bendMul = 1.0; @JvmField var panX = 0.0
-        @JvmField var chBuf: FloatArray? = null
+        // MM-P197: made with the voice, so the first Chorus on a voice makes nothing on the audio thread
+        @JvmField val chBuf = FloatArray(2048); @JvmField var chUsed = false
         @JvmField var chW = 0; @JvmField var crushCnt = 0
         @JvmField var lastEnv = 0f
         // grains (SE-1, SE-2, SE-5): two read heads, each fading in and out over one grain, half a grain apart.
@@ -288,7 +289,7 @@ class Engine(private val rate: Int) {
     private var nextStepAt = 0.0; private var freeNextAt = 0.0
     private var step = 0; private var songPos = 0; private var arpI = 0
     private var fired = 0L; private var stopAfter = -1L
-    private val held: MutableMap<Int, Held> = LinkedHashMap()
+    private val held = HeldMap()
     private val lastP = DoubleArray(Project.SLOTS)
     @Volatile private var lastVoice: Voice? = null
     private val rnd = JavaRandom()
@@ -308,7 +309,6 @@ class Engine(private val rate: Int) {
     private var stutLen = 2f
     /** How long a gate's edge takes, in seconds (Dec 15, MM-P82). */
     private fun stutSteps(): Int = maxOf(1, stutLen.toInt())
-    private var tapeAt = 0.0
     private var wCrush = 0f; private var wDirt = 0f; private var wRing = 0f; private var wGate = 0f; private var wSend = 0f
     // MM-P99 round 2 (Dec 16): Flanger (a short swept delay fed back into itself) and Auto-pan (the mix swings left and
     // right in time with the beat)
@@ -325,6 +325,11 @@ class Engine(private val rate: Int) {
     private var fxPunch = false; private var fxRadio = false; private var wPunch = 0f; private var wRadio = 0f
     private var envF = 0f; private var envS = 0f; private val rz = DoubleArray(8); private var noiseS = 22222
     private var ringPh = 0.0; private var ringHz = 220.0; private var gatePh = 0.0
+    // MM-P221 (Dec 23): Dirty, Formant and Radio keep the mix's loudness (each its own make-up), and the master XY
+    // filter turns itself down when its resonant peak would make the mix louder than it was
+    private val dirtMk = MakeUp(rate); private val formMk = MakeUp(rate); private val radioMk = MakeUp(rate)
+    private var xyIn = 0f; private var xyOut = 0f; private var xyG = 1f
+    private val xyA = (1 - exp(-1.0 / (.03 * rate))).toFloat(); private val xyGa = (1 - exp(-1.0 / (.01 * rate))).toFloat(); private val xyGr = (1 - exp(-1.0 / (.2 * rate))).toFloat()
     private val dlyL: FloatArray
     private val dlyR: FloatArray
     private var dlyW = 0
@@ -344,12 +349,13 @@ class Engine(private val rate: Int) {
     private fun fxSet(S: Snapshot?, n: String, on: Boolean) {
         when (n) {
             "stutter" -> {
-                if (on && playing && !fxStut) { val L = stutSteps(); stutA = lastStep - (lastStep % L); stutB = step }
+                if (on && playing && !fxStut) { val L = stutSteps(); stutA = lastStep - (lastStep % L); stutB = step; stutterStart() }
                 fxStut = on && playing
             }
             "tape" -> {
-                if (on && playing && !fxTape) tapeAt = nextStepAt
-                fxTape = on && playing
+                // MM-P223: from the press, the last moments of the mix slow down like tape (stopped or playing)
+                if (on && !fxTape) { tapePos = frame.toDouble(); tapeT = 0L }
+                fxTape = on
             }
             "oct" -> fxOct = on
             "rev" -> fxRev = on
@@ -364,14 +370,28 @@ class Engine(private val rate: Int) {
             "harm" -> fxHarm = on
             "punch" -> fxPunch = on
             "radio" -> fxRadio = on
+            // MM-P224 (Dec 23): hold and the pads' reverb keeps ringing what it has; let go and it fades from there
+            "freeze" -> fxFreeze = on
         }
     }
 
     /** Which effects are held right now, for the UI and tests. */
-    fun fxActive(): Boolean = fxStut || fxTape || fxOct || fxRev || fxCrush || fxDirt || fxRing || fxGate || fxEcho || fxFlange || fxPan || fxForm || fxHarm || fxPunch || fxRadio || xyOn
+    fun fxActive(): Boolean = fxStut || fxTape || fxOct || fxRev || fxCrush || fxDirt || fxRing || fxGate || fxEcho || fxFlange || fxPan || fxForm || fxHarm || fxPunch || fxRadio || fxFreeze || xyOn
+    /** MM-P224: the Freeze throw is held. */
+    private var fxFreeze = false
+
+    /** MM-P225 (Dec 23, Settings "Throws reach my voice"): the live mic joins the mix before the master throws and squash. */
+    @Volatile @JvmField var throwsReachVoice = false
+    /** MM-P228 (Dec 23): Duck on the live chain, 0..1: its echo and reverb tails sink while the mic is loud. */
+    @Volatile @JvmField var liveDuck = 0f
 
     // master bus
     private var compEnv = 0f
+    /** MM-P222: the compressor's slow follower, the limiter's gain, and the buffer the reverb and echo return in. */
+    private var limEnv = 0f
+    private val limRel: Float
+    private val limAtk = (1 - exp(-1.0 / (.001 * rate))).toFloat()
+    private var busBuf = FloatArray(0)
     private val compAtk: Float
     private val compRel: Float
 
@@ -396,6 +416,47 @@ class Engine(private val rate: Int) {
         @JvmField var logT = -1L
         @JvmField var at = 0.0
         @JvmField var voices: MutableList<Voice> = ArrayList()
+    }
+
+    /**
+     * MM-P221: an effect's make-up gain: what went in and what came out, each as a running power over about a second, and
+     * the gain that makes them equal (0.1 to 32 times), itself gliding over 0.3 s so it never pumps with the beat.
+     */
+    internal class MakeUp(rate: Int) {
+        private val a = (1 - exp(-1.0 / (1.0 * rate))).toFloat(); private val ga = (1 - exp(-1.0 / (.3 * rate))).toFloat()
+        private var pin = 0f; private var pout = 0f; private var g = 1f; private var n = 0
+        fun gain(l: Float, r: Float, ol: Float, or: Float): Float {
+            val pi = l * l + r * r; val po = ol * ol + or * or
+            // just switched on: a plain running mean first (right within a few milliseconds), then the slow follower
+            n++
+            val k = if (n * a < 1f) 1f / n else a
+            pin += (pi - pin) * k; pout += (po - pout) * k
+            val t = sqrt((pin + 1e-10f) / (pout + 1e-10f)).coerceIn(.1f, 32f)
+            g = if (n < 480) t else g + (t - g) * ga
+            return g
+        }
+        fun idle() { n = 0; pin = 0f; pout = 0f }
+    }
+
+    /**
+     * MM-P197: the held presses by id, plus a copy in an array so the audio thread can walk them without making an
+     * iterator (a map's values() makes one each time). Only changes (a press, a let go) rebuild the copy.
+     */
+    internal class HeldMap {
+        private val map = LinkedHashMap<Int, Held>()
+        private var arr = arrayOfNulls<Held>(16)
+        @JvmField var n = 0
+        private fun sync() {
+            if (arr.size < map.size) arr = arrayOfNulls(map.size * 2)
+            n = 0; for (h in map.values) arr[n++] = h
+            for (i in n until arr.size) arr[i] = null
+        }
+        fun at(i: Int): Held = arr[i]!!
+        operator fun get(id: Int): Held? = map[id]
+        operator fun set(id: Int, h: Held) { map[id] = h; sync() }
+        fun remove(id: Int): Held? { val h = map.remove(id); if (h != null) sync(); return h }
+        fun clear() { map.clear(); sync() }
+        fun isEmpty(): Boolean = map.isEmpty()
     }
 
     private fun tone(key: String, f: Double): Sample {
@@ -631,23 +692,43 @@ class Engine(private val rate: Int) {
             done += chunk
             frame += chunk
         }
-        soundBuses(out, frames)
+        // MM-P222 (Dec 23): the pads' reverb and echo come back after the throws and the squash (they used to go
+        // through both, so a big tail pumped the drums), then everything meets the peak limiter
+        if (busBuf.size < frames * 2) busBuf = FloatArray(frames * 2)
+        busBuf.fill(0f, 0, frames * 2)
+        duckBlock(out, frames)
+        soundBuses(busBuf, frames)
+        // MM-P225 (Dec 23, Settings "Throws reach my voice"): the live mic joins here, before the throws and the squash.
+        // Unplay's copy and Beatbox's loudness are taken first, from the app's own sound, so they stay mic-free
+        val lr = live
+        val tb = tapBuf
+        val early = lr != null && lr.on && throwsReachVoice
+        if (early) {
+            if (tb != null) { var n = tapN; for (k in 0 until frames) { if (n >= tb.size) break; tb[n++] = (out[k * 2] + out[k * 2 + 1] + dryBuf[k * 2] + dryBuf[k * 2 + 1] + busBuf[k * 2] + busBuf[k * 2 + 1]) * .5f }; tapN = n }
+            lr!!.tapNow = if (tb != null && tapN < tb.size) tapN else -1
+            lr.duck = liveDuck
+            lr.mixInto(out, frames)
+        }
         effects(N, out, frames)
         for (k in 0 until frames * 2) out[k] += dryBuf[k]
         if (!bypassMaster) master(out, frames)
-        // MM-P105: a mono copy of what was played, for Unplay (the buffer is made off the audio thread)
-        val tb = tapBuf
-        if (tb != null) { var n = tapN; for (k in 0 until frames) { if (n >= tb.size) break; tb[n++] = (out[k * 2] + out[k * 2 + 1]) * .5f }; tapN = n }
-        // MM-P148: and its loudness for Beatbox, so the mic can tell the app's sound from yours (before the live mic, like the copy)
-        if (echo.on) echo.write(out, frames, if (echoClock >= 0) echoClock else nanos)
-        // MM-P119: the live mic goes in after the copy, so Unplay never takes your own voice out of a take
-        val lr = live
-        if (lr != null) {
-            // where the copy is, so a take kept from the live mic can be lined up against it exactly (the pool)
-            lr.tapNow = if (tb != null && tapN < tb.size) tapN else -1
-            lr.mixInto(out, frames)
-            // it lands after the master's limiter, so the sum gets the same soft ceiling: loud singing bends, never cracks
-            if (lr.on) for (k in 0 until frames * 2) out[k] = soft(out[k])
+        for (k in 0 until frames * 2) out[k] += busBuf[k]
+        tapeStutter(out, frames)
+        if (!bypassMaster) limiter(out, frames)
+        if (!early) {
+            // MM-P105: a mono copy of what was played, for Unplay (the buffer is made off the audio thread)
+            if (tb != null) { var n = tapN; for (k in 0 until frames) { if (n >= tb.size) break; tb[n++] = (out[k * 2] + out[k * 2 + 1]) * .5f }; tapN = n }
+            // MM-P148: and its loudness for Beatbox, so the mic can tell the app's sound from yours (before the live mic, like the copy)
+            if (echo.on) echo.write(out, frames, if (echoClock >= 0) echoClock else nanos)
+            // MM-P119: the live mic goes in after the copy, so Unplay never takes your own voice out of a take
+            if (lr != null) {
+                // where the copy is, so a take kept from the live mic can be lined up against it exactly (the pool)
+                lr.tapNow = if (tb != null && tapN < tb.size) tapN else -1
+                lr.duck = liveDuck
+                lr.mixInto(out, frames)
+                // it lands after the master's limiter, so the sum gets the same soft ceiling: loud singing bends, never cracks
+                if (lr.on) for (k in 0 until frames * 2) out[k] = soft(out[k])
+            }
         }
         uiFrame = frame - frames
         uiNanos = nanos
@@ -846,6 +927,8 @@ class Engine(private val rate: Int) {
                 val nl = maxOf(.5f, minOf(8f, c[1] as Float))
                 // a new length while held: loop the new length from where it is now, so it never jumps or speeds up on its own
                 if (fxStut && stutSteps() != maxOf(1, nl.toInt())) { val L = maxOf(1, nl.toInt()); stutA = lastStep - (lastStep % L); stutB = step }
+                // MM-P223: a new length while held loops the new length from the moment playing now
+                if (fxStut) { stutFrom = stutRead(frame); stutLenF = maxOf(.5f, nl) * spbNow }
                 stutLen = nl
             }
             "famt" -> { val k = fxIndex(c[1] as String); if (k >= 0) mixAmt[k] = maxOf(0f, minOf(1f, c[2] as Float)) }
@@ -917,7 +1000,7 @@ class Engine(private val rate: Int) {
         val gT = if (pad >= 0 && pad < Project.SLOTS && pMod[pad][T_GLIDE] > .001) pMod[pad][T_GLIDE].toDouble() else if (ps.opts.glide) ps.opts.glideT else 0.0
         if (mel && pad >= 0 && pad < lastP.size && gT > .001 && !lastP[pad].isNaN()) {
             var overlap = false
-            for (o in held.values) if (o.pad.index == pad) { overlap = true; break }
+            for (hq in 0 until held.n) if (held.at(hq).pad.index == pad) { overlap = true; break }
             if (!ps.opts.legato || overlap) from = lastP[pad]
         }
         if (mel && pad >= 0 && pad < lastP.size && pitches.size > 0) lastP[pad] = pitches[0].toDouble()
@@ -984,7 +1067,7 @@ class Engine(private val rate: Int) {
             if (v.syn && h.pad.synth != null && h.pad.synth!!.get("mode").toInt() != 0) {
                 // mono: if another key of this pad is still down, slide back to it instead of stopping
                 var back: Held? = null
-                for (o in held.values) if (o.pad.index == h.pad.index && o.voices.contains(v)) back = o
+                for (hq in 0 until held.n) { val o = held.at(hq); if (o.pad.index == h.pad.index && o.voices.contains(v)) back = o }
                 if (back != null && back.pitches.size > 0) {
                     v.sv.noteOn(h.pad.synth!!, 261.6256 * oct() * 2.0.pow(back.pitches[0] / 12.0) * 2.0.pow(h.pad.edit.semis() / 12.0), v.sv.velocity(), rate, true)
                     continue
@@ -1025,7 +1108,7 @@ class Engine(private val rate: Int) {
             return
         }
         val ring = "ring" == S.live.nrStyle
-        for (h in held.values) {
+        for (hq in 0 until held.n) { val h = held.at(hq)
             if (h.flow) { pulse(h, 0, jRound(maxOf(.25, S.live.nrRate) * spb(S))); continue }
             val g = Theory.chordGain(h.pitches.size)
             for (p in h.pitches) trigger(h.pad, oct() * 2.0.pow(p / 12.0), if (ring) 0.0 else dur, !ring && (h.mel || p != 0), g, 0, false)
@@ -1034,7 +1117,7 @@ class Engine(private val rate: Int) {
 
     /** SE-6 flow: one repeat hit is a fresh pulse of volume on the notes already playing. */
     private fun pulse(h: Held, delay: Long, len: Long) {
-        for (v in h.voices) if (v.active && v.flow) { v.pulseAt = frame + delay; v.pulseLen = maxOf(1L, len) }
+        for (i in 0 until h.voices.size) { val v = h.voices[i]; if (v.active && v.flow) { v.pulseAt = frame + delay; v.pulseLen = maxOf(1L, len) } }
     }
 
     // the arpeggio's notes, sorted low to high in place (no memory made on the audio thread)
@@ -1046,7 +1129,7 @@ class Engine(private val rate: Int) {
     /** Picks the next arpeggio note into arpHeld / arpPitch; false when nothing is held. */
     private fun arpNext(S: Snapshot): Boolean {
         var n = 0
-        for (h in held.values) for (p in h.pitches) {
+        for (hq in 0 until held.n) for (p in held.at(hq).pitches) { val h = held.at(hq)
             if (n >= arpP.size) break
             var j = n++
             while (j > 0 && arpP[j - 1] > p) { arpP[j] = arpP[j - 1]; arpH[j] = arpH[j - 1]; j-- }
@@ -1141,24 +1224,19 @@ class Engine(private val rate: Int) {
         // MM-P140: the Live pool's mark, the first loop top after the copy started
         if (step == 0 && tapMark < 0 && tapBuf != null) tapMark = tapN + (frame - tapBlock0).toInt()
         if (stopAfter >= 0 && fired >= stopAfter) { playing = false; return }
-        var spb = spb(S); var rateMul = oct()
-        var mute = false
-        if (fxTape) {
-            val f = minOf(1.0, maxOf(0.0, (nextStepAt - tapeAt) / (1.1 * rate)))
-            rateMul *= 1 - .82 * f
-            spb = spb / maxOf(.18, 1 - .82 * f)
-            mute = f >= .97
-        }
+        // MM-P223 (Dec 23): Tape stop and Stutter work on the real mix after it is made (tapeStutter), so the step clock
+        // keeps its time under them and the beat comes back exactly where the bar is
+        val spb = spb(S); val rateMul = oct()
+        val mute = false
         var s = step
         // MM-P99: Repeats lets the stutter go by itself after that many turns
         val stRep = FxParams.stutRepeats(fxp[FxParams.STUT_REP])
         if (fxStut && stRep > 0 && step - stutB >= stRep * stutSteps()) fxStut = false
-        if (fxStut) { s = stutA + (step - stutB).mod(stutSteps()); if (s >= len) s = 0 }
         lastStep = s
         val s0 = s
         val at = nextStepAt - frame + (if (s % 2 == 1) S.swing / 100.0 * spb * .5 else 0.0)
         val delay = maxOf(0L, jRound(at))
-        tapeNow = fxTape
+        tapeNow = false
         if (P != null && !mute) {
             for (t in P.tracks) {
                 if (!t.pad.audible) continue
@@ -1178,8 +1256,7 @@ class Engine(private val rate: Int) {
                 else if (t.steps[ts] && (t.chance == null || plays(t.chance!![ts].toInt()))) {
                     dbl.loop(ti, frame + delay, ts, pi, recNow)
                     // 32nd-note stutter: each hit plays again half a step later, both cut short so they never pile up
-                    if (fxStut && stutLen < 1f) { val g = minOf(t.gap[ts].toDouble(), .5) * spb / rate; trigger(t.pad, rateMul, g, false, t.gain!![ts], delay, false); trigger(t.pad, rateMul, g, false, t.gain!![ts], delay + jRound(spb * .5), false) }
-                    else trigger(t.pad, rateMul, t.gap[ts] * spb / rate, false, t.gain!![ts], delay, false)
+                    trigger(t.pad, rateMul, t.gap[ts] * spb / rate, false, t.gain!![ts], delay, false)
                 }
                 // hits between the sixteenths, at their tick inside this step
                 val offs = t.offs
@@ -1197,7 +1274,7 @@ class Engine(private val rate: Int) {
                 while (k < nt.size) {
                     if (!dbl.skip(t.pad.key, pi, ts, -1, nt[k], frame + delay, spb)) {
                         dbl.loop(ti, frame + delay, ts, pi, recNow)
-                        trigger(t.pad, rateMul * 2.0.pow(nt[k] / 12.0), (if (fxStut) minOf(nt[k + 1], 2) else nt[k + 1]) * spb / rate, noteGate, .78f, delay, false)
+                        trigger(t.pad, rateMul * 2.0.pow(nt[k] / 12.0), nt[k + 1] * spb / rate, noteGate, .78f, delay, false)
                     }
                     k += 2
                 }
@@ -1260,7 +1337,7 @@ class Engine(private val rate: Int) {
     /** SE-7: on each beat, latched beat pads start their sound again every beatN beats; the last copy rings on. */
     private fun beatTick(delay: Long): Boolean {
         var any = false
-        for (h in held.values) {
+        for (hq in 0 until held.n) { val h = held.at(hq)
             if (!h.beat) continue
             any = true
             h.beats++
@@ -1281,7 +1358,7 @@ class Engine(private val rate: Int) {
         // while playing the pattern counts from the start of the loop, so it sits on the beat the same way each time
         if (!S.live.patOn(idx)) return
         if ("rep" == S.live.arp) {
-            for (h in held.values) {
+            for (hq in 0 until held.n) { val h = held.at(hq)
                 if (h.flow) { pulse(h, delay, jRound(spb * every)); continue }
                 val g = Theory.chordGain(h.pitches.size)
                 for (p in h.pitches) nrOne(S, h, p, delay, s, pi, half, g, every, spb)
@@ -1387,8 +1464,7 @@ class Engine(private val rate: Int) {
         v.fxRvb = e.rvb.toFloat(); v.fxEcho = e.echo.toFloat(); v.fxDirt = e.dirt.toFloat(); v.fxCrush = e.crush.toFloat()
         v.fxChorus = e.chorus.toFloat(); v.fxWob = e.wob.toFloat(); v.fxWobRate = e.wobRate.toFloat()
         v.wobPh = 0.0; v.chPh = 0.0; v.chW = 0; v.crushCnt = 0; v.crushVal = 0f; v.dTone = 0f; v.bendMul = 1.0; v.volMul = 1f; v.panX = e.pan
-        v.chBuf?.fill(0f)
-        if (e.rvb > 0 || (ps.index >= 0 && ps.index < Project.SLOTS && padRvb[ps.index] > 0)) rvbSizeT = e.rvbSize.toFloat()
+        if (v.chUsed) { v.chBuf.fill(0f); v.chUsed = false }
         if (e.echo > 0 || (ps.index >= 0 && ps.index < Project.SLOTS && padEcho[ps.index] > 0)) sEchoDiv = e.echoT
         triggers++
         setFilter(v, e.tone)
@@ -1458,8 +1534,7 @@ class Engine(private val rate: Int) {
         v.fxRvb = e.rvb.toFloat(); v.fxEcho = e.echo.toFloat(); v.fxDirt = e.dirt.toFloat(); v.fxCrush = e.crush.toFloat()
         v.fxChorus = e.chorus.toFloat(); v.fxWob = e.wob.toFloat(); v.fxWobRate = e.wobRate.toFloat()
         v.wobPh = 0.0; v.chPh = 0.0; v.chW = 0; v.crushCnt = 0; v.crushVal = 0f; v.dTone = 0f; v.bendMul = 1.0; v.volMul = 1f; v.panX = e.pan
-        v.chBuf?.fill(0f)
-        if (e.rvb > 0 || (ps.index >= 0 && ps.index < Project.SLOTS && padRvb[ps.index] > 0)) rvbSizeT = e.rvbSize.toFloat()
+        if (v.chUsed) { v.chBuf.fill(0f); v.chUsed = false }
         if (e.echo > 0 || (ps.index >= 0 && ps.index < Project.SLOTS && padEcho[ps.index] > 0)) sEchoDiv = e.echoT
         triggers++
         setFilter(v, e.tone)
@@ -1577,14 +1652,18 @@ class Engine(private val rate: Int) {
             val d = v.d!!
             val p = if (v.pad >= 0 && v.pad < Project.SLOTS) v.pad else -1
             // what this pad adds right now (XY, per-pad and per-bus effects)
-            var dirt = v.fxDirt + (if (p >= 0) padDirt[p] else 0f); var crush = v.fxCrush + (if (p >= 0) padCrush[p] else 0f)
-            var chorus = v.fxChorus + (if (p >= 0) padChorus[p] else 0f); var wob = v.fxWob + (if (p >= 0) padWob[p] else 0f)
-            val gate = if (p >= 0) padGate[p] else 0f; val ring = if (p >= 0) padRing[p] else 0f
+            // MM-P220: each fader from where it was at the start of the block (0) to where it glides by its end (1)
+            var dirt = v.fxDirt + (if (p >= 0) dirtS[p] else 0f); var crush = v.fxCrush + (if (p >= 0) crushS[p] else 0f)
+            var chorus = v.fxChorus + (if (p >= 0) chorS[p] else 0f); var wob = v.fxWob + (if (p >= 0) padWob[p] else 0f)
+            var dirt0 = v.fxDirt + (if (p >= 0) dirtZ[p] else 0f); var crush0 = v.fxCrush + (if (p >= 0) crushZ[p] else 0f)
+            var chorus0 = v.fxChorus + (if (p >= 0) chorZ[p] else 0f)
+            val gate = if (p >= 0) padGate[p] else 0f; val ring = if (p >= 0) ringS[p] else 0f; val ring0 = if (p >= 0) ringZ[p] else 0f
             // Dec 16 (critical review CR-2): Gate and Pump glide from last block's amount to this one's across the block,
             // so switching them on or off mid-note is a ramp, not a step
             val gate0 = if (p >= 0) padGate0[p] else 0f; val pump0 = if (p >= 0) padPump0[p] else 0f
-            val rvbS = minOf(1f, v.fxRvb + (if (p >= 0) padRvb[p] else 0f)); val echoS = minOf(1f, v.fxEcho + (if (p >= 0) padEcho[p] else 0f))
-            val vol = (if (p >= 0) padVol[p] else 1f) * v.volMul
+            val rvbS = minOf(1f, v.fxRvb + (if (p >= 0) rvbSm[p] else 0f)); val echoS = minOf(1f, v.fxEcho + (if (p >= 0) echoSm[p] else 0f))
+            val rvbS0 = minOf(1f, v.fxRvb + (if (p >= 0) rvbZ[p] else 0f)); val echoS0 = minOf(1f, v.fxEcho + (if (p >= 0) echoZ[p] else 0f))
+            val vol = (if (p >= 0) volS[p] else 1f) * v.volMul; val vol0 = (if (p >= 0) volZ[p] else 1f) * v.volMul
             var gl = v.gl; var gr = v.gr
             if (p >= 0 && padPan[p] != 0f) {
                 val x = maxOf(0.0, minOf(1.0, (v.panX + padPan[p] + 1) / 2))
@@ -1592,7 +1671,12 @@ class Engine(private val rate: Int) {
                 gr = minOf(1.0, sqrt(2.0) * sin(x * PI / 2)).toFloat()
             }
             if (dirt > 1) dirt = 1f; if (crush > 1) crush = 1f; if (chorus > 1) chorus = 1f; if (wob > 1) wob = 1f
-            val pump = if (p >= 0) padPump[p] else 0f; val warm = if (p >= 0) padWarm[p] else 0f; val phaser = if (p >= 0) padPhaser[p] else 0f
+            if (dirt0 > 1) dirt0 = 1f; if (crush0 > 1) crush0 = 1f; if (chorus0 > 1) chorus0 = 1f
+            val pump = if (p >= 0) padPump[p] else 0f; val warm = if (p >= 0) warmS[p] else 0f; val phaser = if (p >= 0) phasS[p] else 0f
+            val warm0 = if (p >= 0) warmZ[p] else 0f; val phaser0 = if (p >= 0) phasZ[p] else 0f
+            // Dirt and Crush are worked out at the most they will reach and blended in, so they fade in and out smoothly
+            val dirtM = minOf(1f, maxOf(maxOf(dirt, dirt0), v.fxDirt + (if (p >= 0) dirtTop[p] else 0f)))
+            val crushM = minOf(1f, maxOf(maxOf(crush, crush0), v.fxCrush + (if (p >= 0) crushTop[p] else 0f)))
             val freeze = p >= 0 && padFreeze[p] > .5f
             if (!freeze) v.frzA = -1.0
             // where we are in the beat, for Pump: steps since the loop's top, a beat is four steps
@@ -1600,12 +1684,12 @@ class Engine(private val rate: Int) {
             val k0 = k
             // the phaser's sweep moves slowly, so once a block is enough
             var phC = 0f
-            if (phaser > 0) { phC = (.55 + .4 * sin(v.phPh)).toFloat(); v.phPh += 2 * PI * .35 * (n - k) / rate }
+            if (phaser > 0 || phaser0 > 0) { phC = (.55 + .4 * sin(v.phPh)).toFloat(); v.phPh += 2 * PI * .35 * (n - k) / rate }
             val beat0 = if (playing) (this.step - countLeft - (nextStepAt - (frame + k)) / spbV) else (frame + k) / spbV
-            val drive = 1 + dirt * 9 * driveMul; val driveN = (1 / tanh(drive.toDouble())).toFloat()
-            val hold = maxOf(1, ((1 + crush * 11) * holdMul).toInt())
-            val step = if (crush > 0) 2.0.pow((-maxOf(1f, 15 - crush * 12 + bitShift * crush)).toDouble()).toFloat() else 0f
-            if (chorus > 0 && v.chBuf == null) v.chBuf = FloatArray(2048)
+            val drive = 1 + dirtM * 9 * driveMul; val driveN = (1 / tanh(drive.toDouble())).toFloat()
+            val hold = maxOf(1, ((1 + crushM * 11) * holdMul).toInt())
+            val step = if (crushM > 0) 2.0.pow((-maxOf(1f, 15 - crushM * 12 + bitShift * crushM)).toDouble()).toFloat() else 0f
+            val glideOn = p >= 0
             val wobInc = 2 * PI * (.3 + v.fxWobRate * 5.7) / rate; val chInc = 2 * PI * .8 / rate
             val dst = if (v.dry) dryBuf else out
             while (k < n) {
@@ -1674,34 +1758,39 @@ class Engine(private val rate: Int) {
                         v.px2 = v.px1; v.px1 = smp; v.py2 = v.py1; v.py1 = y; smp = y
                     } else { v.py1 = smp; v.py2 = v.py1; v.px1 = v.py2; v.px2 = v.px1 }
                 }
-                // the doctor's effects and the pad's live ones
-                if (dirt > 0) {
-                    smp = tanh((smp * drive).toDouble()).toFloat() * driveN * (1 - dirt * .35f)
-                    if (dToneA < 1f) { v.dTone += (smp - v.dTone) * dToneA; smp = v.dTone }
+                // the doctor's effects and the pad's live ones (MM-P220: each one's amount on its line through the block)
+                val fr = if (glideOn) ((frame + k - blockStart).toFloat() / blockLen).coerceIn(0f, 1f) else 1f
+                if (dirtM > 0) {
+                    val da = dirt0 + (dirt - dirt0) * fr
+                    var dd = tanh((smp * drive).toDouble()).toFloat() * driveN * (1 - da * .35f)
+                    if (dToneA < 1f) { v.dTone += (dd - v.dTone) * dToneA; dd = v.dTone }
+                    smp += (dd - smp) * (da / dirtM)
                 }
-                if (crush > 0) {
+                if (crushM > 0) {
                     if (--v.crushCnt <= 0) { v.crushCnt = hold; v.crushVal = jRound(smp / step) * step }
-                    smp = v.crushVal
+                    smp += (v.crushVal - smp) * ((crush0 + (crush - crush0) * fr) / crushM)
                 }
-                if (ring > 0) smp = smp * (1 - ring) + smp * sin(2 * PI * ringHz * (frame + k) / rate).toFloat() * ring
+                if (ring > 0 || ring0 > 0) { val ra = ring0 + (ring - ring0) * fr; smp = smp * (1 - ra) + smp * sin(2 * PI * ringHz * (frame + k) / rate).toFloat() * ra }
                 if (gate > 0 || gate0 > 0) {
                     val g = gate0 + (gate - gate0) * ((frame + k - blockStart).toFloat() / blockLen).coerceIn(0f, 1f)
                     smp *= 1 - g * (1 - softSquare(((frame + k) % gateDiv.toLong()) / gateDiv, rate * rampSec / gateDiv))
                 }
-                if (warm > 0) {
+                if (warm > 0 || warm0 > 0) {
                     // a cheap tanh (x(27 + x^2) / (27 + 9x^2)) for the warmth
-                    val xw = smp * (1 + 2 * warm); val x2 = xw * xw
+                    val wa = warm0 + (warm - warm0) * fr
+                    val xw = smp * (1 + 2 * wa); val x2 = xw * xw
                     val sat = if (abs(xw) > 3) sign(xw) else xw * (27 + x2) / (27 + 9 * x2)
-                    smp = smp * (1 - warm * .4f) + sat * warm * .55f
+                    smp = smp * (1 - wa * .4f) + sat * wa * .55f
                 }
-                if (phaser > 0) {
+                if (phaser > 0 || phaser0 > 0) {
                     // four first-order all-passes swept by a slow sine (set once a block), mixed with the dry sound
                     val c = phC; val x0 = smp
                     val y1 = -c * x0 + v.ap1; v.ap1 = x0 + c * y1
                     val y2 = -c * y1 + v.ap2; v.ap2 = y1 + c * y2
                     val y3 = -c * y2 + v.ap3; v.ap3 = y2 + c * y3
                     val y4 = -c * y3 + v.ap4; v.ap4 = y3 + c * y4
-                    smp = x0 * (1 - .5f * phaser) + y4 * .5f * phaser
+                    val pa = phaser0 + (phaser - phaser0) * fr
+                    smp = x0 * (1 - .5f * pa) + y4 * .5f * pa
                 }
                 if (pump > 0 || pump0 > 0) {
                     val pu = pump0 + (pump - pump0) * ((frame + k - blockStart).toFloat() / blockLen).coerceIn(0f, 1f)
@@ -1713,25 +1802,29 @@ class Engine(private val rate: Int) {
                     val duck = if (pumpCube) xr * xr * xr else { val t = (bp * 256).toFloat().coerceIn(0f, 255.999f); val ti = t.toInt(); pumpCurve[ti] + (pumpCurve[ti + 1] - pumpCurve[ti]) * (t - ti) }
                     smp *= 1 - pu * pumpDepth * duck * ease
                 }
-                smp *= env * vol
+                smp *= env * (vol0 + (vol - vol0) * fr)
                 var sl = smp; var sr = smp
-                if (chorus > 0) {
-                    val cb = v.chBuf!!
-                    cb[v.chW and 2047] = smp
+                // MM-P220: the chorus line is always fed, so a Chorus that fades in reads real sound, not an empty line
+                if (p >= 0) { v.chBuf[v.chW and 2047] = smp; v.chUsed = true }
+                if (chorus > 0 || chorus0 > 0) {
+                    val cb = v.chBuf
+                    if (p < 0) { cb[v.chW and 2047] = smp; v.chUsed = true }
                     val m = sin(v.chPh)
                     val dl = (.012 + .006 * m) * rate; val dr = (.012 - .006 * m) * rate
                     val tl = chRead(cb, v.chW - dl); val tr = chRead(cb, v.chW - dr)
-                    v.chW++
+                    if (p < 0) v.chW++
                     v.chPh += chInc
-                    sl = smp * (1 - .5f * chorus) + tl * .7f * chorus
-                    sr = smp * (1 - .5f * chorus) + tr * .7f * chorus
+                    val ca = chorus0 + (chorus - chorus0) * fr
+                    sl = smp * (1 - .5f * ca) + tl * .7f * ca
+                    sr = smp * (1 - .5f * ca) + tr * .7f * ca
                 }
+                if (p >= 0) v.chW++
                 val o = (off + k) * 2
                 val ol = sl * gl; val or = sr * gr
                 dst[o] += ol
                 dst[o + 1] += or
-                if (rvbS > 0) { rvbIn[o] += ol * rvbS; rvbIn[o + 1] += or * rvbS }
-                if (echoS > 0) { echoIn[o] += ol * echoS; echoIn[o + 1] += or * echoS }
+                if (rvbS > 0 || rvbS0 > 0) { val ra = rvbS0 + (rvbS - rvbS0) * fr; rvbIn[o] += ol * ra; rvbIn[o + 1] += or * ra }
+                if (echoS > 0 || echoS0 > 0) { val ea = echoS0 + (echoS - echoS0) * fr; echoIn[o] += ol * ea; echoIn[o + 1] += or * ea }
                 var rm = v.bendMul
                 if (p >= 0) rm *= padRateFrom[p] + (padRateTo[p] - padRateFrom[p]) * ((frame + k - blockStart) / maxOf(1, blockLen).toDouble())
                 if (wob > 0) { rm *= 1 + wob * .025 * sin(v.wobPh); v.wobPh += wobInc }
@@ -1814,7 +1907,7 @@ class Engine(private val rate: Int) {
     private val apR: Array<FloatArray> = Array(2) { a -> FloatArray(maxOf(1, (ALLP[a] + 23) * rate / 44100)) }
     private val combI = IntArray(4); private val apI = IntArray(2)
     private val combZL = FloatArray(4); private val combZR = FloatArray(4)
-    private var rvbSize = .5f; private var rvbSizeT = .5f
+    private var rvbSize = .5f
     private val sEchoL: FloatArray
     private val sEchoR: FloatArray
     private var sEchoW = 0
@@ -1825,30 +1918,46 @@ class Engine(private val rate: Int) {
     private var mcL = 0f; private var mcR = 0f; private var mcCnt = 0
     private var rvbIn = FloatArray(0); private var echoIn = FloatArray(0)
     private var busLevel = 0f
+    /** MM-P195: frames the spaces keep running after the last send, so nothing that went in is left trapped. */
+    private var busHold = 0
+    /** MM-P218: the pads' shared reverb, the new design (the four combs above stay for Settings' Old reverb). */
+    private val verb = Verb(rate)
 
     private fun soundBuses(out: FloatArray, frames: Int) {
         var peak = 0f
         for (k in 0 until frames * 2) peak = maxOf(peak, maxOf(abs(rvbIn[k]), abs(echoIn[k])))
-        if (peak < 1e-7f && busLevel < 1e-6f) return
+        val div = (sEchoDiv.coerceIn(0, 3) + 1).toDouble()
+        val dt = minOf((sEchoL.size - 1).toLong(), jRound(spbNow * div)).toInt()
+        // MM-P195 (Dec 23): after the last send the spaces keep running until their longest delay has had time to give
+        // back what went in (a 10 ms click used to go in and get trapped: the space switched off before its first echo)
+        val old = Verb.useOld
+        if (peak >= 1e-7f || fxFreeze) busHold = maxOf(if (old) combR[3].size else verb.longest(), dt) + frames
+        else if (busHold > 0) busHold -= frames
+        if (peak < 1e-7f && busHold <= 0 && busLevel < 1e-6f) return
         busLevel = 0f
-        rvbSize += (rvbSizeT - rvbSize) * .1f
+        // MM-P219: one Size for the mess (was the last hit's own)
+        rvbSize += (fxp[FxParams.VERB_SIZE] - rvbSize) * .1f
         val fb = .72f + rvbSize * .26f; val damp = fxp[FxParams.VERB_DAMP].coerceIn(0f, .95f); val wet = .9f
-        val div = doubleArrayOf(1.0, 2.0, 3.0, 4.0)[sEchoDiv]
+        // MM-P218: the new reverb (Verb.kt) unless Settings asks for the old one; same Size and Damp knobs
+        if (!old) { verb.set(Verb.t60(rvbSize, Verb.PAD), Verb.dampHz(damp), .008f, 0f); if (verb.isFrozen != fxFreeze) verb.freeze(fxFreeze) }
+        // the old design's freeze: no input, its combs held near full, no damping
+        val oFb = if (fxFreeze) .997f else fb; val oDamp = if (fxFreeze) 0f else damp; val oIn = if (fxFreeze) 0f else .03f
         // MM-P99: the echo's Feedback and Tone reach the pads' echo too (its time stays each sound's own)
         val eFb = minOf(.9f, .45f * FxParams.echoFbMul(fxp[FxParams.ECHO_FB])); val eTone = fxp[FxParams.ECHO_TONE]
         val eA = if (eTone > .97f) 1f else (1 - exp(-2 * PI * FxParams.toneHz(eTone) / rate)).toFloat()
-        val dt = minOf((sEchoL.size - 1).toLong(), jRound(spbNow * div)).toInt()
         for (k in 0 until frames) {
-            val inp = (rvbIn[k * 2] + rvbIn[k * 2 + 1]) * .03f
             var yl = 0f; var yr = 0f
+            if (!old) { verb.process(rvbIn[k * 2], rvbIn[k * 2 + 1]); yl = verb.outL; yr = verb.outR }
+            else {
+            val inp = (rvbIn[k * 2] + rvbIn[k * 2 + 1]) * oIn
             for (c in 0 until 4) {
                 val bl = combL[c]; val br = combR[c]
                 val i = combI[c]
                 val ol = bl[i]; val or = br[i]
-                combZL[c] = ol * (1 - damp) + combZL[c] * damp
-                combZR[c] = or * (1 - damp) + combZR[c] * damp
-                bl[i] = inp + combZL[c] * fb
-                br[i] = inp + combZR[c] * fb
+                combZL[c] = ol * (1 - oDamp) + combZL[c] * oDamp
+                combZR[c] = or * (1 - oDamp) + combZR[c] * oDamp
+                bl[i] = inp + combZL[c] * oFb
+                br[i] = inp + combZR[c] * oFb
                 combI[c] = (i + 1) % bl.size
                 yl += ol; yr += or
             }
@@ -1860,6 +1969,8 @@ class Engine(private val rate: Int) {
                 yl = bo - yl; yr = bro - yr
                 apI[a] = (i + 1) % bl.size
             }
+            yl *= wet; yr *= wet
+            }
             // the echo: tempo-timed, a little darker each repeat
             val r = (sEchoW - dt).mod(sEchoL.size)
             val el = sEchoL[r]; val er = sEchoR[r]
@@ -1867,19 +1978,23 @@ class Engine(private val rate: Int) {
             sEchoL[sEchoW] = echoIn[k * 2] + sbL * eFb
             sEchoR[sEchoW] = echoIn[k * 2 + 1] + sbR * eFb
             sEchoW = (sEchoW + 1) % sEchoL.size
-            val l = yl * wet + el; val rr = yr * wet + er
+            val dg = if (ducking) duckG[k] else 1f
+            val l = (yl + el) * dg; val rr = (yr + er) * dg
             out[k * 2] += l; out[k * 2 + 1] += rr
             busLevel = maxOf(busLevel, abs(l) + abs(rr))
         }
     }
 
-    private fun bandPass(f: Double, q: Double): DoubleArray {
+    /** MM-P197: a band-pass's coefficients written into c (made once), so a block makes no array. */
+    private fun bandPass(c: DoubleArray, f: Double, q: Double): DoubleArray {
         val w = 2 * PI * minOf(f, rate * .45) / rate; val al = sin(w) / (2 * q); val a0 = 1 + al
-        return doubleArrayOf(al / a0, -al / a0, -2 * cos(w) / a0, (1 - al) / a0)
+        c[0] = al / a0; c[1] = -al / a0; c[2] = -2 * cos(w) / a0; c[3] = (1 - al) / a0
+        return c
     }
+    private val rBpC = DoubleArray(4); private val bp1C = DoubleArray(4); private val bp2C = DoubleArray(4)
 
     /** True when the reverb and echo have died away (for bouncing and baking). */
-    fun busesQuiet(): Boolean = busLevel < 1e-5f
+    fun busesQuiet(): Boolean = busLevel < 1e-5f && busHold <= 0
 
     /* ---------- per-pad live control: XY moves, routing, per-pad and per-bus effects ---------- */
 
@@ -1894,6 +2009,26 @@ class Engine(private val rate: Int) {
     private val pStutA = IntArray(Project.SLOTS); private val pStutB = IntArray(Project.SLOTS)
     private val rollNext = LongArray(Project.SLOTS)
     private val padGate0 = FloatArray(Project.SLOTS); private val padPump0 = FloatArray(Project.SLOTS)
+    /*
+     * MM-P220 (Dec 23): every effect fader glides. Each pad's Dirt, Crush, Chorus, Ring, Warm, Phaser, Verb and Echo
+     * sends and its level (Tape's mute) follow their target with a 12 ms glide worked out once a block (S: where it is at
+     * the end of this block, Z: where it was at the start); the voices read a straight line between the two.
+     */
+    private val dirtS = FloatArray(Project.SLOTS); private val dirtZ = FloatArray(Project.SLOTS)
+    private val crushS = FloatArray(Project.SLOTS); private val crushZ = FloatArray(Project.SLOTS)
+    private val chorS = FloatArray(Project.SLOTS); private val chorZ = FloatArray(Project.SLOTS)
+    private val ringS = FloatArray(Project.SLOTS); private val ringZ = FloatArray(Project.SLOTS)
+    private val warmS = FloatArray(Project.SLOTS); private val warmZ = FloatArray(Project.SLOTS)
+    private val phasS = FloatArray(Project.SLOTS); private val phasZ = FloatArray(Project.SLOTS)
+    private val rvbSm = FloatArray(Project.SLOTS); private val rvbZ = FloatArray(Project.SLOTS)
+    private val echoSm = FloatArray(Project.SLOTS); private val echoZ = FloatArray(Project.SLOTS)
+    private val volS = FloatArray(Project.SLOTS) { 1f }; private val volZ = FloatArray(Project.SLOTS) { 1f }
+    /** The drive Dirt and Crush are worked out at while they fade (fixed, so the fade never steps): the most they will reach. */
+    private val dirtTop = FloatArray(Project.SLOTS); private val crushTop = FloatArray(Project.SLOTS)
+    private fun glideTo(t: Float, s: FloatArray, z: FloatArray, p: Int, k: Float) {
+        z[p] = s[p]; val d = t - s[p]
+        s[p] = if (d > -1e-4f && d < 1e-4f) t else s[p] + d * k
+    }
     private var blockStart = 0L
     private var blockLen = 1
     private var spbNow = 1000.0
@@ -2017,6 +2152,7 @@ class Engine(private val rate: Int) {
         blockStart = frame
         blockLen = maxOf(1, frames)
         spbNow = spb(S)
+        val fk = (1 - exp(-frames / (.012 * rate))).toFloat()
         for (p in 0 until Project.SLOTS) {
             val ps = S.pads[p]
             val bus = if (ps != null) ps.opts.route else 0
@@ -2064,17 +2200,23 @@ class Engine(private val rate: Int) {
                     else -> {}
                 }
             }
+            // MM-P220: the faders' glide, once a block
+            glideTo(padDirt[p], dirtS, dirtZ, p, fk); glideTo(padCrush[p], crushS, crushZ, p, fk); glideTo(padChorus[p], chorS, chorZ, p, fk)
+            glideTo(padRing[p], ringS, ringZ, p, fk); glideTo(padWarm[p], warmS, warmZ, p, fk); glideTo(padPhaser[p], phasS, phasZ, p, fk)
+            glideTo(padRvb[p], rvbSm, rvbZ, p, fk); glideTo(padEcho[p], echoSm, echoZ, p, fk); glideTo(padVol[p], volS, volZ, p, fk)
+            dirtTop[p] = if (padDirt[p] >= dirtTop[p] || dirtS[p] < 1e-3f) padDirt[p] else dirtTop[p]
+            crushTop[p] = if (padCrush[p] >= crushTop[p] || crushS[p] < 1e-3f) padCrush[p] else crushTop[p]
             // roll: this pad's held notes retrigger, from every 2 steps up to every quarter step
             val roll = m[T_ROLL]
             if (roll > .05f && ps != null) {
                 var any = false
-                for (h in held.values) if (h.pad.index == p) { any = true; break }
+                for (hq in 0 until held.n) if (held.at(hq).pad.index == p) { any = true; break }
                 if (!any) { rollNext[p] = 0; continue }
                 val every = 2.0.pow((1 - 3 * minOf(1f, roll)).toDouble()) * spbNow
                 if (rollNext[p] < frame) rollNext[p] = frame
                 while (rollNext[p] < frame + frames) {
                     val dl = rollNext[p] - frame
-                    for (h in held.values) if (h.pad.index == p) for (q in h.pitches) trigger(h.pad, oct() * 2.0.pow(q / 12.0), every * .9 / rate, true, Theory.chordGain(h.pitches.size), dl, false)
+                    for (hq in 0 until held.n) { val h = held.at(hq); if (h.pad.index == p) for (q in h.pitches) trigger(h.pad, oct() * 2.0.pow(q / 12.0), every * .9 / rate, true, Theory.chordGain(h.pitches.size), dl, false) }
                     rollNext[p] += maxOf(1.0, every).toLong()
                 }
             } else rollNext[p] = 0
@@ -2114,12 +2256,12 @@ class Engine(private val rate: Int) {
         val pAtk = FxParams.punchAmt(fxp[FxParams.PUNCH_ATK]); val pSus = FxParams.punchAmt(fxp[FxParams.PUNCH_SUS])
         val eFa = (1 - exp(-1.0 / (.001 * rate))).toFloat(); val eFr = (1 - exp(-1.0 / (.02 * rate))).toFloat()
         val eSa = (1 - exp(-1.0 / (.03 * rate))).toFloat(); val eSr = (1 - exp(-1.0 / (.2 * rate))).toFloat()
-        val rb = FxParams.radioBand(fxp[FxParams.RADIO_BAND]); val rc = sqrt(rb[0] * rb[1])
-        val rBp = bandPass(rc, maxOf(.7, rc / (rb[1] - rb[0]))); val rHiss = fxp[FxParams.RADIO_HISS] * .04f
+        val rLo = FxParams.radioLo(fxp[FxParams.RADIO_BAND]); val rHi = FxParams.radioHi(fxp[FxParams.RADIO_BAND]); val rc = sqrt(rLo * rHi)
+        val rBp = bandPass(rBpC, rc, maxOf(.7, rc / (rHi - rLo))); val rHiss = fxp[FxParams.RADIO_HISS] * .04f
         // Formant: the peaks glide to a new vowel over a few blocks; one set of band-pass coefficients a block
-        val vw = FxParams.vowel(fxp[FxParams.FORM_VOWEL]); fF1 += (vw[0] - fF1) * .3; fF2 += (vw[1] - fF2) * .3
+        fF1 += (FxParams.vowelF1(fxp[FxParams.FORM_VOWEL]) - fF1) * .3; fF2 += (FxParams.vowelF2(fxp[FxParams.FORM_VOWEL]) - fF2) * .3
         val fq = FxParams.formQ(fxp[FxParams.FORM_Q])
-        val bp1 = bandPass(fF1, fq); val bp2 = bandPass(fF2, fq)
+        val bp1 = bandPass(bp1C, fF1, fq); val bp2 = bandPass(bp2C, fF2, fq)
         // Octave harmony: two read heads sweep through the last 60 ms, crossfaded, at the new pitch
         val hRatio = 2.0.pow(FxParams.harmSemis(fxp[FxParams.HARM_INT]) / 12.0); val hWin = .06 * rate; val hInc = (1 - hRatio) / hWin
         val hBlend = fxp[FxParams.HARM_BLEND]
@@ -2144,16 +2286,25 @@ class Engine(private val rate: Int) {
             var l = out[i * 2]; var r = out[i * 2 + 1]
             if (!idle) {
                 if (filt) {
+                    val il = l; val ir = r
                     val yl = b0 * l + b1 * fzL[0] + b2 * fzL[1] - a1 * fzL[2] - a2 * fzL[3]
                     fzL[1] = fzL[0]; fzL[0] = l; fzL[3] = fzL[2]; fzL[2] = yl; l = yl
                     val yr = b0 * r + b1 * fzR[0] + b2 * fzR[1] - a1 * fzR[2] - a2 * fzR[3]
                     fzR[1] = fzR[0]; fzR[0] = r; fzR[3] = fzR[2]; fzR[2] = yr; r = yr
-                }
+                    // MM-P221: when the resonant peak makes it louder than what went in, it is turned down to match
+                    // (never up: a closed filter stays quiet)
+                    xyIn += (il * il + ir * ir - xyIn) * xyA; xyOut += (l * l + r * r - xyOut) * xyA
+                    val tg = if (xyOut > xyIn) sqrt((xyIn + 1e-12f) / (xyOut + 1e-12f)) else 1f
+                    xyG += (tg - xyG) * (if (tg < xyG) xyGa else xyGr)
+                    l *= xyG; r *= xyG
+                } else xyG = 1f
                 if (wDirt > 1e-4f) {
                     var dl = (tanh((dK * l).toDouble()) * dN).toFloat(); var dr = (tanh((dK * r).toDouble()) * dN).toFloat()
                     if (dA < 1f) { mdL += (dl - mdL) * dA; mdR += (dr - mdR) * dA; dl = mdL; dr = mdR }
-                    l = l * (1 - wDirt) + dl * .55f * wDirt; r = r * (1 - wDirt) + dr * .55f * wDirt
-                }
+                    // MM-P221: make-up so Dirty is as loud as the mix it dirties (it used to jump 5 to 12 dB)
+                    val g = dirtMk.gain(l, r, dl, dr)
+                    l = l * (1 - wDirt) + dl * g * wDirt; r = r * (1 - wDirt) + dr * g * wDirt
+                } else dirtMk.idle()
                 if (wRing > 1e-4f) { val m = sin(ringPh).toFloat(); l = l * (1 - wRing) + l * m * wRing; r = r * (1 - wRing) + r * m * wRing }
                 ringPh += ringInc; if (ringPh > 2 * PI) ringPh -= 2 * PI
                 if (newFx) {
@@ -2168,8 +2319,9 @@ class Engine(private val rate: Int) {
                     if (wForm > 1e-4f) {
                         val fl = (bq(fz, 0, bp1, l.toDouble()) + .7 * bq(fz, 4, bp2, l.toDouble())).toFloat() * 2.5f
                         val fr = (bq(fz, 8, bp1, r.toDouble()) + .7 * bq(fz, 12, bp2, r.toDouble())).toFloat() * 2.5f
-                        l = l * (1 - wForm) + fl * wForm; r = r * (1 - wForm) + fr * wForm
-                    }
+                        val g = formMk.gain(l, r, fl, fr)
+                        l = l * (1 - wForm) + fl * g * wForm; r = r * (1 - wForm) + fr * g * wForm
+                    } else formMk.idle()
                     hbL[hbW] = l; hbR[hbW] = r
                     if (wHarm > 1e-4f) {
                         val p2 = (hPh + .5) % 1.0
@@ -2191,9 +2343,10 @@ class Engine(private val rate: Int) {
                         noiseS = noiseS * 1664525 + 1013904223
                         val nz = (noiseS shr 8) / 8388608f
                         val mono = bq(rz, 0, rBp, ((l + r) * .5).toDouble()).toFloat() * 1.6f
-                        val y = (tanh((mono * 2.2).toDouble()) * .7).toFloat() + nz * rHiss
+                        val y0 = (tanh((mono * 2.2).toDouble()) * .7).toFloat()
+                        val y = y0 * radioMk.gain(l, r, y0, y0) + nz * rHiss
                         l = l * (1 - wRadio) + y * wRadio; r = r * (1 - wRadio) + y * wRadio
-                    }
+                    } else radioMk.idle()
                     if (wPan > 1e-4f) {
                         val g = (sin(2 * PI * panPh) * panW * wPan).toFloat()
                         l *= 1 - maxOf(0f, g); r *= 1 + minOf(0f, g)
@@ -2217,28 +2370,133 @@ class Engine(private val rate: Int) {
             dlyR[dlyW] = r * wSend * .85f + mtR * mFb
             if (++dlyW >= dlyL.size) dlyW = 0
             if (newFx) { panPh += panInc; if (panPh >= 1) panPh -= 1 }
-            out[i * 2] = l + hl
-            out[i * 2 + 1] = r + hr
+            val dg = if (ducking) duckG[i] else 1f
+            out[i * 2] = l + hl * dg
+            out[i * 2 + 1] = r + hr * dg
         }
         // with no new throw playing, Auto-pan's beat still moves on (a pad aimed at it swings in time), a block at a time
         if (!newFx) { panPh += panInc * frames; panPh -= floor(panPh) }
     }
 
-    /** A gentle compressor (about where the site's sits) and a soft clip, so stacked pads do not crack. */
+    /**
+     * MM-P222 (Dec 23): Squash, a real bus compressor. Squash 0 does nothing; .5 is where the bus always sat (-10 dB, 4 to
+     * 1) and 1 holds the mix from -20 dB at 7 to 1, all with a 6 dB soft knee. The detector follows the louder side with a
+     * 1 ms attack and a quick 50 ms release, so the gaps between hits come up (that is what makes it dense). The make-up is
+     * automatic, times Level. The old soft clip is gone: the peak limiter after it catches what is left.
+     */
     private fun master(out: FloatArray, frames: Int) {
-        // squash .5 is where the bus always sat: -10 dB, 4 to 1, 1.25 makeup. 0 is no squash, 1 is -20 dB, 7 to 1
         val S0 = snap.load()
         val sq = if (S0 == null) .5f else maxOf(0f, minOf(1f, S0.squash)); val lvl = if (S0 == null) 1f else S0.level
-        val thr = 10.0.pow((-sq).toDouble()).toFloat(); val ratio = 1 + 6 * sq; val makeup = (1 + .5f * sq) * lvl
+        val thrDb = -20f * sq; val ratio = 1 + 6 * sq; val knee = 6f; val slope = 1 - 1 / ratio
+        // the make-up rises faster than the squeeze: at .5 about the old bus's +1.9 dB, at 1 +16 dB (into the limiter)
+        val makeDb = 2.5f * sq + 13.5f * sq * sq * sq * sq
+        val makeup = 10f.pow(makeDb / 20) * lvl
+        if (sq < .01f) { if (makeup != 1f) for (k in 0 until frames * 2) out[k] *= makeup; return }
         for (k in 0 until frames) {
             val l = out[k * 2]; val r = out[k * 2 + 1]
             val x = maxOf(abs(l), abs(r))
             compEnv += (x - compEnv) * (if (x > compEnv) compAtk else compRel)
-            var g = 1f
-            if (compEnv > thr && ratio > 1.001f) g = (thr * (compEnv / thr).toDouble().pow((1 / ratio).toDouble()) / compEnv).toFloat()
-            g *= makeup
-            out[k * 2] = soft(l * g)
-            out[k * 2 + 1] = soft(r * g)
+            val xd = 20 * kotlin.math.log10(compEnv + 1e-9f)
+            val over = xd - thrDb
+            val grDb = if (over <= -knee / 2) 0f else if (over >= knee / 2) over * slope else slope * (over + knee / 2) * (over + knee / 2) / (2 * knee)
+            val g = 10f.pow(-grDb / 20) * makeup
+            out[k * 2] = l * g
+            out[k * 2 + 1] = r * g
+        }
+    }
+
+    /*
+     * MM-P228 (Dec 23): Duck. The pads' dry sound (before any throw) is followed with a 5 ms rise and a 50 ms fall; while
+     * it is loud the reverb and echo tails (the pads' and the Echo throw's) sink, up to about -22 dB at full Duck, and
+     * bloom back within about 300 ms of a gap. The gain for each frame of the block is worked out once, here.
+     */
+    private var duckG = FloatArray(0); private var ducking = false
+    private var duckEnv = 0f; private var duckGain = 1f
+    private val duckA = (1 - exp(-1.0 / (.005 * rate))).toFloat(); private val duckR = (1 - exp(-1.0 / (.05 * rate))).toFloat()
+    private val duckS = (1 - exp(-1.0 / (.01 * rate))).toFloat()
+    private fun duckBlock(out: FloatArray, frames: Int) {
+        val amt = fxp[FxParams.DUCK]
+        if (amt < .005f && duckGain > .9999f) { ducking = false; duckEnv = 0f; return }
+        if (duckG.size < frames) duckG = FloatArray(frames * 2)
+        ducking = true
+        for (k in 0 until frames) {
+            val x = maxOf(abs(out[k * 2]), abs(out[k * 2 + 1]))
+            duckEnv += (x - duckEnv) * (if (x > duckEnv) duckA else duckR)
+            val sc = ((duckEnv - .003f) / .05f).coerceIn(0f, 1f)
+            duckGain += ((1 - amt * .92f * sc) - duckGain) * duckS
+            duckG[k] = duckGain
+        }
+    }
+
+    /*
+     * MM-P223 (Dec 23): the last 4 s of the mix (made once) for Tape stop and Stutter. Tape stop reads it from the press
+     * on a slowing curve, so everything still ringing (tails, held notes) bends down too, then fades out. Stutter repeats
+     * the real audio from the start of the loop length it is on (as the steps used to: lined up to its length), so a held
+     * pad keeps sounding. Both cross-fade in and out over 5 ms; the steps never stop, so letting go lands on the bar.
+     */
+    private val capL = FloatArray(4 * rate); private val capR = FloatArray(4 * rate)
+    private var tapePos = 0.0; private var tapeT = 0L; private var tapeX = 0f
+    private var stutFrom = 0L; private var stutLenF = 1.0; private var stutX = 0f
+    private val xfK = (1 - exp(-1.0 / (.005 * rate))).toFloat()
+
+    /** Where the stutter's loop starts: the step its length lines up to, as the step clock saw it (no swing). */
+    private fun stutterStart() {
+        val ls = maxOf(.5f, stutLen)
+        stutLenF = ls * spbNow
+        val lastAt = nextStepAt - spbNow
+        val back = if (ls < 1f) 0 else lastStep % maxOf(1, ls.toInt())
+        stutFrom = maxOf(frame - capL.size + stutLenF.toLong() + 8, jRound(lastAt - back * spbNow))
+    }
+    /** The frame the stutter is repeating at absolute frame t. */
+    private fun stutRead(t: Long): Long { val rel = t - stutFrom; return if (rel < 0) t else stutFrom + (rel % maxOf(1L, stutLenF.toLong())) }
+
+    private fun tapeStutter(out: FloatArray, frames: Int) {
+        val b = frame - frames
+        val n = capL.size
+        // once Stutter has heard the whole bit it repeats, the capture stops, so that bit is never written over
+        val stopAt = if (fxStut) stutFrom + stutLenF.toLong() else Long.MAX_VALUE
+        for (k in 0 until frames) { if (b + k >= stopAt) break; val i = ((b + k) % n).toInt(); capL[i] = out[k * 2]; capR[i] = out[k * 2 + 1] }
+        if (!fxStut && !fxTape && stutX < 1e-5f && tapeX < 1e-5f) { stutX = 0f; tapeX = 0f; return }
+        val tapeLen = 1.1 * rate
+        for (k in 0 until frames) {
+            val t = b + k
+            stutX += ((if (fxStut) 1f else 0f) - stutX) * xfK
+            tapeX += ((if (fxTape) 1f else 0f) - tapeX) * xfK
+            var l = out[k * 2]; var r = out[k * 2 + 1]
+            if (stutX > 1e-5f) {
+                val i = (stutRead(t) % n).toInt()
+                l += (capL[i] - l) * stutX; r += (capR[i] - r) * stutX
+            }
+            if (tapeX > 1e-5f) {
+                if (fxTape) tapeT++
+                val f = tapeT / tapeLen
+                val sp = maxOf(0.0, 1 - f)
+                if (tapePos > t) tapePos = t.toDouble()
+                if (tapePos < t - n + 2) tapePos = (t - n + 2).toDouble()
+                val ip = floor(tapePos).toLong(); val fr = (tapePos - ip).toFloat()
+                val i0 = (ip % n).toInt(); val i1 = ((ip + 1) % n).toInt()
+                val g = minOf(1.0, maxOf(0.0, (1 - f) * 8)).toFloat()
+                val tl = (capL[i0] + (capL[i1] - capL[i0]) * fr) * g; val tr = (capR[i0] + (capR[i1] - capR[i0]) * fr) * g
+                l += (tl - l) * tapeX; r += (tr - r) * tapeX
+                if (fxTape) tapePos += sp
+            }
+            out[k * 2] = l; out[k * 2 + 1] = r
+        }
+    }
+
+    /**
+     * MM-P222: a peak limiter in place of the 0.8 soft clip. No look-ahead (nothing is delayed). It follows the louder
+     * side's peak (a 1 ms rise, an 80 ms fall) and turns the gain, never the wave: up to 0.8 nothing happens, above it the
+     * level bends smoothly toward the 0.99 ceiling, so a harder hit is still a little louder. A last hard stop at 1.
+     */
+    private fun limiter(out: FloatArray, frames: Int) {
+        for (k in 0 until frames) {
+            val l = out[k * 2]; val r = out[k * 2 + 1]
+            val x = maxOf(abs(l), abs(r))
+            limEnv += (x - limEnv) * (if (x > limEnv) limAtk else limRel)
+            val g = if (limEnv <= LIM_KNEE) 1f else (LIM_KNEE + (LIM_CEIL - LIM_KNEE) * tanh(((limEnv - LIM_KNEE) / (LIM_CEIL - LIM_KNEE)).toDouble()).toFloat()) / limEnv
+            out[k * 2] = (l * g).coerceIn(-1f, 1f)
+            out[k * 2 + 1] = (r * g).coerceIn(-1f, 1f)
         }
     }
 
@@ -2256,8 +2514,9 @@ class Engine(private val rate: Int) {
         clickLo = tone("click-lo", 1100.0)
         clickHiSlot = PadSlot(-2, "click", clickHi, SoundEdit.DEFAULT, true)
         clickLoSlot = PadSlot(-2, "click", clickLo, SoundEdit.DEFAULT, true)
-        compAtk = (1 - exp(-1.0 / (.005 * rate))).toFloat()
-        compRel = (1 - exp(-1.0 / (.2 * rate))).toFloat()
+        compAtk = (1 - exp(-1.0 / (.001 * rate))).toFloat()
+        compRel = (1 - exp(-1.0 / (.05 * rate))).toFloat()
+        limRel = (1 - exp(-1.0 / (.08 * rate))).toFloat()
         dlyL = FloatArray((2.0 * rate).toInt())
         dlyR = FloatArray((2.0 * rate).toInt())
         pfFreq.fill(20000.0); pfTarget.fill(20000.0)
@@ -2272,6 +2531,9 @@ class Engine(private val rate: Int) {
     companion object {
         /** A step's level for ghost, normal and accent (normal is what every step played at before build 108). */
         @JvmField val STEP_GAIN = floatArrayOf(.42f, .85f, 1f)
+        /** MM-P222: the limiter's knee and ceiling. */
+        private const val LIM_KNEE = .8f
+        private const val LIM_CEIL = .99f
 
         /** One wave value: ph 0..1 through the cycle. */
         @JvmStatic
@@ -2344,7 +2606,7 @@ class Engine(private val rate: Int) {
         // Phaser sweeps, Freeze holds the sound where it is)
         const val T_PUMP = 20; const val T_WARM = 21; const val T_PHASER = 22; const val T_FREEZE = 23; const val NT = 24
         /** The perform effects, in the order the buttons show them. */
-        @JvmField val FXN = arrayOf("stutter", "echo", "crush", "tape", "gate", "dirty", "ring", "oct", "rev", "flange", "pan", "formant", "harm", "punch", "radio")
+        @JvmField val FXN = arrayOf("stutter", "echo", "crush", "tape", "gate", "dirty", "ring", "oct", "rev", "flange", "pan", "formant", "harm", "punch", "radio", "freeze")
         private val ZERO9 = FloatArray(FXN.size)
 
         /** Velocity 0..1 to a level: soft hits stay audible, a full hit is a little over a plain tap. */

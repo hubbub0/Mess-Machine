@@ -748,7 +748,7 @@ class Vocal(private val s: AppState, private val plat: Platform, private val pre
             "octave" in ped -> "The Octave pedal adds about 25 ms of its own while live."
             else -> ""
         }
-        // TODO(MM-P228, live Duck): once the engine builder's LiveRig takes a duck amount, send liveDuck here
+        // MM-P228: the live Duck amount reaches the rig through Engine.liveDuck (EngineFx), not these settings
     }
 
     /**

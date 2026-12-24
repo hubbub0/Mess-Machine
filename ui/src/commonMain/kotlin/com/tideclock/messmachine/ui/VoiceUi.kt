@@ -208,6 +208,11 @@ fun LivePlayPanel(state: AppState) {
                     T("IN", size = 10.sp, color = C.Dim, family = Mono, lines = 1)
                 }
             }
+            // MM-P228 (Dec 23): Duck for the live chain: its reverb and echo tails sink while you play or sing
+            Box(Modifier.fillMaxWidth().tagged("live-duck")) {
+                SliderRow("Duck", state.engineFx.liveDuck, 0f..1f, { if (it < .02f) "off" else "${(it * 100).toInt()}%" },
+                    { state.engineFx.moveLiveDuck(it, false) }, { state.engineFx.moveLiveDuck(state.engineFx.liveDuck, true) }, accent = C.Pink)
+            }
             if (v.liveOn) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     LevelBar(v.liveLevel, Modifier.weight(1f).height(10.dp).tagged("live-meter"))

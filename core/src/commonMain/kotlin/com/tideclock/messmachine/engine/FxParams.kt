@@ -42,7 +42,11 @@ object FxParams {
     const val PUNCH_SUS = 25
     const val RADIO_BAND = 26
     const val RADIO_HISS = 27
-    const val N = 28
+    /** MM-P219 (Dec 23): the shared reverb's Size, one per mess (it was each sound's own, and the last hit won). */
+    const val VERB_SIZE = 28
+    /** MM-P228 (Dec 23): Duck, how far the reverb and echo tails sink while the pads play. */
+    const val DUCK = 29
+    const val N = 30
 
     @JvmField val ALL: Array<Knob> = arrayOf(
         Knob("echo", "Time", .4f, arrayOf("1/16", "1/8", "3/16", "1/4", "3/8", "1/2")),
@@ -76,6 +80,9 @@ object FxParams {
         Knob("punch", "Sustain", .5f),
         Knob("radio", "Band", .35f),
         Knob("radio", "Hiss", .3f),
+        // Dec 23 sweep
+        Knob("verb", "Size", .5f),
+        Knob("duck", "Duck", 0f),
     )
 
     /** The effects that have controls, in the order "fxp" writes them. */
@@ -101,6 +108,7 @@ object FxParams {
             ECHO_TONE, DIRT_TONE -> if (v > .97f) "open" else "${(toneHz(v) / 1000f).let { if (it >= 1) "${fmt(it)} kHz" else "${(it * 1000).roundToInt()} Hz" }}"
             GATE_SMOOTH -> "${(smoothSec(v) * 1000).roundToInt()} ms"
             FLANGE_RATE -> "${fmt(flangeHz(v).toFloat())} Hz"
+            VERB_SIZE -> "${fmt(Verb.t60(v, Verb.PAD))} s"
             PUNCH_ATK, PUNCH_SUS -> { val x = ((v - .5f) * 200).roundToInt(); if (x == 0) "as is" else if (x > 0) "+$x" else "$x" }
             else -> "${(v * 100).roundToInt()}%"
         }
@@ -110,22 +118,33 @@ object FxParams {
 
     /* ---- what each value means to the engine ---- */
 
+    // MM-P197 (Dec 23): every table is made once here; the audio thread used to build a new one each block
+    private val ECHO_STEPS = doubleArrayOf(1.0, 2.0, 3.0, 4.0, 6.0, 8.0)
+    private val GATE_STEPS = doubleArrayOf(.5, 1.0, 2.0, 4.0)
+    private val STUT_STEPS = floatArrayOf(.5f, 1f, 2f, 4f)
+    private val STUT_REPS = intArrayOf(0, 2, 4, 8)
+    private val PUMP_STEPS = doubleArrayOf(2.0, 4.0, 8.0)
+    private val PAN_STEPS = doubleArrayOf(2.0, 4.0, 8.0, 16.0)
+    private val VOWEL_F1 = doubleArrayOf(730.0, 530.0, 270.0, 570.0, 300.0)
+    private val VOWEL_F2 = doubleArrayOf(1090.0, 1840.0, 2290.0, 840.0, 870.0)
+    private val HARM_SEMIS = intArrayOf(-12, 7, 12)
+
     /** Echo time in sixteenth steps. */
-    fun echoSteps(v: Float): Double = doubleArrayOf(1.0, 2.0, 3.0, 4.0, 6.0, 8.0)[stop(ECHO_TIME, v)]
+    fun echoSteps(v: Float): Double = ECHO_STEPS[stop(ECHO_TIME, v)]
     /** How much louder or quieter each repeat is than before (1 = as it was). */
     fun echoFbMul(v: Float): Float = v.coerceIn(0f, 1f) / .6f
     /** The low-pass corner for a Tone control, 300 Hz to about 19 kHz; 1 is open. */
     fun toneHz(v: Float): Float = 300f * 2f.pow(v.coerceIn(0f, 1f) * 6f)
     /** Gate length in sixteenth steps. */
-    fun gateSteps(v: Float): Double = doubleArrayOf(.5, 1.0, 2.0, 4.0)[stop(GATE_RATE, v)]
+    fun gateSteps(v: Float): Double = GATE_STEPS[stop(GATE_RATE, v)]
     /** The gate's edge, in seconds: 1 ms to about 60 ms (3 ms as it was). */
     fun smoothSec(v: Float): Double = .001 + v.toDouble().coerceIn(0.0, 1.0).pow(2.0) * .06
     /** The stutter's length in sixteenth steps when no finger picks one. */
-    fun stutSteps(v: Float): Float = floatArrayOf(.5f, 1f, 2f, 4f)[stop(STUT_LEN, v)]
+    fun stutSteps(v: Float): Float = STUT_STEPS[stop(STUT_LEN, v)]
     /** How many times the stutter repeats before it lets go by itself; 0 = for as long as it is held. */
-    fun stutRepeats(v: Float): Int = intArrayOf(0, 2, 4, 8)[stop(STUT_REP, v)]
+    fun stutRepeats(v: Float): Int = STUT_REPS[stop(STUT_REP, v)]
     /** Pump: the duck's length in sixteenth steps. */
-    fun pumpSteps(v: Float): Double = doubleArrayOf(2.0, 4.0, 8.0)[stop(PUMP_RATE, v)]
+    fun pumpSteps(v: Float): Double = PUMP_STEPS[stop(PUMP_RATE, v)]
     /** Pump: how fast it comes back up (the curve's power): 6 is quick, 1 is slow (3 as it was). */
     fun pumpPow(v: Float): Double = 6.0 - v.coerceIn(0f, 1f) * 5.0
     /** Crush: bits left at full amount, 1 to 7 (3 as it was). */
@@ -138,19 +157,25 @@ object FxParams {
     /** Flanger: how fast the sweep goes, 0.05 to about 6 Hz. */
     fun flangeHz(v: Float): Double = .05 * 2.0.pow(v.toDouble().coerceIn(0.0, 1.0) * 7)
     /** Auto-pan: one swing left and back, in sixteenth steps. */
-    fun panSteps(v: Float): Double = doubleArrayOf(2.0, 4.0, 8.0, 16.0)[stop(PAN_RATE, v)]
+    fun panSteps(v: Float): Double = PAN_STEPS[stop(PAN_RATE, v)]
 
     /** Formant: the two vowel peaks in Hz (a low voice's). */
-    fun vowel(v: Float): DoubleArray = arrayOf(doubleArrayOf(730.0, 1090.0), doubleArrayOf(530.0, 1840.0), doubleArrayOf(270.0, 2290.0), doubleArrayOf(570.0, 840.0), doubleArrayOf(300.0, 870.0))[stop(FORM_VOWEL, v)]
+    fun vowel(v: Float): DoubleArray = doubleArrayOf(vowelF1(v), vowelF2(v))
+    /** MM-P197: the same two peaks one at a time, so the audio thread makes no array. */
+    fun vowelF1(v: Float): Double = VOWEL_F1[stop(FORM_VOWEL, v)]
+    fun vowelF2(v: Float): Double = VOWEL_F2[stop(FORM_VOWEL, v)]
     /** Formant: how narrow the peaks are (Q 2 to 12). */
     fun formQ(v: Float): Double = 2.0 + v.toDouble().coerceIn(0.0, 1.0) * 10
     /** Octave harmony: the added voice, in semitones. */
-    fun harmSemis(v: Float): Int = intArrayOf(-12, 7, 12)[stop(HARM_INT, v)]
+    fun harmSemis(v: Float): Int = HARM_SEMIS[stop(HARM_INT, v)]
 
     /** Punch: how hard the start of each hit is pushed (+) or softened (-), and the same for what rings after: -1.5 to 1.5. */
     fun punchAmt(v: Float): Float = (v.coerceIn(0f, 1f) - .5f) * 3f
     /** Radio: the band it lets through, low and high edges in Hz (narrow, a phone, to wide, a car radio). */
-    fun radioBand(v: Float): DoubleArray { val x = v.toDouble().coerceIn(0.0, 1.0); return doubleArrayOf(900 - 650 * x, 2200 + 3800 * x) }
+    fun radioBand(v: Float): DoubleArray = doubleArrayOf(radioLo(v), radioHi(v))
+    /** MM-P197: the band's edges one at a time (no array on the audio thread). */
+    fun radioLo(v: Float): Double = 900 - 650 * v.toDouble().coerceIn(0.0, 1.0)
+    fun radioHi(v: Float): Double = 2200 + 3800 * v.toDouble().coerceIn(0.0, 1.0)
 
     /* ---- the mess ---- */
 

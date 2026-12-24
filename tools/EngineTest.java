@@ -891,35 +891,28 @@ public class EngineTest {
     }
     // ---- perform FX
     {
-      // stutter: hold it while playing; steps loop on a pair instead of moving on
-      Engine fe = new Engine(rate); fe.setSnapshot(Engine.Snapshot.build(tp, k -> k.equals("imp") ? is : null, new Engine.Live()));
-      fe.play(); float[] b = new float[256 * 2];
-      for (int i = 0; i < 30; i++) fe.render(b, 256);
-      fe.fx("stutter", true);
-      java.util.Set<Integer> seen = new java.util.TreeSet<>();
-      for (int i = 0; i < 400; i++) { fe.render(b, 256); Engine.Position ps = fe.heard(); if (ps.step >= 0) seen.add(ps.step); }
-      check(seen.size() <= 3, "stutter holds the loop on two steps: " + seen);
-      fe.fx("stutter", false);
-      // Nov 24 (Tyler's video): the stutter holds the length it is set to and never speeds up on its own
+      // MM-P223 (Dec 23): stutter repeats the real mix at its length; the step clock keeps moving underneath, so letting
+      // go lands on the bar. Held at 8, 4, 1 and half a sixteenth, the output repeats itself at exactly that length.
       Project fullP = new Project(); fullP.kit[0] = "imp"; fullP.bpm = 100; for (int st = 0; st < 16; st++) fullP.pats[0].setStep("imp", st, true);
-      for (float sL : new float[]{8f, 4f, 1f}) {
-        Engine le = new Engine(rate); le.setSnapshot(Engine.Snapshot.build(tp, k -> k.equals("imp") ? is : null, new Engine.Live()));
+      float[] b = new float[256 * 2];
+      {
+        Engine fe = new Engine(rate); fe.setSnapshot(Engine.Snapshot.build(tp, k -> k.equals("imp") ? is : null, new Engine.Live()));
+        fe.play(); for (int i = 0; i < 30; i++) fe.render(b, 256);
+        fe.fx("stutter", true);
+        java.util.Set<Integer> seen = new java.util.TreeSet<>();
+        for (int i = 0; i < 400; i++) { fe.render(b, 256); Engine.Position ps = fe.heard(); if (ps.step >= 0) seen.add(ps.step); }
+        check(seen.size() > 3, "stutter keeps the step clock moving under it: " + seen.size() + " steps seen");
+        fe.fx("stutter", false);
+      }
+      for (float sL : new float[]{8f, 4f, 1f, .5f}) {
+        Engine le = new Engine(rate); le.setSnapshot(Engine.Snapshot.build(fullP, k -> k.equals("imp") ? is : null, new Engine.Live()));
         le.play(); for (int i = 0; i < 30; i++) le.render(b, 256);
         le.stutterLength(sL); le.fx("stutter", true);
-        java.util.Set<Integer> s2 = new java.util.TreeSet<>();
-        for (int i = 0; i < 1200; i++) { le.render(b, 256); Engine.Position ps = le.heard(); if (i > 40 && ps.step >= 0) s2.add(ps.step); }
-        check(s2.size() <= (int) sL + 1 && s2.size() >= Math.min((int) sL, 2), "stutter at " + sL + " sixteenths loops that many steps: " + s2);
-      }
-      {
-        // 32nd notes: twice the hits of a one-step stutter over the same time
-        int[] hits = new int[2]; float[] lens = {1f, .5f};
-        for (int sq = 0; sq < 2; sq++) {
-          Engine le = new Engine(rate); le.setSnapshot(Engine.Snapshot.build(fullP, k -> k.equals("imp") ? is : null, new Engine.Live()));
-          le.play(); for (int i = 0; i < 30; i++) le.render(b, 256);
-          le.stutterLength(lens[sq]); le.fx("stutter", true);
-          int st0 = le.triggers; for (int i = 0; i < 1200; i++) le.render(b, 256); hits[sq] = le.triggers - st0;
-        }
-        check(hits[1] > hits[0] * 1.6, "32nd-note stutter plays about twice as often as sixteenths: " + hits[0] + " vs " + hits[1]);
+        int n = 1200 * 256; float[] o = new float[n];
+        for (int i = 0; i < 1200; i++) { le.render(b, 256); for (int qq = 0; qq < 256; qq++) o[i * 256 + qq] = b[qq * 2]; }
+        int sLen = (int) Math.round(sL * rate * 60.0 / 100 / 4);
+        double same = 0, en = 0; for (int t = n / 2; t < n; t++) { double d = o[t] - o[t - sLen]; same += d * d; en += (double) o[t] * o[t]; }
+        check(en > 0 && same / en < 1e-3, "stutter at " + sL + " sixteenths repeats the mix every " + sLen + " frames (difference " + String.format("%.1e", same / Math.max(en, 1e-30)) + ")");
       }
       // tape stop: the clock slows and then stops making sound
       Engine te = new Engine(rate); te.setSnapshot(Engine.Snapshot.build(p, lib, new Engine.Live())); te.play();
@@ -1205,7 +1198,9 @@ public class EngineTest {
           float[] hb = new float[512];
           for (int i = 0; i < 80; i++) { he.render(hb, 256); if (i > 40) for (int qq = 0; qq < 256; qq++) pk3[c] = Math.max(pk3[c], Math.abs(hb[qq * 2])); }
         }
-        check(pk3[1] < pk3[0] * .5, String.format("Formant: a 220 Hz hum, far under the A vowel's peaks, drops from %.3f to %.3f", pk3[0], pk3[1]));
+        // MM-P221 (Dec 23): Formant now keeps the mix's loudness, so the check is its shape: against a 730 Hz tone (the A
+        // vowel's first peak) a 220 Hz hum drops by half or more
+        { double[] r = twoToneRatio(rate, "formant", 220, 730); check(r[1] < r[0] * .5, String.format("Formant: a 220 Hz hum against the A vowel's 730 Hz peak drops from %.2f to %.2f (level kept: %.0f%% of dry)", r[0], r[1], r[2] * 100)); }
         for (int c = 0; c < 2; c++) {
           Engine he = new Engine(rate); he.setSnapshot(Engine.Snapshot.build(hp, srcL, new Engine.Live()));
           if (c == 1) he.fx("harm", true);
@@ -1253,7 +1248,7 @@ public class EngineTest {
         }
         Engine rq = new Engine(rate); rq.setSnapshot(Engine.Snapshot.build(rp4, srcL, new Engine.Live())); rq.fx("radio", true);
         float[] bq4 = new float[512]; double hiss = 0; for (int i = 0; i < 40; i++) { rq.render(bq4, 256); if (i > 20) for (int qq = 0; qq < 256; qq++) hiss = Math.max(hiss, Math.abs(bq4[qq * 2])); }
-        check(hum[1] < hum[0] * .6 && hiss > .002 && hiss < .05, String.format("Radio: a 220 Hz hum drops from %.3f to %.3f, and silence hisses at %.4f", hum[0], hum[1], hiss));
+        { double[] r = twoToneRatio(rate, "radio", 220, 1500); check(r[1] < r[0] * .6 && hiss > .002 && hiss < .05, String.format("Radio: a 220 Hz hum against a 1.5 kHz tone drops from %.2f to %.2f, and silence hisses at %.4f", r[0], r[1], hiss)); }
       }
     }
     // ---- MM-P100: the Pedal Station. The tuner reads a string's pitch; the pedals change a take and Delay leaves its tail on
@@ -1887,10 +1882,411 @@ public class EngineTest {
     forceKeyTests(lib);
     grainScratchTests(lib);
     hitChopTests();
+    sweep1223Tests(lib);
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
     mouthTests();
     if (failures > 0) System.exit(1);
+  }
+
+  /* ================= Dec 23 sweep: the engine cards (MM-P194 to MM-P228) ================= */
+
+  /** A held two-tone pad through one throw: the low tone's level over the high tone's, dry then with the throw, and wet loudness over dry. */
+  static double[] twoToneRatio(int rate, String fx, double lo, double hi) {
+    float[] x = new float[rate * 3]; for (int i = 0; i < x.length; i++) x[i] = (float) (.15 * Math.sin(2 * Math.PI * lo * i / rate) + .15 * Math.sin(2 * Math.PI * hi * i / rate));
+    double[] out = new double[3]; double[] en = new double[2];
+    for (int c = 0; c < 2; c++) {
+      final int cc = c;
+      float[] o = loopRun(rate, 60, 0, new Sample[]{new Sample("tt", x, rate)}, new int[][]{{0}}, null, rate * 2, (e, f) -> { if (cc == 1 && f == 0) e.fx(fx, true); }, pp -> pp.pats[0].len = 64);
+      double a = 0, b = 0, aim = 0, bim = 0, e2 = 0;
+      for (int i = rate; i < 2 * rate; i++) { double v = o[i * 2]; a += v * Math.cos(2 * Math.PI * lo * i / rate); aim += v * Math.sin(2 * Math.PI * lo * i / rate); b += v * Math.cos(2 * Math.PI * hi * i / rate); bim += v * Math.sin(2 * Math.PI * hi * i / rate); e2 += v * v; }
+      out[c] = Math.hypot(a, aim) / Math.max(1e-12, Math.hypot(b, bim)); en[c] = e2;
+    }
+    out[2] = Math.sqrt(en[1] / Math.max(1e-30, en[0]));
+    return out;
+  }
+
+  static void sweep1223Tests(Library lib) throws Exception {
+    allocTests(lib);
+    shimmerTests();
+    shortTailTests(lib);
+    reverbTests(lib);
+    glideAndLevelTests(lib);
+    masterTests(lib);
+  }
+
+  /** A multi-pad loop: pads[i] on the steps given, rendered with actions at frames. Interleaved stereo. */
+  interface Act { void at(Engine e, int frame); }
+  static float[] loopRun(int rate, int bpm, double squash, Sample[] pads, int[][] steps, SoundEdit[] eds, int frames, Act act, java.util.function.Consumer<Project> more) {
+    Project p = new Project(); p.bpm = bpm; p.squash = squash; p.level = 1; p.pats[0].len = 16; p.cur = 0;
+    for (int i = 0; i < p.kit.length; i++) p.kit[i] = "";
+    final Map<String, Sample> m = new HashMap<>();
+    for (int i = 0; i < pads.length; i++) {
+      p.kit[i] = pads[i].key; m.put(pads[i].key, pads[i]);
+      if (eds != null && eds[i] != null) p.setEdit(pads[i].key, eds[i]);
+      boolean[] st = new boolean[16]; for (int j : steps[i]) st[j] = true; p.pats[0].steps.put(pads[i].key, st);
+    }
+    if (more != null) more.accept(p);
+    Engine e = new Engine(rate); e.setSnapshot(Engine.Snapshot.build(p, m::get, new Engine.Live())); e.play();
+    float[] out = new float[frames * 2], buf = new float[384]; int done = 0;
+    while (done < frames) { if (act != null) act.at(e, done); int n = Math.min(192, frames - done); e.render(buf, n); System.arraycopy(buf, 0, out, done * 2, n * 2); done += n; }
+    return out;
+  }
+  static float[] sineS(int rate, double sec, double f, double a) { float[] x = new float[(int) (sec * rate)]; int fade = rate / 200; for (int i = 0; i < x.length; i++) { double g = Math.min(1, Math.min(i, x.length - 1 - i) / (double) fade); x[i] = (float) (a * g * Math.sin(2 * Math.PI * f * i / rate)); } return x; }
+  static float[] mono0(float[] st) { float[] m = new float[st.length / 2]; for (int i = 0; i < m.length; i++) m[i] = st[i * 2]; return m; }
+  /** T60 from the -5 to -25 dB stretch of the energy decay (a line fit), in seconds. */
+  static double t60(float[] x, int rate) {
+    int o = 0; float mx = 0; for (float v : x) mx = Math.max(mx, Math.abs(v)); for (int i = 0; i < x.length; i++) if (Math.abs(x[i]) > mx * 1e-3) { o = i; break; }
+    int n = x.length - o; double[] e = new double[n]; double acc = 0; for (int i = n - 1; i >= 0; i--) { acc += (double) x[o + i] * x[o + i]; e[i] = acc; }
+    double sx = 0, sy = 0, sxx = 0, sxy = 0; int c = 0;
+    for (int i = 0; i < n; i += 16) { double d = 10 * Math.log10(e[i] / e[0] + 1e-30); if (d <= -5 && d >= -25) { double t = i / (double) rate; sx += t; sy += d; sxx += t * t; sxy += t * d; c++; } }
+    double slope = (c * sxy - sx * sy) / (c * sxx - sx * sx);
+    return -60 / slope;
+  }
+  /** Normalised echo density (1 = like noise) of x[a..b) in 20 ms windows: the mean, and the first time it reaches 0.9 (ms after a), -1 if never. */
+  static double[] density(float[] x, int rate, int a, int b) {
+    int w = rate / 50, h = rate / 200; double sum = 0; int cnt = 0; double reach = -1;
+    double[] han = new double[w]; double hs = 0; for (int i = 0; i < w; i++) { han[i] = .5 - .5 * Math.cos(2 * Math.PI * i / (w - 1)); hs += han[i]; }
+    for (int st = a; st + w < b; st += h) {
+      double sd = 0; for (int i = 0; i < w; i++) sd += han[i] / hs * x[st + i] * x[st + i]; sd = Math.sqrt(sd);
+      double v = 0; if (sd > 0) for (int i = 0; i < w; i++) if (Math.abs(x[st + i]) > sd) v += han[i] / hs;
+      v /= 0.3173105; sum += v; cnt++;
+      if (reach < 0 && v >= .9) reach = (st + w / 2.0 - a) * 1000.0 / rate;
+    }
+    return new double[]{sum / Math.max(1, cnt), reach};
+  }
+  /** The strongest repeat in x[a..b) between 5 and 80 ms (0 = none, 1 = a pure repeat). */
+  static double flutter(float[] x, int rate, int a, int b) {
+    int n = b - a; double m = 0; for (int i = a; i < b; i++) m += x[i]; m /= n;
+    double z = 0; for (int i = a; i < b; i++) z += (x[i] - m) * (x[i] - m);
+    double best = 0;
+    for (int lag = rate / 200; lag < rate * 8 / 100; lag++) { double c = 0; for (int i = a; i + lag < b; i++) c += (x[i] - m) * (x[i + lag] - m); best = Math.max(best, c / z); }
+    return best;
+  }
+  static double corr(float[] st, int a, int b) { double lr = 0, ll = 0, rr = 0; for (int i = a; i < b; i++) { double l = st[i * 2], r = st[i * 2 + 1]; lr += l * r; ll += l * l; rr += r * r; } return lr / Math.sqrt(ll * rr + 1e-30); }
+
+  /** The loudest sample above 6 kHz (two 2nd-order high passes) in st's left channel, frames a..b, in dBFS. */
+  static double hfPeak(float[] st, int rate, int a, int b) {
+    double w = 2 * Math.PI * 6000 / rate, cs = Math.cos(w), al = Math.sin(w) / (2 * .707), a0 = 1 + al;
+    double b0 = (1 + cs) / 2 / a0, b1 = -(1 + cs) / a0, b2 = b0, a1 = -2 * cs / a0, a2 = (1 - al) / a0;
+    double x1 = 0, x2 = 0, y1 = 0, y2 = 0, u1 = 0, u2 = 0, v1 = 0, v2 = 0, pk = 0;
+    for (int i = Math.max(0, a - rate / 10); i < b; i++) {
+      double x = st[i * 2]; double y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y;
+      double z = b0 * y + b1 * u1 + b2 * u2 - a1 * v1 - a2 * v2; u2 = u1; u1 = y; v2 = v1; v1 = z;
+      if (i >= a) pk = Math.max(pk, Math.abs(z));
+    }
+    return 20 * Math.log10(pk + 1e-12);
+  }
+
+  /**
+   * MM-P220: no vial clicks when it moves: a hand takes each pad effect to full on a held 440 Hz note and lets go; the
+   * burst above 6 kHz around each move stays under -60 dBFS, or (for effects that add treble themselves: Dirt, Crush,
+   * Ring) no more than 3 dB over the effect's own steady treble. MM-P221: Dirty, Formant and Radio within 2 dB of the dry
+   * mix on drums and on a held chord; the master XY sweep with a sharp peak within 4 dB; the Verb pedal's Room, Spring and
+   * Shimmer within 2 dB of each other at the same Mix.
+   */
+  static void glideAndLevelTests(Library lib) throws Exception {
+    int rate = 48000;
+    Sample sine = new Sample("sine", sineS(rate, 8, 440, .3), rate);
+    int[] ts = {Engine.T_WARM, Engine.T_CHORUS, Engine.T_TAPE, Engine.T_PHASER, Engine.T_RING, Engine.T_DIRT, Engine.T_CRUSH, Engine.T_RVB, Engine.T_ECHO};
+    String[] tn = {"Warm", "Chorus", "Tape", "Phaser", "Ring", "Dirt", "Crush", "Verb", "Echo"};
+    StringBuilder bad = new StringBuilder(), all = new StringBuilder();
+    for (int q = 0; q < ts.length; q++) {
+      final int t = ts[q];
+      int on = rate + 77, off = rate * 2 + 131;
+      float[] o = loopRun(rate, 60, .5, new Sample[]{sine}, new int[][]{{0}}, null, rate * 3, (e, f) -> { if (f <= on && on < f + 192) e.mod(0, t, 1f); if (f <= off && off < f + 192) e.release(0, t); }, pp -> pp.pats[0].len = 64);
+      int z = rate * 12 / 1000;
+      double bOn = hfPeak(o, rate, on - z, on + z), bOff = hfPeak(o, rate, off - z, off + z);
+      double steadyOn = hfPeak(o, rate, on + rate / 4, on + rate / 2), steadyOff = Math.max(hfPeak(o, rate, off + rate / 4, off + rate / 2), hfPeak(o, rate, on - rate / 2, on - rate / 4));
+      double lim = Math.max(-60, Math.max(steadyOn, steadyOff) + 3);
+      all.append(String.format(" %s %.0f/%.0f", tn[q], bOn, bOff));
+      if (bOn > lim || bOff > lim) bad.append(String.format(" %s (%.0f and %.0f dBFS, steady %.0f)", tn[q], bOn, bOff, Math.max(steadyOn, steadyOff)));
+    }
+    check(bad.length() == 0, "P220: no vial clicks when moved (burst above 6 kHz on and off, dBFS):" + (bad.length() == 0 ? all.toString() : bad.toString()));
+    // MM-P221: the throws keep the level
+    Sample kick = lib.load("samples/basement-kick.wav"), snare = lib.load("samples/bw-snare.wav"), hat = lib.load("samples/pot-lid-hat.wav");
+    float[] chord = new float[7 * rate];
+    for (double f0 : new double[]{220, 261.63, 329.63}) for (int h = 1; h <= 12; h++) { double ff = f0 * h; if (ff > rate * .45) break; for (int i = 0; i < chord.length; i++) chord[i] += (float) (.4 * .06 / h * Math.sin(2 * Math.PI * ff * i / rate + h * 1.3)); }
+    SoundEdit lp = new SoundEdit(); lp.loop = true;
+    StringBuilder lv = new StringBuilder(); boolean lvOk = true;
+    for (String fx : new String[]{"dirty", "formant", "radio"}) for (int src = 0; src < 2; src++) {
+      Sample[] pads = src == 0 ? new Sample[]{kick, snare, hat} : new Sample[]{new Sample("chord", chord, rate)};
+      int[][] st = src == 0 ? new int[][]{{0, 4, 8, 12}, {4, 12}, {0, 2, 4, 6, 8, 10, 12, 14}} : new int[][]{{0}};
+      // the drums 6 dB down, so the peak limiter at the end stays out of it: this measures the throw's own level
+      SoundEdit half = new SoundEdit(); half.vol = .5;
+      SoundEdit[] eds = src == 0 ? new SoundEdit[]{half, half, half} : new SoundEdit[]{lp};
+      // Squash off, so the throw's own level is what is measured (the master would even it out anyway)
+      float[] dry = loopRun(rate, 120, 0, pads, st, eds, rate * 6, null, null);
+      final String ff = fx;
+      float[] wet = loopRun(rate, 120, 0, pads, st, eds, rate * 6, (e, f) -> { if (f == 0) e.fx(ff, true); }, null);
+      double d = winDb(wet, rate * 2, rate * 6, 2, 0) - winDb(dry, rate * 2, rate * 6, 2, 0);
+      lv.append(String.format(" %s on %s %+.1f", fx, src == 0 ? "drums" : "chord", d));
+      if (Math.abs(d) > 2) lvOk = false;
+    }
+    check(lvOk, "P221: Dirty, Formant and Radio keep the level within 2 dB (dB against dry):" + lv);
+    // the master XY low pass swept with a sharp peak over a held chord
+    float[] base = loopRun(rate, 60, .5, new Sample[]{new Sample("chord", chord, rate)}, new int[][]{{0}}, new SoundEdit[]{lp}, rate * 5, null, pp -> pp.pats[0].len = 64);
+    float[] sw = loopRun(rate, 60, .5, new Sample[]{new Sample("chord", chord, rate)}, new int[][]{{0}}, new SoundEdit[]{lp}, rate * 5, (e, f) -> {
+      if (f >= rate / 2 && f < rate * 4 && (f / 192) % 4 == 0) e.xy((float) ((f - rate / 2) / (rate * 3.5)), .1f, true);
+      if (f >= rate * 4 && f < rate * 4 + 192) e.xy(1f, 1f, false); }, pp -> pp.pats[0].len = 64);
+    double ref = winDb(base, rate, rate * 4, 2, 0), most = -300;
+    for (int wq = rate / 2; wq + rate / 10 < rate * 4; wq += rate / 20) most = Math.max(most, winDb(sw, wq, wq + rate / 10, 2, 0));
+    check(most - ref <= 4, String.format("P221: the master XY sweep with a sharp peak stays within 4 dB of the open mix: %+.1f dB at most", most - ref));
+    // the Verb pedal's three types at the same Mix: a pink-ish burst, the whole output after the burst
+    float[] pk = new float[rate * 4]; Random rn = new Random(3); double q0 = 0, q1 = 0;
+    for (int i = 0; i < rate; i++) { double wn = rn.nextGaussian(); q0 = .99 * q0 + wn * .1; q1 = .9 * q1 + wn * .3; pk[i] = (float) ((q0 + q1 + wn * .2) * .1); }
+    double[] typ = new double[3];
+    for (int ty = 0; ty < 3; ty++) {
+      Pedals.Board b = new Pedals.Board(rate); Map<String, float[]> kn = new HashMap<>(); kn.put("verb", new float[]{ty / 2f, .5f, .5f});
+      b.configure(Collections.singletonList("verb"), kn, 120);
+      float[] y = pk.clone(); b.process(y, 0, y.length);
+      float[] wy = new float[y.length]; for (int i = 0; i < y.length; i++) wy[i] = y[i] - pk[i] * (1 - .5f * .5f) * (ty == 1 ? 0 : 1) - (ty == 1 ? pk[i] * (1 - .4f * .5f) : 0);
+      typ[ty] = winDb(wy, rate / 10, rate * 2, 1, 0);
+    }
+    double spread = Math.max(typ[0], Math.max(typ[1], typ[2])) - Math.min(typ[0], Math.min(typ[1], typ[2]));
+    check(spread <= 2, String.format("P221: the Verb pedal's Room, Spring and Shimmer wet within 2 dB at the same Mix: %.1f, %.1f, %.1f dBFS", typ[0], typ[1], typ[2]));
+  }
+
+  /**
+   * MM-P222: full Squash lowers the drum loop's crest factor by 6 dB or more at the same or more loudness, and nothing goes
+   * over the ceiling. MM-P223: Tape stop bends a held note down and the beat comes back on the bar (within 5 ms); Stutter
+   * repeats real audio (a held chord keeps sounding). MM-P228: full Duck sinks a reverb tail 10 dB or more while the dry
+   * plays, back within 300 ms.
+   */
+  static void masterTests(Library lib) throws Exception {
+    int rate = 48000;
+    Sample kick = lib.load("samples/basement-kick.wav"), snare = lib.load("samples/bw-snare.wav"), hat = lib.load("samples/pot-lid-hat.wav");
+    Sample[] drums = {kick, snare, hat}; int[][] dst = {{0, 4, 8, 12}, {4, 12}, {0, 2, 4, 6, 8, 10, 12, 14}};
+    SoundEdit sv = new SoundEdit(); sv.rvb = .8; SoundEdit[] deds = {null, sv, null};
+    double[] crest = new double[2], loud = new double[2]; float top = 0;
+    for (int q = 0; q < 2; q++) {
+      float[] o = loopRun(rate, 120, q == 0 ? 0 : 1, drums, dst, deds, rate * 8, null, null);
+      double e = 0; float p = 0; for (int i = rate * 2 * 2; i < o.length; i++) { e += o[i] * o[i]; p = Math.max(p, Math.abs(o[i])); }
+      double rms = Math.sqrt(e / (o.length - rate * 4)); crest[q] = 20 * Math.log10(p / rms); loud[q] = 20 * Math.log10(rms); top = Math.max(top, p);
+    }
+    check(crest[0] - crest[1] >= 6 && loud[1] >= loud[0] - .5 && top <= 1f, String.format("P222: full Squash lowers the crest factor %.1f dB (%.1f to %.1f) at %+.1f dB loudness, peak %.3f", crest[0] - crest[1], crest[0], crest[1], loud[1] - loud[0], top));
+    // MM-P223: tape stop over drums and a held chord, on at 2.34 s, off at 5.21 s
+    float[] chord = new float[9 * rate]; for (int i = 0; i < chord.length; i++) chord[i] = (float) (.15 * Math.sin(2 * Math.PI * 220 * i / rate));
+    SoundEdit lp = new SoundEdit(); lp.loop = true;
+    int on = (int) (2.34 * rate), off = (int) (5.21 * rate);
+    float[] tp = loopRun(rate, 120, .5, new Sample[]{kick, new Sample("tone", chord, rate)}, new int[][]{{0, 4, 8, 12}, {0}}, new SoundEdit[]{null, lp}, rate * 7, (e, f) -> {
+      if (f <= on && on < f + 192) e.fx("tape", true); if (f <= off && off < f + 192) e.fx("tape", false); }, null);
+    float[] ref = loopRun(rate, 120, .5, new Sample[]{kick, new Sample("tone", chord, rate)}, new int[][]{{0, 4, 8, 12}, {0}}, new SoundEdit[]{null, lp}, rate * 7, null, null);
+    // after letting go the mix is the same as one that never had a tape stop (the clock kept time): compare 5.3 to 7 s
+    double diff = 0, en = 0; for (int i = (int) (5.3 * rate); i < 7 * rate; i++) { double d = tp[i * 2] - ref[i * 2]; diff += d * d; en += (double) ref[i * 2] * ref[i * 2]; }
+    double off5 = 10 * Math.log10(diff / en + 1e-30);
+    // the held tone bends down: count its zero crossings 3.0 to 3.2 s against the plain run
+    int zc = 0, zr = 0; for (int i = 3 * rate; i < (int) (3.2 * rate); i++) { if ((tp[i * 2] >= 0) != (tp[i * 2 + 2] >= 0)) zc++; if ((ref[i * 2] >= 0) != (ref[i * 2 + 2] >= 0)) zr++; }
+    check(off5 < -40 && zc < zr * .8, String.format("P223: Tape stop bends what rings (%d crossings against %d) and the beat rejoins on the bar (after: %.0f dB from a run without it)", zc, zr, off5));
+    // stutter over a held chord: it keeps sounding (the old step stutter left it silent)
+    float[] stt = loopRun(rate, 120, .5, new Sample[]{new Sample("tone", chord, rate)}, new int[][]{{0}}, new SoundEdit[]{lp}, rate * 5, (e, f) -> {
+      if (f <= on && on < f + 192) e.fx("stutter", true); if (f <= rate * 4 && rate * 4 < f + 192) e.fx("stutter", false); }, null);
+    float[] plain = loopRun(rate, 120, .5, new Sample[]{new Sample("tone", chord, rate)}, new int[][]{{0}}, new SoundEdit[]{lp}, rate * 5, null, null);
+    double sl = winDb(stt, (int) (2.6 * rate), (int) (3.8 * rate), 2, 0), sr = winDb(plain, (int) (2.6 * rate), (int) (3.8 * rate), 2, 0);
+    check(Math.abs(sl - sr) < 3, String.format("P223: Stutter repeats the real mix, a held note keeps sounding: %.1f dBFS against %.1f", sl, sr));
+    // MM-P228: duck. A dry note from 0 to 1 s with a long reverb on it
+    float[] note = sineS(rate, 1, 330, .3);
+    SoundEdit rv = new SoundEdit(); rv.rvb = 1;
+    java.util.function.Consumer<Project> big = pp -> { pp.fxp[FxParams.VERB_SIZE] = .9f; pp.pats[0].len = 64; };
+    java.util.function.Consumer<Project> bigDuck = pp -> { pp.fxp[FxParams.VERB_SIZE] = .9f; pp.fxp[FxParams.DUCK] = 1f; pp.pats[0].len = 64; };
+    Sample ns = new Sample("n", note, rate);
+    float[] w0 = minus(loopRun(rate, 60, 0, new Sample[]{ns}, new int[][]{{0}}, new SoundEdit[]{rv}, rate * 2, null, big), loopRun(rate, 60, 0, new Sample[]{ns}, new int[][]{{0}}, null, rate * 2, null, big));
+    float[] w1 = minus(loopRun(rate, 60, 0, new Sample[]{ns}, new int[][]{{0}}, new SoundEdit[]{rv}, rate * 2, null, bigDuck), loopRun(rate, 60, 0, new Sample[]{ns}, new int[][]{{0}}, null, rate * 2, null, bigDuck));
+    double during = winDb(w0, rate / 2, (int) (.95 * rate), 2, 0) - winDb(w1, rate / 2, (int) (.95 * rate), 2, 0);
+    double backAt = winDb(w0, (int) (1.3 * rate), (int) (1.4 * rate), 2, 0) - winDb(w1, (int) (1.3 * rate), (int) (1.4 * rate), 2, 0);
+    check(during >= 10 && backAt < 1.5, String.format("P228: full Duck sinks the tail %.1f dB while the dry plays, and 300 ms after it stops it is back within %.1f dB", during, backAt));
+  }
+
+  /**
+   * MM-P218: the new reverb (pad Verb wet, impulse): smooth soon (echo density 0.9 by 60 ms), no repeats (flutter 0.1 or
+   * less), wide (left and right correlation 0.3 or less), the same decay at 44.1, 48 and 96 kHz. The old design is still
+   * there behind Verb.useOld (Settings' Old reverb). MM-P219: the Size is the mess's own and survives a save; an older
+   * mess takes it from the sound that sent the most. MM-P224: Freeze holds for 30 s without growing and fades after.
+   */
+  static void reverbTests(Library lib) {
+    double[] t = new double[3]; int ti = 0; String dens = "", fl = "", cr = "";
+    for (int rate : new int[]{44100, 48000, 96000}) {
+      float[] imp = new float[rate * 4]; imp[rate / 200] = .5f;
+      Random r = new Random(11); for (int i = 300; i < imp.length; i++) imp[i] += (float) (r.nextGaussian() * 2e-6);
+      SoundEdit wv = new SoundEdit(); wv.rvb = 1.0;
+      final int rr = rate;
+      float[] w = minus(onePad(rate, 60, new Sample("x", imp, rate), wv, rate * 4, pp -> pp.fxp[FxParams.VERB_SIZE] = .5f), onePad(rate, 60, new Sample("x", imp, rate), null, rate * 4, pp -> pp.fxp[FxParams.VERB_SIZE] = .5f));
+      float[] m = new float[w.length / 2]; for (int i = 0; i < m.length; i++) m[i] = (w[i * 2] + w[i * 2 + 1]) * .5f;
+      t[ti++] = t60(m, rate);
+      if (rate == 48000) {
+        int o = 0; float mx = 0; for (float v : m) mx = Math.max(mx, Math.abs(v)); for (int i = 0; i < m.length; i++) if (Math.abs(m[i]) > mx * 1e-3) { o = i; break; }
+        double[] d = density(m, rate, o, o + (int) (.3 * rate));
+        double f = flutter(m, rate, o + (int) (.08 * rate), o + (int) (.6 * rate));
+        double c = corr(w, o + rate / 20, o + rate);
+        dens = String.format("density %.2f, 0.9 at %.0f ms", d[0], d[1]); fl = String.format("%.2f", f); cr = String.format("%.2f", c);
+        check(d[1] >= 0 && d[1] <= 60 && f <= .1 && Math.abs(c) <= .3, "P218: the pad Verb is smooth, has no repeats and is wide: " + dens + ", flutter " + fl + ", left-right correlation " + cr);
+      }
+    }
+    check(Math.abs(t[0] / t[1] - 1) < .1 && Math.abs(t[2] / t[1] - 1) < .1, String.format("P218: the same decay at 44.1, 48 and 96 kHz: %.2f, %.2f, %.2f s", t[0], t[1], t[2]));
+    // the old design is still callable (Settings' Old reverb)
+    Verb.useOld = true;
+    float[] ci = new float[48000]; ci[240] = .5f;
+    SoundEdit wv = new SoundEdit(); wv.rvb = 1.0;
+    float[] wo = minus(onePad(48000, 60, new Sample("x", ci, 48000), wv, 48000, null), onePad(48000, 60, new Sample("x", ci, 48000), null, 48000, null));
+    Verb.useOld = false;
+    double woDb = winDb(wo, 4800, 24000, 2, 0), woC = corr(wo, 4800, 40000);
+    check(woDb > -70 && Math.abs(woC) > .99, String.format("P218: Old reverb still plays the old design (mono, as it was): %.1f dBFS, left-right correlation %.3f", woDb, woC));
+    // MM-P219: the mess's own Size, saved; an older mess takes it from its loudest sender
+    Project sp = new Project(); sp.fxp[FxParams.VERB_SIZE] = .8f;
+    Project back = Project.fromJson(sp.toJson(), k -> true).project;
+    Project old = Project.fromJson("{\"kit\":[\"a\",\"b\"],\"edits\":{\"a\":{\"fx\":{\"rvb\":0.3,\"rvbSize\":0.2}},\"b\":{\"fx\":{\"rvb\":0.9,\"rvbSize\":0.85}}},\"pats\":[{\"steps\":{}}]}", k -> true).project;
+    check(Math.abs(back.fxp[FxParams.VERB_SIZE] - .8f) < 1e-3 && Math.abs(old.fxp[FxParams.VERB_SIZE] - .85f) < 1e-3 && Math.abs(new Project().fxp[FxParams.VERB_SIZE] - .5f) < 1e-6,
+      "P219: the reverb Size is the mess's own and survives a save (" + back.fxp[FxParams.VERB_SIZE] + "); an older mess takes it from its loudest sender (" + old.fxp[FxParams.VERB_SIZE] + ")");
+    // one Size whoever plays: a long snare tail keeps its length when a pad of its own small size plays after it
+    int rate = 48000;
+    float[] sn = new float[rate / 5]; Random rs = new Random(7); for (int i = 0; i < (int) (.12 * rate); i++) { double tt = i / (double) rate; sn[i] = (float) ((rs.nextGaussian() * .35 * Math.exp(-tt / .035)) + .35 * Math.sin(2 * Math.PI * 185 * tt) * Math.exp(-tt / .05)) * .9f; }
+    float[] tiny = new float[rate / 10]; tiny[0] = .001f;
+    SoundEdit big = new SoundEdit(); big.rvb = 1; big.rvbSize = .95; SoundEdit small = new SoundEdit(); small.rvb = 1; small.rvbSize = .1;
+    java.util.function.Consumer<Project> sz = pp -> pp.fxp[FxParams.VERB_SIZE] = .9f;
+    float[] both = loopRun(rate, 120, 0, new Sample[]{new Sample("sn", sn, rate), new Sample("tn", tiny, rate)}, new int[][]{{0}, {3}}, new SoundEdit[]{big, small}, rate * 4, null, sz);
+    float[] alone = loopRun(rate, 120, 0, new Sample[]{new Sample("sn", sn, rate)}, new int[][]{{0}}, new SoundEdit[]{big}, rate * 4, null, sz);
+    double b2 = winDb(both, (int) (1.5 * rate), 2 * rate, 2, 0), a2 = winDb(alone, (int) (1.5 * rate), 2 * rate, 2, 0);
+    check(Math.abs(b2 - a2) < 1.5, String.format("P219: another pad's own size no longer cuts a tail short: %.1f dBFS with it, %.1f without", b2, a2));
+    // MM-P224: Freeze holds what is ringing for 30 s without growing, then fades when let go
+    float[] burst = new float[rate / 2]; Random rb = new Random(5); for (int i = 0; i < burst.length; i++) burst[i] = (float) (rb.nextGaussian() * .2);
+    SoundEdit fv = new SoundEdit(); fv.rvb = 1;
+    float[] fz = loopRun(rate, 60, 0, new Sample[]{new Sample("b", burst, rate)}, new int[][]{{0}}, new SoundEdit[]{fv}, rate * 36, (e, f) -> { if (f == 192 * 150) e.fx("freeze", true); if (f == 192 * 8000) e.fx("freeze", false); }, pp -> { pp.pats[0].len = 64; pp.bpm = 40; });
+    double f2 = winDb(fz, 2 * rate, 3 * rate, 2, 0), f30 = winDb(fz, 30 * rate, 31 * rate, 2, 0), after = winDb(fz, 35 * rate, 36 * rate, 2, 0);
+    check(finite(fz) && f2 > -60 && f30 <= f2 + .5 && f30 > f2 - 6 && after < f30 - 20, String.format("P224: Freeze holds for 30 s without growing (%.1f dB at 2 s, %.1f at 30 s) and fades when let go (%.1f)", f2, f30, after));
+  }
+
+  /** One pad on step 0 of a one-bar loop at bpm, rendered for frames: interleaved stereo. */
+  static float[] onePad(int rate, int bpm, Sample smp, SoundEdit ed, int frames, java.util.function.Consumer<Project> more) {
+    Project p = new Project(); p.bpm = bpm; p.squash = 0; p.level = 1; p.pats[0].len = 16; p.cur = 0;
+    for (int i = 0; i < p.kit.length; i++) p.kit[i] = "";
+    p.kit[0] = smp.key; if (ed != null) p.setEdit(smp.key, ed);
+    boolean[] st = new boolean[16]; st[0] = true; p.pats[0].steps.put(smp.key, st);
+    if (more != null) more.accept(p);
+    final Sample fs = smp;
+    Engine e = new Engine(rate); e.setSnapshot(Engine.Snapshot.build(p, k -> k.equals(fs.key) ? fs : null, new Engine.Live())); e.play();
+    float[] out = new float[frames * 2], buf = new float[384]; int done = 0;
+    while (done < frames) { int n = Math.min(192, frames - done); e.render(buf, n); System.arraycopy(buf, 0, out, done * 2, n * 2); done += n; }
+    return out;
+  }
+  static float[] minus(float[] a, float[] b) { float[] d = new float[a.length]; for (int i = 0; i < a.length; i++) d[i] = a[i] - b[i]; return d; }
+
+  /**
+   * MM-P195: short hits keep their reverb and echo. A 10 ms click with Verb full has a tail (it used to be trapped: the
+   * space switched off before its first echo), and the 0.12 s Pot Lid Hat with Echo at 1/8 repeats at 0.25 s.
+   */
+  static void shortTailTests(Library lib) throws Exception {
+    int rate = 48000;
+    float[] cd = new float[rate / 100]; for (int i = 0; i < cd.length; i++) cd[i] = (float) (.5 * Math.sin(2 * Math.PI * 2000 * i / rate) * Math.exp(-i / (.002 * rate)));
+    Sample click = new Sample("click", cd, rate);
+    SoundEdit verb = new SoundEdit(); verb.rvb = 1.0;
+    float[] wet = minus(onePad(rate, 120, click, verb, rate, null), onePad(rate, 120, click, null, rate, null));
+    double tail = winDb(wet, rate / 20, rate / 2, 2, 0);
+    check(tail > -70, "P195: a 10 ms click with Verb full has a reverb tail: " + Math.round(tail) + " dBFS from 50 to 500 ms");
+    Sample hat = lib.load("samples/pot-lid-hat.wav");
+    SoundEdit echo = new SoundEdit(); echo.echo = 1.0; echo.echoT = 1;
+    float[] ew = minus(onePad(rate, 120, hat, echo, rate, null), onePad(rate, 120, hat, null, rate, null));
+    double rep = winDb(ew, (int) (.25 * rate), (int) (.3 * rate), 2, 0), before = winDb(ew, (int) (.15 * rate), (int) (.24 * rate), 2, 0);
+    check(rep > -50 && rep > before + 20, "P195: the Pot Lid Hat with Echo at 1/8 repeats at 0.25 s: " + Math.round(rep) + " dBFS there, " + Math.round(before) + " before");
+  }
+
+  /* helpers for the sweep's sound checks */
+  static double winDb(float[] x, int a, int b, int ch, int c) { double e = 0; int n = 0; for (int i = a; i < b && i * ch + c < x.length; i++) { double v = x[i * ch + c]; e += v * v; n++; } return 10 * Math.log10(e / Math.max(1, n) + 1e-30); }
+  static double winDc(float[] x, int a, int b) { double s = 0; for (int i = a; i < b; i++) s += x[i]; return s / Math.max(1, b - a); }
+  static boolean finite(float[] x) { for (float v : x) if (Float.isNaN(v) || Float.isInfinite(v)) return false; return true; }
+  static class ArrSrc implements LiveSource {
+    final float[] x; int r = 0, avail = 0;
+    ArrSrc(float[] x) { this.x = x; }
+    public int read(float[] buf, int frames) { int n = Math.min(frames, avail); for (int i = 0; i < n; i++) buf[i] = r + i < x.length ? x[r + i] : 0f; r += n; avail -= n; return n; }
+    public int waiting() { return avail; }
+    public void skip(int frames) { r += frames; avail -= frames; }
+  }
+  /** The live rig as the engine runs it, one 192-frame block of mic then one block out; interleaved stereo out. */
+  static float[] liveRun(int rate, float[] x, List<String> ped, Map<String, float[]> pk, List<String> org, Map<String, float[]> ok) {
+    LiveRig rig = new LiveRig(rate); ArrSrc src = new ArrSrc(x);
+    rig.attach(src); rig.on = true;
+    rig.set(ped, pk, org, ok, 120, 1f);
+    float[] out = new float[x.length * 2], buf = new float[384]; int done = 0;
+    while (done < x.length) { int n = Math.min(192, x.length - done); src.avail += n; Arrays.fill(buf, 0f); rig.mixInto(buf, n); System.arraycopy(buf, 0, out, done * 2, n * 2); done += n; }
+    return out;
+  }
+  static float[] pluck(int rate, double sec) {
+    float[] p = new float[(int) (sec * rate)];
+    for (int i = 0; i < Math.min(p.length, 4 * rate); i++) { double t = i / (double) rate; p[i] = (float) (.4 * Math.exp(-t / .6) * (Math.sin(2 * Math.PI * 196 * t) + .5 * Math.sin(2 * Math.PI * 392 * t))); }
+    return p;
+  }
+
+  /**
+   * MM-P194: Shimmer can never run away. Size 1 fed a second of noise with a 0.01 offset (a phone mic's DC) is under
+   * -60 dBFS within 10 s of silence; Shoegaze haze live is quiet 5 s after the note with no stuck offset; and every pedal
+   * preset and every Vox preset with its space at full runs 30 s without growing.
+   */
+  static void shimmerTests() {
+    int rate = 48000;
+    Pedals.Board b = new Pedals.Board(rate);
+    Map<String, float[]> kn = new HashMap<>(); kn.put("verb", new float[]{1f, 1f, .35f});
+    b.configure(Collections.singletonList("verb"), kn, 120);
+    float[] x = new float[rate * 12]; Random r = new Random(3);
+    for (int i = 0; i < rate; i++) x[i] = (float) (r.nextGaussian() * .12 + .01);
+    b.process(x, 0, x.length);
+    double end = winDb(x, rate * 10, rate * 11, 1, 0);
+    check(finite(x) && end < -60, "P194: Shimmer at Size 1 is under -60 dBFS within 10 s of silence: " + Math.round(end) + " dBFS");
+    Pedals.Preset shoe = Pedals.PRESETS.get(4);
+    float[] lo = liveRun(rate, pluck(rate, 10), shoe.on, shoe.knobs, Collections.emptyList(), new HashMap<>());
+    double at9 = winDb(lo, rate * 9, rate * 10, 2, 0), dc9 = 0; for (int i = rate * 9; i < rate * 10; i++) dc9 += lo[i * 2]; dc9 /= rate;
+    check(at9 < -30 && Math.abs(dc9) < .001, "P194: Shoegaze haze live is under -30 dBFS 5 s after the note with no offset: " + Math.round(at9) + " dBFS, offset " + String.format("%.5f", dc9));
+    StringBuilder grew = new StringBuilder();
+    float[] in = new float[rate * 30];
+    float[] pl = pluck(rate, 2); System.arraycopy(pl, 0, in, 0, pl.length); for (int i = 0; i < rate; i++) in[i] += .01f;
+    for (Pedals.Preset pr : Pedals.PRESETS) {
+      Map<String, float[]> k2 = new HashMap<>(); for (Map.Entry<String, float[]> e : pr.knobs.entrySet()) k2.put(e.getKey(), e.getValue().clone());
+      if (k2.containsKey("verb")) k2.get("verb")[1] = 1f;
+      Pedals.Board pb = new Pedals.Board(rate); pb.configure(pr.on, k2, 120);
+      float[] y = in.clone(); pb.process(y, 0, y.length);
+      double early = winDb(y, rate * 3, rate * 8, 1, 0), late = winDb(y, rate * 25, rate * 30, 1, 0), dc = Math.abs(winDc(y, rate * 29, rate * 30));
+      if (!finite(y) || late > Math.max(early - 20, -100) || late > -50 || dc > .001) grew.append(" ").append(pr.name).append(String.format(" (%.0f to %.0f dB, dc %.4f)", early, late, dc));
+    }
+    for (Vox.Preset vp : Vox.PRESETS) {
+      Map<String, float[]> k2 = new HashMap<>(); for (Map.Entry<String, float[]> e : vp.knobs.entrySet()) k2.put(e.getKey(), e.getValue().clone());
+      if (k2.containsKey("skull")) k2.get("skull")[0] = 1f;
+      float[] y = Vox.INSTANCE.run(new Sample("t", in, rate), new HashSet<>(vp.on), k2, 0, "Minor").data;
+      double early = winDb(y, rate * 3, rate * 8, 1, 0), late = winDb(y, rate * 25, rate * 30, 1, 0), dc = Math.abs(winDc(y, rate * 29, rate * 30));
+      if (!finite(y) || late > Math.max(early - 20, -100) || late > -50 || dc > .001) grew.append(" Vox ").append(vp.name).append(String.format(" (%.0f to %.0f dB, dc %.4f)", early, late, dc));
+    }
+    check(grew.length() == 0, "P194: every pedal and Vox preset at full Size dies away over 30 s, no offset left:" + (grew.length() == 0 ? " all" : grew.toString()));
+  }
+
+  /** Bytes this thread allocates over n blocks after a warm-up (0 when the render path makes nothing). */
+  static long allocOver(Engine e, int blocks) {
+    com.sun.management.ThreadMXBean mx = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+    float[] buf = new float[192 * 2];
+    for (int i = 0; i < 3000; i++) e.render(buf, 192);
+    long a0 = mx.getCurrentThreadAllocatedBytes(), a1 = mx.getCurrentThreadAllocatedBytes();
+    long t0 = mx.getCurrentThreadAllocatedBytes();
+    for (int i = 0; i < blocks; i++) e.render(buf, 192);
+    long t1 = mx.getCurrentThreadAllocatedBytes();
+    return t1 - t0 - (a1 - a0);
+  }
+
+  /**
+   * MM-P197: the render path makes nothing, idle or busy (every table and filter made once). A busy mess: the full
+   * starter bank over 4 bars with Verb, Echo and Chorus on every sound, nine throws held, the master XY and three vials.
+   */
+  static void allocTests(Library lib) {
+    Engine idle = new Engine(48000);
+    idle.setSnapshot(Engine.Snapshot.build(Project.demo(), lib, new Engine.Live()));
+    long ib = allocOver(idle, 2000);
+    check(ib == 0, "P197: an idle engine allocates nothing per block: " + ib + " bytes over 2000 blocks");
+    Project p = Project.fourBars(Project.fullBank(Project.demo()));
+    for (String k : p.kit) if (!k.isEmpty() && !Project.isSynth(k)) { SoundEdit se = p.edit(k).copy(); se.rvb = .5; se.echo = .4; se.chorus = .3; p.setEdit(k, se); }
+    Engine busy = new Engine(48000);
+    busy.setSnapshot(Engine.Snapshot.build(p, lib, new Engine.Live()));
+    busy.play();
+    for (String f : new String[]{"echo", "flange", "formant", "harm", "dirty", "radio", "punch", "gate", "pan"}) busy.fx(f, true);
+    busy.xy(.4f, .3f, true);
+    busy.mod(0, Engine.T_WARM, .5f); busy.mod(1, Engine.T_PHASER, .5f); busy.mod(2, Engine.T_PUMP, .5f);
+    float[] wb = new float[384]; int most = 0; for (int i = 0; i < 400; i++) { busy.render(wb, 192); most = Math.max(most, busy.activeVoices()); }
+    long bb = allocOver(busy, 2000);
+    check(most > 0 && bb == 0, "P197: a busy engine (" + most + " voices, nine throws, XY) allocates nothing per block: " + bb + " bytes over 2000 blocks");
   }
 
   /**

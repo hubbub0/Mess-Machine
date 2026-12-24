@@ -2493,4 +2493,39 @@ class BigTest : BigTestBase() {
 
     @Config(qualifiers = "w707dp-h822dp-xhdpi")
     @Test fun dec23LiveAt707() = dec23Live("w707")
+
+    /**
+     * Dec 23 sweep, the engine cards: the Freeze throw holds the pads' reverb while held (MM-P224), the Duck slider on the
+     * Perform tab's master page goes into the mess (MM-P228), and Settings has Old reverb (MM-P218) and Throws reach my
+     * voice (MM-P225), both pushed to the engine.
+     */
+    @Test fun sweepEngineControls() {
+        tab("Perform"); rule.runOnUiThread { state.pickPerformSide(0) }; settle()
+        state.togglePlay(); loudest(4800)
+        at("fx-freeze").performTouchInput { down(center) }
+        settle(); loudest(512)
+        assertTrue("Freeze is held", state.engine.fxActive())
+        shot("s23-01-freeze-held")
+        rule.onNodeWithTag("fx-freeze").performTouchInput { up() }
+        settle(); loudest(512)
+        assertTrue("and lets go", !state.engine.fxActive())
+        state.stop(); settle()
+        val k = com.tideclock.messmachine.engine.FxParams.DUCK
+        assertEquals("Duck starts off", 0f, state.project.fxp[k], 1e-6f)
+        at("master-duck").performTouchInput { down(Offset(width * .85f, height * .8f)); moveTo(Offset(width * .9f, height * .8f)); up() }
+        settle()
+        assertTrue("the Duck slider moved the mess's Duck: ${state.project.fxp[k]}", state.project.fxp[k] > .5f)
+        shot("s23-02-duck")
+        state.overlay = Overlay.Settings; settle()
+        at("set-oldverb").performClick(); settle()
+        assertTrue("Old reverb is on, and the engine plays the old design", state.engineFx.oldReverb && com.tideclock.messmachine.engine.Verb.useOld)
+        shot("s23-03-old-reverb-switch")
+        at("set-oldverb").performClick(); settle()
+        assertTrue("and off again", !state.engineFx.oldReverb && !com.tideclock.messmachine.engine.Verb.useOld)
+        at("set-throwsvoice").performClick(); settle()
+        assertTrue("Throws reach my voice reaches the engine", state.engineFx.throwsReachVoice && state.engine.throwsReachVoice)
+        at("set-throwsvoice").performClick(); settle()
+        assertTrue("and goes off", !state.engine.throwsReachVoice)
+        state.overlay = null; settle()
+    }
 }

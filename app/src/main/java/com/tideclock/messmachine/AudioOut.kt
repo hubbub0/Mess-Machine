@@ -178,6 +178,21 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
     /** The lowest output delay any fast stream settled at this session (ms), -1 before one has. */
     @Volatile private var bestOutMs = -1.0
     @Volatile private var opens = 0
+
+    /*
+     * MM-P197 (Dec 23): the every-4-seconds line is written by the main thread. The audio thread only posts one of these
+     * two prebuilt jobs, which read the numbers above themselves, so it formats nothing and makes no strings.
+     * Read by the phone test (tools/phone-test.sh): keep the same words (new ones go after).
+     */
+    private val logAAudio = Runnable {
+        Log.i("MessAudio", "underruns=$underruns buffer=$bufferFrames burst=$burst ${loadText()} out=${"%.1f".format(outputMs)}ms long=$lbCount cpu=$cpuHint path=aaudio ring=${"%.1f".format(ringMs)}ms devbuf=${"%.1f".format(devBufMs)}ms phone=${"%.1f".format(halMs)}ms mode=${if (exclusive) "excl" else "shared"}${if (lowLatency) "-fast" else "-slow"} opens=$opens")
+    }
+    private val logTrack = Runnable {
+        // no format() over loadText(): its "%" signs would be read as format codes (build 58's phone test crash)
+        Log.i("MessAudio", "underruns=$underruns buffer=$bufferFrames burst=$burst ${loadText()} out=${"%.1f".format(outputMs)}ms long=$lbCount cpu=$cpuHint path=track")
+    }
+    private val logHandler by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+    private fun logLater(r: Runnable) { try { logHandler.post(r) } catch (_: Throwable) {} }
     @Volatile private var driftReopens = 0
     /* MM-P202: AAudio's own buffer, where it started (1 burst exclusive, 2 shared) and how often the device's underruns grew it */
     @Volatile private var devStartFrames = 0
@@ -368,7 +383,7 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
                     if (n % 1024 == 0) {
                         loadPeak = peak; peak = 0.0
                         // read by the phone test (tools/phone-test.sh): keep the same words as the old path's line (new ones go after)
-                        Log.i("MessAudio", "underruns=$u buffer=$bufferFrames burst=$burst ${loadText()} out=${"%.1f".format(outputMs)}ms long=$lbCount cpu=$cpuHint path=aaudio ring=${"%.1f".format(ringMs)}ms devbuf=${"%.1f".format(devBufMs)}ms phone=${"%.1f".format(halMs)}ms mode=${if (exclusive) "excl" else "shared"}${if (lowLatency) "-fast" else "-slow"} opens=$opens")
+                        logLater(logAAudio)
                     }
                 }
             }
@@ -473,9 +488,8 @@ class AndroidAudioOut(private val engine: Engine, private val rate: Int, framesP
                     }
                     if (n % 1024 == 0) {
                         loadPeak = peak; peak = 0.0
-                        // read by the phone test (tools/phone-test.sh) to report clicks, load and lag
-                        // no format() over loadText(): its "%" signs would be read as format codes (build 58's phone test crash)
-                        Log.i("MessAudio", "underruns=$u buffer=$size burst=$burst ${loadText()} out=${"%.1f".format(outputMs)}ms long=$lbCount cpu=$cpuHint path=track")
+                        // read by the phone test (tools/phone-test.sh) to report clicks, load and lag (written on the main thread)
+                        logLater(logTrack)
                     }
                 }
             }

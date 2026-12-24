@@ -141,6 +141,11 @@ object Pedals {
         fun reset() { buf.fill(0f); w = 0; ph = 0.0 }
     }
 
+    /** MM-P218: the new reverb's wet level against the old room's at the same Mix. */
+    private const val VERB_WET = 1.9f
+    /** MM-P221: the Verb pedal's types level-matched at the same Mix (measured on a pink burst at Size .5). */
+    private const val SHIM_TRIM = .68f
+    private const val SPRING_TRIM = .058f
     private const val TUNER = 0; private const val SQUASH = 1; private const val DRIVE = 2; private const val FUZZ = 3
     private const val WAH = 4; private const val DELAY = 5; private const val VERB = 6; private const val CHORUS = 7
     private const val TREM = 8; private const val OCT = 9; private const val CRUSH = 10; private const val SYNTH = 11
@@ -175,6 +180,14 @@ object Pedals {
         private val aps = Array(2) { FloatArray((aBase[it] * maxSc).toInt() + 2) }; private val aLen = IntArray(2) { 8 }; private val aI = IntArray(2)
         private var vType = 0; private var vFb = .8f; private var vDamp = .3f; private var vMix = 0f; private var vShimFb = 0f
         private val shimmer = Shifter(rate, .06); private var shimLp = 0f
+        // MM-P218 (Dec 23): room and shimmer on the one app reverb (Verb.kt); the combs above are Settings' Old reverb
+        private val rv = Verb(rate); private var side = 0f
+        /** MM-P228: this sample's duck gain on the wet of the Delay and the Verb (1 = none). */
+        private var dk = 1f
+        // MM-P194 (Dec 23): a DC blocker (one-pole high pass at 40 Hz) on the octave-up feedback, so the loop can never
+        // build a stuck offset (Shimmer at Size .8 and up used to grow into DC and pin the output)
+        private val dcR = exp(-2 * PI * 40.0 / rate).toFloat(); private var shimX = 0f; private var shimY = 0f
+        private var fzX = 0f; private var fzY = 0f; private var fzX2 = 0f; private var fzY2 = 0f
         private val sDisp = Array(6) { FloatArray((intArrayOf(13, 19, 29, 41, 53, 67)[it] * rate / 44100.0).toInt() + 2) }; private val sDI = IntArray(6)
         private val sLoop = FloatArray((.07 * rate).toInt() + 4); private var sW = 0; private var sLen = 1; private var sFb = 0f; private var sLp = 0f; private var sHp = 0f
         // MM-P196 (Dec 23): the spring's loop length glides to a new Size over about 30 ms (read between two samples), so
@@ -226,7 +239,9 @@ object Pedals {
             vFb = if (vType == 2) (.84f + size * .12f).coerceAtMost(.955f) else (.7f + size * .25f).coerceAtMost(.95f)
             vDamp = if (vType == 2) .18f else .32f
             vMix = kn[VERB][2]
-            vShimFb = if (vType == 2) .55f else 0f
+            // MM-P194: the shimmer's own loop gain (4 combs x 1 / (1 - feedback) x 0.03 x this) kept under 0.6 at every Size
+            vShimFb = if (vType == 2) minOf(.55f, .6f * (1 - vFb) / .12f) else 0f
+            run { val sh = vType == 2; rv.set(Verb.t60(size, if (sh) Verb.SHIMMER else Verb.ROOM), if (sh) 12000f else 8000f, .004f + .02f * size, if (sh) .6f else 0f) }
             sLen = ((.03 + size * .035) * rate).toInt().coerceIn(8, sLoop.size - 2)
             sFb = .6f + size * .3f
             // Chorus: 0.1 to 3 wobbles a second, the delay swinging up to 12 ms either side of 14 ms
@@ -245,15 +260,27 @@ object Pedals {
         fun anyOn(): Boolean { for (i in 1 until on.size) if (on[i]) return true; return false }
 
         /** Run [n] samples of [x] from [off] through the chain, in place. Allocates nothing. */
-        fun process(x: FloatArray, off: Int, n: Int) {
-            if (!anyOn()) return
+        fun process(x: FloatArray, off: Int, n: Int) = process(x, off, n, null, null)
+
+        /**
+         * MM-P218: the same, and the reverb's width into [sideOut] (sample i - off; left = x + side, right = x - side) for
+         * live play, which is stereo. A take stays mono.
+         */
+        fun process(x: FloatArray, off: Int, n: Int, sideOut: FloatArray?) = process(x, off, n, sideOut, null)
+
+        /** MM-P228: and a duck gain per sample (sample i - off) on the Delay's and the Verb's wet (live play's Duck). */
+        fun process(x: FloatArray, off: Int, n: Int, sideOut: FloatArray?, duck: FloatArray?) {
+            if (!anyOn()) { if (sideOut != null) sideOut.fill(0f, 0, n); return }
             for (i in off until off + n) {
+                side = 0f
+                dk = if (duck != null) duck[i - off] else 1f
                 var v = x[i]
                 for (c in chain) if (on[c]) v = when (c) {
                     SQUASH -> squash(v); OCT -> octave(v); SYNTH -> synth(v); DRIVE -> drive(v); FUZZ -> fuzz(v); WAH -> wah(v)
                     CRUSH -> crush(v); CHORUS -> chorus(v); TREM -> trem(v); DELAY -> delay(v); VERB -> verb(v); else -> v
                 }
                 x[i] = v
+                if (sideOut != null) sideOut[i - off] = side
             }
         }
 
@@ -273,8 +300,15 @@ object Pedals {
         /** A hard clip: a fuzz. Octave folds the wave over itself, an octave up. */
         private fun fuzz(v0: Float): Float {
             var v = v0
-            if (fzOct > .05f) v = v * (1 - fzOct) + abs(v) * 2 * fzOct
-            return (v * fzPre).coerceIn(-1f, 1f) * .5f
+            if (fzOct > .05f) {
+                v = v * (1 - fzOct) + abs(v) * 2 * fzOct
+                // MM-P194: folding the wave (abs) leaves an offset; take it out before the clip
+                val y = v - fzX + dcR * fzY; fzX = v; fzY = y; v = y
+            }
+            // MM-P194: and after the clip, which leaves an offset of its own on an uneven wave
+            val c = (v * fzPre).coerceIn(-1f, 1f) * .5f
+            val y = c - fzX2 + dcR * fzY2; fzX2 = c; fzY2 = y
+            return y
         }
 
         /** A swept band-pass: Sweep is where the pedal sits, Follow how far your playing pushes it (an auto-wah). */
@@ -297,7 +331,7 @@ object Pedals {
             dLp += (e - dLp) * .5f
             dBuf[dW] = v + dLp * dFb
             dW++; if (dW == dBuf.size) dW = 0
-            return v + e * dMix
+            return v + e * dMix * dk
         }
 
         /** Room and shimmer: a Schroeder space (shimmer feeds an octave up back in); spring: a dispersive drippy tank. */
@@ -318,7 +352,13 @@ object Pedals {
                 sLp += (back - sLp) * sLpA
                 sLoop[sW] = s * .5f + sLp * sFb
                 sW++; if (sW == sLoop.size) sW = 0
-                return v * (1 - vMix * .4f) + (sLp * 1.8f + back * .4f) * vMix
+                // MM-P221: trimmed to sit level with the room at the same Mix (its tuned loop ran about 25 dB hotter)
+                return v * (1 - vMix * .4f) + (sLp * 1.8f + back * .4f) * vMix * SPRING_TRIM
+            }
+            if (!Verb.useOld) {
+                val y = rv.processMono(v)
+                side = (rv.outL - rv.outR) * .5f * vMix * VERB_WET * dk * (if (vType == 2) SHIM_TRIM else 1f)
+                return v * (1 - vMix * .5f) + y * vMix * VERB_WET * dk * (if (vType == 2) SHIM_TRIM else 1f)
             }
             val inp = v * .03f + shimLp * vShimFb * .03f
             var y = 0f
@@ -335,7 +375,7 @@ object Pedals {
                 y = o - y
                 aI[a]++; if (aI[a] >= aLen[a]) aI[a] = 0
             }
-            if (vShimFb > 0f) { val up = shimmer.next(y, 2.0); shimLp += (up - shimLp) * .35f }
+            if (vShimFb > 0f) { val up = shimmer.next(y, 2.0); val hp = up - shimX + dcR * shimY; shimX = up; shimY = hp; shimLp += (hp - shimLp) * .35f }
             return v * (1 - vMix * .5f) + y * vMix * 3f
         }
 
@@ -406,7 +446,7 @@ object Pedals {
         fun reset() {
             sqEnv = 0f; drZ = 0f; wEnv = 0f; wx1 = 0.0; wx2 = 0.0; wy1 = 0.0; wy2 = 0.0; wN = 0
             dBuf.fill(0f); dW = 0; dLp = 0f
-            for (b in combs) b.fill(0f); for (b in aps) b.fill(0f); cI.fill(0); aI.fill(0); cZ.fill(0f); shimmer.reset(); shimLp = 0f
+            for (b in combs) b.fill(0f); for (b in aps) b.fill(0f); rv.clear(); side = 0f; cI.fill(0); aI.fill(0); cZ.fill(0f); shimmer.reset(); shimLp = 0f; shimX = 0f; shimY = 0f; fzX = 0f; fzY = 0f; fzX2 = 0f; fzY2 = 0f
             for (b in sDisp) b.fill(0f); sDI.fill(0); sLoop.fill(0f); sW = 0; sLp = 0f; sHp = 0f
             chBuf.fill(0f); chW = 0; chPh = 0.0; trPh = 0.0
             oct.reset(); ocLp1 = 0f; ocLp2 = 0f; crN = 0; crHeld = 0f
@@ -435,7 +475,7 @@ object Pedals {
         Preset("Shoegaze haze", "My Bloody Valentine", "A blur of fuzz, wobble and shimmer that never quite stops.",
             listOf("fuzz", "chorus", "delay", "verb"), mapOf("fuzz" to floatArrayOf(.5f, .3f), "chorus" to floatArrayOf(.25f, .8f, .6f), "delay" to floatArrayOf(.4f, .5f, .35f), "verb" to floatArrayOf(1f, .85f, .6f))),
         Preset("Surf spring", "Dick Dale", "Drippy spring reverb and a fast pulse.",
-            listOf("drive", "trem", "verb"), mapOf("drive" to floatArrayOf(.1f, .85f), "trem" to floatArrayOf(.75f, .45f, .15f), "verb" to floatArrayOf(.5f, .6f, .55f))),
+            listOf("drive", "trem", "verb"), mapOf("drive" to floatArrayOf(.1f, .85f), "trem" to floatArrayOf(.75f, .45f, .15f), "verb" to floatArrayOf(.5f, .6f, .9f))),
         Preset("Lo-fi tape", "bedroom pop", "Worn, warbly and small, like a cassette left in the sun.",
             listOf("drive", "crush", "chorus", "verb"), mapOf("drive" to floatArrayOf(.2f, .2f), "crush" to floatArrayOf(.35f, .3f, .6f), "chorus" to floatArrayOf(.12f, .35f, .45f), "verb" to floatArrayOf(0f, .15f, .2f))),
         Preset("Wah funk", "70s funk", "A quacking wah that opens every time you hit the strings.",
