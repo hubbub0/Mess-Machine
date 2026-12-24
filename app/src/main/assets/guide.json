@@ -1,24 +1,22 @@
 {
-  "title": "Face skins, Repeat swipes, kids levels",
+  "title": "The big sweep: faster sound, new reverb, cleaner keys",
   "thisBuild": [
-    "Empty pads swipe: left a synth, up the Library, right records after a count-in, down records at once. Faint marks show the four ways. While a sample records, a strip over the pads shows the beat, the level and the note it hears.",
-    "The double hit is fixed: an early hit with Rec on no longer plays again from the loop a moment later.",
-    "Pads pulse when they sound, a red dot by the number means the loop has hits on that pad, the type icons are bigger, and the loop key goes up to the next loop and down to the one before. + Bar and - Bar sit in the loop strip.",
-    "Repeat key: tap is Arp up-down, swipe up Repeat, down Arp up-down, left Arp up, right Arp down, hold and let go for the menu. Remap any of them there, time division too.",
-    "Padiano: the name sits in a chip of the pad's colour, the Sing badge sits inside the pad, Snap steps Off, Snap, Glide, and Settings, Playing has Force into key (Nearest, Up or Down). To pad finds a free pad itself, and Grain is always a synth kind.",
-    "The Face: five skins (Skin key), each keeping its own sounds; Edit, then tap a part to pick a pad or the Library. Kick on the right cheek (pad 1), hat on the left (pad 3), snare on the nose. Face and Beatbox share the row under the pads.",
-    "My Desk: Pick throws then Smash to Desk puts your master effects there beside the master XY; every piece can be Full, Half left or Half right; the Face can be a Desk piece.",
-    "Kids mode is a game of 8 levels with a buddy who earns a prize each level. Locked keys stay on the board greyed with their level. Level 4 is the drum maker: make each noise in the pictures and it cuts them onto pads."
+    "Hold a key for its settings: a small ring fills under your finger, then the settings open. A tiny screw in a key's corner means it has settings. The old flick up is gone. Pads, the Padiano, XY and the Face never open settings on a hold.",
+    "One word, one job: Throws are the master effects, Toss only means delete, Sounds is the sound picker, Pads is the tab. Pick-one key rows are now sliders with stops.",
+    "New reverb everywhere (pads, the Verb pedal, the Vox Skull): smoother, no flutter, one Size for the whole mess. Settings, Sound has an Old reverb switch, and the Perform master page has a New verb / Old verb slider beside Duck, to compare.",
+    "Master: Squash is a real bus compressor and stays about as loud as you set it. A limiter sits at the end. Duck sinks the reverb and echo tails while pads play. Tape stop and Stutter work on the real mix. New Freeze throw holds the reverb while you play over it.",
+    "Capture: swipe left on Rec and the last bars you played become a loop, even with Rec off.",
+    "Live: the live chain follows the page you are on, a Duck knob for your voice, Hear me live, and takes sound like what you heard. Throws can reach your voice (Settings, Sound and speed).",
+    "Sound path: the speaker wakes the sound thread, the buffer starts small and grows only when it must. The tutorial, FAQ, speed guide and lessons are all rewritten for this app."
   ],
   "watch": [
-    "Swipe an empty pad down by accident? It records straight away, as asked. Tell me if it fires when you only meant to brush it.",
-    "Play the Face with each skin: does every part still land under your finger?",
-    "Try the kids drum maker with a box, a pot lid, a tub of rice, keys and a clap."
+    "Please send one Latency note from the Fold (Settings, Latency, then the bug button). I want out 28 ms or less, 0 short reads, 0 underruns, and the Rec line saying 'Rec goes by measured (timestamps)'.",
+    "Play the old reverb messes: does the new reverb sound better or just different? Flip Old reverb to compare.",
+    "Hold dock keys like Hold and Chords: a quick tap must still switch them. Tell me if settings open when you meant to tap."
   ],
   "limits": [
-    "The Sing badge on a dock key only shows on the Classic dock; on the New dock it is on the pad only.",
-    "Force into key does not move notes already in loops.",
-    "The new kids lines are text only until their voice clips are recorded.",
-    "Nothing in this build has been heard on a phone yet: the drum maker's cuts and the double-hit fix most of all."
+    "Many guide voice clips still say the old words. They read correctly as text until they are re-recorded.",
+    "Settings and some Live pages have more controls than the target; trimming them is for the next sweep.",
+    "Nothing in this build has been heard on a phone yet: the new reverb, Squash loudness and the small buffer most of all."
   ]
 }
