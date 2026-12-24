@@ -204,7 +204,10 @@ fun SoundRow(state: AppState, s: Library.Sound, target: Int, picking: Boolean) {
                 ).joinToString(" · ")
                 if (info.isNotEmpty()) Note(info, color = if (onPad >= 0) C.Teal else C.Dim, size = 11.sp)
             }
-            T(if (s.key in state.favs) "★" else "☆", size = 22.sp, color = C.Yellow, modifier = Modifier.clickable { state.toggleFav(s.key) }.padding(horizontal = 10.dp, vertical = 6.dp))
+            // MM-P229 (Dec 23): a 44 dp touch box round the star
+            Box(Modifier.size(44.dp).clickable { state.toggleFav(s.key) }, contentAlignment = Alignment.Center) {
+                T(if (s.key in state.favs) "★" else "☆", size = 22.sp, color = C.Yellow)
+            }
             if (s.cab == "mine") {
                 Btn("Share", { state.shareSoundWav(s.key) }, small = true, modifier = Modifier.padding(end = 8.dp), tag = "share-${s.key}")
                 var sure by remember { mutableStateOf(false) }

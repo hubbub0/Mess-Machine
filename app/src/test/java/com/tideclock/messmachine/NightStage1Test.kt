@@ -113,7 +113,10 @@ class NightStage1Test {
         val bug = rule.onNodeWithTag("notes").fetchSemanticsNode().boundsInRoot
         val menu = rule.onNodeWithTag("menu").fetchSemanticsNode().boundsInRoot
         // MM-P74 F2 (Dec 13): the top-left corner of the cap, clear of the MENU plate under it (it covered the M before)
-        assertTrue("the ladybug sits at the Menu key's top left, off its label ($bug in $menu)", bug.left <= menu.left + menu.width / 2 && bug.top >= menu.top - 1f && bug.bottom <= menu.top + menu.height / 2)
+        // MM-P229 (Dec 23): its touch box is 44 dp, reaching up into the rail above the key
+        val dp = rule.density.density
+        assertTrue("the ladybug sits at the Menu key's top left, off its label ($bug in $menu)", bug.left <= menu.left + menu.width / 2 && bug.top >= menu.top - 13f * dp && bug.bottom <= menu.top + menu.height / 2)
+        assertTrue("its touch box is at least 44 dp (${bug.width / dp} x ${bug.height / dp})", bug.width / dp >= 43.5f && bug.height / dp >= 43.5f)
         assertFalse("and never over the key's middle, where a tap opens the menu ($bug, $menu)", bug.contains(menu.center))
         // a tap on Menu still opens the menu
         rule.onNodeWithTag("menu").performClick(); settle()

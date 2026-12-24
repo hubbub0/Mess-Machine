@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
@@ -65,15 +66,19 @@ fun DrawScope.ladybug(hot: Boolean) {
  * for a quick note (as the old NOTE key did: tap, talk, tap again). Red-ringed while listening or when a crash waits.
  */
 @Composable
-fun MenuLadybug(state: AppState, modifier: Modifier = Modifier, size: Dp = 26.dp, tag: String = "notes", onTap: (() -> Unit)? = null) {
+fun MenuLadybug(state: AppState, modifier: Modifier = Modifier, size: Dp = 26.dp, tag: String = "notes", onTap: (() -> Unit)? = null,
+                touch: Dp = size, drawX: Dp = (touch - size) / 2, drawY: Dp = (touch - size) / 2) {
     val hot = state.crash != null || state.quickText != null
     val on = !state.locked || state.quickText != null
+    // MM-P229 (Dec 23): the touch box can be bigger than the drawing ([touch], 44 dp on the Menu key), with the drawing
+    // at [drawX], [drawY] inside it, so the bug stays where it was and a thumb still finds it
     Box(
-        modifier.size(size).clickable(enabled = on) { if (onTap != null) onTap() else state.ladybugTap() }.tagged(tag)
+        modifier.size(touch).clickable(enabled = on) { if (onTap != null) onTap() else state.ladybugTap() }.tagged(tag)
             .semantics { contentDescription = "Notes for Claude" },
-        contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.size(size * .72f)) { ladybug(hot) }
+        Box(Modifier.offset(drawX, drawY).size(size), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(size * .72f)) { ladybug(hot) }
+        }
     }
 }
 

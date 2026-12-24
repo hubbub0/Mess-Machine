@@ -375,7 +375,9 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
                     if (synthUp) SynthKey(state, pad)
                     if (closeUp) CloseKey(state, pad)
                     // MM-P25 (Dec 7): Notes / In key / Chords, one setting shared with the Roll and every other Padiano
-                    NoteModeSwitch(state, listOf("pmode-notes-$pad", "pmode-inkey-$pad", "pmode-chords-$pad"), Modifier.weight(1.45f), tag = "pmode-$pad-chips", slim = true)
+                    // MM-P229 (Dec 23): a whole key tall (40 real dp, words only), not the 24 dp slim strip, so each stop is a
+                    // 44 dp touch box
+                    NoteModeSwitch(state, listOf("pmode-notes-$pad", "pmode-inkey-$pad", "pmode-chords-$pad"), Modifier.weight(1.45f), tag = "pmode-$pad-chips", icons = false)
                     // MM-P163: the fold tab at the header's top right (40 dp: the slim strip beside it needs the room)
                     FoldTab(state, com.tideclock.messmachine.Folds.PADIANO, "fold-padiano-$pad", width = 40f)
                 }
