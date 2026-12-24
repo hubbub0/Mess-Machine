@@ -276,7 +276,7 @@ fun LookSettings(state: AppState) {
         PickRow(listOf(Triple("New", "layout-new") { state.pickLayout("new") }, Triple("Row on the side", "layout-side") { state.pickLayout("side") },
             Triple("Classic", "layout-classic") { state.pickLayout("classic") }), listOf("new", "side", "classic").indexOf(state.layout), tag = "layout-chips", onColor = C.Teal)
         // My Desk is a way of seeing the machine, so it lives here (Tyler, Nov 18): the Play tab shows the pads or your desk
-        SetLabel("PLAY TAB SHOWS")
+        SetLabel("PADS TAB SHOWS")
         run {
             val desk = state.playView == com.tideclock.messmachine.Tab.Console
             // MM-P143: the Face is a third surface for the Play tab

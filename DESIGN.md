@@ -788,42 +788,66 @@ Sound engine plan v2 (doc https://claude.ai/artifact/Vsr6HBLcVa8wehHaNbqSD9), bu
 
 Every control's one home, any second access point and why (BT-1). The dock and My Desk are shortcuts you choose,
 so they never count as a second home. `design/exceptions.txt` holds the same reasons for the design check test.
+Rewritten 2026-12-23 (guide update) after the Dec 23 cards: holds open settings (MM-P210), Bail is the Pads tab
+(MM-P207), Click and Count are one key folded (MM-P206), What the FAQ is in the menu folded (MM-P205), the words
+of MM-P215 (Throws, Pads, Sounds, Padiano, Pad settings, Seq).
 
 | Control | Home | Also at | Why the second spot |
 |---|---|---|---|
-| Play, Stop, Rec, Undo, tempo | Top bar | Desk transport piece | Shortcut you choose |
+| Play, Stop, Rec, Undo, tempo, loop key | Top bar | Desk transport piece; the Face's Rec (forehead) and Play (temple) | Shortcuts you choose; the Face's are part of playing it |
+| Undo's moves (tap the last change, swipe left a bar, right a loop pass, up Redo, hold everything since Play, hold and tap a pad) | Undo key | Redo in the ☰ menu | The menu row is for a player who has not learned the swipe |
 | Undo after a clear | Top bar | The clear's message | Right where the clear happened, for a few seconds |
-| Hold | Bottom dock (Play, My Desk, Synth) | Side dock, desk Hold piece | Shortcuts you choose |
-| Repeat and its rate | Dock | Desk Repeat piece | Shortcut you choose |
-| Filter and resonance | Dock | Desk pad filter piece, XY targets | Shortcut; XY moves it as one of its targets |
-| Root, scale, chords | Bottom dock's key panel (Chords on/off on the dock itself) | Roll, desk Scale piece | Roll places and folds notes by the scale; desk is a shortcut |
-| In key only | Padiano settings | none | |
-| Bank 1 to 4 | Play tab (Pads) | Steps | Each page shows that bank's pads; switching tabs to change it would break the flow |
-| Loop letters A to H | Steps | Roll, Song, Song palette | Roll edits one loop and Song plays one: both need to pick it. The palette paints the song |
-| Loop tools (bars, Copy to, Clear loop, Bottle it) | Steps | none | Removed from Roll and Song 2026-11-10 (unsupported, BT-1) |
-| Resample the loop | Steps | Workbench (Sounds) | Flagged for Tyler |
-| Record a sound | Empty pads, pad menu | Sounds mic | Sounds records into the Workbench, not onto a pad |
-| Mute, solo | Pad menu | none | |
-| The pad menu | Menu on the bottom dock | Hold a sound's name in Steps or Roll | Those name rows are not playing surfaces; the pads have no hold menu since build 84 |
-| MIDI map | ☰ menu | none | |
-| Doctor | Pad menu | Sounds row menu | From a pad or from the library: different starting points |
-| Hear it | Pad menu | Sounds, Doctor | Each hears the thing on that screen |
-| Share a sound | Pad menu | Sounds, Doctor (as WAV) | Same: each shares what is on that screen |
-| Click | Tempo sheet | none | |
-| Messes, Settings, Redo, Learn, MIDI map | ☰ menu | none | |
-| Notes for Claude (the bug button) | Bottom left corner, by the tabs, on every page | none | |
-| How-to text | ? in the top bar | First visit to each page | Shown once, then hidden |
-| Empty pad swipes (left a synth, up the library, right record after a count, down record now) | The empty pad itself | Tap the pad (record above the slash, pick below), pad menu Record | The swipes are the quick way; a tap does what it always did |
-| Repeat key moves (tap Arp up-down, swipe up Repeat, down Arp up-down, left Arp up, right Arp down, hold the Repeat menu) | Repeat key on the dock | Classic side dock RPT; remap rows in the Repeat menu (THE REPEAT KEY) | The same key in each layout; the menu is where each move is changed |
-| Loop key up and down (next loop, the one before) | Loop key (swipe up or down) | Steps loop letters | Steps picks any loop; the swipe steps one while playing |
-| + Bar and - Bar | Loop strip, beside Clone to | Steps loop tools | The strip is where loops change while playing; moved off the loop key Dec 22 |
-| Snap Off, Snap, Glide | Every pitch Snap key (dock wheel, wheel tray, knob card, synth body readouts) | none | One setting, shown on each control that moves pitch |
+| Rec's moves (tap arms, swipe down Automation, swipe left Capture) | Rec key | Automation switch on Perform, Master; the Face's Rec | Automation's switch shows its state; the Face's Rec is part of the face |
+| Capture | Rec, quick swipe left | none | |
+| What the FAQ | Top bar from 560 dp; under 560 dp the ☰ menu's first row | none | One home per width (MM-P205) |
+| Quick note (the ladybug) | Menu key's corner | Swipe down on the Menu key | The same key, the swipe is quicker while playing |
+| Notes for Claude, Messes, Settings, Learn, aRPGio, Redo | ☰ menu | none | |
+| Mouth control | ☰ menu | Mouth key on the perform row or side dock (hold for its settings) | Shortcut you choose |
+| MIDI map | MIDI key on the bottom bar | ☰ menu | The bottom bar shows only on Pads, My Desk and Synth; the menu reaches it from any page |
+| Click and count-in | Under 560 dp: one key beside the banks (tap the click, swipe up or down the count-in); from 560 dp: Click and Count keys in the top bar | Tempo sheet (Click) | The click sits beside the tempo it clicks |
+| Back to the pads (close everything) and the clean screen | Pads tab: tap, swipe down | Back closes one thing at a time; the strip at the bottom brings the bars back | |
+| Hold | Bottom bar (Pads, My Desk, Synth) | Side dock, desk Hold piece; the Face's silver fillings hold its teeth | Shortcuts you choose; the fillings belong to the face |
+| Hold's count and Let go | Hold the Hold key (a ring fills): its settings tray | Key panel; side dock COUNT | The key panel holds everything about notes |
+| Repeat and its moves (tap Arp up-down, swipe up Repeat, down Arp up-down, left Arp up, right Arp down, hold the Repeat menu) | Repeat key on the bottom bar | Classic side dock RPT; remap rows in the Repeat menu (THE REPEAT KEY); desk Repeat piece | The same key in each layout; the menu is where each move is changed |
+| Repeat's rate and pattern | Repeat menu (hold Repeat) | Perform row rate and pattern readouts | Changed while playing, so on the row too |
+| Chords on or off | Chords key on the bottom bar | none | |
+| Root, scale, chord type | The key on the bottom bar (key panel) | Roll, desk Scale piece | Roll places and folds notes by the scale; desk is a shortcut |
+| Notes, In key, Chords | Every Padiano's header switch | The Roll's same switch | One setting for both, shown where you play notes |
 | Force into key (Nearest, Up, Down) | Settings, Playing | FORCE word in the Padiano header (a sign, not a key) | A reminder that it is on, so a moved note never feels like a bug |
+| Snap Off, Snap, Glide | Every pitch Snap key (dock wheel, wheel tray, knob card, synth body readouts) | none | One setting, shown on each control that moves pitch |
+| Pitch wheel and filter | Perform row (sideways: quick swipe up for their settings) | Side dock (upright, their settings keys under them); desk pad filter piece; XY targets | Held while playing, so their settings are a swipe, not a hold (MM-P210) |
+| Throws | Perform tab, Master | Throws key on the perform row or side dock (a panel under the pads); desk Master throws piece | Played live from the pads page; the desk is a shortcut |
+| Duck | Perform tab, Master, under the throws | none yet (a live panel knob waits on the live builder) | |
+| Settings of a thing | Hold it (a ring fills): one tray at the bottom with its title, fold tab and screw | Its screw or screwdriver key; Classic: Menu, then tap it | The screw is a visible shortcut; Classic keeps its old way in (MM-P210) |
+| Bank 1 to 4 | Bank worm on the Pads tab | Steps, Roll, Mixer | Each page shows that bank's pads; switching tabs to change it would break the flow |
+| Loop letters A to H | Loop strip (the caterpillar, from the loop key) | Loop key swipes up and down; Song palette | The swipe steps one loop while playing; the palette paints the song |
+| Loop tools (+ Bar, - Bar, Clone to, Double, Clear loop, Bottle it, Auto) | Loop strip | Loop key swipes (left doubles, right clones into the next loop) | The swipes work from any page while playing |
+| Song | Loop strip, Song side | none | |
+| Pad swipes with a sound (up Mute, down Padiano, left Sample sheet, right FX) | The pad (Settings, HotKeys sets each) | Edit tray drawers; Mute key | The swipes are the quick way; the tray holds everything |
+| Empty pad swipes (left a synth, up Sounds, right record after a count, down record now) | The empty pad itself | Tap the pad (record above the slash, pick below), Edit tray Record onto it | The swipes are the quick way; a tap does what it always did |
+| Edit tray (Sound, FX, Padiano, Mod, Pad settings) | Swipe a pad right, then Edit on its FX strip | HotKeys swipe set to Edit tray; Classic: Menu, then tap the pad | One home per layout |
+| Pad settings (mute, solo, route, move, FannyPack strips, clear) | Edit tray, Pad settings drawer | Hold a sound's name in Steps; Classic pad menu | Steps' names are not playing surfaces |
+| Sample sheet | Swipe a pad left | Edit tray Sound drawer; Roll's Sample key; Sounds row | Each starts from the sound on that page |
+| Padiano | Swipe a pad down | Edit tray Padiano drawer; Synth tab; desk Padiano piece | |
+| Mute | Swipe a pad up | Mute key (hold it, tap pads); Pad settings | The key mutes several at once |
+| Record a sound | Empty pad (top corner, swipes right and down) | Edit tray Record onto it; Sounds mic (into Your Workbench); Live tab | Sounds records into the Workbench, not onto a pad; Live records through effects |
+| Pick a sound for a pad | Empty pad (bottom corner, swipe up): Sounds for pad n | Sounds tab, Put on a pad; Edit tray Swap sound; the Face's picker | Each starts from where you are |
+| Hear it | Edit tray Sound drawer | Sounds, Sample sheet | Each hears the thing on that screen |
+| Share a sound | Edit tray Sound drawer | Sounds, Sample sheet (as WAV) | Same: each shares what is on that screen |
+| Face and Beatbox | The row under the pads | Settings, Pads tab shows (the Face as the start) | Settings picks what the tab starts on |
 | Face Skin key | The Face, bottom left | none | |
 | Face Edit key | The Face, bottom right | Hold a part for a second | The hold picks one part's sound; Edit picks many in a row |
-| Pick throws and Smash to Desk | Under the master throws (Perform's Master plate, the dock's Toss panel), once My Desk is open | My Desk + Add, Master throws | Add builds the same piece from the desk side |
+| Live play (Hear me live) | Live key under the Rec strip (Pool, Pedals, Vox) | Hear me live in the Pool's live panel | The panel holds the delay test that unlocks it |
+| Live Rec, Count, Clean, Dry room | The Live tab's Rec strip | Count is the same count-in as Play | |
+| Layer | Pool, beside Rec | none | |
+| Pedal and organ knobs | Their screw (a tray at the bottom) | Hold the pedal or organ | The screw is the visible shortcut (MM-P213) |
+| Mic level and input lamp | The Pool's live panel | The input lamp, small, in the Live key row | Seen while playing on any part |
+| Old reverb, Throws reach my voice | Settings, Sound and speed | none | |
+| Pads grow into free room | Settings, Look | none | |
+| Pick throws and Smash to Desk | Under the master throws (Perform's Master plate, the Throws panel), once My Desk is open | My Desk + Add, Master throws | Add builds the same piece from the desk side |
 | Desk piece Full, Half left, Half right | Piece screwdriver menu, ACROSS | Drag the piece's pink corner | Resizing by hand still works; ACROSS lands exactly on full or half |
 | Kids drum maker | Kids mode: the Drums jar's second page (Mine) | Tap an empty drum (listens for that one noise) | One missing drum without making the whole set again |
+| How-to text | Off since Nov 22 (no key turns it on) | What the FAQ | What the FAQ explains every control instead |
 
 ## The idea
 

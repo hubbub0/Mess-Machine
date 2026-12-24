@@ -22,13 +22,19 @@ import com.tideclock.messmachine.Overlay
 import com.tideclock.messmachine.Tab
 import com.tideclock.messmachine.engine.Project
 
-/** The Edit tray's five drawers, in the order the tabs show them. */
-val EDIT_TABS = listOf("sound" to "Sound", "fx" to "FX", "keys" to "Keys", "mod" to "Mod", "more" to "More")
+/**
+ * The Edit tray's five drawers, in the order the tabs show them. MM-P215 (Dec 23, Tyler's go): Keys became Padiano (Key
+ * means the musical key only) and More became Pad settings (More means the bar's overflow only); the ids stay.
+ */
+val EDIT_TABS = listOf("sound" to "Sound", "fx" to "FX", "keys" to "Padiano", "mod" to "Mod", "more" to "Pad settings")
+
+/** MM-P215: each drawer's picture, by id (the words changed, the pictures did not need to). */
+val EDIT_TAB_ICONS = mapOf("sound" to "Sound", "fx" to "FX", "keys" to "Keys", "mod" to "Mod", "more" to "Screwdriver")
 
 /**
  * The Edit tray (the overhaul's last build): Edit, then a pad, opens everything about that pad in one place, in five
- * drawers. Sound is the sound itself, FX its faders and filter, Keys how it plays as notes, Mod what moves it (the
- * LFO, the XY square, lanes), More the rest (mute, solo, route, move, clear). The pad menu's list is the Classic
+ * drawers. Sound is the sound itself, FX its faders and filter, Padiano how it plays as notes, Mod what moves it (the
+ * LFO, the XY square, lanes), Pad settings the rest (mute, solo, route, move, clear). The pad menu's list is the Classic
  * layout's way in and is still there.
  */
 @Composable
@@ -60,8 +66,10 @@ fun EditTray(state: AppState, pad: Int) {
                     // Nov 22: each drawer key carries its icon over its word
                     androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         // Nov 24: a smaller icon, so the drawer keys are shorter
-                        Icons.named(name)?.let { InlayIcon(it, 22.dp * UiLook.big, on, name) }
-                        T(name.uppercase(), size = 11.sp, color = if (on) lerp(Hw.Engrave, col, .35f) else Hw.Engrave, lines = 1, spacing = 0.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal)
+                        Icons.named(EDIT_TAB_ICONS[id] ?: name)?.let { InlayIcon(it, 22.dp * UiLook.big, on, name) }
+                        // MM-P215: a two-word drawer name (PAD SETTINGS) stacks one word a line, so each keeps its size
+                        for (w in name.uppercase().split(' '))
+                            T(w, size = 11.sp, color = if (on) lerp(Hw.Engrave, col, .35f) else Hw.Engrave, lines = 1, spacing = 0.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal)
                     }
                 }
             } else Btn(name, { pick(id) }, on = state.editTab == id, onColor = col, small = true, tight = true,

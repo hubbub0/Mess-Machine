@@ -291,7 +291,7 @@ class FaceState(private val app: AppState, private val prefs: Settings, private 
     fun pickFromLibrary(id: String) {
         val bound = boundPads()
         val pad = (Project.NPADS - 1 downTo Project.BANK).firstOrNull { app.project.kit[it].isEmpty() && it != earPadNow && it !in bound }
-        if (pad == null) { app.say("No free pad for a library sound. Clear a pad in bank 4, or pick one of your pads."); return }
+        if (pad == null) { app.say("No free pad for a sound from Sounds. Clear a pad in bank 4, or pick one of your pads."); return }
         val sk = skin
         app.edit { adoptPicks(); face.put(sk, id, "pad:$pad") }
         picking = null

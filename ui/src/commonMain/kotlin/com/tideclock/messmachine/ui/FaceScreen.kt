@@ -481,7 +481,7 @@ private fun FacePicker(state: AppState, id: String) {
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Btn("Library", { f.pickFromLibrary(id) }, small = true, icon = "Sounds", tag = "face-pick-lib", modifier = Modifier.weight(1f))
+                Btn("Sounds", { f.pickFromLibrary(id) }, small = true, icon = "Sounds", tag = "face-pick-lib", modifier = Modifier.weight(1f))
                 Btn("Its own: ${s.start}", { f.resetSound(id) }, small = true, tag = "face-pick-reset", modifier = Modifier.weight(1f))
             }
         }

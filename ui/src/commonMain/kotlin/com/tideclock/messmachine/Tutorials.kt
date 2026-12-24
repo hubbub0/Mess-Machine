@@ -33,6 +33,8 @@ object Tutorials {
     /** Nov 22: a dock key that sits behind ⋯ on this screen is reached through ⋯. */
     private fun more(s: AppState, tag: String?): String? = if (tag != null && tag in s.dockOverflow && !s.dockMoreOpen) "dock-more" else tag
     private fun t(tag: String?): (AppState) -> String? = { s -> more(s, tag) }
+    /** Dec 23: a part of the Face (its clear tagged box, "face-<part>", FaceScreen.kt; checked by BigTestGuide23.faceLessonByTouch). */
+    private fun face(part: String): (AppState) -> String? = t("face-$part")
     /**
      * A control that lives on the side dock in Classic. In the New and Side layouts (Nov 21 fix): Hold and Repeat are
      * on the bottom bar, and the rest are in the perform row, which the ring opens first.
@@ -78,7 +80,7 @@ object Tutorials {
     val all: List<Tutorial> = listOf(
         Tutorial("pads", "Start here", "Pads and banks", "Play pads, switch banks, find a pad's menu.", listOf(
             TutStep("Tap a few pads.", t("pad-0")) { s, c -> played(s, c, 3) },
-            TutStep("Tap 2 under BANK: a second set of 16 pads.", t("bank-1")) { s, _ -> s.bank == 1 },
+            TutStep("Tap 2 on the bank worm above the pads: a second set of 16 pads.", t("bank-1")) { s, _ -> s.bank == 1 },
             TutStep("Back to bank 1.", t("bank-0")) { s, _ -> s.bank == 0 },
             TutStep("Swipe up off a pad: it goes quiet. That is mute.", t("pad-0")) { s, _ -> s.project.mutes.isNotEmpty() },
             TutStep("Swipe up off it again to bring it back.", t("pad-0")) { s, _ -> s.project.mutes.isEmpty() },
@@ -86,7 +88,7 @@ object Tutorials {
         Tutorial("hold", "Playing", "Hold", "Latch pads so they keep playing while your hands do something else.", listOf(
             TutStep("Tap Hold (on the bottom bar; H on the side dock in Classic) to turn it on.", dock("dock-hold")) { s, _ -> s.holdOn },
             TutStep("Tap a pad. It keeps playing on its own, and an H shows in its corner.", t("pad-2")) { s, _ -> s.latched.isNotEmpty() },
-            TutStep("Tap a second pad. It holds too: Hold keeps as many as the number under H (3 to start; at Last, the newest takes over).", t("pad-3")) { s, c -> played(s, c, 1) },
+            TutStep("Tap a second pad. It holds too: Hold keeps as many as the number on Hold (3 to start; at Last, the newest takes over).", t("pad-3")) { s, c -> played(s, c, 1) },
             TutStep("Tap each held pad again to let them go.") { s, _ -> s.latched.isEmpty() },
             TutStep("Tap Hold again to turn it off.", dock("dock-hold")) { s, _ -> !s.holdOn },
         )),
@@ -115,6 +117,14 @@ object Tutorials {
             TutStep("Press a pad and, without lifting, draw a small circle on it.", t("pad-0")) { s, c -> if (s.sphere != null) c.seen.add("sphere"); "sphere" in c.seen },
             TutStep("Keep your finger down and push the ball around. Lift to let go.") { s, c -> "sphere" in c.seen && s.sphere == null },
         )),
+        // Dec 23 (Tyler: "tons and tons of stuff missing from the tutorial"): the Face, a playing surface since MM-P143
+        Tutorial("face", "Playing", "The Face", "A face you play with your fingers: drums on the cheeks and nose, notes on the teeth.", listOf(
+            TutStep("Tap Face under the pads.", t("face-key")) { s, _ -> s.face.on },
+            TutStep("Drum on it: the right cheek is the kick, the left cheek the hat, the nose tip the snare.", face("cheek-r")) { s, c -> played(s, c, 3) },
+            TutStep("Slide a finger across the upper teeth for a run of notes.", face("teeth-up")) { s, c -> played(s, c, 3) },
+            TutStep("Drag an eye's pupil around: a voice that bends up and down and gets brighter or muffled.", face("eye-l")) { s, c -> played(s, c, 1) },
+            TutStep("Tap Pads in the corner to go back to the pads.", t("face-pads")) { s, _ -> !s.face.on },
+        )),
         Tutorial("grain", "Samples", "Stretch or Grain", "Change a sound's pitch like tape, or keep its length.", listOf(
             openSample,
             TutStep("Under PITCH, pick Stretch: higher notes play faster and shorter, like tape.", t("pitch-stretch")) { s, _ -> selEdit(s).pitch == "stretch" },
@@ -140,7 +150,7 @@ object Tutorials {
         )),
         Tutorial("synth", "Synths", "Make a synth", "A synth on a pad: knobs, modes, and the six kinds.", listOf(
             TutStep("Tap SYNTH.", t("tab-Synth")) { s, _ -> s.tab == Tab.Synth },
-            TutStep("Under Put it on a pad, tap Empty pad: the synth you see lands there.", t("synth-new-empty")) { s, c -> (s.synthOn(s.project.sel) != null).also { if (it) c.num0 = cut(s) } },
+            TutStep("Tap To pad at the top: the synth you see lands on the first free pad.", t("synth-new-empty")) { s, c -> (s.synthOn(s.project.sel) != null).also { if (it) c.num0 = cut(s) } },
             TutStep("Play the keyboard under the knobs.", { s -> "piano-keys-${s.project.sel}" }) { s, c -> played(s, c, 2) },
             TutStep("Drag the Eye's lid (Cutoff) up or down. Hold a key while you do it.", t("obj-cut")) { s, c -> kotlin.math.abs(cut(s) - c.num0) > c.num0 * .15 },
             TutStep("Double tap the lid to put it back.", t("obj-cut")) { s, _ -> kotlin.math.abs(cut(s) - 2400) < 1 },
@@ -150,7 +160,7 @@ object Tutorials {
             },
         )),
         Tutorial("steps", "Writing", "Steps", "Program a beat on the step grid and play it.", listOf(
-            TutStep("Tap STEPS.", t("tab-Steps")) { s, _ -> s.tab == Tab.Steps },
+            TutStep("Tap SEQ.", t("tab-Steps")) { s, _ -> s.tab == Tab.Steps },
             TutStep("Tap a few steps on the first row.", t("steps-0")) { s, c -> s.version >= c.v0 + 3 },
             TutStep("Press Play.", t("play")) { s, _ -> s.playing },
             TutStep("Press Stop.", t("stop")) { s, _ -> !s.playing },
@@ -164,7 +174,7 @@ object Tutorials {
         Tutorial("loops", "Sounds", "Loops at your tempo", "Qbldy loops play one bar at whatever tempo your mess is.", listOf(
             TutStep("Tap SOUNDS.", t("tab-Sounds")) { s, _ -> s.tab == Tab.Sounds },
             TutStep("Open the Qbldy Loops jar and put a loop on a pad.", t("jar-loops")) { s, _ -> s.project.kit.any { it.startsWith("loop:") } },
-            TutStep("Tap PLAY and play the loop's pad.", t("tab-Pads")) { s, c -> s.tab == Tab.Pads && played(s, c, 1) },
+            TutStep("Tap PADS and play the loop's pad.", t("tab-Pads")) { s, c -> s.tab == Tab.Pads && played(s, c, 1) },
             TutStep("Tap the BPM at the top, change the tempo, close it and play the loop again: same pitch, new speed.", t("bpm")) { s, c -> s.project.bpm != c.bpm0 && played(s, c, 1) },
         )),
         Tutorial("packs", "Sounds", "Packs", "Sounds picked in the Vault, sent to the app as jars.", listOf(
@@ -195,22 +205,22 @@ object Tutorials {
             TutStep("Press Play.", t("play")) { s, _ -> s.playing },
             TutStep("Play a beat on the pads, in time with the loop.", t("pad-0")) { s, _ -> s.project.pat().used() },
             TutStep("Press Stop, then tap record again to turn it off.", t("stop")) { s, _ -> !s.playing && !s.live.rec },
-            TutStep("Tap STEPS to see what you played.", t("tab-Steps")) { s, _ -> s.tab == Tab.Steps },
+            TutStep("Tap SEQ to see what you played.", t("tab-Steps")) { s, _ -> s.tab == Tab.Steps },
         )),
         Tutorial("song", "Writing", "Song", "Chain loops into a song, bar by bar.", listOf(
-            TutStep("Tap STEPS and tap a few steps, so loop A has something in it.", t("tab-Steps")) { s, _ -> s.project.pat().used() },
+            TutStep("Tap SEQ and tap a few steps, so loop A has something in it.", t("tab-Steps")) { s, _ -> s.project.pat().used() },
             TutStep("Tap the loop readout at the top, then Song.", { s -> if (s.loopStripOpen) "loop-song" else "loop-open" }) { s, _ -> s.songOpen },
             TutStep("Tap a few bars to fill them with the loop.", t("bar-0")) { s, _ -> s.project.songLen() > 0 },
             TutStep("Press Play: it plays the song, bar by bar.", t("play")) { s, _ -> s.playing },
             TutStep("Press Stop.", t("stop")) { s, _ -> !s.playing },
         )),
         Tutorial("bottle", "Writing", "Bottle it", "Turn the loop you made into one sound on a pad.", listOf(
-            TutStep("Tap STEPS and tap a few steps.", t("tab-Steps")) { s, _ -> s.project.pat().used() },
+            TutStep("Tap SEQ and tap a few steps.", t("tab-Steps")) { s, _ -> s.project.pat().used() },
             TutStep("Tap the loop readout at the top, then Bottle it. The loop becomes a sound on a free pad.", { s -> if (s.loopStripOpen) "bottle" else "loop-open" }) { s, c -> s.project.kit.count { it.isNotEmpty() } > c.kit0 },
-            TutStep("Tap PLAY and play the new pad.", t("tab-Pads")) { s, c -> s.tab == Tab.Pads && played(s, c, 1) },
+            TutStep("Tap PADS and play the new pad.", t("tab-Pads")) { s, c -> s.tab == Tab.Pads && played(s, c, 1) },
         )),
         Tutorial("mic", "Sounds", "Record onto a pad", "Any empty pad is a record button: catch a sound with the mic.", listOf(
-            TutStep("Tap 2 under BANK: these pads are empty.", t("bank-1")) { s, _ -> s.bank == 1 },
+            TutStep("Tap 2 on the bank worm above the pads: these pads are empty.", t("bank-1")) { s, _ -> s.bank == 1 },
             TutStep("Tap the top corner of an empty pad, above the slash, to start recording. The first time, allow the mic.", t("pad-0")) { s, _ -> s.micOn },
             TutStep("Make a sound, then tap the pad again to stop.", t("pad-0")) { s, c -> !s.micOn && s.project.kit.count { it.isNotEmpty() } > c.kit0 },
             TutStep("Play your new sound.", t("pad-0")) { s, c -> played(s, c, 1) },
@@ -219,39 +229,72 @@ object Tutorials {
             openSample,
             TutStep("Drag the yellow line on the wave to cut the start of the sound.", t("doc-keys")) { s, _ -> selEdit(s).st > 0.001 || selEdit(s).en < .999 },
             TutStep("Tap Shape and turn the Tone down to make it darker.", t("dtab-shape")) { s, _ -> selEdit(s).tone < -.05 },
-            TutStep("Tap Chop: slice it onto pads by pizza, by note or by hits. Have a look, then tap Skip step.", t("dtab-chop")) { _, _ -> false },
+            TutStep("Tap Chop: slice it onto pads in equal slices, by pitch, by hits or where you tap. Have a look, then tap Skip step.", t("dtab-chop")) { _, _ -> false },
             closeSheet,
         )),
         Tutorial("xy", "Playing", "XY setup", "Choose what a pad's XY sphere does when you push it around.", listOf(
-            TutStep("Swipe right off the first pad, open Edit in its FX strip, then pick XY.", { s -> if (s.padMenu >= 0 || s.tray?.startsWith("edit:") == true) "menu-xy" else editKey(s) }) { s, c -> (s.overlay is Overlay.Xy).also { if (it) c.xy0 = s.xyOf(s.project.sel).name } },
+            TutStep("Swipe right off the first pad, open Edit in its FX strip, then XY square in the Mod drawer.", { s -> if (s.tray?.startsWith("edit:") == true && s.editTab != "mod") "edit-tab-mod" else if (editOpen(s)) "menu-xy" else editKey(s) }) { s, c -> (s.overlay is Overlay.Xy).also { if (it) c.xy0 = s.xyOf(s.project.sel).name } },
             TutStep("Pick a different preset.", t("xy-editor")) { s, c -> s.xyOf(s.project.sel).name != c.xy0 },
             closeSheet,
             TutStep("Draw a circle on that pad and push the ball around: hear the new setup.", t("pad-0")) { s, c -> if (s.sphere != null) c.seen.add("sphere"); "sphere" in c.seen && s.sphere == null },
         )),
         Tutorial("desk", "Playing", "My Desk", "Build your own playing surface from pieces: pads, keys, XY, effects.", listOf(
-            TutStep("Open the menu at the top right, then Settings. Pick My Desk under Play layout, then the screw in the corner.", { s -> if (s.overlay == Overlay.Settings) (if (s.tab == Tab.Console) "done" else "layout-desk") else "menu" }) { s, c -> (s.tab == Tab.Console && s.overlay == null).also { if (it) c.con0 = s.console.size } },
+            TutStep("Open the menu at the top right, then Settings. Pick My Desk under Pads tab shows, then the screw in the corner.", { s -> if (s.overlay == Overlay.Settings) (if (s.tab == Tab.Console) "done" else "layout-desk") else "menu" }) { s, c -> (s.tab == Tab.Console && s.overlay == null).also { if (it) c.con0 = s.console.size } },
             TutStep("Tap + Add and pick a piece.", t("console-add")) { s, c -> s.console.size > c.con0 },
             TutStep("Play the piece you added.") { s, c -> played(s, c, 2) },
-            TutStep("Back to the pads: menu, Settings, Play layout, Pads.", { s -> if (s.overlay == Overlay.Settings) (if (s.tab == Tab.Pads) "done" else "layout-pads") else "menu" }) { s, _ -> s.tab == Tab.Pads },
+            TutStep("Back to the pads: menu, Settings, Pads tab shows, Pads.", { s -> if (s.overlay == Overlay.Settings) (if (s.tab == Tab.Pads) "done" else "layout-pads") else "menu" }) { s, _ -> s.tab == Tab.Pads },
+        )),
+        // Dec 23: Undo's swipes (MM-P161), the loop key's swipes (MM-P172) and Capture (MM-P226) had no lesson
+        Tutorial("undo", "Writing", "Undo and Redo", "One key takes back a change, a bar or a loop pass, and a swipe brings it back.", listOf(
+            TutStep("Tap SEQ and tap a few steps.", t("tab-Steps")) { s, c -> s.version >= c.v0 + 2 },
+            TutStep("Tap Undo at the top: the last step goes.", t("undo")) { s, _ -> s.canRedo },
+            TutStep("Swipe up on Undo: Redo puts it back. Swipe left takes back a bar, right a loop pass.", t("undo")) { s, _ -> !s.canRedo },
+        )),
+        Tutorial("loopkey", "Writing", "The loop key", "Step through loops A to H, clone one and double it, from the top bar.", listOf(
+            TutStep("Tap SEQ and tap a few steps, so loop A has something in it.", t("tab-Steps")) { s, _ -> s.project.pat().used() },
+            TutStep("Swipe right on the loop key at the top: loop A is cloned into B, and you are on B.", t("loop-open")) { s, _ -> s.project.cur == 1 && s.project.pat().used() },
+            TutStep("Swipe down on the loop key: back to the loop before, A.", t("loop-open")) { s, _ -> s.project.cur == 0 },
+            TutStep("Swipe left on it: the loop doubles to two bars.", t("loop-open")) { s, _ -> s.project.pat().len >= 32 },
+        )),
+        Tutorial("capture", "Writing", "Capture", "Play with Rec off; Capture puts the last 8 bars you played into the loop.", listOf(
+            TutStep("Press Play.", t("play")) { s, _ -> s.playing },
+            TutStep("Play a beat on the pads. Rec is off, but the app keeps what you play.", t("pad-0")) { s, c -> played(s, c, 4) },
+            TutStep("Swipe left on Rec: Capture drops what you just played into the loop, in time.", t("rec")) { s, _ -> s.project.pat().used() },
+            TutStep("Press Stop. Undo takes the capture back if you want.", t("stop")) { s, _ -> !s.playing },
+        )),
+        // Dec 23: an empty pad's swipes (MM-P165)
+        Tutorial("emptypad", "Sounds", "Empty pad swipes", "An empty pad swipes: up for Sounds, left a synth, right or down to record.", listOf(
+            TutStep("Tap 2 on the bank worm above the pads: these pads are empty.", t("bank-1")) { s, _ -> s.bank == 1 },
+            TutStep("Swipe up on an empty pad: Sounds opens to pick a sound for it.", t("pad-0")) { s, _ -> s.overlay is Overlay.Picker },
+            TutStep("Tap a sound to hear it, then its Put on a pad key.") { s, c -> s.project.kit.count { it.isNotEmpty() } > c.kit0 },
+            TutStep("Play your new pad.", t("pad-0")) { s, c -> s.overlay == null && played(s, c, 1) },
+        )),
+        // Dec 23: the Live tab (MM-P140) had no lesson. Pedals stay as they are on the phone, so the last step stomps it off
+        Tutorial("pedals", "Live", "Pedals", "A board of monster pedals: stomp them, set their knobs. Rec on the strip records you through them.", listOf(
+            TutStep("Tap LIVE.", t("tab-Live")) { s, _ -> s.tab == Tab.Live },
+            TutStep("Pick Pedals on the slider at the top.", t("live-view-pedals")) { s, _ -> s.liveRoom.view == "pedals" },
+            TutStep("Tap the Drive pedal to stomp it on: its eyes glow.", t("pedal-drive")) { s, _ -> "drive" in s.pedalOn },
+            TutStep("Tap the screw under it: its knobs open in a tray at the bottom.", t("pedal-set-drive")) { s, _ -> s.pedalOpen == "drive" },
+            TutStep("Close the knobs with their screw, then tap Drive again to stomp it off.", { s -> if (s.pedalOpen != null) "pedal-knobs-close" else "pedal-drive" }) { s, _ -> s.pedalOpen == null && "drive" !in s.pedalOn },
         )),
         Tutorial("granular", "Synths", "Granular from your sounds", "Turn any sound in your mess into a cloud of grains.", listOf(
             TutStep("Tap SYNTH.", t("tab-Synth")) { s, _ -> s.tab == Tab.Synth },
-            TutStep("Tap On empty pad.", t("synth-new-empty")) { s, _ -> s.synthOn(s.project.sel) != null },
+            TutStep("Tap To pad at the top.", t("synth-new-empty")) { s, _ -> s.synthOn(s.project.sel) != null },
             TutStep("Tap Granular at the top.", t("synthkind-grain")) { s, c -> (s.synthOn(s.project.sel)?.kind == Synth.GRAIN).also { if (it) { c.num0 = s.synthOn(s.project.sel)!!.get("pos"); c.xy0 = s.synthOn(s.project.sel)!!.src } } },
             TutStep("Under Grains of, pick a different sound to read.", t("grain-src")) { s, c -> (s.synthOn(s.project.sel)?.src ?: c.xy0) != c.xy0 },
             TutStep("Hold a key and drag Position: you move through the sound.", t("knob-pos")) { s, c -> kotlin.math.abs((s.synthOn(s.project.sel)?.get("pos") ?: 0.0) - c.num0) > .05 },
         )),
         Tutorial("acid", "Synths", "Acid slides", "Notes that touch in Roll slide into each other on an Acid synth.", listOf(
-            TutStep("Tap SYNTH, then On empty pad.", t("tab-Synth")) { s, _ -> s.synthOn(s.project.sel) != null },
+            TutStep("Tap SYNTH, then To pad at the top.", t("tab-Synth")) { s, _ -> s.synthOn(s.project.sel) != null },
             TutStep("Pick Acid.", t("synthmode-2")) { s, _ -> s.synthOn(s.project.sel)?.get("mode") == 2.0 },
             TutStep("Tap SEQ, then Roll at the top, and draw a few notes, some touching end to start.", { s -> if (s.tab == Tab.Roll) null else if (s.tab == Tab.Steps) "seq-roll" else "tab-Steps" }) { s, c -> s.tab == Tab.Roll && s.version >= c.v0 + 3 },
             TutStep("Press Play and listen for the slides.", t("play")) { s, _ -> s.playing },
             TutStep("Press Stop.", t("stop")) { s, _ -> !s.playing },
         )),
         Tutorial("favorites", "Sounds", "Starred sounds", "Star the sounds you love and find them in one place.", listOf(
-            TutStep("Swipe right off a pad, open Edit in its FX strip, then pick Star.", { s -> if (s.padMenu >= 0 || s.tray?.startsWith("edit:") == true) "menu-star" else editKey(s) }) { s, c -> s.favs.size > c.fav0 },
+            TutStep("Swipe right off a pad, open Edit in its FX strip, then Star in the Sound drawer.", { s -> if (s.tray?.startsWith("edit:") == true && s.editTab != "sound") "edit-tab-sound" else if (editOpen(s)) "menu-star" else editKey(s) }) { s, c -> s.favs.size > c.fav0 },
             TutStep("Tap SOUNDS.", t("tab-Sounds")) { s, _ -> s.tab == Tab.Sounds },
-            TutStep("Tap Starred: your starred sounds. (Unstar from the same pad menu if you like; stars aren't part of the practice mess.)", t("mode-fav")) { s, _ -> s.soundsMode == "fav" },
+            TutStep("Tap Starred: your starred sounds. (Unstar it from the same drawer if you like; stars are not part of the practice mess.)", t("mode-fav")) { s, _ -> s.soundsMode == "fav" },
         )),
         Tutorial("latency", "Help", "Latency and notes", "See what the phone adds to each tap, and send Claude a note.", listOf(
             TutStep("Open the menu (☰) and pick Settings.", t("menu")) { s, _ -> s.overlay == Overlay.Settings },
