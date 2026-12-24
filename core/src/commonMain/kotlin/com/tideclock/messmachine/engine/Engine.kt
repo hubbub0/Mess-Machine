@@ -1578,14 +1578,18 @@ class Engine(private val rate: Int) {
             val d = v.d!!
             val p = if (v.pad >= 0 && v.pad < Project.SLOTS) v.pad else -1
             // what this pad adds right now (XY, per-pad and per-bus effects)
-            var dirt = v.fxDirt + (if (p >= 0) padDirt[p] else 0f); var crush = v.fxCrush + (if (p >= 0) padCrush[p] else 0f)
-            var chorus = v.fxChorus + (if (p >= 0) padChorus[p] else 0f); var wob = v.fxWob + (if (p >= 0) padWob[p] else 0f)
-            val gate = if (p >= 0) padGate[p] else 0f; val ring = if (p >= 0) padRing[p] else 0f
+            // MM-P220: each fader from where it was at the start of the block (0) to where it glides by its end (1)
+            var dirt = v.fxDirt + (if (p >= 0) dirtS[p] else 0f); var crush = v.fxCrush + (if (p >= 0) crushS[p] else 0f)
+            var chorus = v.fxChorus + (if (p >= 0) chorS[p] else 0f); var wob = v.fxWob + (if (p >= 0) padWob[p] else 0f)
+            var dirt0 = v.fxDirt + (if (p >= 0) dirtZ[p] else 0f); var crush0 = v.fxCrush + (if (p >= 0) crushZ[p] else 0f)
+            var chorus0 = v.fxChorus + (if (p >= 0) chorZ[p] else 0f)
+            val gate = if (p >= 0) padGate[p] else 0f; val ring = if (p >= 0) ringS[p] else 0f; val ring0 = if (p >= 0) ringZ[p] else 0f
             // Dec 16 (critical review CR-2): Gate and Pump glide from last block's amount to this one's across the block,
             // so switching them on or off mid-note is a ramp, not a step
             val gate0 = if (p >= 0) padGate0[p] else 0f; val pump0 = if (p >= 0) padPump0[p] else 0f
-            val rvbS = minOf(1f, v.fxRvb + (if (p >= 0) padRvb[p] else 0f)); val echoS = minOf(1f, v.fxEcho + (if (p >= 0) padEcho[p] else 0f))
-            val vol = (if (p >= 0) padVol[p] else 1f) * v.volMul
+            val rvbS = minOf(1f, v.fxRvb + (if (p >= 0) rvbSm[p] else 0f)); val echoS = minOf(1f, v.fxEcho + (if (p >= 0) echoSm[p] else 0f))
+            val rvbS0 = minOf(1f, v.fxRvb + (if (p >= 0) rvbZ[p] else 0f)); val echoS0 = minOf(1f, v.fxEcho + (if (p >= 0) echoZ[p] else 0f))
+            val vol = (if (p >= 0) volS[p] else 1f) * v.volMul; val vol0 = (if (p >= 0) volZ[p] else 1f) * v.volMul
             var gl = v.gl; var gr = v.gr
             if (p >= 0 && padPan[p] != 0f) {
                 val x = maxOf(0.0, minOf(1.0, (v.panX + padPan[p] + 1) / 2))
@@ -1593,7 +1597,11 @@ class Engine(private val rate: Int) {
                 gr = minOf(1.0, sqrt(2.0) * sin(x * PI / 2)).toFloat()
             }
             if (dirt > 1) dirt = 1f; if (crush > 1) crush = 1f; if (chorus > 1) chorus = 1f; if (wob > 1) wob = 1f
-            val pump = if (p >= 0) padPump[p] else 0f; val warm = if (p >= 0) padWarm[p] else 0f; val phaser = if (p >= 0) padPhaser[p] else 0f
+            if (dirt0 > 1) dirt0 = 1f; if (crush0 > 1) crush0 = 1f; if (chorus0 > 1) chorus0 = 1f
+            val pump = if (p >= 0) padPump[p] else 0f; val warm = if (p >= 0) warmS[p] else 0f; val phaser = if (p >= 0) phasS[p] else 0f
+            val warm0 = if (p >= 0) warmZ[p] else 0f; val phaser0 = if (p >= 0) phasZ[p] else 0f
+            // Dirt and Crush are worked out at the larger of the two ends and blended in, so they fade in and out
+            val dirtM = maxOf(dirt, dirt0); val crushM = maxOf(crush, crush0)
             val freeze = p >= 0 && padFreeze[p] > .5f
             if (!freeze) v.frzA = -1.0
             // where we are in the beat, for Pump: steps since the loop's top, a beat is four steps
@@ -1601,11 +1609,12 @@ class Engine(private val rate: Int) {
             val k0 = k
             // the phaser's sweep moves slowly, so once a block is enough
             var phC = 0f
-            if (phaser > 0) { phC = (.55 + .4 * sin(v.phPh)).toFloat(); v.phPh += 2 * PI * .35 * (n - k) / rate }
+            if (phaser > 0 || phaser0 > 0) { phC = (.55 + .4 * sin(v.phPh)).toFloat(); v.phPh += 2 * PI * .35 * (n - k) / rate }
             val beat0 = if (playing) (this.step - countLeft - (nextStepAt - (frame + k)) / spbV) else (frame + k) / spbV
-            val drive = 1 + dirt * 9 * driveMul; val driveN = (1 / tanh(drive.toDouble())).toFloat()
-            val hold = maxOf(1, ((1 + crush * 11) * holdMul).toInt())
-            val step = if (crush > 0) 2.0.pow((-maxOf(1f, 15 - crush * 12 + bitShift * crush)).toDouble()).toFloat() else 0f
+            val drive = 1 + dirtM * 9 * driveMul; val driveN = (1 / tanh(drive.toDouble())).toFloat()
+            val hold = maxOf(1, ((1 + crushM * 11) * holdMul).toInt())
+            val step = if (crushM > 0) 2.0.pow((-maxOf(1f, 15 - crushM * 12 + bitShift * crushM)).toDouble()).toFloat() else 0f
+            val glideOn = p >= 0
             val wobInc = 2 * PI * (.3 + v.fxWobRate * 5.7) / rate; val chInc = 2 * PI * .8 / rate
             val dst = if (v.dry) dryBuf else out
             while (k < n) {
@@ -1674,34 +1683,39 @@ class Engine(private val rate: Int) {
                         v.px2 = v.px1; v.px1 = smp; v.py2 = v.py1; v.py1 = y; smp = y
                     } else { v.py1 = smp; v.py2 = v.py1; v.px1 = v.py2; v.px2 = v.px1 }
                 }
-                // the doctor's effects and the pad's live ones
-                if (dirt > 0) {
-                    smp = tanh((smp * drive).toDouble()).toFloat() * driveN * (1 - dirt * .35f)
-                    if (dToneA < 1f) { v.dTone += (smp - v.dTone) * dToneA; smp = v.dTone }
+                // the doctor's effects and the pad's live ones (MM-P220: each one's amount on its line through the block)
+                val fr = if (glideOn) ((frame + k - blockStart).toFloat() / blockLen).coerceIn(0f, 1f) else 1f
+                if (dirtM > 0) {
+                    val da = dirt0 + (dirt - dirt0) * fr
+                    var dd = tanh((smp * drive).toDouble()).toFloat() * driveN * (1 - da * .35f)
+                    if (dToneA < 1f) { v.dTone += (dd - v.dTone) * dToneA; dd = v.dTone }
+                    smp += (dd - smp) * (da / dirtM)
                 }
-                if (crush > 0) {
+                if (crushM > 0) {
                     if (--v.crushCnt <= 0) { v.crushCnt = hold; v.crushVal = jRound(smp / step) * step }
-                    smp = v.crushVal
+                    smp += (v.crushVal - smp) * ((crush0 + (crush - crush0) * fr) / crushM)
                 }
-                if (ring > 0) smp = smp * (1 - ring) + smp * sin(2 * PI * ringHz * (frame + k) / rate).toFloat() * ring
+                if (ring > 0 || ring0 > 0) { val ra = ring0 + (ring - ring0) * fr; smp = smp * (1 - ra) + smp * sin(2 * PI * ringHz * (frame + k) / rate).toFloat() * ra }
                 if (gate > 0 || gate0 > 0) {
                     val g = gate0 + (gate - gate0) * ((frame + k - blockStart).toFloat() / blockLen).coerceIn(0f, 1f)
                     smp *= 1 - g * (1 - softSquare(((frame + k) % gateDiv.toLong()) / gateDiv, rate * rampSec / gateDiv))
                 }
-                if (warm > 0) {
+                if (warm > 0 || warm0 > 0) {
                     // a cheap tanh (x(27 + x^2) / (27 + 9x^2)) for the warmth
-                    val xw = smp * (1 + 2 * warm); val x2 = xw * xw
+                    val wa = warm0 + (warm - warm0) * fr
+                    val xw = smp * (1 + 2 * wa); val x2 = xw * xw
                     val sat = if (abs(xw) > 3) sign(xw) else xw * (27 + x2) / (27 + 9 * x2)
-                    smp = smp * (1 - warm * .4f) + sat * warm * .55f
+                    smp = smp * (1 - wa * .4f) + sat * wa * .55f
                 }
-                if (phaser > 0) {
+                if (phaser > 0 || phaser0 > 0) {
                     // four first-order all-passes swept by a slow sine (set once a block), mixed with the dry sound
                     val c = phC; val x0 = smp
                     val y1 = -c * x0 + v.ap1; v.ap1 = x0 + c * y1
                     val y2 = -c * y1 + v.ap2; v.ap2 = y1 + c * y2
                     val y3 = -c * y2 + v.ap3; v.ap3 = y2 + c * y3
                     val y4 = -c * y3 + v.ap4; v.ap4 = y3 + c * y4
-                    smp = x0 * (1 - .5f * phaser) + y4 * .5f * phaser
+                    val pa = phaser0 + (phaser - phaser0) * fr
+                    smp = x0 * (1 - .5f * pa) + y4 * .5f * pa
                 }
                 if (pump > 0 || pump0 > 0) {
                     val pu = pump0 + (pump - pump0) * ((frame + k - blockStart).toFloat() / blockLen).coerceIn(0f, 1f)
@@ -1713,9 +1727,9 @@ class Engine(private val rate: Int) {
                     val duck = if (pumpCube) xr * xr * xr else { val t = (bp * 256).toFloat().coerceIn(0f, 255.999f); val ti = t.toInt(); pumpCurve[ti] + (pumpCurve[ti + 1] - pumpCurve[ti]) * (t - ti) }
                     smp *= 1 - pu * pumpDepth * duck * ease
                 }
-                smp *= env * vol
+                smp *= env * (vol0 + (vol - vol0) * fr)
                 var sl = smp; var sr = smp
-                if (chorus > 0) {
+                if (chorus > 0 || chorus0 > 0) {
                     val cb = v.chBuf; v.chUsed = true
                     cb[v.chW and 2047] = smp
                     val m = sin(v.chPh)
@@ -1723,15 +1737,16 @@ class Engine(private val rate: Int) {
                     val tl = chRead(cb, v.chW - dl); val tr = chRead(cb, v.chW - dr)
                     v.chW++
                     v.chPh += chInc
-                    sl = smp * (1 - .5f * chorus) + tl * .7f * chorus
-                    sr = smp * (1 - .5f * chorus) + tr * .7f * chorus
+                    val ca = chorus0 + (chorus - chorus0) * fr
+                    sl = smp * (1 - .5f * ca) + tl * .7f * ca
+                    sr = smp * (1 - .5f * ca) + tr * .7f * ca
                 }
                 val o = (off + k) * 2
                 val ol = sl * gl; val or = sr * gr
                 dst[o] += ol
                 dst[o + 1] += or
-                if (rvbS > 0) { rvbIn[o] += ol * rvbS; rvbIn[o + 1] += or * rvbS }
-                if (echoS > 0) { echoIn[o] += ol * echoS; echoIn[o + 1] += or * echoS }
+                if (rvbS > 0 || rvbS0 > 0) { val ra = rvbS0 + (rvbS - rvbS0) * fr; rvbIn[o] += ol * ra; rvbIn[o + 1] += or * ra }
+                if (echoS > 0 || echoS0 > 0) { val ea = echoS0 + (echoS - echoS0) * fr; echoIn[o] += ol * ea; echoIn[o + 1] += or * ea }
                 var rm = v.bendMul
                 if (p >= 0) rm *= padRateFrom[p] + (padRateTo[p] - padRateFrom[p]) * ((frame + k - blockStart) / maxOf(1, blockLen).toDouble())
                 if (wob > 0) { rm *= 1 + wob * .025 * sin(v.wobPh); v.wobPh += wobInc }
@@ -1903,6 +1918,24 @@ class Engine(private val rate: Int) {
     private val pStutA = IntArray(Project.SLOTS); private val pStutB = IntArray(Project.SLOTS)
     private val rollNext = LongArray(Project.SLOTS)
     private val padGate0 = FloatArray(Project.SLOTS); private val padPump0 = FloatArray(Project.SLOTS)
+    /*
+     * MM-P220 (Dec 23): every effect fader glides. Each pad's Dirt, Crush, Chorus, Ring, Warm, Phaser, Verb and Echo
+     * sends and its level (Tape's mute) follow their target with a 12 ms glide worked out once a block (S: where it is at
+     * the end of this block, Z: where it was at the start); the voices read a straight line between the two.
+     */
+    private val dirtS = FloatArray(Project.SLOTS); private val dirtZ = FloatArray(Project.SLOTS)
+    private val crushS = FloatArray(Project.SLOTS); private val crushZ = FloatArray(Project.SLOTS)
+    private val chorS = FloatArray(Project.SLOTS); private val chorZ = FloatArray(Project.SLOTS)
+    private val ringS = FloatArray(Project.SLOTS); private val ringZ = FloatArray(Project.SLOTS)
+    private val warmS = FloatArray(Project.SLOTS); private val warmZ = FloatArray(Project.SLOTS)
+    private val phasS = FloatArray(Project.SLOTS); private val phasZ = FloatArray(Project.SLOTS)
+    private val rvbSm = FloatArray(Project.SLOTS); private val rvbZ = FloatArray(Project.SLOTS)
+    private val echoSm = FloatArray(Project.SLOTS); private val echoZ = FloatArray(Project.SLOTS)
+    private val volS = FloatArray(Project.SLOTS) { 1f }; private val volZ = FloatArray(Project.SLOTS) { 1f }
+    private fun glideTo(t: Float, s: FloatArray, z: FloatArray, p: Int, k: Float) {
+        z[p] = s[p]; val d = t - s[p]
+        s[p] = if (d > -1e-4f && d < 1e-4f) t else s[p] + d * k
+    }
     private var blockStart = 0L
     private var blockLen = 1
     private var spbNow = 1000.0
@@ -2026,6 +2059,7 @@ class Engine(private val rate: Int) {
         blockStart = frame
         blockLen = maxOf(1, frames)
         spbNow = spb(S)
+        val fk = (1 - exp(-frames / (.012 * rate))).toFloat()
         for (p in 0 until Project.SLOTS) {
             val ps = S.pads[p]
             val bus = if (ps != null) ps.opts.route else 0
@@ -2073,6 +2107,10 @@ class Engine(private val rate: Int) {
                     else -> {}
                 }
             }
+            // MM-P220: the faders' glide, once a block
+            glideTo(padDirt[p], dirtS, dirtZ, p, fk); glideTo(padCrush[p], crushS, crushZ, p, fk); glideTo(padChorus[p], chorS, chorZ, p, fk)
+            glideTo(padRing[p], ringS, ringZ, p, fk); glideTo(padWarm[p], warmS, warmZ, p, fk); glideTo(padPhaser[p], phasS, phasZ, p, fk)
+            glideTo(padRvb[p], rvbSm, rvbZ, p, fk); glideTo(padEcho[p], echoSm, echoZ, p, fk); glideTo(padVol[p], volS, volZ, p, fk)
             // roll: this pad's held notes retrigger, from every 2 steps up to every quarter step
             val roll = m[T_ROLL]
             if (roll > .05f && ps != null) {
