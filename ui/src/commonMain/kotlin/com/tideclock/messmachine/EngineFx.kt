@@ -3,7 +3,6 @@ package com.tideclock.messmachine
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.tideclock.messmachine.engine.Verb
 
 /**
  * Dec 23 sweep (the engine cards): the sound settings that live on the phone, not in the mess. One line in AppState owns
@@ -20,11 +19,8 @@ class EngineFx(private val s: AppState, private val prefs: com.tideclock.messmac
 
     init { push() }
 
-    private fun push() {
-        Verb.useOld = oldReverb
-        s.engine.throwsReachVoice = throwsReachVoice
-        s.engine.liveDuck = liveDuck
-    }
+    // fix list F8 (Dec 23): through the engine's command path, so the web's sound thread gets them too
+    private fun push() { s.engine.opts(oldReverb, throwsReachVoice, liveDuck) }
 
     fun switchOldReverb(on: Boolean) {
         oldReverb = on; prefs.edit().putBoolean("oldReverb", on).apply(); push()
@@ -38,7 +34,7 @@ class EngineFx(private val s: AppState, private val prefs: com.tideclock.messmac
 
     /** commit = the finger let go (saved then). */
     fun moveLiveDuck(v: Float, commit: Boolean) {
-        liveDuck = v.coerceIn(0f, 1f); s.engine.liveDuck = liveDuck
+        liveDuck = v.coerceIn(0f, 1f); push()
         if (commit) prefs.edit().putFloat("liveDuck", liveDuck).apply()
     }
 }

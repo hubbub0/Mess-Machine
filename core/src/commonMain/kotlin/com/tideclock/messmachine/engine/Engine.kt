@@ -384,6 +384,16 @@ class Engine(private val rate: Int) {
     @Volatile @JvmField var throwsReachVoice = false
     /** MM-P228 (Dec 23): Duck on the live chain, 0..1: its echo and reverb tails sink while the mic is loud. */
     @Volatile @JvmField var liveDuck = 0f
+    /**
+     * Fix list F8 (Dec 23): the phone's sound settings (Old reverb, Throws reach my voice, live Duck) as a command, so
+     * they reach the copy that plays wherever it is (the web's sound thread too). Set here at once as well.
+     */
+    fun opts(oldReverb: Boolean, throwsVoice: Boolean, duck: Float) {
+        Verb.useOld = oldReverb; throwsReachVoice = throwsVoice; liveDuck = duck
+        send(arrayOf<Any?>("opt", oldReverb, throwsVoice, duck))
+    }
+    /** The web: send the settings again to a sound thread that just started. */
+    fun resendOpts() { send(arrayOf<Any?>("opt", Verb.useOld, throwsReachVoice, liveDuck)) }
 
     // master bus
     private var compEnv = 0f
@@ -943,6 +953,7 @@ class Engine(private val rate: Int) {
                 stutLen = nl
                 if (fxStut && changed) stutterStart()
             }
+            "opt" -> { Verb.useOld = c[1] as Boolean; throwsReachVoice = c[2] as Boolean; liveDuck = c[3] as Float }
             "famt" -> { val k = fxIndex(c[1] as String); if (k >= 0) mixAmt[k] = maxOf(0f, minOf(1f, c[2] as Float)) }
             "gatelen" -> {}
             "nmod" -> {
