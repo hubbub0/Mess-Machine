@@ -1,0 +1,30 @@
+total 788
+drwxr-xr-x 6 runner runner   4096 Dec 26 00:34 .
+drwxr-xr-x 3 runner runner   4096 Dec 26 00:34 ..
+-rw-r--r-- 1 runner runner  31291 Dec 26 00:34 apple-touch-icon.png
+drwxr-xr-x 4 runner runner   4096 Dec 26 00:34 assets
+drwxr-xr-x 3 runner runner   4096 Dec 26 00:34 composeResources
+-rw-r--r-- 1 runner runner  33653 Dec 26 00:34 icon-192.png
+-rw-r--r-- 1 runner runner 100507 Dec 26 00:34 icon-512.png
+-rw-r--r-- 1 runner runner  33971 Dec 26 00:34 index.html
+-rw-r--r-- 1 runner runner    383 Dec 26 00:34 manifest.webmanifest
+-rw-r--r-- 1 runner runner 547892 Dec 26 00:34 mm.js
+-rw-r--r-- 1 runner runner   1298 Dec 26 00:34 mm.js.LICENSE.txt
+-rw-r--r-- 1 runner runner    165 Dec 26 00:34 mmengine.js
+-rw-r--r-- 1 runner runner   8328 Dec 26 00:34 mmengine.uninstantiated.js
+drwxr-xr-x 2 runner runner   4096 Dec 26 00:34 voice
+drwxr-xr-x 2 runner runner   4096 Dec 26 00:34 wasm
+32K	out/page/apple-touch-icon.png
+27M	out/page/assets
+3.0M	out/page/composeResources
+36K	out/page/icon-192.png
+100K	out/page/icon-512.png
+36K	out/page/index.html
+4.0K	out/page/manifest.webmanifest
+536K	out/page/mm.js
+4.0K	out/page/mm.js.LICENSE.txt
+4.0K	out/page/mmengine.js
+12K	out/page/mmengine.uninstantiated.js
+3.0M	out/page/voice
+21M	out/page/wasm
+29M	out/mm-web.zip
