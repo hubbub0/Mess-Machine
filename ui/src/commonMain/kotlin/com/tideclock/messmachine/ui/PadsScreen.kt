@@ -1,5 +1,7 @@
 package com.tideclock.messmachine.ui
 
+import com.tideclock.messmachine.Feat
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -89,7 +91,9 @@ fun PadsScreen(state: AppState) {
     // MM-P203: the bank row and the Face/Beatbox row, measured, so the pads know the room left between them
     var bankH by remember { mutableStateOf(73f) }
     var faceH by remember { mutableStateOf(60f) }
-    val fill = padFillSize(state, maxWidth.value, maxHeight.value, bankH, faceH, packs)
+    // MM-R6: no Face and Beatbox row below Inchworm, so the pads get its height
+    val faceRow = state.opens(Feat.FACE) || state.opens(Feat.BEATBOX)
+    val fill = padFillSize(state, maxWidth.value, maxHeight.value, bankH, if (faceRow) faceH else 0f, packs)
     val padW = when {
         fill != null -> fill.gridW.dp
         state.padSize == "big" -> full
@@ -137,10 +141,11 @@ fun PadsScreen(state: AppState) {
         // the Face key beside Beatbox; the Face's Pads key comes back. Settings, Play tab shows still picks which opens first
         // MM-P180 (Dec 22, Tyler: "face on this side and beatbox on this side"): the bottom row of the pads area, where the
         // Face screen's own Pads key sits: Face on the left, Beatbox on the right
-        if (!state.stepMode) Row(Modifier.onSizeChanged { faceH = it.height / dens }.align(Alignment.CenterHorizontally).widthIn(max = padW).fillMaxWidth().padding(top = 10.dp).tagged("face-beat-row"),
+        // MM-R6 (Dec 27): both keys open at Inchworm, so a new install's first screen has three fewer things on it
+        if (!state.stepMode && (state.opens(Feat.FACE) || state.opens(Feat.BEATBOX))) Row(Modifier.onSizeChanged { faceH = it.height / dens }.align(Alignment.CenterHorizontally).widthIn(max = padW).fillMaxWidth().padding(top = 10.dp).tagged("face-beat-row"),
             horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Btn("Face", { state.face.show(true) }, small = true, tight = true, icon = "Face", tag = "face-key", modifier = Modifier.widthIn(min = Floor.KEY.rdp))
-            BeatboxKey(state)
+            if (state.opens(Feat.FACE)) Btn("Face", { state.face.show(true) }, small = true, tight = true, icon = "Face", tag = "face-key", modifier = Modifier.widthIn(min = Floor.KEY.rdp)) else Spacer(Modifier.width(1.dp))
+            if (state.opens(Feat.BEATBOX)) BeatboxKey(state)
         }
         if (state.vocal.beatCard && !state.stepMode) BeatboxCard(state)
         if (state.showFx) FxPanel(state)

@@ -42,8 +42,8 @@ val START_LINES = listOf(
     "Tap a pad. It plays. Tap a few at once.",
     // MM-P109 (Dec 16): the card names Rec, the key that makes the loop your own
     "Press Play, then tap Rec and tap pads: that is your loop.",
-    // Dec 23: the pad swipes most people reach for first (Edit on the FX strip opens everything about the pad)
-    "Swipe a pad down for a keyboard, right for its effects. Edit there opens everything about it.",
+    // MM-R2 (Dec 27): the pad swipes line went, a new install has no pad swipes until Inchworm; Learn is where it grows
+    "Take a lesson to open more: banks, swipes, the Seq tab and the rest arrive as you learn.",
 )
 
 /** A small, simple ladybug: red shell, black head, a centre line and four spots. [hot] rings it while listening. */

@@ -166,6 +166,13 @@ window.mm = (() => {
   // Paste link (Nov 29): the browser may ask first; a frame that may not read the clipboard gives ''
   mm.clipRead = cb => { try { navigator.clipboard.readText().then(t => cb(t || ''), () => cb('')); } catch (e) { cb(''); } };
   // a share or invite link opened this page (?m=<token> or ?join=<token>): the address, once, then taken off it
+  // MM-ST3 (Dec 27): a station pack, fetched from Hubbub's Library by its link; cb gets the key it is kept under, or ''
+  let fetched = 0;
+  mm.fetchKeep = (u, cb) => { if (!/^https:\/\/universe-canon\.netlify\.app\/media\/med-[A-Za-z0-9-]+$/.test(u)) { cb(''); return; }
+    fetch(u).then(r => r.ok ? r.arrayBuffer() : null).then(ab => { if (!ab || ab.byteLength > 80 * 1024 * 1024) { cb(''); return; } const k = 'fetch:' + (++fetched); files.set(k, new Uint8Array(ab)); cb(k); }, () => cb('')); };
+  // ?pack=<media id> (a station link for the web): the address, once, then taken off it
+  mm.packIn = () => { try { const p = new URLSearchParams(location.search).get('pack') || ''; if (!/^med-[A-Za-z0-9-]{6,60}$/.test(p)) return '';
+    try { history.replaceState(null, '', location.pathname); } catch (e) {} return 'messmachine://pack/' + p; } catch (e) { return ''; } };
   mm.linkIn = () => { try { const q = new URLSearchParams(location.search); if (!q.get('m') && !q.get('join')) return '';
     const h = location.href; try { history.replaceState(null, '', location.pathname); } catch (e) {} return h; } catch (e) { return ''; } };
   mm.info = () => 'Web ' + mm.build + ' on ' + navigator.userAgent;

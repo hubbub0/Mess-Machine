@@ -78,12 +78,11 @@ object Tutorials {
     val kids: Tutorial get() = KidsSongs.songs[0]
 
     val all: List<Tutorial> = listOf(
-        Tutorial("pads", "Start here", "Pads and banks", "Play pads, switch banks, find a pad's menu.", listOf(
+        // MM-R2 (Tyler, Dec 27): the first lesson teaches only what a new install has. Banks and mute (Inchworm) moved to
+        // the Banks lesson after Hold, the lesson that opens them; the id stays "pads" so lessons already done still count
+        Tutorial("pads", "Start here", "Pads", "Play pads, one at a time and several at once.", listOf(
             TutStep("Tap a few pads.", t("pad-0")) { s, c -> played(s, c, 3) },
-            TutStep("Tap 2 on the bank worm above the pads: a second set of 16 pads.", t("bank-1")) { s, _ -> s.bank == 1 },
-            TutStep("Back to bank 1.", t("bank-0")) { s, _ -> s.bank == 0 },
-            TutStep("Swipe up off a pad: it goes quiet. That is mute.", t("pad-0")) { s, _ -> s.project.mutes.isNotEmpty() },
-            TutStep("Swipe up off it again to bring it back.", t("pad-0")) { s, _ -> s.project.mutes.isEmpty() },
+            TutStep("Tap two pads at the same time.", t("pad-1")) { s, c -> played(s, c, 2) },
         )),
         Tutorial("hold", "Playing", "Hold", "Latch pads so they keep playing while your hands do something else.", listOf(
             TutStep("Tap Hold (on the bottom bar; H on the side dock in Classic) to turn it on.", dock("dock-hold")) { s, _ -> s.holdOn },
@@ -91,6 +90,13 @@ object Tutorials {
             TutStep("Tap a second pad. It holds too: Hold keeps as many as the number on Hold (3 to start; at Last, the newest takes over).", t("pad-3")) { s, c -> played(s, c, 1) },
             TutStep("Tap each held pad again to let them go.") { s, _ -> s.latched.isEmpty() },
             TutStep("Tap Hold again to turn it off.", dock("dock-hold")) { s, _ -> !s.holdOn },
+        )),
+        // MM-R2: banks and mute, taught right after Hold, the lesson that opens them (Inchworm needs Pads and Hold)
+        Tutorial("banks", "Start here", "Banks and mute", "Three more sets of 16 pads, and a swipe that silences one.", listOf(
+            TutStep("Tap 2 on the bank worm above the pads: a second set of 16 pads.", t("bank-1")) { s, _ -> s.bank == 1 },
+            TutStep("Back to bank 1.", t("bank-0")) { s, _ -> s.bank == 0 },
+            TutStep("Swipe up off a pad: it goes quiet. That is mute.", t("pad-0")) { s, _ -> s.project.mutes.isNotEmpty() },
+            TutStep("Swipe up off it again to bring it back.", t("pad-0")) { s, _ -> s.project.mutes.isEmpty() },
         )),
         Tutorial("beat", "Playing", "On the beat", "A held pad that starts again on every beat, in time.", listOf(
             openSample,

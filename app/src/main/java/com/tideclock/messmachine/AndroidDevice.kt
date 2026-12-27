@@ -73,6 +73,21 @@ class AndroidDevice(private val app: Context) : Device {
         } finally { c.disconnect() }
     }
 
+    override val canHttpSend: Boolean get() = true
+    /** MM-ST1: Hubbub's media API only (Send to the station). */
+    override fun httpSend(method: String, url: String, headers: Map<String, String>, body: ByteArray?): Pair<Int, String>? {
+        if (!url.startsWith("https://universe-canon.netlify.app/api/media")) return null
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        return try {
+            c.connectTimeout = 15000; c.readTimeout = 120000; c.requestMethod = method; c.instanceFollowRedirects = false
+            for ((k, v) in headers) c.setRequestProperty(k, v)
+            if (body != null) { c.doOutput = true; c.setFixedLengthStreamingMode(body.size); c.outputStream.use { it.write(body) } }
+            val code = c.responseCode
+            val text = (if (code in 200..299) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString() } ?: ""
+            code to text
+        } catch (e: Exception) { 0 to (e.message ?: "") } finally { c.disconnect() }
+    }
+
     private fun readFile(uri: String): ByteArray? = app.contentResolver.openInputStream(android.net.Uri.parse(uri))?.use { it.readBytes() }
 
     override fun displayName(uri: String): String =

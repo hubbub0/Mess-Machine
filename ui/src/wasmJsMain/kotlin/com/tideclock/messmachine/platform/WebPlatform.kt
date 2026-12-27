@@ -158,6 +158,12 @@ object WebDevice : Device {
     /** Paste link (Nov 29): the browser reads the clipboard once the person allows it; a frame that may not gives "". */
     override fun clipboardText(done: (String) -> Unit) = jsClipRead(done)
     override fun readUri(uri: String): ByteArray? = Web.read(uri)
+    /** MM-ST3: only a Hubbub media link is fetched (the same rule as Android's readUri); the page keeps it under fetch:<n>. */
+    override fun fetchLink(uri: String, done: (ByteArray?) -> Unit): Boolean {
+        if (!uri.startsWith("https://universe-canon.netlify.app/media/med-")) return false
+        jsFetchKeep(uri) { key -> done(if (key.isEmpty()) null else Web.read(key)) }
+        return true
+    }
     override fun displayName(uri: String) = uri.substringAfterLast('/')
     override val buildCode get() = jsBuild()
     override val buildVersion get() = "web ${jsBuild()}"

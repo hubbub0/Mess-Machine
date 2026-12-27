@@ -2,6 +2,8 @@ name: Nightly full phone test
 
 # Dec 10 (Tyler): every night at 3:17 am Pacific, but only when something was pushed to main in the last day, start
 # the full phone test (both long random runs) on main. It tests only: the download is never republished from it.
+# MM-R4 (Dec 27): it also starts when the newest build has not passed a full test yet (at most 10 tries per build), and
+# a green full run is what moves that build's Play bundle onto the latest release (build.yml, play-promote).
 on:
   schedule:
     - cron: "17 11 * * *"
@@ -18,10 +20,24 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Anything pushed to main in the last day?
+      # MM-R4 (Tyler, Dec 27: "approved, as long as there's some kind of safety measure ... maybe there's a 10 attempt
+      # cap"): also run when the newest build's last full test was not green, so the build the Play bundle comes from
+      # gets retested until it passes. At most 10 full runs per build (commit), then it waits for a new push.
+      - name: Anything pushed to main in the last day, or a newest build that has not passed its full test?
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          head=$(git rev-parse origin/main)
           n=$(git log --since="24 hours ago" --oneline origin/main | wc -l)
-          if [ "$n" -gt 0 ]; then echo "$n new commits on main: starting the full phone test"; gh workflow run build.yml --ref main -f long=true
+          # every full run (workflow_dispatch with long=true) of build.yml on this exact commit, newest first
+          gh run list -R "$GITHUB_REPOSITORY" --workflow build.yml --event workflow_dispatch --commit "$head" --limit 50 \
+            --json conclusion,status,databaseId > runs.json || echo "[]" > runs.json
+          tries=$(python3 -c "import json;print(len(json.load(open('runs.json'))))")
+          green=$(python3 -c "import json;print(sum(1 for r in json.load(open('runs.json')) if r.get('conclusion')=='success'))")
+          running=$(python3 -c "import json;print(sum(1 for r in json.load(open('runs.json')) if r.get('status')!='completed'))")
+          echo "newest build ${head::7}: $tries full runs so far, $green green, $running still running"
+          if [ "$running" -gt 0 ]; then echo "A full run of this build is still going: not starting another"
+          elif [ "$green" -gt 0 ]; then echo "This build already passed its full test: no nightly run"
+          elif [ "$tries" -ge 10 ]; then echo "::warning::${head::7} failed its full test 10 times: no more retries until something new is pushed"
+          elif [ "$n" -gt 0 ] || [ "$tries" -gt 0 ]; then echo "starting the full phone test (try $((tries + 1)) of 10)"; gh workflow run build.yml --ref main -f long=true
           else echo "Nothing new on main since yesterday: no nightly run"; fi

@@ -517,11 +517,36 @@ jobs:
           path: |
             MessMachine-play.aab
             mapping-play.txt
-      - name: Add the Play bundle to the latest release (beside the APK; the phone's updater only reads MessMachine.apk)
+      # MM-R4 (Tyler, Dec 27): a new Play bundle waits on the play-waiting release until a full phone test (the nightly,
+      # long=true) passes on that exact commit; play-promote then moves it beside the APK on latest. The bundle already on
+      # latest stays, since it passed its own full test.
+      - name: Put the Play bundle on play-waiting until a full phone test passes on this commit
         if: steps.bundle.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload latest MessMachine-play.aab mapping-play.txt --clobber -R ${{ github.repository }}
+        run: |
+          echo "$GITHUB_SHA" > play-sha.txt
+          gh release view play-waiting -R ${{ github.repository }} >/dev/null 2>&1 || gh release create play-waiting -R ${{ github.repository }} --prerelease --title "Play bundle waiting for its full test" --notes "Moves to latest when the nightly full phone test passes on the same commit (MM-R4)."
+          gh release upload play-waiting MessMachine-play.aab mapping-play.txt play-sha.txt --clobber -R ${{ github.repository }}
+
+  play-promote:
+    # MM-R4: a green full phone test on main moves the waiting Play bundle of this exact commit onto latest
+    needs: [phone]
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.long
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Move the waiting Play bundle to latest if it was built from this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download play-waiting -R ${{ github.repository }} -p play-sha.txt -D w 2>/dev/null || { echo "no Play bundle is waiting"; exit 0; }
+          want=$(cat w/play-sha.txt)
+          if [ "$want" != "$GITHUB_SHA" ]; then echo "the waiting bundle is from ${want::7}, this full test ran on ${GITHUB_SHA::7}: it keeps waiting"; exit 0; fi
+          gh release download play-waiting -R ${{ github.repository }} -p MessMachine-play.aab -p mapping-play.txt -D w --clobber
+          cp w/play-sha.txt play-full-test.txt
+          gh release upload latest w/MessMachine-play.aab w/mapping-play.txt play-full-test.txt --clobber -R ${{ github.repository }}
+          echo "the Play bundle of ${GITHUB_SHA::7} passed its full phone test and is on latest"
 
   # Dec 8: Mess Machine EXP. Passed the big test; not phone tested on purpose (it carries work in progress Tyler play
   # tests while it is being fixed). Its own app id, so it installs beside the real one and never over it.

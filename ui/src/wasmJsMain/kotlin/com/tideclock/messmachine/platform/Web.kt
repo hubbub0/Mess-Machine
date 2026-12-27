@@ -55,6 +55,8 @@ package com.tideclock.messmachine.platform
 @JsFun("(t) => console.log(t)") external fun jsLog(t: String)
 @JsFun("(cb) => window.mm.clipRead(cb)") external fun jsClipRead(cb: (String) -> Unit)
 @JsFun("() => window.mm.linkIn()") external fun jsLinkIn(): String
+@JsFun("(u, cb) => window.mm.fetchKeep(u, cb)") external fun jsFetchKeep(u: String, cb: (String) -> Unit)
+@JsFun("() => window.mm.packIn()") external fun jsPackIn(): String
 @JsFun("(on) => window.mm.bgPlay(on)") external fun jsBgPlay(on: Boolean): Boolean
 @JsFun("(f) => window.mm.onMediaStop(f)") external fun jsOnMediaStop(f: () -> Unit)
 @JsFun("() => document.hidden") external fun jsHidden(): Boolean

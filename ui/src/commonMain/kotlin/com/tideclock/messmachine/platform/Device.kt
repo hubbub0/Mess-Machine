@@ -36,6 +36,18 @@ interface Device {
     fun clipboardText(done: (String) -> Unit) { done(try { clipboardText() } catch (_: Exception) { "" }) }
     /** the bytes of a file the person picked (the platform's address for it), or null */
     fun readUri(uri: String): ByteArray?
+    /**
+     * MM-ST3 (Dec 27): a station pack link fetched where reading takes a moment (a browser cannot wait for the network).
+     * false: this platform reads links with readUri on a worker, as Android does.
+     */
+    fun fetchLink(uri: String, done: (ByteArray?) -> Unit): Boolean = false
+    /**
+     * MM-ST1 (Dec 27): one HTTPS request with a body, on a worker thread: the status and the reply's text. null where the
+     * platform has no such request (then Send to the station shares the file instead). Only Hubbub's media API uses it.
+     */
+    fun httpSend(method: String, url: String, headers: Map<String, String>, body: ByteArray?): Pair<Int, String>? = null
+    /** true where httpSend works (Android); the station key line shows only there */
+    val canHttpSend: Boolean get() = false
     /** a picked file's own name, or "" */
     fun displayName(uri: String): String
     /** this build's number, its name ("0.1.204"), its commit, and the web host for links */

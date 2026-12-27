@@ -24,19 +24,48 @@ Tags: [Certain] read or tested. [Likely] strong evidence, not tried on a phone. 
   tested in the app test, never on Tyler's phone]
 - **Packs out**: sounds, loops and stems leave as the same pack from the Files screen.
 
-## Not built. Each needs Tyler's yes first
+## Built Dec 27 (Tyler's yes on MM-ST1, MM-ST2, MM-ST3)
 
-1. **Send to the station without a file.** The phone makes a pack file and he picks it up in the station. Uploading to
-   the Hubbub Library from the phone would need a key on the phone. A small job.
-2. **Split a recording into parts on the phone.** Tested on his own loops with a 4 part model: drums came out very
-   well (0.94 to 0.97 of the real part on three of four loops), bass well when the loop has a real bass (0.73 to 0.84),
-   but synth, guitar and keys come out lumped together (0.47 to 0.76). A 6 part model and a second pass were not
-   reliably better. Worth it only as "take the drums out" or "take the bass out". The models are about 156 MB, so they
-   would have to be an optional download. Speed on a phone is not measured. [Guessing] that it is under a minute.
-3. **iOS and the web app**: links and the one-pad instrument. The engine and pack reader are common code. The link
-   handler, the paste box and the file picker are Android only.
-4. **The blind pitch test** lives only in the station (Racket, Effects, near the bottom). If Tyler prefers the
+1. **Send to the station without a file (MM-ST1).** Files, STATION KEY, Paste station key. With a key, the four SEND TO
+   THE STATION keys upload the pack zip straight into the Hubbub Library of project `brotherwife-command-center`
+   (dept audio, tag `mess-machine-pack`, notes "Sent from Mess Machine"; POST /api/media up to 4 MB, else start, parts,
+   finish). Without a key, or if the upload fails, they share the file as before. Android only (`Device.httpSend`).
+   **For the station's chat:** list Library files of that project tagged `mess-machine-pack` as new packs, so Tyler
+   never picks a file. [Certain] the station does not read them yet as far as this repo knows.
+   **The key:** Hubbub has no "add media only" key. The closest is a worker key limited to that one project (Keys,
+   role worker, projects brotherwife-command-center); it can be revoked in Hubbub if the phone is lost.
+2. **Take the drums out / Take the bass out (MM-ST2).** Sample sheet, Shape, under De-hiss and Effects. Each makes two
+   new pads: the part and the sound minus the part. The network is Demucs htdemucs exported to ONNX by
+   `tools/split/export.py` (drums and bass only), made and hosted by `.github/workflows/split-model.yml` on the
+   `split-model` release (about 175 MB, downloaded once, SHA-256 checked). The spectrogram steps are common Kotlin
+   (`core/.../engine/Split.kt`, matched PyTorch to 1e-6 on Dec 27). onnxruntime is in the sideload builds only
+   (`app/src/split`); the Play build has a stand-in (`app/src/play/.../SplitHost.kt`) so its download does not grow.
+   Each split says how many seconds it took (the card's timing check). Workspace x86, 2 cores: 4.7 s per 7.8 s window.
+3. **Web (MM-ST3).** Paste a station link, `?pack=<media id>` in the web address, and Open a mess or a pack all open a
+   pack as one instrument. The page fetches the link itself (`mm.fetchKeep` in index.html, `WebDevice.fetchLink`), and
+   Hubbub lets `https://hubbub0.github.io` and `https://hubbub-play.netlify.app` read a media file by its link
+   (hubbub0/Hubbub `netlify/functions/media.mts`, Dec 27).
+
+## For the iOS chat (MM-ST3 handoff)
+
+The engine, the pack reader (`MessPack.kt`, `Keyed.kt`) and the Files screen are shared, so the keys already show on
+iPhone. Three iPhone pieces are missing:
+
+- **Links:** register the `messmachine` URL scheme and pass `messmachine://pack/<media id>` (and a shared text holding
+  one) to `AppState.stationLink(text)`, as Android's MainActivity does.
+- **Fetching:** `IosPlatform`'s Device should read `https://universe-canon.netlify.app/media/med-...` (only that) in
+  `readUri`, or answer asynchronously by overriding `fetchLink(uri, done)` (new in Device.kt, Dec 27) with URLSession.
+  Nothing else may be fetched.
+- **Paste and pick:** `clipboardText` from UIPasteboard, and the document picker passing a .zip to `importUri`.
+- Not for iPhone yet: Send to the station straight in (`httpSend`) and the part splitter (`Platform.splitter()`); both
+  default to off, so nothing breaks. PARITY.md's Station packs row has the iOS cell.
+
+## Still not built
+
+1. **The blind pitch test** lives only in the station (Racket, Effects, near the bottom). If Tyler prefers the
    old shifter, change `Bake.kt` here and the station picks it up at its next engine build.
+2. **One separation tool** (Tyler, Dec 27: pick any parts, each as a loop or as a best single note sample): proposal
+   MM-P237 in Hubbub, not built.
 
 ## If you change these
 

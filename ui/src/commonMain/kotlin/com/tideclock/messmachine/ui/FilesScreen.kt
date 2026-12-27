@@ -101,7 +101,8 @@ fun FilesScreen(state: AppState) {
         // Dec 27: straight into the Brotherwife station's Bucket, or a new song there
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
             Column {
-                T("SEND TO THE STATION", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                // MM-ST1: with a station key the keys upload straight into the station; the heading says which
+                T(if (state.stationDirect) "SEND TO THE STATION (STRAIGHT IN)" else "SEND TO THE STATION", size = 12.sp, color = C.Yellow, spacing = .1.em)
                 Wrap(Modifier.padding(top = 6.dp).tagged("station-chips")) {
                     val L = Project.LETTERS[P.cur]
                     Btn("This pad's sound", { state.sendPack("sound") }, small = true, enabled = (P.kit.getOrNull(P.sel) ?: "").isNotEmpty(), tag = "station-sound")
@@ -111,6 +112,14 @@ fun FilesScreen(state: AppState) {
                 }
                 T("FROM THE STATION", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 10.dp))
                 Wrap(Modifier.padding(top = 6.dp)) { Btn("Paste a station link", { state.pasteStation() }, small = true, tag = "station-paste") }
+                // MM-ST1 (Dec 27): the key that lets the keys above send straight in (Android only)
+                if (state.canSendToStation) {
+                    T("STATION KEY", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 10.dp))
+                    Wrap(Modifier.padding(top = 6.dp)) {
+                        if (state.stationKey.isEmpty()) Btn("Paste station key", { state.pasteStationKey() }, small = true, tag = "station-key-paste")
+                        else Btn("Remove station key", { state.forgetStationKey() }, small = true, tag = "station-key-forget")
+                    }
+                }
             }
         }
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {

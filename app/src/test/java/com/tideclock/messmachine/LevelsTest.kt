@@ -76,7 +76,7 @@ class LevelsTest {
         assertTrue("Sounds is there", has("tab-Sounds"))
         assertTrue("Hold is there", has("hold-toggle"))
         assertTrue("the loop key is there", has("loop-open"))
-        for (t in listOf("tab-Synth", "tab-Steps", "tab-Perform", "chords-toggle", "repeat-toggle", "mute-key", "midi-key", "mixer-key", "banks", "performrow", "keysbar-open"))
+        for (t in listOf("tab-Synth", "tab-Steps", "tab-Perform", "chords-toggle", "repeat-toggle", "mute-key", "midi-key", "mixer-key", "banks", "performrow", "keysbar-open", "face-key", "beatbox-key", "face-beat-row", "tab-Live"))
             assertFalse("$t waits for its level", has(t))
         state.tab = Tab.Synth; settle()
         assertEquals("a page whose level is shut stays shut", Tab.Pads, state.tab)
@@ -107,6 +107,10 @@ class LevelsTest {
         assertTrue("Repeat is out", has("repeat-toggle"))
         assertTrue("pad swipes work", state.swipeDoes("up"))
         assertFalse("the Synth still waits", has("tab-Synth"))
+        // MM-R6 (Dec 27): Face and Beatbox open at Inchworm, Live waits for Cocoon
+        assertTrue("Face is out", has("face-key"))
+        assertTrue("Beatbox is out", has("beatbox-key"))
+        assertFalse("Live still waits", has("tab-Live"))
         // Fix list D7: an empty pad's word chip offers no SYNTH before Cocoon (the left swipe does nothing yet)
         run {
             val d = (0 until 16).firstOrNull { state.project.kit[state.bank * 16 + it].isEmpty() }
@@ -133,7 +137,7 @@ class LevelsTest {
         state.switchEverything(true); settle()
         assertEquals(Levels.TOP, state.learnLevel)
         assertEquals("Everything on needs no card", 0, state.levelUpShow)
-        assertTrue(has("tab-Synth")); assertTrue(has("tab-Perform")); assertTrue(has("midi-key"))
+        assertTrue(has("tab-Synth")); assertTrue(has("tab-Perform")); assertTrue(has("midi-key")); assertTrue("MM-R6: Live is out", has("tab-Live"))
         state.tab = Tab.Synth; settle()
         assertEquals(Tab.Synth, state.tab)
         state.tab = Tab.Pads; settle()

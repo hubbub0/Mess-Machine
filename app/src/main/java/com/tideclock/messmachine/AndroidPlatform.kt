@@ -24,6 +24,8 @@ class AndroidPlatform(private val app: Context) : Platform {
     override fun mouthIn() = MouthMic()
     override fun voice(): com.tideclock.messmachine.platform.VoicePlayer = AndroidVoice(app)
     override fun liveMic(rate: Int): com.tideclock.messmachine.platform.LiveMicIn = LiveMic(app, rate)
+    /** MM-ST2: the sideload build's part splitter (src/split); null in the Play build (src/play) */
+    override fun splitter(): com.tideclock.messmachine.platform.Splitter? = SplitHost.make(app)
 }
 
 /** MM-P61 (Dec 9): What the FAQ's clips from assets/voice, through a MediaPlayer (the music keeps its own stream). */

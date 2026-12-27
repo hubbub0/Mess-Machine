@@ -315,6 +315,12 @@ fun DoctorScreen(state: AppState, key: String) {
                 Btn("De-hiss", { state.cleanSound(key) { state.overlay = null } }, small = true, tag = "doc-clean")
                 Btn("Effects", { fxOpen = !fxOpen }, on = fxOpen, small = true, tag = "doc-rack")
             }
+            // MM-ST2 (Dec 27): two new pads each, the part and the rest; the splitter is a one-time download (sideload app only)
+            if (state.splitter != null) Row(Modifier.fillMaxWidth().padding(top = 8.dp).tagged("doc-split"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Btn("Take the drums out", { state.takeOut(key, 0) { state.overlay = null } }, small = true, tag = "doc-split-drums")
+                Btn("Take the bass out", { state.takeOut(key, 1) { state.overlay = null } }, small = true, tag = "doc-split-bass")
+            }
+            if (state.splitLast.isNotEmpty() && state.splitter != null) Note(state.splitLast)
             // Dec 27: whole chains printed on the sound (the station's own effects). One tap, and Undo takes it back
             if (fxOpen) Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 if (state.rackMine.isNotEmpty()) {

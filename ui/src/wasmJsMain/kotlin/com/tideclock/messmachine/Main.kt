@@ -18,6 +18,7 @@ import com.tideclock.messmachine.platform.WebCloud
 import com.tideclock.messmachine.platform.WebPlatform
 import com.tideclock.messmachine.platform.jsMidiStart
 import com.tideclock.messmachine.platform.jsLinkIn
+import com.tideclock.messmachine.platform.jsPackIn
 import com.tideclock.messmachine.platform.jsOnMediaStop
 import com.tideclock.messmachine.ui.MessMachineApp
 
@@ -54,6 +55,8 @@ fun main() {
         jsOnMediaStop { state.stopFromNotification() }
         // a share or invite link opened the page (Nov 29: links open the play page): the shared mess or the invite
         jsLinkIn().let { if (it.isNotEmpty()) state.cloudLink(it) }
+        // MM-ST3: a station link for the web (?pack=<media id>) opens that pack, the same as Paste a station link
+        jsPackIn().let { if (it.isNotEmpty()) state.stationLink(it) }
         ComposeViewport("app") {
             val resolver = LocalFontFamilyResolver.current
             var fonts by remember { mutableStateOf(false) }

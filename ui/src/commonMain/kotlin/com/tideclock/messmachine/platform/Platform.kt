@@ -30,4 +30,6 @@ interface Platform {
     fun voice(): VoicePlayer = NoVoice
     /** MM-P119: the live mic for playing through the pedals and Vox, at the engine's rate; null where there is none. */
     fun liveMic(rate: Int): LiveMicIn? = null
+    /** MM-ST2: the part splitter's network; null where there is none (Play build, web, iPhone). */
+    fun splitter(): Splitter? = null
 }

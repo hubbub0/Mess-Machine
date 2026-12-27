@@ -317,8 +317,8 @@ class AppState(
     var glowFeats by mutableStateOf<Set<Feat>>(emptySet())
         private set
 
-    /** The tab bar's tabs at this level: Seq opens at Inchworm, Synth and Perform at Cocoon. */
-    val barTabs: List<Tab> get() = BAR_TABS.filter { when (it) { Tab.Steps -> opens(Feat.STEPS); Tab.Synth -> opens(Feat.SYNTH); Tab.Perform -> opens(Feat.PERFORM); else -> true } }
+    /** The tab bar's tabs at this level: Seq opens at Inchworm, Synth, Perform and Live (MM-R6) at Cocoon. */
+    val barTabs: List<Tab> get() = BAR_TABS.filter { when (it) { Tab.Steps -> opens(Feat.STEPS); Tab.Synth -> opens(Feat.SYNTH); Tab.Perform -> opens(Feat.PERFORM); Tab.Live -> opens(Feat.LIVE); else -> true } }
 
     /** Is this showing? Hunt keeps its own gates, and a lesson shows everything it might teach. */
     fun opens(f: Feat): Boolean = learnLevel >= f.level || huntMode || tut != null || lessonStarting
@@ -2728,16 +2728,20 @@ class AppState(
     fun pasteStation() = device.clipboardText { t -> if (!stationLink(t)) say("Copy the link in the station first: Send to Mess Machine, then Copy link.") }
 
     fun importUri(uri: String) {
+        // MM-ST3: the web fetches a station link itself and answers later on the page's thread
+        if (uri.startsWith("https://") && device.fetchLink(uri) { b -> main.post { imported(uri, b) } }) return
         worker.execute {
             val b = try { device.readUri(uri) } catch (_: Throwable) { null }
-            main.post {
-                when {
-                    b == null || b.isEmpty() -> say("Could not read that file.")
-                    MessPack.isZip(b) -> importPack(b)
-                    b.decodeToString(0, minOf(b.size, 64)).trimStart().startsWith("{") -> importText(b.decodeToString())
-                    else -> importSounds(listOf(uri))
-                }
-            }
+            main.post { imported(uri, b) }
+        }
+    }
+
+    private fun imported(uri: String, b: ByteArray?) {
+        when {
+            b == null || b.isEmpty() -> say(if (uri.startsWith("https://")) "Could not get that from the station. Check the connection and try the link again." else "Could not read that file.")
+            MessPack.isZip(b) -> importPack(b)
+            b.decodeToString(0, minOf(b.size, 64)).trimStart().startsWith("{") -> importText(b.decodeToString())
+            else -> importSounds(listOf(uri))
         }
     }
 
@@ -2835,6 +2839,56 @@ class AppState(
      * Send to the Brotherwife station: one sound, this loop as one recording, or its stems. Loops come out in whole bars
      * with their ring laid over the start, so the station can lay them end to end.
      */
+    /**
+     * MM-ST1 (Tyler, Dec 27): with a station key pasted in, the four SEND TO THE STATION keys upload the pack straight
+     * into the Hubbub Library of the brotherwife-command-center project (tagged mess-machine-pack), so the station finds it
+     * with no file picked. Without one they share the zip as before. The key is a Hubbub worker key limited to that project.
+     */
+    var stationKey by mutableStateOf(prefs.getString("stationKey", "") ?: "")
+        private set
+    /** The keys upload rather than share: a key is set and this platform can send (Android). */
+    val stationDirect: Boolean get() = stationKey.isNotEmpty() && device.canHttpSend
+    /** The station key line shows only where the phone can send (Android). */
+    val canSendToStation: Boolean get() = device.canHttpSend
+    fun pasteStationKey() = device.clipboardText { t ->
+        val k = t.trim()
+        if (k.length < 20 || k.contains(' ') || k.contains('\n')) say("Copy the station key first: Hubbub, Keys, the key made for Mess Machine.")
+        else { stationKey = k; prefs.edit().putString("stationKey", k).apply(); notes.trail("station key set"); say("Station key saved. The keys above now send straight to the station.") }
+    }
+    fun forgetStationKey() { stationKey = ""; prefs.edit().putString("stationKey", "").apply(); notes.trail("station key forgotten"); say("Station key removed. The keys share a file again.") }
+
+    /** Upload [bytes] as one Library file; the error in words, or null when it landed. On the worker thread. */
+    private fun uploadToStation(title: String, fileName: String, bytes: ByteArray): String? {
+        val base = "https://universe-canon.netlify.app/api/media"
+        val auth = mapOf("authorization" to "Bearer $stationKey")
+        fun enc(s: String) = s.encodeToByteArray().joinToString("") { b -> val c = b.toInt() and 0xff; if (c in 0x30..0x39 || c in 0x41..0x5a || c in 0x61..0x7a || c == 0x2d || c == 0x2e || c == 0x5f) c.toChar().toString() else "%" + c.toString(16).padStart(2, '0').uppercase() }
+        fun said(r: Pair<Int, String>?): String? = when {
+            r == null -> "this phone cannot send it"
+            r.first == 0 -> "no connection"
+            r.first == 401 -> "the station key is not valid any more (paste a new one)"
+            r.first == 403 -> "the station key cannot add files to the station's project"
+            r.first !in 200..299 -> (Regex("\"error\"\\s*:\\s*\"([^\"]+)\"").find(r.second)?.groupValues?.get(1) ?: "Hubbub said ${r.first}")
+            else -> null
+        }
+        if (bytes.size <= 4_000_000) {
+            val h = auth + mapOf("content-type" to "application/zip", "x-project" to STATION_PROJECT, "x-title" to enc(title), "x-dept" to "audio", "x-tags" to "mess-machine-pack", "x-file-name" to enc(fileName), "x-notes" to enc("Sent from Mess Machine"))
+            return said(device.httpSend("POST", base, h, bytes))
+        }
+        val start = "{\"project\":\"$STATION_PROJECT\",\"title\":${jsonStr(title)},\"type\":\"application/zip\",\"size\":${bytes.size},\"dept\":\"audio\",\"tags\":[\"mess-machine-pack\"],\"name\":${jsonStr(fileName)},\"notes\":\"Sent from Mess Machine\"}"
+        val r = device.httpSend("POST", "$base/start", auth + mapOf("content-type" to "application/json"), start.encodeToByteArray())
+        said(r)?.let { return it }
+        val id = Regex("\"upload\"\\s*:\\s*\"([^\"]+)\"").find(r!!.second)?.groupValues?.get(1) ?: return "Hubbub gave no upload"
+        val partBytes = Regex("\"part_bytes\"\\s*:\\s*(\\d+)").find(r.second)?.groupValues?.get(1)?.toIntOrNull() ?: return "Hubbub gave no part size"
+        var n = 0; var at = 0
+        while (at < bytes.size) {
+            val end = minOf(bytes.size, at + partBytes)
+            said(device.httpSend("PUT", "$base/part/$id/$n", auth + mapOf("content-type" to "application/octet-stream"), bytes.copyOfRange(at, end)))?.let { return it }
+            at = end; n++
+        }
+        return said(device.httpSend("POST", "$base/finish/$id", auth, ByteArray(0)))
+    }
+    private fun jsonStr(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ") + "\""
+
     fun sendPack(what: String) {
         val song = what == "song"
         if (song && project.songLen() == 0) { say("The song lane is empty."); return }
@@ -2856,8 +2910,14 @@ class AppState(
                 if (items.isEmpty()) { main.post { busy = null; say("Nothing to send: every sound is muted or silent.") }; return@execute }
                 val title = when (what) { "sound" -> items[0].name; "loop" -> "$name loop $L"; "stems" -> "$name loop $L stems"; else -> "$name stems" }
                 val f = File(sharedDir(), slug(title) + "-mess-pack.zip")
-                f.writeBytes(MessPack.zip(MessPack.Pack(title, p.bpm.toDouble(), "", items, emptyList())))
-                main.post { busy = null; share(f, "application/zip", "Send to the station") }
+                val zip = MessPack.zip(MessPack.Pack(title, p.bpm.toDouble(), "", items, emptyList()))
+                f.writeBytes(zip)
+                // MM-ST1: straight into the station's Library when a station key is set
+                if (stationDirect) {
+                    main.post { busy = "Sending to the station…" }
+                    val err = uploadToStation(title, f.name, zip)
+                    main.post { busy = null; if (err == null) { notes.trail("sent to station ${zip.size / 1024} KB"); say("Sent \"$title\" to the station. It is in its new packs.") } else say("Could not send it: $err. Sharing the file instead."); if (err != null) share(f, "application/zip", "Send to the station") }
+                } else main.post { busy = null; share(f, "application/zip", "Send to the station") }
             } catch (e: Throwable) { main.post { busy = null; say("The pack failed: ${e.message}") } }
         }
     }
@@ -5830,10 +5890,12 @@ class AppState(
     }
 
     /**
-     * Where share and invite links open while no site of our own is set (Tyler, Nov 29): the web version's play page in
-     * Hubbub, so anyone can tap a link and land in the mess, app or no app. The web build reads ?m= and ?join= on load.
+     * Where share and invite links open while no site of our own is set: the web version on GitHub Pages, rebuilt on
+     * every push to main, so anyone can tap a link and land in the mess, app or no app, signed in to nothing. The web
+     * build reads ?m= and ?join= on load. Was Hubbub's play page (Nov 29), which strangers saw as "not shared"
+     * (MM-R1, Tyler Dec 27).
      */
-    val playPage = "https://universe-canon.netlify.app/play/mess-machine/latest/"
+    val playPage = "https://hubbub0.github.io/Mess-Machine/"
     fun inviteUrl(token: String): String = if (siteHost.isNotEmpty()) "https://$siteHost/join/$token" else "$playPage?join=$token"
     fun shareUrl(token: String): String = if (siteHost.isNotEmpty()) "https://$siteHost/m/$token" else "$playPage?m=$token"
 
@@ -5958,6 +6020,7 @@ class AppState(
         private set
 
     // ours: messmachine://m/<token>, https://<site>/join/<token>, and (Nov 29) the play page's ?m=<token> and ?join=<token>
+    private val STATION_PROJECT = "brotherwife-command-center"
     private val STATION = Regex("(?:messmachine://pack/|https://universe-canon\\.netlify\\.app/media/)(med-[A-Za-z0-9-]{6,60})\\b")
     private val linkRe = Regex("(?:messmachine://|https?://[^/\\s]+/|https?://\\S*[?&])(j|join|m)[/=]([A-Za-z0-9_-]{16,80})")
 
@@ -7297,6 +7360,71 @@ class AppState(
      * Dec 16 (MM-P104): Clean a sound's steady room noise (hiss, hum, fan). The cleaned copy goes to Your Workbench and
      * onto every pad that held the sound, so Undo brings the old one back; the original stays in the Workbench too.
      */
+    /**
+     * MM-ST2 (Tyler, Dec 27): Take the drums out / Take the bass out. Each makes two new pads: the part, and the rest
+     * (the sound minus the part, so the two add back up to it). The splitter's model is a one-time download: the first tap
+     * says how big it is, a second tap within 15 seconds starts it. Every split reports its time (this is the timing build:
+     * the card asked for seconds per loop on Tyler's phone first), on screen and in the note trail.
+     */
+    val splitter: com.tideclock.messmachine.platform.Splitter? by lazy { try { plat.splitter() } catch (_: Throwable) { null } }
+    private var splitAskAt = 0L
+    var splitLast by mutableStateOf("")
+        private set
+    fun takeOut(key: String, part: Int, after: (List<String>) -> Unit = {}) {
+        val sp = splitter ?: run { say("Taking parts out needs the phone app."); return }
+        if (busy != null) { say("One moment: still busy with the last job."); return }
+        val what = com.tideclock.messmachine.engine.Split.PARTS[part]
+        if (!sp.ready) {
+            val now = device.uptimeMillis()
+            if (now - splitAskAt > 15_000) {
+                splitAskAt = now
+                val wifi = try { device.unmeteredNetwork() } catch (_: Exception) { true }
+                say("Taking the $what out needs a one-time ${sp.downloadMb} MB download." + (if (wifi) "" else " You are not on Wi-Fi.") + " Tap again to download it.")
+                return
+            }
+            splitAskAt = 0L
+            busy = "Downloading the part splitter…"; notes.trail("split download")
+            worker.execute {
+                val err = try { sp.download { f -> main.post { busy = "Downloading the part splitter… ${(f * 100).roundToInt()}%" } } } catch (e: Throwable) { e.message ?: "it stopped" }
+                main.post { busy = null; if (err != null) say("The download did not finish: $err.") else { notes.trail("split model in"); takeOut(key, part, after) } }
+            }
+            return
+        }
+        val title = lib.titleOf(key).ifEmpty { "Sound" }
+        busy = "Taking the $what out…"; notes.trail("split $what $title")
+        worker.execute {
+            var err = ""; val keys = ArrayList<String>(); var secs = 0.0; var len = 0.0
+            try {
+                val src = lib.load(key) ?: throw IllegalStateException("that sound could not be read")
+                len = src.data.size.toDouble() / src.rate
+                if (len < 1.0) throw IllegalStateException("the sound is under a second long")
+                if (len > 120.0) throw IllegalStateException("the sound is over two minutes long")
+                val R = com.tideclock.messmachine.engine.Split.RATE
+                fun resample(x: FloatArray, from: Int, to: Int): FloatArray = if (from == to) x else FloatArray((x.size.toLong() * to / from).toInt()) { k -> val t = k * from.toDouble() / to; val j = t.toInt(); val f = (t - j).toFloat(); val a = x[minOf(j, x.size - 1)]; a + (x[minOf(j + 1, x.size - 1)] - a) * f }
+                val x = resample(src.data, src.rate, R)
+                val t0 = device.uptimeMillis()
+                val session = sp.open()
+                val got = try { com.tideclock.messmachine.engine.Split.separate(x, session, listOf(part)) { f -> main.post { busy = "Taking the $what out… ${(f * 100).roundToInt()}%" } }[0] } finally { session.close() }
+                secs = (device.uptimeMillis() - t0) / 1000.0
+                val rest = FloatArray(x.size) { x[it] - got[it] }
+                val a = Sample("split", resample(got, R, src.rate), src.rate); val b = Sample("split", resample(rest, R, src.rate), src.rate)
+                keys.add(bench.addSample("split", "$title $what", a, project.bpm.toDouble(), 0))
+                keys.add(bench.addSample("split", "$title without $what", b, project.bpm.toDouble(), 0))
+            } catch (e: OutOfMemoryError) { err = "the phone ran out of memory"
+            } catch (e: Throwable) { err = e.message ?: "it stopped" }
+            main.post {
+                busy = null
+                if (keys.size < 2) { say("Could not take the $what out: $err."); return@post }
+                val line = "Split ${(len * 10).roundToInt() / 10.0} s of sound in ${(secs * 10).roundToInt() / 10.0} s"
+                splitLast = line; notes.trail("split $what ${(len * 10).roundToInt() / 10.0}s took ${(secs * 10).roundToInt() / 10.0}s")
+                val free = freePads(); val on = minOf(free.size, 2)
+                if (on > 0) { edit { for (i in 0 until on) this.assign(free[i], keys[i]) }; bank = free[0] / Project.BANK; loadKit() }
+                say("$line. " + when (on) { 2 -> "The $what and the rest are on pads ${free[0] + 1} and ${free[1] + 1}."; 1 -> "The $what is on pad ${free[0] + 1}, the rest in Your Workbench."; else -> "Both are in Your Workbench (every pad is full)." })
+                after(keys)
+            }
+        }
+    }
+
     fun cleanSound(key: String, after: (String) -> Unit = {}) {
         if (busy != null) { say("One moment: still busy with the last job."); return }
         // Dec 16 (critical review CR-6): a short sound has no quiet stretch, so Clean would learn its own tail as noise

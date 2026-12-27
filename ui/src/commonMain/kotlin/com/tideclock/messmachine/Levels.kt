@@ -11,10 +11,12 @@ package com.tideclock.messmachine
 enum class Feat(val level: Int) {
     // 2 Inchworm
     BANKS(2), PAD_SWIPES(2), REPEAT(2), STEPS(2), MUTE_DROP(2), REPITCH(2),
+    // MM-R6 (Tyler, Dec 27): Face and Beatbox wait for Inchworm, the Live tab for Cocoon, so level 1 is truly small
+    FACE(2), BEATBOX(2),
     // 3 Caterpillar
     PADIANO(3), KEY_PANEL(3), CHORDS(3), ROLL(3), LOOP_SWIPES(3), SONG(3),
     // 4 Cocoon
-    SYNTH(4), XY(4), FX(4), PERFORM(4),
+    SYNTH(4), XY(4), FX(4), PERFORM(4), LIVE(4),
     // 5 Moth
     MIXER(5), AUTOMATION(5), MOUTH(5), MIDI(5), LAYOUTS(5), SKINS(5), DESK(5),
 }

@@ -88,6 +88,13 @@ android {
         }
     }
 
+    // MM-ST2 (Dec 27): the part splitter (onnxruntime) is in the sideload builds only; the Play build gets the stand-in in
+    // src/play, so the store download does not grow
+    sourceSets {
+        getByName("debug").java.srcDir("src/split/java")
+        getByName("release").java.srcDir("src/split/java")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -163,6 +170,9 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // installs the Baseline Profile (MM-4) when the APK is sideloaded, not only from the Play Store
     implementation("androidx.profileinstaller:profileinstaller:1.3.1")
+    // MM-ST2: runs the part splitter's network (the model itself is a one-time download); sideload builds only
+    debugImplementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
+    releaseImplementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
 
     // the big test: every screen run on the JVM with real drawing, plus screenshots
     testImplementation("junit:junit:4.13.2")

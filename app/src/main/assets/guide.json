@@ -1,25 +1,23 @@
 {
-  "title": "One pack, one instrument, real rooms, better pitch",
+  "title": "Take the drums out, send straight to the station",
   "thisBuild": [
-    "A set of notes from the station lands as one instrument on one pad, with its Padiano open. Every key an octave either way plays its own recording, and C plays a C.",
-    "In the station, Send to Mess Machine now gives you a link. Tap it on this phone, or copy it and press Paste a station link in Files. No file to save and find.",
-    "Files has Send to the station: this pad's sound, this loop, the loop in stems, or the song in stems. You can also share a pack or any sound to Mess Machine from another app.",
-    "Open a sound, then Shape, then Effects: 16 ready made chains, one tap prints one on the sound. Undo brings the plain sound back.",
-    "Bake it, and every effect that moves pitch, use a new pitch shifter. Chords and low notes hold together where they used to blur.",
-    "Space plays in eleven recorded rooms, from a closet to a church. Delay can duck out of the way while you play.",
-    "Drive and Fuzz have about 22 dB less of the harsh false notes they used to add on high notes."
+    "Open a sound, then Shape: Take the drums out and Take the bass out. Each makes two new pads, the part and everything else. The first tap tells you the one-time download (about 175 MB), the second starts it.",
+    "Each split tells you how long it took. That number is the test: if one 8 bar loop takes over a minute, send a note.",
+    "Files, STATION KEY: paste a Hubbub key once, and Send to the station goes straight into the station. No file to share and pick up.",
+    "Share links now open the web version on GitHub, so someone with no Hubbub sign-in can open a mess you share.",
+    "A new install starts smaller: Face and Beatbox open with Inchworm, the Live tab with Cocoon. The first lesson is just pads; banks and mute have their own lesson after Hold.",
+    "Five built-in loops got new names with no swearing (Fat Glide Freakers, Sick flippin beat, Snippy Flick, DysFunked hope i didnt flub it up)."
   ],
   "watch": [
-    "Bake a bass or a chord and play it up and down an octave: cleaner than before, or did it lose its bite?",
-    "Play Drive and Fuzz high up the neck: smoother, or did they lose something you liked?",
-    "Send one instrument over from the station and play it on the Padiano. Do any keys jump in loudness or tone?",
-    "Still wanted: one Latency note from the Fold (Settings, Latency, then the bug button)."
+    "Take the drums out of one of your own loops. How many seconds did it say, and how clean are the drums and the rest?",
+    "Try it on a loop with a real bass line: is the bass pad usable?",
+    "Paste the station key and send one loop. Does it show up in the station?"
   ],
   "limits": [
-    "Nobody has heard this build on a phone yet. It was measured and tested, not listened to.",
-    "Sounds you baked before are baked again with the new shifter, so they will sound a little different.",
-    "Tapping the link may only work from Chrome. If nothing opens, copy it and use Paste a station link.",
-    "Mess Machine's sounds are one channel, so wide effects lose their width when they are printed here. The station keeps it.",
-    "The rooms were made with Suno. The pop is recorded, and part of each long tail was filled in to match."
+    "The splitter only takes out drums or bass. Guitars, synths and keys come out lumped together, so they stay in the rest.",
+    "The first 0.1 second of a split can sound a little different from the original.",
+    "The splitter is only in this app, not in the Google Play build, the web version or the iPhone app yet.",
+    "The station key is a Hubbub worker key limited to the station's project. It can do more than add files there, so remove it from Hubbub if the phone is lost.",
+    "The station does not list packs sent this way yet. Its own chat has the note."
   ]
 }
