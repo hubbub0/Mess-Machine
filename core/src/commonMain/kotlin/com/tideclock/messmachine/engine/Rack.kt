@@ -52,7 +52,7 @@ object Rack {
         // BCC-34 (Tyler: "fewer better"): Delay, Crush, Drive and Squash took in the throw that did nearly the same job. The first
         // setting of the new knob is the pedal as it was, so a chain saved before this sounds the same.
         when (p.id) {
-            "delay" -> Unit("p.delay", "Delay", kind, "pedal", arrayOf("Time", "Repeats", "Mix", "Get out of the way", "Kind"), floatArrayOf(.4f, .4f, .35f, 0f, 0f), "Echoes in time with the beat. They can duck while you play.", st + mapOf(4 to arrayOf("Warm", "Bright")))
+            "delay" -> Unit("p.delay", "Delay", kind, "pedal", arrayOf("Time", "Repeats", "Mix", "Duck", "Kind"), floatArrayOf(.4f, .4f, .35f, 0f, 0f), "Echoes in time with the beat. Duck turns them down while you play.", st + mapOf(4 to arrayOf("Warm", "Bright")))
             "crush" -> Unit("p.crush", "Crush", kind, "pedal", p.knobs + "Kind", p.defs + 0f, p.what, mapOf(3 to arrayOf("Gritty", "Hard steps")))
             "drive" -> Unit("p.drive", "Drive", kind, "pedal", p.knobs + "Kind", p.defs + 0f, p.what, mapOf(2 to arrayOf("Pedal", "Whole mix")))
             "squash" -> Unit("p.squash", "Squash", kind, "pedal", p.knobs + "Kind", p.defs + 0f, "Evens out loud and quiet. Glue holds a whole mix together.", mapOf(2 to arrayOf("Pedal", "Glue")))
