@@ -113,7 +113,7 @@ fun FilesScreen(state: AppState) {
                 T("FROM THE STATION", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 10.dp))
                 // MM-ST1 (Dec 27): beside it, the key that lets the keys above send straight in (Android only); one row of
                 // chips, so the Messes sheet keeps its 12 controls
-                Wrap(Modifier.padding(top = 6.dp).tagged("station-from")) {
+                Wrap(Modifier.padding(top = 6.dp).tagged("station-from-chips")) {
                     Btn("Paste a station link", { state.pasteStation() }, small = true, tag = "station-paste")
                     if (state.canSendToStation) {
                         if (state.stationKey.isEmpty()) Btn("Paste station key", { state.pasteStationKey() }, small = true, tag = "station-key-paste")
