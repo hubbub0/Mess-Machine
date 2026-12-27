@@ -339,9 +339,11 @@ object Pedals {
             return v * g * sqMake
         }
 
+        /** Clipping makes overtones past what a phone can play, which fold back as wrong notes. Clipped at 4x, they are gone. */
+        private val drOver = Over(); private val fzOver = Over()
         /** A soft clip into a tone filter: an overdrive. */
         private fun drive(v: Float): Float {
-            val y = (tanh((v * drPre).toDouble()) * drNorm * .6).toFloat()
+            val y = drOver.run(v) { (tanh((it * drPre).toDouble()) * drNorm * .6).toFloat() }
             drZ += (y - drZ) * drA
             return drZ
         }
@@ -355,7 +357,7 @@ object Pedals {
                 val y = v - fzX + dcR * fzY; fzX = v; fzY = y; v = y
             }
             // MM-P194: and after the clip, which leaves an offset of its own on an uneven wave
-            val c = (v * fzPre).coerceIn(-1f, 1f) * .5f
+            val c = fzOver.run(v) { (it * fzPre).coerceIn(-1f, 1f) * .5f }
             val y = c - fzX2 + dcR * fzY2; fzX2 = c; fzY2 = y
             return y
         }
@@ -514,7 +516,7 @@ object Pedals {
             for (i in ALL.indices) { gv[i] = if (on[i]) 1f else 0f; stale[i] = false }
             sqEnv = 0f; drZ = 0f; wEnv = 0f; wx1 = 0.0; wx2 = 0.0; wy1 = 0.0; wy2 = 0.0; wN = 0
             dBuf.fill(0f); dW = 0; dLp = 0f
-            for (b in combs) b.fill(0f); for (b in aps) b.fill(0f); rv.clear(); side = 0f; cI.fill(0); aI.fill(0); cZ.fill(0f); shimmer.reset(); shimLp = 0f; shimX = 0f; shimY = 0f; fzX = 0f; fzY = 0f; fzX2 = 0f; fzY2 = 0f
+            for (b in combs) b.fill(0f); for (b in aps) b.fill(0f); rv.clear(); side = 0f; cI.fill(0); aI.fill(0); cZ.fill(0f); shimmer.reset(); shimLp = 0f; shimX = 0f; shimY = 0f; fzX = 0f; fzY = 0f; fzX2 = 0f; fzY2 = 0f; drOver.reset(); fzOver.reset()
             for (b in sDisp) b.fill(0f); sDI.fill(0); sLoop.fill(0f); sW = 0; sLp = 0f; sHp = 0f
             chBuf.fill(0f); chW = 0; chPh = 0.0; trPh = 0.0
             oct.reset(); ocLp1 = 0f; ocLp2 = 0f; crN = 0; crHeld = 0f

@@ -15,12 +15,15 @@ import com.tideclock.messmachine.engine.Engine
 import com.tideclock.messmachine.engine.Hunt
 import com.tideclock.messmachine.engine.Json
 import com.tideclock.messmachine.engine.Library
+import com.tideclock.messmachine.engine.MessPack
 import com.tideclock.messmachine.engine.Project
+import com.tideclock.messmachine.engine.Rack
 import com.tideclock.messmachine.engine.Sample
 import com.tideclock.messmachine.engine.SoundEdit
 import com.tideclock.messmachine.engine.Synth
 import com.tideclock.messmachine.engine.Theory
 import com.tideclock.messmachine.engine.Wav
+import kotlin.math.roundToInt
 import com.tideclock.messmachine.platform.MFile as File
 import com.tideclock.messmachine.platform.fmt
 import com.tideclock.messmachine.platform.jround
@@ -2714,11 +2717,116 @@ class AppState(
         }
     }
 
-    /** a mess file the person picked (the platform's address for it) */
+    /** a file the person picked or another app shared: a mess, a pack from the Brotherwife station, or a sound */
     fun importUri(uri: String) {
         worker.execute {
-            val text = try { device.readUri(uri)?.decodeToString() } catch (_: Exception) { null }
-            main.post { if (text != null) importText(text) else say("Could not read that file.") }
+            val b = try { device.readUri(uri) } catch (_: Throwable) { null }
+            main.post {
+                when {
+                    b == null || b.isEmpty() -> say("Could not read that file.")
+                    MessPack.isZip(b) -> importPack(b)
+                    b.decodeToString(0, minOf(b.size, 64)).trimStart().startsWith("{") -> importText(b.decodeToString())
+                    else -> importSounds(listOf(uri))
+                }
+            }
+        }
+    }
+
+    /**
+     * Dec 27: a pack from the station (or a zip of WAVs). Every sound goes to Your Workbench with its effects printed on,
+     * and onto the free pads while there are any. Chains join your own on the sample sheet.
+     */
+    fun importPack(b: ByteArray) {
+        if (busy != null) { say("One moment: still busy with the last job."); return }
+        busy = "Unpacking…"; notes.trail("import pack ${b.size / 1024} KB")
+        worker.execute {
+            var err = ""; val keys = ArrayList<String>(); var pack: MessPack.Pack? = null
+            try {
+                val p = MessPack.read(b); pack = p
+                for (it in p.items) try {
+                    val s0 = Wav.read("pack", it.wav); val tempo = if (it.bpm > 0) it.bpm else if (p.bpm > 0) p.bpm else project.bpm.toDouble()
+                    val round = it.type == "loop" || it.type == "stem"
+                    val s = if (it.chain.isEmpty()) s0 else Sample("pack", Rack.mono(s0.data, s0.rate, tempo.roundToInt(), it.chain, round), s0.rate)
+                    keys.add(bench.addSample("imp", it.name, s, if (round) tempo else 0.0, it.bars * 4).also { k -> types.guessNow(k, s) })
+                } catch (e: Throwable) { err = e.message ?: "one sound would not open" }
+            } catch (e: Throwable) { err = e.message ?: "that pack would not open" }
+            main.post {
+                busy = null; val p = pack
+                if (p == null || (keys.isEmpty() && p.chains.isEmpty())) { say("That would not open: $err"); return@post }
+                for (c in p.chains) rackKeep(c.name, c.chain, quiet = true)
+                val free = freePads(); val on = minOf(free.size, keys.size)
+                if (on > 0) edit { for (i in 0 until on) this.assign(free[i], keys[i]) }
+                if (on > 0) { bank = free[0] / Project.BANK; loadKit() }
+                overlay = null
+                val parts = ArrayList<String>()
+                if (keys.isNotEmpty()) parts.add("${keys.size} sound${if (keys.size == 1) "" else "s"}" + (if (on == keys.size) " on pads" else if (on == 0) " in Your Workbench (every pad is full)" else ", $on on pads, the rest in Your Workbench"))
+                if (p.chains.isNotEmpty()) parts.add("${p.chains.size} effect chain${if (p.chains.size == 1) "" else "s"}")
+                say((if (p.name.isEmpty()) "In: " else "\"${p.name}\" is in: ") + parts.joinToString(" and ") + ".")
+            }
+        }
+    }
+
+    /** Effect chains kept from packs or by hand: name and chain, a line each. */
+    val rackMine = androidx.compose.runtime.mutableStateListOf<Pair<String, String>>().also { l -> for (r in (prefs.getString("rackMine", "") ?: "").split("\n")) if ("\t" in r) l.add(r.substringBefore("\t") to r.substringAfter("\t")) }
+    fun rackKeep(name: String, chain: String, quiet: Boolean = false) {
+        val n = name.replace(Regex("[\\n\\t]"), " ").take(40).ifEmpty { "Chain" }
+        rackMine.removeAll { it.first == n }; rackMine.add(0, n to chain); while (rackMine.size > 40) rackMine.removeAt(rackMine.size - 1)
+        prefs.edit().putString("rackMine", rackMine.joinToString("\n") { it.first + "\t" + it.second }).apply()
+        if (!quiet) say("Kept \"$n\".")
+    }
+    fun rackToss(name: String) { rackMine.removeAll { it.first == name }; prefs.edit().putString("rackMine", rackMine.joinToString("\n") { it.first + "\t" + it.second }).apply() }
+
+    /** Print a chain of effects on a sound. Like De-hiss: a new sound takes its place on the pads, and Undo brings the old one back. */
+    fun rackSound(key: String, name: String, chain: String, after: (String) -> Unit = {}) {
+        if (busy != null) { say("One moment: still busy with the last job."); return }
+        busy = "Printing $name…"
+        val title = lib.titleOf(key).ifEmpty { "Sound" } + ", " + name.lowercase(); val ed = project.edits[key]; val round = ed?.loop == true; val tempo = project.bpm
+        // the effect goes on what you hear: the trim (and Reverse) are printed first, so a ring is not cut off by the old trim
+        val st = ed?.st ?: 0.0; val en = ed?.en ?: 1.0; val rev = ed?.rev == true
+        worker.execute {
+            val nk = try { lib.load(key)?.let { s ->
+                if (s.seconds() > 100) return@let ""
+                val cut = s.data.copyOfRange((st * s.data.size).toInt().coerceIn(0, s.data.size), (en * s.data.size).toInt().coerceIn(0, s.data.size)); if (cut.size < 32) return@let ""
+                if (rev) cut.reverse()
+                val o = Sample("rack", Rack.mono(cut, s.rate, tempo.toDouble().roundToInt(), chain, round), s.rate); bench.addSample("take", title, o, tempo.toDouble(), 0).also { k -> types.guessNow(k, o) } } ?: "" } catch (_: Throwable) { "" }
+            main.post {
+                busy = null
+                if (nk.isEmpty()) { say("That sound would not take the effects."); return@post }
+                notes.trail("rack $title")
+                if (project.kit.any { it == key }) { edit { replaceSound(key, nk); this.edits[nk]?.let { it.st = 0.0; it.en = 1.0; it.rev = false } }; loadKit() }
+                say("\"$name\" is on it. Undo brings the plain one back."); after(nk)
+            }
+        }
+    }
+
+    /**
+     * Send to the Brotherwife station: one sound, this loop as one recording, or its stems. Loops come out in whole bars
+     * with their ring laid over the start, so the station can lay them end to end.
+     */
+    fun sendPack(what: String) {
+        val song = what == "song"
+        if (song && project.songLen() == 0) { say("The song lane is empty."); return }
+        if ((what == "loop" || what == "stems") && !project.pat().used()) { say("Loop ${Project.LETTERS[project.cur]} is empty."); return }
+        val one = project.kit.getOrNull(project.sel) ?: ""
+        if (what == "sound" && one.isEmpty()) { say("Pick a pad with a sound first."); return }
+        busy = "Packing…"; notes.trail("send pack $what"); val p = project.copy(); val name = project.name.ifEmpty { "Untitled mess" }; val L = Project.LETTERS[p.cur]
+        worker.execute {
+            try {
+                for (k in p.kit) if (k.isNotEmpty()) try { lib.load(k) } catch (_: Exception) {}
+                val steps = if (song) (0 until p.songLen()).sumOf { if (p.song[it] >= 0) p.pats[p.song[it]].len else 16 } else p.pat().len
+                val frames = (steps * 15.0 / p.bpm.toDouble() * 44100).roundToInt(); val bars = maxOf(1, (steps / 16.0).roundToInt())
+                fun role(k: String) = when (types.typeOf(k)) { "kick", "snare" -> "drums"; "hat", "perc" -> "perc"; "bass" -> "bass"; "pad" -> "pad"; "keys" -> "keys"; "voice" -> "vocal"; else -> "fx" }
+                val items = when (what) {
+                    "sound" -> { val s = lib.load(one) ?: throw IllegalStateException("that sound could not be read"); val n = com.tideclock.messmachine.engine.AutoPitch.noteOf(s.data, s.rate, 0, s.data.size); listOf(MessPack.Item(lib.titleOf(one).ifEmpty { "Sound" }, "sound", role(one), n ?: -1.0, wav = Wav.writeMono16(s.data, s.rate))) }
+                    "loop" -> listOf(MessPack.Item("$name, loop $L", "loop", "fx", -1.0, p.bpm.toDouble(), bars, "", Wav.writeStereo16(MessPack.loopExact(Engine.bounce(p, lib, 44100, false, 1), frames), 44100)))
+                    else -> Engine.bounceStems(p, lib, 44100, song, 1).map { (k, w) -> MessPack.Item(lib.titleOf(k).ifEmpty { "Sound" }, "stem", role(k), -1.0, p.bpm.toDouble(), bars, "", Wav.writeStereo16(MessPack.loopExact(w, frames), 44100)) }
+                }
+                if (items.isEmpty()) { main.post { busy = null; say("Nothing to send: every sound is muted or silent.") }; return@execute }
+                val title = when (what) { "sound" -> items[0].name; "loop" -> "$name loop $L"; "stems" -> "$name loop $L stems"; else -> "$name stems" }
+                val f = File(sharedDir(), slug(title) + "-mess-pack.zip")
+                f.writeBytes(MessPack.zip(MessPack.Pack(title, p.bpm.toDouble(), "", items, emptyList())))
+                main.post { busy = null; share(f, "application/zip", "Send to the station") }
+            } catch (e: Throwable) { main.post { busy = null; say("The pack failed: ${e.message}") } }
         }
     }
 

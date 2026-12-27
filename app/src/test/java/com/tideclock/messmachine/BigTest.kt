@@ -434,6 +434,7 @@ class BigTest : BigTestBase() {
     }
 
     @Test fun stemsAndMidiForADaw() {
+        forgetSharedFolder()
         // build 7 of the overhaul: each sound alone in a zip, and the notes as a MIDI file
         val k0 = state.project.kit[0]; val k1 = state.project.kit[1]
         state.edit { pat().clear(); pat().setStep(k0, 0, true); pat().setStep(k1, 4, true) }
@@ -450,6 +451,50 @@ class BigTest : BigTestBase() {
         assertEquals("one WAV per sound in the loop: $names", 2, names.size)
         assertTrue(names.all { it.endsWith(".wav") })
         shot("95-stems-and-midi")
+    }
+
+    /** The file sharer keeps its folder for the life of the process; each test has a new one, so it must forget the last. */
+    private fun forgetSharedFolder() { try { androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.let { (it.get(null) as MutableMap<*, *>).clear() } } catch (_: Exception) {} }
+
+    @Test fun packsToAndFromTheStation() {
+        forgetSharedFolder()
+        // Dec 27: send a sound, a loop and stems to the Brotherwife station as packs, and take a pack back in
+        val MP = com.tideclock.messmachine.engine.MessPack
+        val k0 = state.project.kit[0]; val k1 = state.project.kit[1]
+        state.edit { pat().clear(); pat().setStep(k0, 0, true); pat().setStep(k1, 4, true) }
+        state.overlay = Overlay.Files; settle()
+        val dir = java.io.File(ApplicationProvider.getApplicationContext<Context>().cacheDir, "shared")
+        dir.listFiles()?.forEach { it.delete() }
+        fun send(tag: String): com.tideclock.messmachine.engine.MessPack.Pack {
+            dir.listFiles()?.forEach { it.delete() }
+            at(tag).performClick(); settle()
+            waitFor("the pack from $tag", 40000) { state.busy == null && dir.listFiles()?.any { it.name.endsWith("-mess-pack.zip") } == true }
+            return MP.read(dir.listFiles()!!.first { it.name.endsWith("-mess-pack.zip") }.readBytes())
+        }
+        shot("95-send-to-the-station")
+        val loop = send("station-loop"); assertEquals("loop", loop.items.single().type)
+        val frames = Math.round(state.project.pat().len * 15.0 / state.project.bpm * 44100)
+        assertEquals("a loop is whole bars", frames.toDouble(), com.tideclock.messmachine.engine.Wav.read("k", loop.items[0].wav).data.size.toDouble(), 2.0)
+        val stems = send("station-stems"); assertEquals("a stem per sound", 2, stems.items.size)
+        assertTrue(stems.items.all { it.type == "stem" && it.bpm == state.project.bpm.toDouble() })
+        state.edit { sel = 0 }; settle(); val one = send("station-sound"); assertEquals("sound", one.items.single().type)
+        // and back in: a sound with a chain, and a chain on its own
+        val it0 = one.items[0]
+        val pack = MP.zip(com.tideclock.messmachine.engine.MessPack.Pack("Back again", 92.0, "", listOf(com.tideclock.messmachine.engine.MessPack.Item("Fuzzed up", "sound", chain = "n.muff:0.6,0.5,0.5", wav = it0.wav)),
+            listOf(com.tideclock.messmachine.engine.MessPack.Chain("My wall", "n.hall:0.5,0.5,0.4"))))
+        rule.runOnUiThread { state.edit { clearPad(5) }; state.importPack(pack) }; settle()
+        waitFor("the pack to land", 40000) { state.busy == null && state.project.kit.any { k -> state.lib.titleOf(k) == "Fuzzed up" } }
+        assertEquals("My wall", state.rackMine.first().first)
+        // a chain printed on a sound, from the sample sheet, and Undo
+        val before = state.project.kit[0]
+        rule.runOnUiThread { state.overlay = Overlay.Doctor(before) }; settle()
+        at("dtab-shape").performClick(); settle(); at("doc-rack").performClick(); settle()
+        shot("96-effects-on-a-sound")
+        at("rack-house-0").performClick(); settle()
+        waitFor("the effects to print", 40000) { state.busy == null && state.project.kit[0] != before }
+        rule.runOnUiThread { state.undo() }; settle()
+        assertEquals("Undo brings the plain sound back", before, state.project.kit[0])
+        rule.runOnUiThread { state.rackToss("My wall") }
     }
 
     @Test fun midiMapInTheNewLayout() {

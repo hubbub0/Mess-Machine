@@ -57,6 +57,7 @@ fun DoctorScreen(state: AppState, key: String) {
     var looping by remember { mutableStateOf(false) }
     var cuts by remember(key) { mutableStateOf(listOf<Double>()) }
     var chopMode by remember { mutableStateOf("equal") }
+    var fxOpen by remember { mutableStateOf(false) }
     var chopN by remember { mutableStateOf(4) }
     var sens by remember { mutableStateOf(.5f) }
     // Dec 15 (MM-P83): how long auto chop waits after a cut before it may cut again, and what it heard (drawn on the wave)
@@ -312,6 +313,16 @@ fun DoctorScreen(state: AppState, key: String) {
                 // Dec 16 (MM-P104): steady room noise out (hiss, hum, fan), learned from the take's quietest half second
                 // MM-P108 (Dec 16): "Clean" also named the clean screen, so the noise tool is De-hiss
                 Btn("De-hiss", { state.cleanSound(key) { state.overlay = null } }, small = true, tag = "doc-clean")
+                Btn("Effects", { fxOpen = !fxOpen }, on = fxOpen, small = true, tag = "doc-rack")
+            }
+            // Dec 27: whole chains printed on the sound (the station's own effects). One tap, and Undo takes it back
+            if (fxOpen) Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                if (state.rackMine.isNotEmpty()) {
+                    T("YOURS", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(bottom = 4.dp))
+                    Wrap(Modifier.padding(bottom = 10.dp), gap = 6.dp) { for ((i, m) in state.rackMine.withIndex()) Btn(m.first, { state.rackSound(key, m.first, m.second) { state.overlay = null } }, small = true, tag = "rack-mine-$i") }
+                }
+                T("READY MADE", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(bottom = 4.dp))
+                Wrap(Modifier.tagged("rack-house"), gap = 6.dp) { for ((i, m) in com.tideclock.messmachine.engine.Rack.HOUSE.withIndex()) Btn(m.first, { state.rackSound(key, m.first, m.second) { state.overlay = null } }, small = true, tag = "rack-house-$i") }
             }
             // choke group: a sound in a group cuts off the others in it
             // MM-P93 (Tyler: "Choke's gotta have an icon")

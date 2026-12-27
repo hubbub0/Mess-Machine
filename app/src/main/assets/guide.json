@@ -1,20 +1,22 @@
 {
-  "title": "Jam key and your drawn Faces",
+  "title": "Packs to and from the station, and effects on a sound",
   "thisBuild": [
-    "Jam key: tap the key readout on the dock, then Listen. Pick What's playing or Mic. It shows the key it hears, how sure it is, the next best key and the last 4 chords. Use this key sets the mess to it (Undo puts it back). Keep on keeps listening after the panel closes.",
-    "While it listens, the dock readout shows a small ear and the key it hears.",
-    "Sounds now show their key (or their note, for one-note sounds) in the Sounds list, a pad's Sounds door and the sample sheet.",
-    "The Face skins Shed Head, Runny, Door Mouth and Root Egg are now your drawings: ink on cream, the same shapes and parts. Classic is unchanged. Each eye got a small bolt for eye Hold, since the drawings had no spot for it.",
-    "Everything from the Dec 23 sweep is still in: hold a key for its settings, the new reverb, Squash, Capture by swiping left on Rec."
+    "Files has a new card, Send to the station: this pad's sound, this loop, the loop in stems, or the song in stems. Each saves one pack you open in the Brotherwife station's Bucket.",
+    "Share a pack or any sound file to Mess Machine from another app, or use Open a mess or a pack in Files. Sounds land on free pads and in Your Workbench.",
+    "Open a sound, then Shape, then Effects: 16 ready made chains, one tap prints one on the sound. Undo brings the plain sound back. Chains sent from the station show up there as Yours.",
+    "The Drive and Fuzz pedals have about 22 dB less of the harsh false notes they used to add on high notes.",
+    "Everything from the last build is still in: Jam key and your drawn Faces."
   ],
   "watch": [
-    "Play your ukulele into Listen with Mic: does it land on the key you are in within a few seconds?",
-    "Play each drawn Face: does every part answer where your finger lands?",
+    "Play Drive and Fuzz high up the neck: smoother, or did they lose something you liked?",
+    "Try Two guitars, too loud and Sunburnt tape on a guitar take. Do they sound like something you would use?",
+    "Send a loop to the station and lay it end to end there: any click at the join?",
     "Still wanted: one Latency note from the Fold (Settings, Latency, then the bug button)."
   ],
   "limits": [
-    "Listen can swap a key with its twin that has the same notes (C major and A minor). The panel always names both.",
-    "On the drawn Faces the jaw no longer drops; the mouth is part of the picture.",
-    "Nothing in this build has been heard on a phone yet: Listen with a real mic most of all."
+    "Nobody has heard these effects on a phone yet. They were measured and tested, not listened to.",
+    "A pack takes the pads that are free. With every pad full, the sounds wait in Your Workbench.",
+    "Mess Machine's sounds are one channel, so wide effects lose their width when they are printed here. The station keeps it.",
+    "Listen can swap a key with its twin that has the same notes (C major and A minor). The panel always names both."
   ]
 }

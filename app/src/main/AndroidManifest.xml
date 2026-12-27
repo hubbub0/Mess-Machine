@@ -71,6 +71,20 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="content" android:mimeType="application/json" />
             </intent-filter>
+            <!-- Dec 27: a pack from the Brotherwife station, or any sound, shared or opened from another app -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/x-zip-compressed" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="application/zip" />
+                <data android:scheme="content" android:mimeType="application/x-zip-compressed" />
+            </intent-filter>
             <!-- accounts: an invite (j) or a share link (m), from the "Open in Mess Machine" button on the site's pages -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

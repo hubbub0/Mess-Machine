@@ -98,12 +98,25 @@ fun FilesScreen(state: AppState) {
                 }
             }
         }
+        // Dec 27: straight into the Brotherwife station's Bucket, or a new song there
+        Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+            Column {
+                T("SEND TO THE STATION", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                Wrap(Modifier.padding(top = 6.dp).tagged("station-chips")) {
+                    val L = Project.LETTERS[P.cur]
+                    Btn("This pad's sound", { state.sendPack("sound") }, small = true, enabled = (P.kit.getOrNull(P.sel) ?: "").isNotEmpty(), tag = "station-sound")
+                    Btn("Loop $L", { state.sendPack("loop") }, small = true, tag = "station-loop")
+                    Btn("Loop $L in stems", { state.sendPack("stems") }, small = true, tag = "station-stems")
+                    Btn("The song in stems", { state.sendPack("song") }, small = true, enabled = P.songLen() > 0, tag = "station-song")
+                }
+            }
+        }
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
             Column {
                 T("SITE AND PHONE", size = 12.sp, color = C.Yellow, spacing = .1.em)
                 androidx.compose.foundation.layout.Spacer(Modifier.size(1.dp, 6.dp))
                 Wrap(Modifier) {
-                    Btn("Open a mess file", { pick(arrayOf("application/json", "text/plain", "application/octet-stream")) }, small = true)
+                    Btn("Open a mess or a pack", { pick(arrayOf("application/json", "text/plain", "application/zip", "application/octet-stream", "audio/*")) }, small = true, tag = "mess-open")
                     Btn("Share this mess", { state.shareMess() }, small = true)
                 }
             }

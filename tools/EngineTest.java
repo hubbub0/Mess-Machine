@@ -1621,6 +1621,39 @@ public class EngineTest {
       check(cs.data.length == cn.length && dropDb > 10 && Math.abs(toneDb) < 1.5 && Clean.INSTANCE.quietest(cn, rate, .5) < .34,
         String.format("Clean: the hiss drops %.1f dB, the tone moves %.2f dB, the quiet part found at %.2f", dropDb, toneDb, Clean.INSTANCE.quietest(cn, rate, .5)));
     }
+    // Dec 27: the effects rack (Rack.kt, the same code the Brotherwife station runs) and packs (MessPack.kt)
+    {
+      int n = 2 * rate; float[] rx = new float[n]; int bad = 0, quiet = 0, tried = 0;
+      for (int i = 0; i < n; i++) rx[i] = (float) (.4 * Math.exp(-(i % (rate / 2)) / 9000.0) * (Math.sin(2 * Math.PI * 110 * i / rate) + .5 * Math.sin(2 * Math.PI * 1760 * i / rate)));
+      StringBuilder why = new StringBuilder();
+      for (kotlin.Pair<String, String> h : Rack.HOUSE) {
+        String c = Rack.INSTANCE.write(Rack.INSTANCE.read(h.getSecond())); tried++;
+        if (!c.equals(h.getSecond())) { bad++; why.append(" [").append(h.getFirst()).append(" changes when read back: ").append(c).append("]"); }
+        float[] o = Rack.INSTANCE.mono(rx, rate, 120, h.getSecond(), false); double pw = 0; boolean ok = o.length >= n;
+        for (float v : o) { if (Float.isNaN(v) || Float.isInfinite(v) || Math.abs(v) > 4) ok = false; pw += v * v; }
+        if (!ok) { bad++; why.append(" [").append(h.getFirst()).append("]"); }
+        if (Math.sqrt(pw / o.length) < .003) quiet++;
+        float[] lo = Rack.INSTANCE.mono(rx, rate, 120, h.getSecond(), true); if (lo.length != n) { bad++; why.append(" [").append(h.getFirst()).append(" loop length ").append(lo.length).append("]"); }
+      }
+      check(tried == 16 && bad == 0 && quiet == 0, "Rack: 16 ready made chains print cleanly on a sound and keep a loop's length" + why);
+
+      java.util.List<MessPack.Item> its = new java.util.ArrayList<>();
+      its.add(new MessPack.Item("Fuzz A / odd \u00e9 name?", "note", "keys", 45, 0, 0, "n.muff:0.5,0.5,0.5", Wav.writeMono16(rx, rate)));
+      its.add(new MessPack.Item("Beat", "loop", "drums", -1, 92.5, 2, "", Wav.writeMono16(rx, rate)));
+      byte[] z = MessPack.zip(new MessPack.Pack("Test pack", 92.5, "A minor", its, java.util.List.of(new MessPack.Chain("Mine", "n.hall:0.4,0.4,0.3"))));
+      MessPack.Pack pq = MessPack.read(z, 64);
+      check(MessPack.isZip(z) && pq.items.size() == 2 && pq.chains.size() == 1 && pq.name.equals("Test pack") && pq.bpm == 92.5 && pq.items.get(0).note == 45 && pq.items.get(1).bars == 2
+        && pq.items.get(0).name.equals("Fuzz A / odd \u00e9 name?") && pq.items.get(0).chain.equals("n.muff:0.5,0.5,0.5") && Wav.read("k", pq.items.get(1).wav).data.length == n, "MessPack: a pack reads back whole");
+      java.util.zip.ZipInputStream zi = new java.util.zip.ZipInputStream(new ByteArrayInputStream(z)); int files = 0; long bytes = 0; java.util.zip.ZipEntry ze;
+      while ((ze = zi.getNextEntry()) != null) { files++; bytes += zi.readAllBytes().length; }
+      check(files == 3 && bytes > 4L * n, "MessPack: Java's own zip reader opens it (" + files + " files)");
+      if (a.length > 1) java.nio.file.Files.write(java.nio.file.Paths.get(a[1], "test mess pack.zip"), z);
+      int threw = 0; for (int cut : new int[]{10, z.length / 2, z.length - 30}) try { MessPack.read(java.util.Arrays.copyOf(z, cut), 64); } catch (Exception x) { if (x instanceof EngineIOException) threw++; }
+      check(threw == 3, "MessPack: a cut off pack says so instead of crashing (" + threw + " of 3)");
+      String fx = System.getenv("STATION_PACK");
+      if (fx != null) { MessPack.Pack s1 = MessPack.read(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(fx)), 64); check(!s1.items.isEmpty(), "MessPack: the station's own pack opens: " + s1.name + ", " + s1.items.size() + " sounds, " + s1.chains.size() + " chains, first \"" + s1.items.get(0).name + "\" " + Wav.read("k", s1.items.get(0).wav).seconds() + " s"); }
+      float[] le = MessPack.loopExact(new float[]{1, 1, 0, 0, .5f, .25f}, 2); check(le.length == 4 && le[0] == 1.5f && le[1] == 1.25f, "MessPack: a loop's ring lands on its start");
+    }
     // Dec 16 (MM-P105, Tyler: "get the phone to reject its own sound for recording"): Unplay takes what the app played
     // out of a mic take; the take is at 44.1 kHz, the app plays at 48 kHz, the room delays, dulls and echoes it
     {
