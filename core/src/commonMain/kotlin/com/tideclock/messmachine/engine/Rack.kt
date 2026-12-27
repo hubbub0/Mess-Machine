@@ -1,6 +1,7 @@
 package com.tideclock.messmachine.engine
 
 import kotlin.jvm.JvmField
+import kotlin.jvm.JvmOverloads
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -30,6 +31,8 @@ object Rack {
         @JvmField val id: String, @JvmField val name: String, @JvmField val kind: String, @JvmField val from: String,
         @JvmField val knobs: Array<String>, @JvmField val defs: FloatArray, @JvmField val what: String,
         @JvmField val stops: Map<Int, Array<String>> = emptyMap(),
+        /** Off the menu since the merge (BCC-34), and still played exactly as before wherever a saved chain has it. */
+        @JvmField val old: Boolean = false,
     )
     /** One effect in a chain. */
     class Step(@JvmField val id: String, @JvmField val knobs: FloatArray, @JvmField val on: Boolean = true)
@@ -37,18 +40,32 @@ object Rack {
     private val BEATS = arrayOf("1/16", "1/8", "3/16", "1/4", "3/8", "1/2")
     private val GATES = arrayOf("1/32", "1/16", "1/8", "1/4")
 
+    /** The recorded places Space can play in, in the order of its Room knob, and the files both apps keep them under. */
+    @JvmField val ROOMS: Array<String> = arrayOf("Empty pool", "Stairwell", "Church", "Tin shed", "Bathroom", "Garage", "Storm drain", "Water tank", "Gym", "Closet", "Van")
+    @JvmField val ROOM_FILES: Array<String> = arrayOf("pool", "stairwell", "church", "shed", "bathroom", "garage", "drain", "tank", "gym", "closet", "van")
+    /** Which room a chain wants, or -1 when Space isn't on in it. */
+    fun room(chain: String): Int { val s = read(chain).firstOrNull { it.on && it.id == "n.space" } ?: return -1; return stop(unit("n.space")!!, 3, s.k(3)) }
+
     @JvmField val ALL: List<Unit> = Pedals.ALL.filter { it.id != "tuner" }.map { p ->
         val kind = when (p.id) { "squash" -> "Level"; "drive", "fuzz", "crush" -> "Dirt"; "delay" -> "Echo"; "verb" -> "Space"; "octave", "synth" -> "Pitch"; "trem" -> "Rhythm"; else -> "Movement" }
         val st = when (p.id) { "delay" -> mapOf(0 to BEATS); "verb" -> mapOf(0 to arrayOf("Room", "Spring", "Shimmer")); "trem" -> mapOf(0 to arrayOf("1/2", "1/4", "1/8 triplet", "1/8", "1/16")); "synth" -> mapOf(0 to arrayOf("Saw", "Square", "Sub", "Fifths")); else -> emptyMap() }
-        Unit("p." + p.id, p.name, kind, "pedal", p.knobs, p.defs, p.what, st)
+        // BCC-34 (Tyler: "fewer better"): Delay, Crush, Drive and Squash took in the throw that did nearly the same job. The first
+        // setting of the new knob is the pedal as it was, so a chain saved before this sounds the same.
+        when (p.id) {
+            "delay" -> Unit("p.delay", "Delay", kind, "pedal", arrayOf("Time", "Repeats", "Mix", "Duck", "Kind"), floatArrayOf(.4f, .4f, .35f, 0f, 0f), "Echoes in time with the beat. Duck turns them down while you play.", st + mapOf(4 to arrayOf("Warm", "Bright")))
+            "crush" -> Unit("p.crush", "Crush", kind, "pedal", p.knobs + "Kind", p.defs + 0f, p.what, mapOf(3 to arrayOf("Gritty", "Hard steps")))
+            "drive" -> Unit("p.drive", "Drive", kind, "pedal", p.knobs + "Kind", p.defs + 0f, p.what, mapOf(2 to arrayOf("Pedal", "Whole mix")))
+            "squash" -> Unit("p.squash", "Squash", kind, "pedal", p.knobs + "Kind", p.defs + 0f, "Evens out loud and quiet. Glue holds a whole mix together.", mapOf(2 to arrayOf("Pedal", "Glue")))
+            else -> Unit("p." + p.id, p.name, kind, "pedal", p.knobs, p.defs, p.what, st)
+        }
     } + listOf(
         // the master throws
-        Unit("t.echo", "Echo throw", "Echo", "throw", arrayOf("Time", "Feedback", "Tone", "Amount"), floatArrayOf(.4f, .6f, 1f, .6f), "Bright repeats that keep going.", mapOf(0 to BEATS)),
+        Unit("t.echo", "Echo throw", "Echo", "throw", arrayOf("Time", "Feedback", "Tone", "Amount"), floatArrayOf(.4f, .6f, 1f, .6f), "Bright repeats that keep going.", mapOf(0 to BEATS), true),
         Unit("t.gate", "Gate", "Rhythm", "throw", arrayOf("Rate", "Smooth", "Amount"), floatArrayOf(1f / 3, .18f, 1f), "Chops the sound on the beat.", mapOf(0 to GATES)),
         Unit("t.stutter", "Stutter", "Broken", "throw", arrayOf("Length", "Every"), floatArrayOf(2f / 3, .5f), "Grabs a bit and repeats it.", mapOf(0 to GATES, 1 to arrayOf("Beat 4", "2 and 4", "All"))),
         Unit("t.pump", "Pump", "Rhythm", "throw", arrayOf("Depth", "Rate", "Release"), floatArrayOf(.8f, .5f, .6f), "Ducks on the beat, like a kick is pushing it.", mapOf(1 to arrayOf("1/2 beat", "1 beat", "2 beats"))),
-        Unit("t.crush", "Crush throw", "Dirt", "throw", arrayOf("Bits", "Rate", "Amount"), floatArrayOf(.5f, .5f, 1f), "Hard digital steps."),
-        Unit("t.dirty", "Dirty", "Dirt", "throw", arrayOf("Drive", "Tone", "Amount"), floatArrayOf(.5f, 1f, 1f), "The whole mix, driven."),
+        Unit("t.crush", "Crush throw", "Dirt", "throw", arrayOf("Bits", "Rate", "Amount"), floatArrayOf(.5f, .5f, 1f), "Hard digital steps.", old = true),
+        Unit("t.dirty", "Dirty", "Dirt", "throw", arrayOf("Drive", "Tone", "Amount"), floatArrayOf(.5f, 1f, 1f), "The whole mix, driven.", old = true),
         Unit("t.ring", "Ring", "Pitch", "throw", arrayOf("Pitch", "Amount"), floatArrayOf(.4f, .8f), "Metal bell tones that don't fit the key."),
         Unit("t.rev", "Reverse", "Broken", "throw", arrayOf("Piece"), floatArrayOf(1f), "Plays it backwards, whole or in pieces.", mapOf(0 to arrayOf("Each beat", "Half bar", "Bar", "All of it"))),
         Unit("t.flange", "Flanger", "Movement", "throw", arrayOf("Rate", "Depth", "Feedback", "Amount"), floatArrayOf(.35f, .7f, .5f, 1f), "A jet passing over."),
@@ -73,7 +90,7 @@ object Rack {
         Unit("n.robot", "Robot", "Pitch", "new", arrayOf("Note", "Breath", "Mix"), floatArrayOf(.5f, .2f, .85f), "Your sound opens and shuts a synth. Great on drums and voices.", mapOf(0 to Array(25) { arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")[it % 12] + (1 + it / 12) })),
         Unit("n.crowd", "Crowd", "Movement", "new", arrayOf("Size", "Wander", "Mix"), floatArrayOf(.5f, .5f, .6f), "Six of you, all over the room, none quite together."),
         Unit("n.hall", "Hall", "Space", "new", arrayOf("Length", "Dark", "Mix"), floatArrayOf(.5f, .4f, .35f), "Two to twelve seconds of room."),
-        Unit("n.space", "Space", "Space", "new", arrayOf("Length", "Start", "Mix"), floatArrayOf(1f, 0f, .4f), "A real recorded place. Yours to swap."),
+        Unit("n.space", "Space", "Space", "new", arrayOf("Length", "Start", "Mix", "Room"), floatArrayOf(1f, 0f, .4f, 0f), "A real recorded place, from a closet to a church.", mapOf(3 to ROOMS)),
         Unit("n.back", "Backwards", "Space", "new", arrayOf("Length", "Mix"), floatArrayOf(.4f, .5f), "Reverb that swells up before the sound arrives."),
         Unit("n.phaser", "Phaser", "Movement", "new", arrayOf("Rate", "Depth", "Feedback", "Mix"), floatArrayOf(.25f, .7f, .4f, .5f), "A slow swirl of notches."),
         Unit("n.shift", "Bender", "Pitch", "new", arrayOf("Shift", "Feedback", "Mix"), floatArrayOf(.56f, .3f, .5f), "Slides every tone by the same amount, so nothing lines up."),
@@ -83,7 +100,7 @@ object Rack {
         Unit("n.twins", "Twins", "Movement", "new", arrayOf("Detune", "Spread", "Mix"), floatArrayOf(.35f, .8f, .5f), "Two more of you, one on each side."),
         Unit("n.swell", "Swell", "Level", "new", arrayOf("Time", "Sense"), floatArrayOf(.4f, .5f), "Hides the start of every note, like a volume pedal."),
         Unit("n.tilt", "Tilt", "Tone", "new", arrayOf("Dark to bright", "Low cut", "High cut"), floatArrayOf(.5f, 0f, 1f), "Lean it dark or bright, trim the ends."),
-        Unit("n.glue", "Glue", "Level", "new", arrayOf("Squeeze", "Speed"), floatArrayOf(.45f, .5f), "Holds it together without flattening it."),
+        Unit("n.glue", "Glue", "Level", "new", arrayOf("Squeeze", "Speed"), floatArrayOf(.45f, .5f), "Holds it together without flattening it.", old = true),
     )
 
     /** Chains to start from, the same ones the station's templates use. */
@@ -107,7 +124,7 @@ object Rack {
     )
 
     /** A one-channel sound through a chain, back to one channel (Mess Machine's sounds are mono). */
-    fun mono(x: FloatArray, rate: Int, bpm: Int, chain: String, loop: Boolean): FloatArray { val o = run(x, x, rate, bpm, read(chain), loop, null); return FloatArray(o[0].size) { (o[0][it] + o[1][it]) * .5f } }
+    @JvmOverloads fun mono(x: FloatArray, rate: Int, bpm: Int, chain: String, loop: Boolean, ir: FloatArray? = null): FloatArray { val o = run(x, x, rate, bpm, read(chain), loop, if (ir == null) null else arrayOf(ir)); return FloatArray(o[0].size) { (o[0][it] + o[1][it]) * .5f } }
 
     fun unit(id: String): Unit? = ALL.firstOrNull { it.id == id }
     /** Which setting a stepped knob is on. */
@@ -139,7 +156,7 @@ object Rack {
         var t = 0f
         val s16 = 60f / max(40, bpm) / 4
         for (c in chain) if (c.on) t = max(t, when (c.id) {
-            "p.delay" -> s16 * Pedals.delaySteps(c.k(0)) * (2 + 10 * c.k(1))
+            "p.delay" -> if (c.k(4) >= .5f) (s16 * FxParams.echoSteps(c.k(0)) * (2 + 9 * c.k(1))).toFloat() else s16 * Pedals.delaySteps(c.k(0)) * (2 + 10 * c.k(1))
             "p.verb" -> if (Pedals.verbType(c.k(0)) == 2) 2.5f + 3 * c.k(1) else 1f + 2.5f * c.k(1)
             "t.echo" -> (s16 * FxParams.echoSteps(c.k(0)) * (2 + 9 * c.k(1))).toFloat()
             "n.hall" -> hallSec(c.k(0)); "n.space" -> if (loop) .2f else irSec * (.1f + .9f * c.k(0)); "n.worn", "n.stairs" -> s16 * FxParams.echoSteps(c.k(0)).toFloat() * (2 + 11 * c.k(1)); "n.gated" -> .8f; "n.freeze" -> .5f; "n.crowd" -> .1f; "n.back" -> 1.2f
@@ -205,8 +222,15 @@ object Rack {
     }
 
     private fun one(s: Step, l: FloatArray, r: FloatArray, x: Ctx, ir: Array<FloatArray>?) {
-        val k = FloatArray(4) { s.k(it) }
-        if (s.id.startsWith("p.")) { pedal(s, l, r, x); return }
+        val k = FloatArray(5) { s.k(it) }
+        when {
+            s.id == "p.delay" -> { delay(s, l, r, x, k); return }
+            s.id == "p.crush" && k[3] >= .5f -> { crush(l, r, k); return }
+            s.id == "p.drive" && k[2] >= .5f -> { dirty(l, r, x, floatArrayOf(k[0], k[1], 1f)); return }
+            s.id == "p.squash" && k[2] >= .5f -> { glue(l, r, x, floatArrayOf(k[0], .5f)); val g = .5f + k[1]; for (i in l.indices) { l[i] *= g; r[i] *= g }; return }
+            s.id == "p.octave" -> { octave(l, r, x, k); return }
+            s.id.startsWith("p.") -> { pedal(s, l, r, x); return }
+        }
         when (s.id) {
             "t.echo" -> echo(l, r, x, k); "t.gate" -> gate(l, r, x, k); "t.stutter" -> stutter(l, r, x, k); "t.pump" -> pump(l, r, x, k)
             "t.crush" -> crush(l, r, k); "t.dirty" -> dirty(l, r, x, k); "t.ring" -> ring(l, r, x, k); "t.rev" -> reverse(l, r, x, k)
@@ -231,6 +255,35 @@ object Rack {
         val b = Pedals.Board(x.rate); b.configure(setOf(id), kn, x.bpm); b.reset()
         val w2 = FloatArray(r.size); b.process(r, 0, r.size, w2)
         for (i in l.indices) { l[i] += wide[i]; r[i] -= w2[i] }
+    }
+
+    /** The Delay, with both kinds of repeat. Ducking turns only the echoes down while the sound itself is playing. */
+    private fun delay(s: Step, l: FloatArray, r: FloatArray, x: Ctx, k: FloatArray) {
+        val dl = l.copyOf(); val dr = r.copyOf()
+        if (k[4] >= .5f) echo(l, r, x, floatArrayOf(k[0], k[1], 1f, k[2])) else pedal(s, l, r, x)
+        if (k[3] < .01f) return
+        val up = (1 - exp(-1.0 / (.006 * x.rate))).toFloat(); val dn = (1 - exp(-1.0 / (.22 * x.rate))).toFloat(); var e = 0f; var top = 1e-4f
+        for (i in dl.indices) top = max(top, max(abs(dl[i]), abs(dr[i])))
+        for (i in l.indices) {
+            val v = max(abs(dl[i]), abs(dr[i])) / top; e += (v - e) * (if (v > e) up else dn)
+            val g = 1 - k[3] * min(1f, e * 3f); l[i] = dl[i] + (l[i] - dl[i]) * g; r[i] = dr[i] + (r[i] - dr[i]) * g
+        }
+    }
+    /** [a] moved by [semis] with its length kept (Bake's shifter). A loop is moved once, joined to itself, and laid end to end. */
+    private fun moved(a: FloatArray, semis: Double, x: Ctx): FloatArray {
+        val p = 2.0.pow(semis / 12); val n = x.period
+        if (n <= 0 || a.size < n) return Bake.shift(a, p)
+        val pad = min(n, x.rate / 4); val w = FloatArray(n + 2 * pad) { val i = it - pad; a[((i % n) + n) % n] }
+        val o = Bake.shift(w, p); val f = min(pad / 2, x.rate / 50); val one = FloatArray(n) { o[it + pad] }
+        for (i in 0 until f) { val t = i / f.toFloat(); one[n - f + i] = one[n - f + i] * (1 - t) + o[pad - f + i] * t }
+        return FloatArray(a.size) { one[it % n] }
+    }
+    private fun alike(l: FloatArray, r: FloatArray): Boolean { for (i in l.indices) if (l[i] != r[i]) return false; return true }
+    /** The octave below, on whole chords. Smoothed like the pedal, so it sits under the note like a bass. */
+    private fun octave(l: FloatArray, r: FloatArray, x: Ctx, k: FloatArray) {
+        val a = moved(l, -12.0, x); val b = if (alike(l, r)) a.copyOf() else moved(r, -12.0, x); val c = lp(1100.0, x.rate)
+        for (d in arrayOf(a, b)) { var z1 = 0f; var z2 = 0f; for (i in d.indices) { z1 += (d[i] - z1) * c; z2 += (z1 - z2) * c; d[i] = z2 } }
+        for (i in l.indices) { l[i] = l[i] * k[1] + a[i] * k[0] * 1.6f; r[i] = r[i] * k[1] + b[i] * k[0] * 1.6f }
     }
 
     /* ---------------- the throws: the master throws' own maths ---------------- */
@@ -334,8 +387,8 @@ object Rack {
         for (i in l.indices) { val a = (f[0].run(l[i]) + .7f * f[1].run(l[i])) * 2.5f; val b = (f[2].run(r[i]) + .7f * f[3].run(r[i])) * 2.5f; val g = mk.gain(l[i], r[i], a, b); l[i] = l[i] * (1 - k[2]) + a * g * k[2]; r[i] = r[i] * (1 - k[2]) + b * g * k[2] }
     }
     private fun harm(l: FloatArray, r: FloatArray, x: Ctx, k: FloatArray) {
-        val ratio = 2.0.pow(FxParams.harmSemis(k[0]) / 12.0); val a = Pedals.Shifter(x.rate, .06); val b = Pedals.Shifter(x.rate, .06)
-        for (i in l.indices) { l[i] += a.next(l[i], ratio) * k[1]; r[i] += b.next(r[i], ratio) * k[1] }
+        val h = FxParams.harmSemis(k[0]).toDouble(); val a = moved(l, h, x); val b = if (alike(l, r)) a else moved(r, h, x)
+        for (i in l.indices) { l[i] += a[i] * k[1]; r[i] += b[i] * k[1] }
     }
     private fun punch(l: FloatArray, r: FloatArray, x: Ctx, k: FloatArray) {
         val pa = FxParams.punchAmt(k[0]).toDouble(); val ps = FxParams.punchAmt(k[1]).toDouble(); val rt = x.rate
@@ -522,8 +575,19 @@ object Rack {
             dl[w] = l[i] + q * fb * 1.02f; dr[w] = r[i] + p * fb * 1.02f; if (++w == dl.size) w = 0; l[i] += p * k[3] * 1.3f; r[i] += q * k[3] * 1.3f }
     }
     private fun stairs(l: FloatArray, r: FloatArray, x: Ctx, k: FloatArray) {
-        val dt = (x.s16 * FxParams.echoSteps(k[0])).toInt().coerceAtLeast(8); val up = arrayOf(2.0, 1.4983, .5)[(k[2] * 2).roundToInt()]; val a = Pedals.Shifter(x.rate, .06); val b = Pedals.Shifter(x.rate, .067); val dl = FloatArray(dt); val dr = FloatArray(dt); var w = 0; val c = lp(5200.0, x.rate); var zl = 0f; var zr = 0f; val fb = k[1] * .92f
-        for (i in l.indices) { val p = a.next(dl[w], up); val q = b.next(dr[w], up); zl += (p - zl) * c; zr += (q - zr) * c; dl[w] = l[i] + zr * fb; dr[w] = r[i] + zl * fb; if (++w == dt) w = 0; l[i] += zl * k[3] * 1.3f; r[i] += zr * k[3] * 1.3f }
+        // the first two octaves are each moved from the sound itself, not from the repeat before, so a step up stays as clean as it started
+        val dt = (x.s16 * FxParams.echoSteps(k[0])).toInt().coerceAtLeast(8); val step = arrayOf(12.0, 7.0, -12.0)[(k[2] * 2).roundToInt()]; val fb = k[1] * .92f; val c = lp(5200.0, x.rate)
+        val sl = l.copyOf(); val sr = r.copyOf(); val same = alike(l, r); var g = k[3] * 1.3f; var pa = sl; var pb = sr
+        for (n in 1..8) {
+            if (g < .01f || abs(step * n) > 48 || n * dt >= l.size && x.period == 0) break
+            val far = abs(step * n) > 24
+            var a = if (far) moved(pa, step, x) else moved(sl, step * n, x); var b = if (same) a else if (far) moved(pb, step, x) else moved(sr, step * n, x); pa = a.copyOf(); pb = b
+            for (q in 0 until min(n, 3)) for (d in if (same) arrayOf(a) else arrayOf(a, b)) { var z = 0f; for (i in d.indices) { z += (d[i] - z) * c; d[i] = z } }
+            // sides swap on each repeat, as they did
+            if (n % 2 == 0) { val t = a; a = b; b = t }
+            for (i in n * dt until l.size) { l[i] += a[i - n * dt] * g; r[i] += b[i - n * dt] * g }
+            g *= fb
+        }
     }
     private fun gated(l: FloatArray, r: FloatArray, x: Ctx, k: FloatArray) {
         val v = Verb(x.rate); v.set(2.6f, 9000f, .004f, 0f); v.snap(); val hold = ((.05 + .55 * k[0] * k[0]) * x.rate).toInt(); val rel = exp(-1.0 / ((.16 * .06.pow(k[1].toDouble())) * x.rate)).toFloat(); val f = lp(90.0, x.rate); val s = lp(7.0, x.rate); var ef = 0f; var es = 0f; var left = 0; var g = 0f; val hp = Bq().set(HP, 180.0, .7, x.rate); val h2 = Bq().set(HP, 180.0, .7, x.rate); val m = k[2] * 3.4f
@@ -560,7 +624,8 @@ object Rack {
     fun read(t: String): List<Step> = t.split("|").mapNotNull { p ->
         val off = p.startsWith("!"); val q = if (off) p.substring(1) else p; val id = q.substringBefore(":").trim(); val u = unit(id) ?: return@mapNotNull null
         val v = q.substringAfter(":", "").split(",").map { it.trim().toFloatOrNull() }
-        Step(id, FloatArray(u.defs.size) { i -> (v.getOrNull(i) ?: u.defs[i]).let { if (it.isNaN()) u.defs[i] else it.coerceIn(0f, 1f) } }, !off)
+        val n = if (v.size < u.defs.size && v.all { it != null }) v.size else u.defs.size // a knob added since the chain was saved stays unsaid, and plays at its default
+        Step(id, FloatArray(n) { i -> (v.getOrNull(i) ?: u.defs[i]).let { if (it.isNaN()) u.defs[i] else it.coerceIn(0f, 1f) } }, !off)
     }.take(12)
 }
 

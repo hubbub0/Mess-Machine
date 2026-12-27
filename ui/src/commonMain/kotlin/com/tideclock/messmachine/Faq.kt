@@ -905,6 +905,7 @@ object Faq {
         Line("station-sound", "Send this pad's sound", "Packs the picked pad's sound for the Brotherwife station's Bucket, to rework or turn into an instrument."),
         Line("station-loop", "Send the loop", "Packs this loop as one recording, cut to whole bars, for the Brotherwife station."),
         Line("station-stems", "Send the loop in stems", "Packs each sound of this loop on its own, in whole bars, so the station can arrange them and hand them to Suno."),
+        Line("station-paste", "Paste a station link", "In the station, Send to Mess Machine then Copy link. This brings that pack straight in."),
         Line("station-song", "Send the song in stems", "Packs each sound of the whole song on its own for the Brotherwife station. Needs loops in the song lane."),
         Line("mess-open", "Open a mess or a pack", "Opens a mess file, a pack from the station, a zip of WAVs or a sound. Sounds land on free pads and in Your Workbench."),
         Line("stems-loop", "Stems: loop", "Each sound of this loop on its own WAV, all lined up from the start, for another music app."),

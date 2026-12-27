@@ -1,6 +1,7 @@
 package com.tideclock.messmachine.engine
 
 import kotlin.jvm.JvmField
+import kotlin.jvm.JvmOverloads
 import kotlin.jvm.JvmStatic
 
 /**
@@ -11,9 +12,11 @@ import kotlin.jvm.JvmStatic
 object MessPack {
     const val LIST = "pack.json"
     /** [type]: sound, loop, stem, note (one key of an instrument) or place. [note]: MIDI, or below 0 for none. [chain]: see Rack.read. */
-    class Item(
+    class Item @JvmOverloads constructor(
         @JvmField val name: String, @JvmField val type: String, @JvmField val role: String = "", @JvmField val note: Double = -1.0,
         @JvmField val bpm: Double = 0.0, @JvmField val bars: Int = 0, @JvmField val chain: String = "", @JvmField val wav: ByteArray = ByteArray(0),
+        /** The instrument or kit this belongs to, or empty. */
+        @JvmField val set: String = "",
     )
     class Chain(@JvmField val name: String, @JvmField val chain: String)
     class Pack(@JvmField val name: String, @JvmField val bpm: Double, @JvmField val key: String, @JvmField val items: List<Item>, @JvmField val chains: List<Chain>)
@@ -31,6 +34,7 @@ object MessPack {
             val m = LinkedHashMap<String, Any?>(); m["file"] = "$f.wav"; m["name"] = it.name; m["type"] = it.type
             if (it.role.isNotEmpty()) m["role"] = it.role; if (it.note >= 0) m["note"] = it.note; if (it.bpm > 0) m["bpm"] = it.bpm
             if (it.bars > 0) m["bars"] = it.bars.toDouble(); if (it.chain.isNotEmpty()) m["chain"] = it.chain
+            if (it.set.isNotEmpty()) m["set"] = it.set
             list.add(m); out.add("$f.wav" to it.wav)
         }
         val top = LinkedHashMap<String, Any?>(); top["kind"] = "mess-pack"; top["v"] = 1.0; top["from"] = "mess"; top["name"] = p.name
@@ -55,7 +59,7 @@ object MessPack {
         val items = (m["sounds"] as? List<*> ?: emptyList<Any?>()).mapNotNull { x ->
             val o = x as? Map<*, *> ?: return@mapNotNull null; val wav = files[o["file"] as? String ?: ""] ?: return@mapNotNull null
             Item(str(o["name"], 60).ifEmpty { "Sound" }, str(o["type"], 12).ifEmpty { "sound" }, str(o["role"], 12), if (o["note"] is Double) num(o["note"]) else -1.0,
-                num(o["bpm"]).coerceIn(0.0, 400.0), num(o["bars"]).toInt().coerceIn(0, 512), Rack.write(Rack.read(str(o["chain"], 2000))), wav)
+                num(o["bpm"]).coerceIn(0.0, 400.0), num(o["bars"]).toInt().coerceIn(0, 512), Rack.write(Rack.read(str(o["chain"], 2000))), wav, str(o["set"], 60))
         }.take(most)
         val chains = (m["chains"] as? List<*> ?: emptyList<Any?>()).mapNotNull { x -> val o = x as? Map<*, *> ?: return@mapNotNull null; val c = Rack.write(Rack.read(str(o["chain"], 2000))); if (c.isEmpty()) null else Chain(str(o["name"], 60).ifEmpty { "Chain" }, c) }.take(40)
         if (items.isEmpty() && chains.isEmpty()) throw EngineIOException("There are no sounds in that pack.")

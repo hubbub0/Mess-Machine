@@ -109,6 +109,8 @@ fun FilesScreen(state: AppState) {
                     Btn("Loop $L in stems", { state.sendPack("stems") }, small = true, tag = "station-stems")
                     Btn("The song in stems", { state.sendPack("song") }, small = true, enabled = P.songLen() > 0, tag = "station-song")
                 }
+                T("FROM THE STATION", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 10.dp))
+                Wrap(Modifier.padding(top = 6.dp)) { Btn("Paste a station link", { state.pasteStation() }, small = true, tag = "station-paste") }
             }
         }
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {

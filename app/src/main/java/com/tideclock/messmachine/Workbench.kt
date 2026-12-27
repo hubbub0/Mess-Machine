@@ -97,9 +97,9 @@ class Workbench(app: Context, private val lib: Library) : Bench {
     override fun addSample(kind: String, title: String, s: Sample, bpm: Double, beats: Int): String {
         val mk = try { KeyFinder.find(s.data, s.rate) } catch (_: Throwable) { "" }
         val b = BenchItem(newId(), kind, title.take(40), System.currentTimeMillis(), bpm = bpm, beats = beats, mkey = mk)
-        File(dir, b.id + ".wav").writeBytes(Wav.writeMono16(s.data, s.rate))
+        File(dir, b.id + ".wav").writeBytes(com.tideclock.messmachine.engine.Keyed.write(s))
         synchronized(items) { items.add(b); register(b); save() }
-        lib.putSample(keyOf(b), Sample(keyOf(b), s.data, s.rate).also { if (bpm > 0 && beats > 0) { it.bpm = bpm; it.beats = beats } })
+        lib.putSample(keyOf(b), Sample(keyOf(b), s.data, s.rate).also { it.baked = s.baked; it.own = s.own; if (bpm > 0 && beats > 0) { it.bpm = bpm; it.beats = beats } })
         return keyOf(b)
     }
 

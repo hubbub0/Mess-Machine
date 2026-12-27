@@ -22,6 +22,8 @@ class Sample(@JvmField val key: String, @JvmField val data: FloatArray, @JvmFiel
 
     /** SE-3: baked versions at other pitches with the length kept, index semitones + Bake.RANGE; null until baked. */
     @Volatile @JvmField var baked: Array<FloatArray?>? = null
+    /** BCC-35: the baked versions are recordings of their own (an instrument, see Keyed), so nothing may drop or remake them. */
+    @JvmField var own: Boolean = false
 
     /** SE-4: a loop's own tempo (0 for one-shots), so it can play at the mess's tempo. */
     @JvmField var bpm: Double = 0.0
