@@ -14,9 +14,11 @@ done
 gh release create "$tag" "$@" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$title" --notes "$notes" --prerelease || exit 1
 for i in $(seq 1 10); do
   sleep 6
-  code=$(curl -s -o /dev/null -w '%{http_code}' "https://api.github.com/repos/$GITHUB_REPOSITORY/releases/tags/$tag")
-  if [ "$code" = 200 ]; then echo "$tag is public"; exit 0; fi
-  echo "$tag answers $code from outside; publishing it again"
+  # Dec 27 (build 438): asking without a token from GitHub's shared runners hit the 60-an-hour limit (403) while the
+  # release was public, and failed the publish. What matters is that it is not a draft, so ask that with the token.
+  draft=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft -q .isDraft 2>/dev/null || echo unknown)
+  if [ "$draft" = false ]; then echo "$tag is public"; exit 0; fi
+  echo "$tag is a draft ($draft); publishing it again"
   gh release edit "$tag" --draft=false -R "$GITHUB_REPOSITORY" || true
 done
 echo "$tag is still not public"
