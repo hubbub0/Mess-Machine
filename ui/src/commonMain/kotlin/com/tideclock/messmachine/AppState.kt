@@ -2840,7 +2840,7 @@ class AppState(
      * with their ring laid over the start, so the station can lay them end to end.
      */
     /**
-     * MM-ST1 (Tyler, Dec 27): with a station key pasted in, the four SEND TO THE STATION keys upload the pack straight
+     * MM-ST1 (Tyler, Dec 27): with a station key pasted in, the five SEND TO COMMAND CENTER keys upload the pack straight
      * into the Hubbub Library of the brotherwife-command-center project (tagged mess-machine-pack), so the station finds it
      * with no file picked. Without one they share the zip as before. The key is a Hubbub worker key limited to that project.
      */
@@ -2852,10 +2852,10 @@ class AppState(
     val canSendToStation: Boolean get() = device.canHttpSend
     fun pasteStationKey() = device.clipboardText { t ->
         val k = t.trim()
-        if (k.length < 20 || k.contains(' ') || k.contains('\n')) say("Copy the station key first: Hubbub, Keys, the key made for Mess Machine.")
-        else { stationKey = k; prefs.edit().putString("stationKey", k).apply(); notes.trail("station key set"); say("Station key saved. The keys above now send straight to the station.") }
+        if (k.length < 20 || k.contains(' ') || k.contains('\n')) say("Copy the Command Center key first: Hubbub, Keys, the key made for Mess Machine.")
+        else { stationKey = k; prefs.edit().putString("stationKey", k).apply(); notes.trail("station key set"); say("Key saved. The keys above now send straight to Command Center.") }
     }
-    fun forgetStationKey() { stationKey = ""; prefs.edit().putString("stationKey", "").apply(); notes.trail("station key forgotten"); say("Station key removed. The keys share a file again.") }
+    fun forgetStationKey() { stationKey = ""; prefs.edit().putString("stationKey", "").apply(); notes.trail("station key forgotten"); say("Key removed. The keys share a file again.") }
 
     /** Upload [bytes] as one Library file; the error in words, or null when it landed. On the worker thread. */
     private fun uploadToStation(title: String, fileName: String, bytes: ByteArray): String? {
@@ -2865,8 +2865,8 @@ class AppState(
         fun said(r: Pair<Int, String>?): String? = when {
             r == null -> "this phone cannot send it"
             r.first == 0 -> "no connection"
-            r.first == 401 -> "the station key is not valid any more (paste a new one)"
-            r.first == 403 -> "the station key cannot add files to the station's project"
+            r.first == 401 -> "the Command Center key is not valid any more (paste a new one)"
+            r.first == 403 -> "the Command Center key cannot add files to its project"
             r.first !in 200..299 -> (Regex("\"error\"\\s*:\\s*\"([^\"]+)\"").find(r.second)?.groupValues?.get(1) ?: "Hubbub said ${r.first}")
             else -> null
         }
@@ -2895,6 +2895,7 @@ class AppState(
         if ((what == "loop" || what == "stems") && !project.pat().used()) { say("Loop ${Project.LETTERS[project.cur]} is empty."); return }
         val one = project.kit.getOrNull(project.sel) ?: ""
         if (what == "sound" && one.isEmpty()) { say("Pick a pad with a sound first."); return }
+        if (what == "kit" && project.kit.none { it.isNotEmpty() }) { say("There is no kit yet: every pad is empty."); return }
         busy = "Packing…"; notes.trail("send pack $what"); val p = project.copy(); val name = project.name.ifEmpty { "Untitled mess" }; val L = Project.LETTERS[p.cur]
         worker.execute {
             try {
@@ -2904,20 +2905,22 @@ class AppState(
                 fun role(k: String) = when (types.typeOf(k)) { "kick", "snare" -> "drums"; "hat", "perc" -> "perc"; "bass" -> "bass"; "pad" -> "pad"; "keys" -> "keys"; "voice" -> "vocal"; else -> "fx" }
                 val items = when (what) {
                     "sound" -> { val s = lib.load(one) ?: throw IllegalStateException("that sound could not be read"); val n = com.tideclock.messmachine.engine.AutoPitch.noteOf(s.data, s.rate, 0, s.data.size); listOf(MessPack.Item(lib.titleOf(one).ifEmpty { "Sound" }, "sound", role(one), n ?: -1.0, wav = Wav.writeMono16(s.data, s.rate))) }
+                    // BCC-47: the whole kit, one item a pad, pad order; a sound on two pads goes once
+                    "kit" -> p.kit.filter { it.isNotEmpty() }.distinct().mapNotNull { k -> lib.load(k)?.let { s -> val n = com.tideclock.messmachine.engine.AutoPitch.noteOf(s.data, s.rate, 0, s.data.size); MessPack.Item(lib.titleOf(k).ifEmpty { "Sound" }, "sound", role(k), n ?: -1.0, wav = Wav.writeMono16(s.data, s.rate)) } }
                     "loop" -> listOf(MessPack.Item("$name, loop $L", "loop", "fx", -1.0, p.bpm.toDouble(), bars, "", Wav.writeStereo16(MessPack.loopExact(Engine.bounce(p, lib, 44100, false, 1), frames), 44100)))
                     else -> Engine.bounceStems(p, lib, 44100, song, 1).map { (k, w) -> MessPack.Item(lib.titleOf(k).ifEmpty { "Sound" }, "stem", role(k), -1.0, p.bpm.toDouble(), bars, "", Wav.writeStereo16(MessPack.loopExact(w, frames), 44100)) }
                 }
                 if (items.isEmpty()) { main.post { busy = null; say("Nothing to send: every sound is muted or silent.") }; return@execute }
-                val title = when (what) { "sound" -> items[0].name; "loop" -> "$name loop $L"; "stems" -> "$name loop $L stems"; else -> "$name stems" }
+                val title = when (what) { "sound" -> items[0].name; "loop" -> "$name loop $L"; "kit" -> "$name kit"; "stems" -> "$name loop $L stems"; else -> "$name stems" }
                 val f = File(sharedDir(), slug(title) + "-mess-pack.zip")
                 val zip = MessPack.zip(MessPack.Pack(title, p.bpm.toDouble(), "", items, emptyList()))
                 f.writeBytes(zip)
                 // MM-ST1: straight into the station's Library when a station key is set
                 if (stationDirect) {
-                    main.post { busy = "Sending to the station…" }
+                    main.post { busy = "Sending to Command Center…" }
                     val err = uploadToStation(title, f.name, zip)
-                    main.post { busy = null; if (err == null) { notes.trail("sent to station ${zip.size / 1024} KB"); say("Sent \"$title\" to the station. It is in its new packs.") } else say("Could not send it: $err. Sharing the file instead."); if (err != null) share(f, "application/zip", "Send to the station") }
-                } else main.post { busy = null; share(f, "application/zip", "Send to the station") }
+                    main.post { busy = null; if (err == null) { notes.trail("sent to station ${zip.size / 1024} KB"); say("Sent \"$title\" to Command Center. It is in the Bucket, under From Mess Machine.") } else say("Could not send it: $err. Sharing the file instead."); if (err != null) share(f, "application/zip", "Send to Command Center") }
+                } else main.post { busy = null; share(f, "application/zip", "Send to Command Center") }
             } catch (e: Throwable) { main.post { busy = null; say("The pack failed: ${e.message}") } }
         }
     }

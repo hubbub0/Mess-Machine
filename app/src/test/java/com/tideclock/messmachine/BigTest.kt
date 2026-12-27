@@ -478,6 +478,8 @@ class BigTest : BigTestBase() {
         val stems = send("station-stems"); assertEquals("a stem per sound", 2, stems.items.size)
         assertTrue(stems.items.all { it.type == "stem" && it.bpm == state.project.bpm.toDouble() })
         state.edit { sel = 0 }; settle(); val one = send("station-sound"); assertEquals("sound", one.items.single().type)
+        // BCC-47: the whole kit goes as one pack, a sound a pad, no set, so it lands as single sounds
+        val kit = send("station-kit"); assertEquals("a sound for every different pad", state.project.kit.filter { it.isNotEmpty() }.distinct().size, kit.items.size); assertTrue(kit.items.all { it.type == "sound" && it.set.isEmpty() })
         // and back in: a sound with a chain, and a chain on its own
         val it0 = one.items[0]
         val pack = MP.zip(com.tideclock.messmachine.engine.MessPack.Pack("Back again", 92.0, "", listOf(com.tideclock.messmachine.engine.MessPack.Item("Fuzzed up", "sound", chain = "n.muff:0.6,0.5,0.5", wav = it0.wav)),

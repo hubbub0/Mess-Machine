@@ -1,23 +1,22 @@
 {
-  "title": "Take the drums out, send straight to the station",
+  "title": "Send to Command Center",
   "thisBuild": [
+    "Files: Send to the station is now Send to Command Center, with a new key, The whole kit. It sends the sound on every pad in one go.",
+    "Everything you send straight in shows up in Command Center's Bucket, under From Mess Machine, with Play and Bring it in.",
     "Open a sound, then Shape: Take the drums out and Take the bass out. Each makes two new pads, the part and everything else. The first tap tells you the one-time download (about 175 MB), the second starts it.",
     "Each split tells you how long it took. That number is the test: if one 8 bar loop takes over a minute, send a note.",
     "Files, STATION KEY: paste a Hubbub key once, and Send to the station goes straight into the station. No file to share and pick up.",
-    "Share links now open the web version on GitHub, so someone with no Hubbub sign-in can open a mess you share.",
-    "A new install starts smaller: Face and Beatbox open with Inchworm, the Live tab with Cocoon. The first lesson is just pads; banks and mute have their own lesson after Hold.",
-    "Five built-in loops got new names with no swearing (Fat Glide Freakers, Sick flippin beat, Snippy Flick, DysFunked hope i didnt flub it up)."
+    "Share links now open the web version on GitHub, so someone with no Hubbub sign-in can open a mess you share."
   ],
   "watch": [
+    "Paste the Command Center key once, send a kit, then open the Bucket there. Is every pad in it, and does Play sound right?",
     "Take the drums out of one of your own loops. How many seconds did it say, and how clean are the drums and the rest?",
-    "Try it on a loop with a real bass line: is the bass pad usable?",
-    "Paste the station key and send one loop. Does it show up in the station?"
+    "Try it on a loop with a real bass line: is the bass pad usable?"
   ],
   "limits": [
     "The splitter only takes out drums or bass. Guitars, synths and keys come out lumped together, so they stay in the rest.",
     "The first 0.1 second of a split can sound a little different from the original.",
     "The splitter is only in this app, not in the Google Play build, the web version or the iPhone app yet.",
-    "The station key is a Hubbub worker key limited to the station's project. It can do more than add files there, so remove it from Hubbub if the phone is lost.",
-    "The station does not list packs sent this way yet. Its own chat has the note."
+    "The Command Center key is a Hubbub worker key limited to that one project. It can do more than add files there, so remove it from Hubbub if the phone is lost."
   ]
 }

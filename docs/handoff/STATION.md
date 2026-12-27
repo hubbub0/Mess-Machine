@@ -30,8 +30,9 @@ Tags: [Certain] read or tested. [Likely] strong evidence, not tried on a phone. 
    THE STATION keys upload the pack zip straight into the Hubbub Library of project `brotherwife-command-center`
    (dept audio, tag `mess-machine-pack`, notes "Sent from Mess Machine"; POST /api/media up to 4 MB, else start, parts,
    finish). Without a key, or if the upload fails, they share the file as before. Android only (`Device.httpSend`).
-   **For the station's chat:** list Library files of that project tagged `mess-machine-pack` as new packs, so Tyler
-   never picks a file. [Certain] the station does not read them yet as far as this repo knows.
+   **The station reads them (BCC-47, Dec 27):** its Bucket lists Library files of that project tagged
+   `mess-machine-pack` under From Mess Machine, with Play and Bring it in. Files, The whole kit sends every different
+   pad sound as type `sound` with no `set`, so it lands as single sounds. The pack file still works as a backup.
    **The key:** Hubbub has no "add media only" key. The closest is a worker key limited to that one project (Keys,
    role worker, projects brotherwife-command-center); it can be revoked in Hubbub if the phone is lost.
 2. **Take the drums out / Take the bass out (MM-ST2).** Sample sheet, Shape, under De-hiss and Effects. Each makes two
