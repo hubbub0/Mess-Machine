@@ -138,3 +138,7 @@ station-sound | Dec 27: Send to the station word key, like the stems and MIDI ke
 station-stems | Dec 27: Send to the station word key, like the stems and MIDI keys above it
 station-paste | Dec 27: a word key under From the station, beside the Send word keys
 station-song | Dec 27: Send to the station word key, like the stems and MIDI keys above it
+doc-split-drums | Dec 27 (MM-ST2): a word key beside De-hiss and Effects, which have none either; Tyler draws the glyphs
+doc-split-bass | Dec 27 (MM-ST2): a word key beside De-hiss and Effects, which have none either; Tyler draws the glyphs
+station-key-paste | Dec 27 (MM-ST1): a word key beside Paste a station link, which has none either
+station-key-forget | Dec 27 (MM-ST1): a word key beside Paste a station link, which has none either

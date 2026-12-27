@@ -111,11 +111,11 @@ fun FilesScreen(state: AppState) {
                     Btn("The song in stems", { state.sendPack("song") }, small = true, enabled = P.songLen() > 0, tag = "station-song")
                 }
                 T("FROM THE STATION", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 10.dp))
-                Wrap(Modifier.padding(top = 6.dp)) { Btn("Paste a station link", { state.pasteStation() }, small = true, tag = "station-paste") }
-                // MM-ST1 (Dec 27): the key that lets the keys above send straight in (Android only)
-                if (state.canSendToStation) {
-                    T("STATION KEY", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 10.dp))
-                    Wrap(Modifier.padding(top = 6.dp)) {
+                // MM-ST1 (Dec 27): beside it, the key that lets the keys above send straight in (Android only); one row of
+                // chips, so the Messes sheet keeps its 12 controls
+                Wrap(Modifier.padding(top = 6.dp).tagged("station-from")) {
+                    Btn("Paste a station link", { state.pasteStation() }, small = true, tag = "station-paste")
+                    if (state.canSendToStation) {
                         if (state.stationKey.isEmpty()) Btn("Paste station key", { state.pasteStationKey() }, small = true, tag = "station-key-paste")
                         else Btn("Remove station key", { state.forgetStationKey() }, small = true, tag = "station-key-forget")
                     }
