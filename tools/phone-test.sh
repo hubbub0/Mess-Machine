@@ -195,10 +195,13 @@ if [ -z "$xy" ]; then note "pad 6: NOT FOUND"; fail=1; else
   centre padmenu >/dev/null
   # Dec 24: on a slow emulator (100% janky frames, run 417 and 419) the 180 ms swipe was sometimes read as a tap and
   # nothing opened; if neither the FX strip nor a menu shows, swipe once more, slower, before calling it a failure
-  if ! grep -q -e 'resource-id="fxstrip-' -e 'resource-id="menu-hear"' -e 'resource-id="edit-tabs"' -e "✂ SAMPLE" -e "&#9986; SAMPLE" $OUT/ui-now.xml; then
-    note "pad swipe right: nothing opened on the first try, swiping again slower"
-    adb shell input swipe $1 $2 $(( $1 + 260 )) $2 400; sleep 2; shot 05b-pad-menu-again; centre padmenu >/dev/null
-  fi
+  # Dec 27 (note #32, nightly runs 417 and 423): one slower retry was not always enough on that emulator, so try twice
+  # more, slower each time (400 ms, then 700 ms), with a longer wait for the strip to draw
+  for slow in 400 700; do
+    grep -q -e 'resource-id="fxstrip-' -e 'resource-id="menu-hear"' -e 'resource-id="edit-tabs"' -e "✂ SAMPLE" -e "&#9986; SAMPLE" $OUT/ui-now.xml && break
+    note "pad swipe right: nothing opened yet, swiping again over $slow ms"
+    adb shell input swipe $1 $2 $(( $1 + 260 )) $2 $slow; sleep 3; shot 05b-pad-menu-$slow; centre padmenu >/dev/null
+  done
   # the Edit tray (New layout) has test names; the old popup menu (Classic) only its words
   # Dec 10: on the new layouts the default swipe right opens the pad's FX strip (Dec 9); the same swipe closes it
   if grep -q 'resource-id="fxstrip-' $OUT/ui-now.xml; then note "pad swipe right: FX strip opened"; adb shell input swipe $1 $2 $(( $1 + 260 )) $2 180; sleep 1
