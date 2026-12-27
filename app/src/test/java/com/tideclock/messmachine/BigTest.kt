@@ -494,7 +494,8 @@ class BigTest : BigTestBase() {
         assertTrue("one pad, not 25", state.project.kit.count { it.isNotEmpty() } <= full + 1)
         assertTrue("its keys are its own", state.lib.load(state.project.kit[pad])!!.own); assertTrue("the Padiano opened", pad in state.keyboards); shot("97-an-instrument-from-the-station")
         rule.runOnUiThread { state.toggleKeyboard(pad); state.overlay = null }; settle()
-        assertTrue("a station link is known", !state.stationLink("https://example.com/media/med-abc12345"))
+        assertTrue("only the station's own links are taken", !state.stationLink("https://example.com/media/med-my5tfqq8-f8e943ddc7205294deae7ca6"))
+        assertTrue("a real Library link is known", state.stationId("Pack: https://universe-canon.netlify.app/media/med-my5tfqq8-f8e943ddc7205294deae7ca6") == "med-my5tfqq8-f8e943ddc7205294deae7ca6" && state.stationId("messmachine://pack/med-my5tfqq8-f8e943ddc7205294deae7ca6") == "med-my5tfqq8-f8e943ddc7205294deae7ca6")
         // a chain printed on a sound, from the sample sheet, and Undo
         val before = state.project.kit[0]
         rule.runOnUiThread { state.overlay = Overlay.Doctor(before) }; settle()

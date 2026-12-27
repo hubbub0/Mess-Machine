@@ -2720,8 +2720,9 @@ class AppState(
 
     /** a file the person picked or another app shared: a mess, a pack from the Brotherwife station, or a sound */
     /** A link the station made for one pack: the app fetches that one file and nothing else. true: it was one. */
+    fun stationId(text: String): String? = STATION.find(text.trim())?.groupValues?.get(1)
     fun stationLink(text: String): Boolean {
-        val id = STATION.find(text.trim())?.groupValues?.get(1) ?: return false
+        val id = stationId(text) ?: return false
         notes.trail("station link"); say("Getting it from the station…"); importUri("https://universe-canon.netlify.app/media/$id"); return true
     }
     fun pasteStation() = device.clipboardText { t -> if (!stationLink(t)) say("Copy the link in the station first: Send to Mess Machine, then Copy link.") }
@@ -5957,7 +5958,7 @@ class AppState(
         private set
 
     // ours: messmachine://m/<token>, https://<site>/join/<token>, and (Nov 29) the play page's ?m=<token> and ?join=<token>
-    private val STATION = Regex("(?:messmachine://pack/|https://universe-canon\\.netlify\\.app/media/)(med-[A-Za-z0-9]{6,40})\\b")
+    private val STATION = Regex("(?:messmachine://pack/|https://universe-canon\\.netlify\\.app/media/)(med-[A-Za-z0-9-]{6,60})\\b")
     private val linkRe = Regex("(?:messmachine://|https?://[^/\\s]+/|https?://\\S*[?&])(j|join|m)[/=]([A-Za-z0-9_-]{16,80})")
 
     /** A link came in. true: it was one of ours. */
