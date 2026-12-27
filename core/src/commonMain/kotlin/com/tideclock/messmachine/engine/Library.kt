@@ -252,7 +252,7 @@ class Library @Throws(Exception::class) constructor(private val files: SoundFile
         /** The bundled sounds are FLAC (MM-8); your own sounds and older files are WAV. */
         @Throws(Exception::class)
         private fun decode(key: String, file: String, b: ByteArray): Sample {
-            return if (file.endsWith(".flac")) Flac.read(key, b) else Wav.read(key, b)
+            return if (file.endsWith(".flac")) Flac.read(key, b) else Keyed.read(key, b)
         }
     }
 }

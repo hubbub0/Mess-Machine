@@ -136,4 +136,5 @@ doc-rack | Dec 27: a word key beside De-hiss, which has no icon either; Tyler dr
 mess-open | Dec 27: the old Open a mess file key, now tagged for its help line; it never had an icon
 station-sound | Dec 27: Send to the station word key, like the stems and MIDI keys above it
 station-stems | Dec 27: Send to the station word key, like the stems and MIDI keys above it
+station-paste | Dec 27: a word key under From the station, beside the Send word keys
 station-song | Dec 27: Send to the station word key, like the stems and MIDI keys above it

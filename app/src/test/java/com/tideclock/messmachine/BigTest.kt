@@ -485,6 +485,16 @@ class BigTest : BigTestBase() {
         rule.runOnUiThread { state.edit { clearPad(5) }; state.importPack(pack) }; settle()
         waitFor("the pack to land", 40000) { state.busy == null && state.project.kit.any { k -> state.lib.titleOf(k) == "Fuzzed up" } }
         assertEquals("My wall", state.rackMine.first().first)
+        // BCC-35: 25 notes land as one instrument on one pad, with its Padiano open
+        val notes = (45..69).map { m -> com.tideclock.messmachine.engine.MessPack.Item("Fuzz $m", "note", "keys", m.toDouble(), wav = com.tideclock.messmachine.engine.Wav.writeMono16(FloatArray(8000) { i -> (.4 * Math.sin(2 * Math.PI * 440 * Math.pow(2.0, (m - 69) / 12.0) * i / 44100)).toFloat() }, 44100), set = "Fuzz") }
+        val full = state.project.kit.count { it.isNotEmpty() }
+        rule.runOnUiThread { state.edit { clearPad(6) }; state.importPack(MP.zip(com.tideclock.messmachine.engine.MessPack.Pack("Fuzz notes", 0.0, "", notes, emptyList()))) }; settle()
+        waitFor("the instrument to land", 40000) { state.busy == null && state.project.kit.any { k -> state.lib.titleOf(k) == "Fuzz" } }
+        val pad = state.project.kit.indexOfFirst { k -> state.lib.titleOf(k) == "Fuzz" }
+        assertTrue("one pad, not 25", state.project.kit.count { it.isNotEmpty() } <= full + 1)
+        assertTrue("its keys are its own", state.lib.load(state.project.kit[pad])!!.own); assertTrue("the Padiano opened", pad in state.keyboards); shot("97-an-instrument-from-the-station")
+        rule.runOnUiThread { state.toggleKeyboard(pad); state.overlay = null }; settle()
+        assertTrue("a station link is known", !state.stationLink("https://example.com/media/med-abc12345"))
         // a chain printed on a sound, from the sample sheet, and Undo
         val before = state.project.kit[0]
         rule.runOnUiThread { state.overlay = Overlay.Doctor(before) }; settle()

@@ -978,6 +978,7 @@ class AppState(
         for (k in project.kit.toSet()) {
             if (k.isEmpty()) continue
             val s = lib.get(k) ?: continue
+            if (s.own) continue // an instrument's keys are its own recordings
             if (!project.edit(k).bake) { if (s.baked != null && k !in baking) s.baked = null; continue }
             if (s.baked != null || k in baking || s.seconds() > Bake.MAX_SECONDS || bakedBytes() + bakeBytes(s) > BAKE_BUDGET) continue
             baking = baking + k
@@ -2718,6 +2719,13 @@ class AppState(
     }
 
     /** a file the person picked or another app shared: a mess, a pack from the Brotherwife station, or a sound */
+    /** A link the station made for one pack: the app fetches that one file and nothing else. true: it was one. */
+    fun stationLink(text: String): Boolean {
+        val id = STATION.find(text.trim())?.groupValues?.get(1) ?: return false
+        notes.trail("station link"); say("Getting it from the station…"); importUri("https://universe-canon.netlify.app/media/$id"); return true
+    }
+    fun pasteStation() = device.clipboardText { t -> if (!stationLink(t)) say("Copy the link in the station first: Send to Mess Machine, then Copy link.") }
+
     fun importUri(uri: String) {
         worker.execute {
             val b = try { device.readUri(uri) } catch (_: Throwable) { null }
@@ -2740,13 +2748,21 @@ class AppState(
         if (busy != null) { say("One moment: still busy with the last job."); return }
         busy = "Unpacking…"; notes.trail("import pack ${b.size / 1024} KB")
         worker.execute {
-            var err = ""; val keys = ArrayList<String>(); var pack: MessPack.Pack? = null
+            var err = ""; val keys = ArrayList<String>(); var pack: MessPack.Pack? = null; var inst = ""
             try {
                 val p = MessPack.read(b); pack = p
-                for (it in p.items) try {
+                // BCC-35: notes that belong together land as one instrument, not a pad each
+                val sets = p.items.filter { it.type == "note" && it.note >= 0 }.groupBy { it.set }.filter { it.value.size >= 3 }
+                for ((set, l) in sets) try {
+                    val got = l.mapNotNull { n -> try { val s = Wav.read("pack", n.wav); val x = if (n.chain.isEmpty()) s.data else Rack.mono(s.data, s.rate, project.bpm.toDouble().roundToInt(), n.chain, false, roomFor(n.chain, s.rate)); Triple(n.note.roundToInt(), x, s.rate) } catch (_: Throwable) { null } }
+                    val rate = got.first().third; val title = set.ifEmpty { p.name.removeSuffix(" notes") }.ifEmpty { "Instrument" }
+                    val s = com.tideclock.messmachine.engine.Keyed.from("pack", got.filter { it.third == rate }.map { it.first to it.second }, rate) ?: throw IllegalStateException("too few notes")
+                    keys.add(bench.addSample("imp", title, s).also { k -> inst = k })
+                } catch (e: Throwable) { err = e.message ?: "that instrument would not open" }
+                for (it in p.items) if (sets.values.none { l -> it in l }) try {
                     val s0 = Wav.read("pack", it.wav); val tempo = if (it.bpm > 0) it.bpm else if (p.bpm > 0) p.bpm else project.bpm.toDouble()
                     val round = it.type == "loop" || it.type == "stem"
-                    val s = if (it.chain.isEmpty()) s0 else Sample("pack", Rack.mono(s0.data, s0.rate, tempo.roundToInt(), it.chain, round), s0.rate)
+                    val s = if (it.chain.isEmpty()) s0 else Sample("pack", Rack.mono(s0.data, s0.rate, tempo.roundToInt(), it.chain, round, roomFor(it.chain, s0.rate)), s0.rate)
                     keys.add(bench.addSample("imp", it.name, s, if (round) tempo else 0.0, it.bars * 4).also { k -> types.guessNow(k, s) })
                 } catch (e: Throwable) { err = e.message ?: "one sound would not open" }
             } catch (e: Throwable) { err = e.message ?: "that pack would not open" }
@@ -2754,16 +2770,31 @@ class AppState(
                 busy = null; val p = pack
                 if (p == null || (keys.isEmpty() && p.chains.isEmpty())) { say("That would not open: $err"); return@post }
                 for (c in p.chains) rackKeep(c.name, c.chain, quiet = true)
+                if (inst.isNotEmpty()) types.fix(inst, "keys")
                 val free = freePads(); val on = minOf(free.size, keys.size)
                 if (on > 0) edit { for (i in 0 until on) this.assign(free[i], keys[i]) }
                 if (on > 0) { bank = free[0] / Project.BANK; loadKit() }
                 overlay = null
                 val parts = ArrayList<String>()
+                val pad = if (inst.isEmpty()) -1 else project.kit.indexOf(inst)
+                if (pad >= 0) { edit { sel = pad }; if (pad !in keyboards) toggleKeyboard(pad) }
+                if (pad >= 0 && keys.size == 1) { say("\"${lib.titleOf(inst)}\" is on pad ${pad + 1} as one instrument. Play it on the Padiano."); return@post }
                 if (keys.isNotEmpty()) parts.add("${keys.size} sound${if (keys.size == 1) "" else "s"}" + (if (on == keys.size) " on pads" else if (on == 0) " in Your Workbench (every pad is full)" else ", $on on pads, the rest in Your Workbench"))
                 if (p.chains.isNotEmpty()) parts.add("${p.chains.size} effect chain${if (p.chains.size == 1) "" else "s"}")
                 say((if (p.name.isEmpty()) "In: " else "\"${p.name}\" is in: ") + parts.joinToString(" and ") + ".")
             }
         }
+    }
+
+    /** The recorded room a chain's Space plays in, at [rate], or null when it has none. Kept once read. */
+    private val rooms = HashMap<String, FloatArray>()
+    private fun roomFor(chain: String, rate: Int): FloatArray? {
+        val i = Rack.room(chain); if (i < 0) return null
+        val id = "${Rack.ROOM_FILES[i]}@$rate"; rooms[id]?.let { return it }
+        return try {
+            val s = com.tideclock.messmachine.engine.Flac.read("room", device.readAsset("rooms/${Rack.ROOM_FILES[i]}.flac"))
+            (if (s.rate == rate) s.data else FloatArray((s.data.size.toLong() * rate / s.rate).toInt()) { k -> val t = k * s.rate.toDouble() / rate; val j = t.toInt(); val f = (t - j).toFloat(); val a = s.data[minOf(j, s.data.size - 1)]; a + (s.data[minOf(j + 1, s.data.size - 1)] - a) * f }).also { rooms[id] = it }
+        } catch (_: Throwable) { null }
     }
 
     /** Effect chains kept from packs or by hand: name and chain, a line each. */
@@ -2788,7 +2819,7 @@ class AppState(
                 if (s.seconds() > 100) return@let ""
                 val cut = s.data.copyOfRange((st * s.data.size).toInt().coerceIn(0, s.data.size), (en * s.data.size).toInt().coerceIn(0, s.data.size)); if (cut.size < 32) return@let ""
                 if (rev) cut.reverse()
-                val o = Sample("rack", Rack.mono(cut, s.rate, tempo.toDouble().roundToInt(), chain, round), s.rate); bench.addSample("take", title, o, tempo.toDouble(), 0).also { k -> types.guessNow(k, o) } } ?: "" } catch (_: Throwable) { "" }
+                val o = Sample("rack", Rack.mono(cut, s.rate, tempo.toDouble().roundToInt(), chain, round, roomFor(chain, s.rate)), s.rate); bench.addSample("take", title, o, tempo.toDouble(), 0).also { k -> types.guessNow(k, o) } } ?: "" } catch (_: Throwable) { "" }
             main.post {
                 busy = null
                 if (nk.isEmpty()) { say("That sound would not take the effects."); return@post }
@@ -5926,6 +5957,7 @@ class AppState(
         private set
 
     // ours: messmachine://m/<token>, https://<site>/join/<token>, and (Nov 29) the play page's ?m=<token> and ?join=<token>
+    private val STATION = Regex("(?:messmachine://pack/|https://universe-canon\\.netlify\\.app/media/)(med-[A-Za-z0-9]{6,40})\\b")
     private val linkRe = Regex("(?:messmachine://|https?://[^/\\s]+/|https?://\\S*[?&])(j|join|m)[/=]([A-Za-z0-9_-]{16,80})")
 
     /** A link came in. true: it was one of ours. */

@@ -1,22 +1,25 @@
 {
-  "title": "Packs to and from the station, and effects on a sound",
+  "title": "One pack, one instrument, real rooms, better pitch",
   "thisBuild": [
-    "Files has a new card, Send to the station: this pad's sound, this loop, the loop in stems, or the song in stems. Each saves one pack you open in the Brotherwife station's Bucket.",
-    "Share a pack or any sound file to Mess Machine from another app, or use Open a mess or a pack in Files. Sounds land on free pads and in Your Workbench.",
-    "Open a sound, then Shape, then Effects: 16 ready made chains, one tap prints one on the sound. Undo brings the plain sound back. Chains sent from the station show up there as Yours.",
-    "The Drive and Fuzz pedals have about 22 dB less of the harsh false notes they used to add on high notes.",
-    "Everything from the last build is still in: Jam key and your drawn Faces."
+    "A set of notes from the station lands as one instrument on one pad, with its Padiano open. Every key an octave either way plays its own recording, and C plays a C.",
+    "In the station, Send to Mess Machine now gives you a link. Tap it on this phone, or copy it and press Paste a station link in Files. No file to save and find.",
+    "Files has Send to the station: this pad's sound, this loop, the loop in stems, or the song in stems. You can also share a pack or any sound to Mess Machine from another app.",
+    "Open a sound, then Shape, then Effects: 16 ready made chains, one tap prints one on the sound. Undo brings the plain sound back.",
+    "Bake it, and every effect that moves pitch, use a new pitch shifter. Chords and low notes hold together where they used to blur.",
+    "Space plays in eleven recorded rooms, from a closet to a church. Delay can duck out of the way while you play.",
+    "Drive and Fuzz have about 22 dB less of the harsh false notes they used to add on high notes."
   ],
   "watch": [
+    "Bake a bass or a chord and play it up and down an octave: cleaner than before, or did it lose its bite?",
     "Play Drive and Fuzz high up the neck: smoother, or did they lose something you liked?",
-    "Try Two guitars, too loud and Sunburnt tape on a guitar take. Do they sound like something you would use?",
-    "Send a loop to the station and lay it end to end there: any click at the join?",
+    "Send one instrument over from the station and play it on the Padiano. Do any keys jump in loudness or tone?",
     "Still wanted: one Latency note from the Fold (Settings, Latency, then the bug button)."
   ],
   "limits": [
-    "Nobody has heard these effects on a phone yet. They were measured and tested, not listened to.",
-    "A pack takes the pads that are free. With every pad full, the sounds wait in Your Workbench.",
+    "Nobody has heard this build on a phone yet. It was measured and tested, not listened to.",
+    "Sounds you baked before are baked again with the new shifter, so they will sound a little different.",
+    "Tapping the link may only work from Chrome. If nothing opens, copy it and use Paste a station link.",
     "Mess Machine's sounds are one channel, so wide effects lose their width when they are printed here. The station keeps it.",
-    "Listen can swap a key with its twin that has the same notes (C major and A minor). The panel always names both."
+    "The rooms were made with Suno. The pop is recorded, and part of each long tail was filled in to match."
   ]
 }

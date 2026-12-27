@@ -1635,6 +1635,13 @@ public class EngineTest {
         if (Math.sqrt(pw / o.length) < .003) quiet++;
         float[] lo = Rack.INSTANCE.mono(rx, rate, 120, h.getSecond(), true); if (lo.length != n) { bad++; why.append(" [").append(h.getFirst()).append(" loop length ").append(lo.length).append("]"); }
       }
+      // BCC-34: four near-copies came off the menu; a chain that has one still plays, and the Delay's second kind is the old throw
+      int off = 0; for (Rack.Unit u : Rack.ALL) if (u.old) off++;
+      float[] ot = Rack.INSTANCE.mono(rx, rate, 120, "t.echo:0.4,0.6,1,0.6", false), nt = Rack.INSTANCE.mono(rx, rate, 120, "p.delay:0.4,0.6,0.6,0,1", false); double df = 0; for (int i = 0; i < Math.min(ot.length, nt.length); i++) df = Math.max(df, Math.abs(ot[i] - nt[i]));
+      float[] room = new float[rate]; java.util.Random rr = new java.util.Random(4); for (int i = 0; i < rate; i++) room[i] = (float) (rr.nextGaussian() * .3 * Math.exp(-i / (rate * .15)));
+      float[] dry = Rack.INSTANCE.mono(rx, rate, 120, "n.space:1,0,0.6,0.2", false, null), wet = Rack.INSTANCE.mono(rx, rate, 120, "n.space:1,0,0.6,0.2", false, room);
+      check(off == 4 && ot.length == nt.length && df < 1e-4 && Rack.INSTANCE.room("n.space:1,0,0.6,0.2") == 2 && Rack.INSTANCE.room("p.drive:0.5,0.5") == -1 && Rack.ROOMS.length == Rack.ROOM_FILES.length && wet.length > n && !java.util.Arrays.equals(dry, wet),
+        "Rack: 4 effects merged and still playable, Space picks its room (" + off + ", " + df + ")");
       check(tried == 16 && bad == 0 && quiet == 0, "Rack: 16 ready made chains print cleanly on a sound and keep a loop's length" + why);
 
       java.util.List<MessPack.Item> its = new java.util.ArrayList<>();
@@ -1652,6 +1659,20 @@ public class EngineTest {
       check(threw == 3, "MessPack: a cut off pack says so instead of crashing (" + threw + " of 3)");
       String fx = System.getenv("STATION_PACK");
       if (fx != null) { MessPack.Pack s1 = MessPack.read(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(fx)), 64); check(!s1.items.isEmpty(), "MessPack: the station's own pack opens: " + s1.name + ", " + s1.items.size() + " sounds, " + s1.chains.size() + " chains, first \"" + s1.items.get(0).name + "\" " + Wav.read("k", s1.items.get(0).wav).seconds() + " s"); }
+      // BCC-35: notes that belong together become one instrument that keeps a recording for every key
+      {
+        java.util.List<kotlin.Pair<Integer, float[]>> ns = new java.util.ArrayList<>();
+        for (int m = 45; m <= 69; m++) { float[] s1 = new float[rate / 2]; double hz = 440 * Math.pow(2, (m - 69) / 12.0); for (int i = 0; i < s1.length; i++) s1[i] = (float) (.4 * Math.sin(2 * Math.PI * hz * i / rate) * Math.exp(-i / (double) rate * 3)); ns.add(new kotlin.Pair<>(m, s1)); }
+        Sample ks = Keyed.from("inst", ns, rate); byte[] kb = Keyed.write(ks); Sample kr = Keyed.read("inst", kb); boolean same = kr.own && kr.baked != null && kr.data.length == ks.data.length;
+        for (int i = 0; same && i < Keyed.KEYS; i++) { if (i == Bake.RANGE) continue; for (int q9 = 0; q9 < 2000; q9 += 7) if (Math.abs(kr.baked[i][q9] - ks.baked[i][q9]) > 1e-4) same = false; }
+        java.util.function.Function<float[], Double> hz = v -> { int z2 = 0; for (int i = 1; i < rate / 4; i++) if (v[i - 1] < 0 && v[i] >= 0) z2++; return z2 * 4.0; };
+        check(ks != null && Math.abs(hz.apply(ks.data) - 261.6) < 6 && Math.abs(hz.apply(ks.baked[Bake.RANGE + 9]) - 440) < 6 && same && Wav.read("k", kb).data.length == ks.data.length * Keyed.KEYS && Keyed.from("x", ns.subList(0, 2), rate) == null,
+          String.format("Keyed: 25 notes make one instrument with C on C (%.0f Hz), and it saves whole", hz.apply(ks.data)));
+        Project kp = new Project(); kp.kit[0] = "inst"; Engine ke = new Engine(rate); ke.setSnapshot(Engine.Snapshot.build(kp, k -> kr, new Engine.Live()));
+        ke.down(1, 0, new int[]{9}, true); float[] kbuf = new float[512], kall = new float[rate / 2]; for (int i = 0; i + 256 <= kall.length; i += 256) { ke.render(kbuf, 256); for (int q9 = 0; q9 < 256; q9++) kall[i + q9] = kbuf[q9 * 2]; }
+        int zk = 0; for (int i = rate / 20 + 1; i < rate / 20 + rate / 5; i++) if (kall[i - 1] < 0 && kall[i] >= 0) zk++;
+        check(ke.bakedPlays == 1 && ke.grainVoices() == 0 && Math.abs(zk * 5 - 440) < 10, "Keyed: the Padiano's A plays the recorded A (" + zk * 5 + " Hz, " + ke.bakedPlays + " real)");
+      }
       float[] le = MessPack.loopExact(new float[]{1, 1, 0, 0, .5f, .25f}, 2); check(le.length == 4 && le[0] == 1.5f && le[1] == 1.25f, "MessPack: a loop's ring lands on its start");
     }
     // Dec 16 (MM-P105, Tyler: "get the phone to reject its own sound for recording"): Unplay takes what the app played

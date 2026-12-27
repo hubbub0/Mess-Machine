@@ -92,6 +92,8 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="messmachine" android:host="j" />
                 <data android:scheme="messmachine" android:host="m" />
+                <!-- BCC-35: one pack from the Brotherwife station -->
+                <data android:scheme="messmachine" android:host="pack" />
             </intent-filter>
             <!-- the same links as https on the account site. Android opens these in the app only once the site's
                  assetlinks.json names this app's signing fingerprint; until then they open the web page, whose button
