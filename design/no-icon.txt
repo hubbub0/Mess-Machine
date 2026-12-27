@@ -132,3 +132,8 @@ mess-new | Fix list E2 (Dec 23): New mess became MM-P209's DangerKey (Sure? on t
 rectrim-later | Fix list E2 (Dec 23): MM-P201's Rec trim stepper (5 ms later), a tight word key like the other steppers
 rectrim-earlier | Fix list E2 (Dec 23): MM-P201's Rec trim stepper (5 ms earlier), a tight word key like the other steppers
 rectrim-test | Fix list E2 (Dec 23): MM-P201's shortcut to the Latency sheet beside the trim; the stopwatch is the delay test's (MM-P217, one icon one meaning)
+doc-rack | Dec 27: a word key beside De-hiss, which has no icon either; Tyler draws the glyphs
+mess-open | Dec 27: the old Open a mess file key, now tagged for its help line; it never had an icon
+station-sound | Dec 27: Send to the station word key, like the stems and MIDI keys above it
+station-stems | Dec 27: Send to the station word key, like the stems and MIDI keys above it
+station-song | Dec 27: Send to the station word key, like the stems and MIDI keys above it
