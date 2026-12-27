@@ -21,7 +21,8 @@ object SplitHost {
     private const val BASE = "https://github.com/hubbub0/Mess-Machine/releases/download/split-model/"
     private const val MODEL = "htdemucs_core.onnx"
 
-    fun make(app: Context): Splitter = object : Splitter {
+    /** null on a phone that is not 64-bit ARM: the app carries onnxruntime only for those (app/build.gradle.kts) */
+    fun make(app: Context): Splitter? = if ("arm64-v8a" !in android.os.Build.SUPPORTED_ABIS) null else object : Splitter {
         private val dir = File(app.filesDir, "models").also { it.mkdirs() }
         private val file = File(dir, MODEL)
         override val ready: Boolean get() = file.length() > 50_000_000

@@ -94,6 +94,11 @@ android {
         getByName("debug").java.srcDir("src/split/java")
         getByName("release").java.srcDir("src/split/java")
     }
+    // onnxruntime only for 64-bit ARM phones (every current phone, Tyler's S23+ too): its 32-bit ARM and x86_64 copies
+    // added about 36 MB to the sideload APK for phones and the test emulator that never run the splitter
+    packaging {
+        jniLibs.excludes += listOf("lib/armeabi-v7a/libonnxruntime*.so", "lib/x86_64/libonnxruntime*.so", "lib/x86/libonnxruntime*.so")
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
