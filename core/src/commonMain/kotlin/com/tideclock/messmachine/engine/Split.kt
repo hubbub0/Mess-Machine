@@ -12,8 +12,8 @@ import kotlin.math.sqrt
  * rest, in common Kotlin: the spectrogram in, the spectrogram back to sound, and the 7.8 second windows with their
  * overlap, all as htdemucs and demucs.apply_model do it (tools/split/export.py checks this against PyTorch).
  *
- * The exported model only returns drums and bass (the two parts the tests on Tyler's loops said are worth taking out).
- * "The rest" is the sound minus the part, so the two always add back up to the original.
+ * MM-P237 (Dec 28): the exported model returns all 4 parts (it returned only drums and bass on Dec 27), for Pull apart.
+ * "The rest" is the sound minus the parts taken, so they always add back up to the original.
  */
 object Split {
     const val RATE = 44100
@@ -25,9 +25,9 @@ object Split {
     /** frames in one window: ceil(SEG / HOP) */
     const val T = 336
     /** what the exported model returns, in this order */
-    val PARTS = listOf("drums", "bass")
+    val PARTS = listOf("drums", "bass", "other", "vocals")
 
-    /** The network: mix (2 x SEG, left then right) and mag (4 x FR x T) in; spec (2 parts x 4 x FR x T) and wave (2 x 2 x SEG) out. */
+    /** The network: mix (2 x SEG, left then right) and mag (4 x FR x T) in; spec (4 parts x 4 x FR x T) and wave (4 x 2 x SEG) out. */
     fun interface Model { fun run(mix: FloatArray, mag: FloatArray): Pair<FloatArray, FloatArray> }
 
     private val window = FloatArray(NFFT) { (0.5 - 0.5 * cos(2.0 * PI * it / NFFT)).toFloat() }

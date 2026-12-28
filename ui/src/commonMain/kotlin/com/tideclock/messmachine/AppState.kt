@@ -7364,68 +7364,126 @@ class AppState(
      * onto every pad that held the sound, so Undo brings the old one back; the original stays in the Workbench too.
      */
     /**
-     * MM-ST2 (Tyler, Dec 27): Take the drums out / Take the bass out. Each makes two new pads: the part, and the rest
-     * (the sound minus the part, so the two add back up to it). The splitter's model is a one-time download: the first tap
-     * says how big it is, a second tap within 15 seconds starts it. Every split reports its time (this is the timing build:
-     * the card asked for seconds per loop on Tyler's phone first), on screen and in the note trail.
+     * MM-P237 (Tyler, Dec 28): Pull apart, one key on the sample sheet that replaced Take the drums out and Take the bass
+     * out (MM-ST2, Dec 27; same model, same download). The card picks parts (Split.PARTS indexes: 0 drums, 1 bass,
+     * 2 everything else, 3 vocals), each as a Loop, a Sample or Both, and The rest (everything not picked, as one loop).
+     * Go makes one pad per output on free pads and says how long it took. Drums as a Sample offers the 4 best hits
+     * (pullHits) to keep. The splitter's model is a one-time download: the first Go says how big it is, a second Go within
+     * 15 seconds starts it.
      */
-    val splitter: com.tideclock.messmachine.platform.Splitter? by lazy { try { plat.splitter() } catch (_: Throwable) { null } }
+    val splitter: com.tideclock.messmachine.platform.Splitter? get() { if (!splitterSet) { splitterV = try { plat.splitter() } catch (_: Throwable) { null }; splitterSet = true }; return splitterV }
+    private var splitterV: com.tideclock.messmachine.platform.Splitter? = null
+    private var splitterSet = false
+    /** the big test's stand-in network (the phone's comes from the Platform) */
+    fun useSplitter(sp: com.tideclock.messmachine.platform.Splitter?) { splitterV = sp; splitterSet = true }
     private var splitAskAt = 0L
     var splitLast by mutableStateOf("")
         private set
-    fun takeOut(key: String, part: Int, after: (List<String>) -> Unit = {}) {
-        val sp = splitter ?: run { say("Taking parts out needs the phone app."); return }
+    /** Pull apart's ways for one part */
+    enum class PullWay { LOOP, SAMPLE, BOTH }
+    /** the drum hits a pull offered, waiting for Keep: (Workbench key, kick / snare / hat / hit) */
+    var pullHits by mutableStateOf<List<Pair<String, String>>>(emptyList())
+        private set
+
+    fun pullApart(key: String, ways: Map<Int, PullWay>, rest: Boolean, after: (List<String>) -> Unit = {}) {
+        val sp = splitter ?: run { say("Pull apart needs the phone app."); return }
         if (busy != null) { say("One moment: still busy with the last job."); return }
-        val what = com.tideclock.messmachine.engine.Split.PARTS[part]
+        val picked = ways.keys.sorted()
+        val wantRest = rest && picked.size < com.tideclock.messmachine.engine.Split.PARTS.size
+        if (picked.isEmpty() && !wantRest) { say("Pick a part to pull out first."); return }
         if (!sp.ready) {
             val now = device.uptimeMillis()
             if (now - splitAskAt > 15_000) {
                 splitAskAt = now
                 val wifi = try { device.unmeteredNetwork() } catch (_: Exception) { true }
-                say("Taking the $what out needs a one-time ${sp.downloadMb} MB download." + (if (wifi) "" else " You are not on Wi-Fi.") + " Tap again to download it.")
+                say("Pull apart needs a one-time ${sp.downloadMb} MB download." + (if (wifi) "" else " You are not on Wi-Fi.") + " Tap Go again to download it.")
                 return
             }
             splitAskAt = 0L
             busy = "Downloading the part splitter…"; notes.trail("split download")
             worker.execute {
                 val err = try { sp.download { f -> main.post { busy = "Downloading the part splitter… ${(f * 100).roundToInt()}%" } } } catch (e: Throwable) { e.message ?: "it stopped" }
-                main.post { busy = null; if (err != null) say("The download did not finish: $err.") else { notes.trail("split model in"); takeOut(key, part, after) } }
+                main.post { busy = null; if (err != null) say("The download did not finish: $err.") else { notes.trail("split model in"); pullApart(key, ways, rest, after) } }
             }
             return
         }
         val title = lib.titleOf(key).ifEmpty { "Sound" }
-        busy = "Taking the $what out…"; notes.trail("split $what $title")
+        fun name(p: Int) = when (p) { 0 -> "drums"; 1 -> "bass"; 2 -> "everything else"; else -> "vocals" }
+        pullHits = emptyList()
+        busy = "Pulling it apart…"; notes.trail("pull apart $title: ${picked.joinToString(" ") { "${name(it)}=${ways[it]!!.name.lowercase()}" }}${if (wantRest) " +rest" else ""}")
         worker.execute {
-            var err = ""; val keys = ArrayList<String>(); var secs = 0.0; var len = 0.0
+            var err = ""; val keys = ArrayList<String>(); val notesToFind = ArrayList<String>(); val hits = ArrayList<Pair<String, String>>()
+            var secs = 0.0; var len = 0.0
             try {
                 val src = lib.load(key) ?: throw IllegalStateException("that sound could not be read")
                 len = src.data.size.toDouble() / src.rate
                 if (len < 1.0) throw IllegalStateException("the sound is under a second long")
                 if (len > 120.0) throw IllegalStateException("the sound is over two minutes long")
+                val PA = com.tideclock.messmachine.engine.PullApart
                 val R = com.tideclock.messmachine.engine.Split.RATE
                 fun resample(x: FloatArray, from: Int, to: Int): FloatArray = if (from == to) x else FloatArray((x.size.toLong() * to / from).toInt()) { k -> val t = k * from.toDouble() / to; val j = t.toInt(); val f = (t - j).toFloat(); val a = x[minOf(j, x.size - 1)]; a + (x[minOf(j + 1, x.size - 1)] - a) * f }
                 val x = resample(src.data, src.rate, R)
                 val t0 = device.uptimeMillis()
-                val session = sp.open()
-                val got = try { com.tideclock.messmachine.engine.Split.separate(x, session, listOf(part)) { f -> main.post { busy = "Taking the $what out… ${(f * 100).roundToInt()}%" } }[0] } finally { session.close() }
+                val got = if (picked.isEmpty()) emptyList<FloatArray>() else {
+                    val session = sp.open()
+                    try { com.tideclock.messmachine.engine.Split.separate(x, session, picked) { f -> main.post { busy = "Pulling it apart… ${(f * 100).roundToInt()}%" } } } finally { session.close() }
+                }
+                val bpm = project.bpm.toDouble()
+                val win = PA.loopWindow(x, R, bpm)
+                val beats = ((win[1] - win[0]).toDouble() / R * bpm / 60.0).roundToInt()
+                fun add(what: String, y: FloatArray): String = bench.addSample("split", "$title $what", Sample("split", resample(y, R, src.rate), src.rate), bpm, beats)
+                fun addCut(what: String, y: FloatArray): String = bench.addSample("split", "$title $what", Sample("split", resample(y, R, src.rate), src.rate), 0.0, 0)
+                for ((i, p) in picked.withIndex()) {
+                    val y = got[i]; val w = ways[p]!!
+                    if (w != PullWay.SAMPLE) keys.add(add("${name(p)} loop", PA.take(y, R, win[0], win[1])))
+                    if (w == PullWay.LOOP) continue
+                    if (p == 0) {
+                        for (c in PA.drumHits(y, R, 4)) hits.add(addCut("${if (c.kind == "sound") "hit" else c.kind}", PA.take(y, R, c.from, c.to)) to (if (c.kind == "sound") "hit" else c.kind))
+                    } else {
+                        val c = PA.bestNote(y, R) ?: continue
+                        val k = addCut("${name(p)} ${if (c.kind == "note") "note" else "sample"}", PA.take(y, R, c.from, c.to))
+                        keys.add(k); if (c.kind == "note") notesToFind.add(k)
+                    }
+                }
+                if (wantRest) {
+                    val r = x.copyOf()
+                    for (y in got) for (j in r.indices) r[j] -= y[j]
+                    keys.add(add(if (picked.isEmpty()) "loop" else "the rest", PA.take(r, R, win[0], win[1])))
+                }
                 secs = (device.uptimeMillis() - t0) / 1000.0
-                val rest = FloatArray(x.size) { x[it] - got[it] }
-                val a = Sample("split", resample(got, R, src.rate), src.rate); val b = Sample("split", resample(rest, R, src.rate), src.rate)
-                keys.add(bench.addSample("split", "$title $what", a, project.bpm.toDouble(), 0))
-                keys.add(bench.addSample("split", "$title without $what", b, project.bpm.toDouble(), 0))
             } catch (e: OutOfMemoryError) { err = "the phone ran out of memory"
             } catch (e: Throwable) { err = e.message ?: "it stopped" }
             main.post {
                 busy = null
-                if (keys.size < 2) { say("Could not take the $what out: $err."); return@post }
-                val line = "Split ${(len * 10).roundToInt() / 10.0} s of sound in ${(secs * 10).roundToInt() / 10.0} s"
-                splitLast = line; notes.trail("split $what ${(len * 10).roundToInt() / 10.0}s took ${(secs * 10).roundToInt() / 10.0}s")
-                val free = freePads(); val on = minOf(free.size, 2)
+                if (keys.isEmpty() && hits.isEmpty()) { say("Could not pull it apart: ${err.ifEmpty { "nothing came out" }}."); return@post }
+                val line = "Pulled apart ${(len * 10).roundToInt() / 10.0} s of sound in ${(secs * 10).roundToInt() / 10.0} s"
+                splitLast = line; notes.trail("pull apart ${(len * 10).roundToInt() / 10.0}s took ${(secs * 10).roundToInt() / 10.0}s, ${keys.size} out, ${hits.size} hits")
+                val free = freePads(); val on = minOf(free.size, keys.size)
                 if (on > 0) { edit { for (i in 0 until on) this.assign(free[i], keys[i]) }; bank = free[0] / Project.BANK; loadKit() }
-                say("$line. " + when (on) { 2 -> "The $what and the rest are on pads ${free[0] + 1} and ${free[1] + 1}."; 1 -> "The $what is on pad ${free[0] + 1}, the rest in Your Workbench."; else -> "Both are in Your Workbench (every pad is full)." })
+                // the notes are found so the Padiano plays each as a C
+                for (k in notesToFind) listenPitch(k, true) {}
+                pullHits = hits
+                val placed = when {
+                    keys.isEmpty() -> ""
+                    on == keys.size -> " ${if (on == 1) "It is on pad ${free[0] + 1}" else "They are on pads ${free.take(on).joinToString(", ") { "${it + 1}" }}"}."
+                    on == 0 -> " Every pad is full, so they are in Your Workbench."
+                    else -> " $on on pads ${free.take(on).joinToString(", ") { "${it + 1}" }}, the rest in Your Workbench."
+                }
+                say("$line.$placed" + (if (hits.isNotEmpty()) " Pick the drum hits to keep." else "") + (if (err.isNotEmpty()) " Some of it failed: $err." else ""))
                 after(keys)
             }
         }
+    }
+
+    /** Keep the picked drum hits from the last pull: each goes on a free pad (the others stay in Your Workbench). */
+    fun keepPullHits(keep: List<String>) {
+        val ks = pullHits.map { it.first }.filter { it in keep }
+        pullHits = emptyList()
+        if (ks.isEmpty()) { say("No hits kept. They are still in Your Workbench."); return }
+        val free = freePads(); val on = minOf(free.size, ks.size)
+        if (on > 0) { edit { for (i in 0 until on) this.assign(free[i], ks[i]) }; bank = free[0] / Project.BANK; loadKit() }
+        notes.trail("pull apart kept ${ks.size} hits")
+        say(if (on == 0) "Every pad is full, so the hits are in Your Workbench." else "Kept ${ks.size} hit${if (ks.size == 1) "" else "s"} on pad${if (on == 1) "" else "s"} ${free.take(on).joinToString(", ") { "${it + 1}" }}.")
     }
 
     fun cleanSound(key: String, after: (String) -> Unit = {}) {

@@ -65,8 +65,9 @@ iPhone. Three iPhone pieces are missing:
 
 1. **The blind pitch test** lives only in the station (Racket, Effects, near the bottom). If Tyler prefers the
    old shifter, change `Bake.kt` here and the station picks it up at its next engine build.
-2. **One separation tool** (Tyler, Dec 27: pick any parts, each as a loop or as a best single note sample): proposal
-   MM-P237 in Hubbub, not built.
+2. **One separation tool**: built Dec 28 as Pull apart (MM-P237), see shared/PARITY.md. It replaced the two keys
+   above. The model now returns all 4 parts (`htdemucs_core4.onnx`; the app downloads it once more and deletes the
+   Dec 27 file).
 
 ## If you change these
 

@@ -1,5 +1,6 @@
-# MM-ST2 (Dec 27): exports the middle of Demucs htdemucs (the network, without its spectrogram steps) to ONNX, with only
-# the drums and bass parts coming out. The app does the spectrogram in and out itself (core engine/Split.kt), checked
+# MM-ST2 (Dec 27): exports the middle of Demucs htdemucs (the network, without its spectrogram steps) to ONNX.
+# MM-P237 (Dec 28): all 4 parts come out (drums, bass, other, vocals; it was drums and bass only), as htdemucs_core4.onnx.
+# The app does the spectrogram in and out itself (core engine/Split.kt), checked
 # against PyTorch to within 1e-6. Run by .github/workflows/split-model.yml, which puts the result on the split-model release.
 import torch, sys
 from demucs.pretrained import get_model
@@ -56,8 +57,8 @@ class Core(torch.nn.Module):
         x = x * std[:, None] + mean[:, None]
         xt = xt.view(B, S, -1, mix.shape[-1])
         xt = xt * stdt[:, None] + meant[:, None]
-        # MM-ST2: only drums and bass leave the model
-        return x[:, :2], xt[:, :2]
+        # MM-P237: all 4 parts leave the model (drums, bass, other, vocals)
+        return x, xt
 core = Core(m).eval()
 mix = torch.randn(1, 2, L) * 0.1
 z = m._spec(mix); mag = m._magnitude(z)
@@ -66,8 +67,9 @@ with torch.no_grad():
     ref = m(mix)
     xs, xt = core(mix, mag)
     zout = m._mask(z, xs); y = m._ispec(zout, L) + xt
-d = (ref[:, :2] - y).abs().max().item()
-print('max diff vs model (drums, bass)', d)
+assert list(m.sources) == ['drums', 'bass', 'other', 'vocals'], m.sources
+d = (ref - y).abs().max().item()
+print('max diff vs model (all 4 parts)', d)
 assert d < 1e-4, 'the exported middle does not match the model'
-torch.onnx.export(core, (mix, mag), 'htdemucs_core.onnx', input_names=['mix','mag'], output_names=['spec','wave'], opset_version=17, dynamo=False)
+torch.onnx.export(core, (mix, mag), 'htdemucs_core4.onnx', input_names=['mix','mag'], output_names=['spec','wave'], opset_version=17, dynamo=False)
 print('exported')

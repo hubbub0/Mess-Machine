@@ -58,6 +58,10 @@ fun DoctorScreen(state: AppState, key: String) {
     var cuts by remember(key) { mutableStateOf(listOf<Double>()) }
     var chopMode by remember { mutableStateOf("equal") }
     var fxOpen by remember { mutableStateOf(false) }
+    // MM-P237: the Pull apart card (parts picked, each one's way, The rest)
+    var pullOpen by remember { mutableStateOf(state.pullHits.isNotEmpty()) }
+    var pullWays by remember { mutableStateOf(mapOf<Int, AppState.PullWay>()) }
+    var pullRest by remember { mutableStateOf(true) }
     var chopN by remember { mutableStateOf(4) }
     var sens by remember { mutableStateOf(.5f) }
     // Dec 15 (MM-P83): how long auto chop waits after a cut before it may cut again, and what it heard (drawn on the wave)
@@ -315,12 +319,13 @@ fun DoctorScreen(state: AppState, key: String) {
                 Btn("De-hiss", { state.cleanSound(key) { state.overlay = null } }, small = true, tag = "doc-clean")
                 Btn("Effects", { fxOpen = !fxOpen }, on = fxOpen, small = true, tag = "doc-rack")
             }
-            // MM-ST2 (Dec 27): two new pads each, the part and the rest; the splitter is a one-time download (sideload app only)
-            if (state.splitter != null) Row(Modifier.fillMaxWidth().padding(top = 8.dp).tagged("doc-split"), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Btn("Take the drums out", { state.takeOut(key, 0) { state.overlay = null } }, small = true, tag = "doc-split-drums")
-                Btn("Take the bass out", { state.takeOut(key, 1) { state.overlay = null } }, small = true, tag = "doc-split-bass")
+            // MM-P237 (Tyler, Dec 28): one key, Pull apart, opens one card (it replaced Take the drums out and Take the bass
+            // out). The splitter is a one-time download, sideload app only.
+            if (state.splitter != null) {
+                Btn("Pull apart", { pullOpen = !pullOpen }, on = pullOpen, small = true, tag = "doc-pull", modifier = Modifier.padding(top = 8.dp))
+                if (pullOpen) PullCard(state, key, pullWays, { pullWays = it }, pullRest, { pullRest = it })
+                if (state.splitLast.isNotEmpty()) Note(state.splitLast)
             }
-            if (state.splitLast.isNotEmpty() && state.splitter != null) Note(state.splitLast)
             // Dec 27: whole chains printed on the sound (the station's own effects). One tap, and Undo takes it back
             if (fxOpen) Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 if (state.rackMine.isNotEmpty()) {
@@ -351,3 +356,49 @@ fun DoctorScreen(state: AppState, key: String) {
 
 /** The semitones that change a sound's speed in auto mode: Tune, Fine and a Re-pitch by note (a Re-pitch by key keeps the length). */
 private fun tapeSemis(e: SoundEdit): Double = e.tune + e.fine / 100 + if (e.apKind == "key") 0.0 else e.ap
+
+/**
+ * MM-P237 (Tyler, Dec 28): the Pull apart card. Top: the parts as chips (Drums, Bass, Vocals, Everything else), any mix.
+ * Each picked part gets one switch, Loop, Sample or Both. The rest (on by default) is everything not picked, as one
+ * loop. Go makes one pad per output. Drums as a Sample then offers its 4 best hits here to keep.
+ */
+@Composable
+private fun PullCard(
+    state: AppState, key: String, ways: Map<Int, AppState.PullWay>, setWays: (Map<Int, AppState.PullWay>) -> Unit,
+    rest: Boolean, setRest: (Boolean) -> Unit,
+) {
+    // chip order as Tyler named them; the numbers are the splitter's parts (Split.PARTS)
+    val parts = listOf(0 to "Drums", 1 to "Bass", 3 to "Vocals", 2 to "Everything else")
+    val wayNames = listOf(AppState.PullWay.LOOP to "Loop", AppState.PullWay.SAMPLE to "Sample", AppState.PullWay.BOTH to "Both")
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp).tagged("pull-card")) {
+        T("PARTS", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(bottom = 4.dp))
+        Wrap(gap = 6.dp) {
+            for ((p, n) in parts) Btn(n, { setWays(if (p in ways) ways - p else ways + (p to AppState.PullWay.LOOP)) }, on = p in ways, onColor = C.Teal, small = true, tag = "pull-part-$p")
+        }
+        Note("Guitar and keys stay inside Everything else: no model pulls them apart cleanly yet.", Modifier.padding(top = 6.dp))
+        for ((p, n) in parts) {
+            val w = ways[p] ?: continue
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                T(n, size = 13.sp, lines = 1, modifier = Modifier.widthIn(min = 64.dp, max = 120.dp))
+                PickSlider(wayNames.map { it.second to null }, wayNames.indexOfFirst { it.first == w }, { i -> setWays(ways + (p to wayNames[i].first)) },
+                    Modifier.weight(1f), tags = wayNames.map { "pull-way-$p-${it.first.name.lowercase()}" }, tag = "pull-way-$p", onColor = C.Teal, icons = false)
+            }
+        }
+        if (ways.size < parts.size) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Btn("The rest", { setRest(!rest) }, on = rest, onColor = C.Teal, small = true, tag = "pull-rest")
+            Note(if (ways.isEmpty()) "the whole sound, as one loop" else "everything not picked, as one loop", Modifier.weight(1f))
+        }
+        Btn("Go", { state.pullApart(key, ways, rest) { if (state.pullHits.isEmpty()) state.overlay = null } }, small = true, tag = "pull-go", modifier = Modifier.padding(top = 10.dp))
+        // Drums, Sample: the 4 best hits, to hear and keep
+        val hits = state.pullHits
+        if (hits.isNotEmpty()) {
+            var keep by remember(hits) { mutableStateOf(hits.map { it.first }.toSet()) }
+            T("DRUM HITS TO KEEP", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
+            for ((i, h) in hits.withIndex()) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Btn("Hear", { state.preview(h.first) }, small = true, tight = true, tag = "pull-hit-hear-$i")
+                Btn(h.second.replaceFirstChar { it.uppercase() }, { keep = if (h.first in keep) keep - h.first else keep + h.first }, on = h.first in keep, onColor = C.Teal, small = true, tag = "pull-hit-keep-$i")
+            }
+            Btn("Keep", { state.keepPullHits(keep.toList()); state.overlay = null }, small = true, tag = "pull-keep")
+        }
+    }
+}

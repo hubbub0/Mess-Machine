@@ -19,7 +19,9 @@ import java.security.MessageDigest
  */
 object SplitHost {
     private const val BASE = "https://github.com/hubbub0/Mess-Machine/releases/download/split-model/"
-    private const val MODEL = "htdemucs_core.onnx"
+    /** MM-P237 (Dec 28): the 4 part model; the Dec 27 drums and bass one (htdemucs_core.onnx) is deleted once this is in */
+    private const val MODEL = "htdemucs_core4.onnx"
+    private const val OLD = "htdemucs_core.onnx"
 
     /** null on a phone that is not 64-bit ARM: the app carries onnxruntime only for those (app/build.gradle.kts) */
     fun make(app: Context): Splitter? = if ("arm64-v8a" !in android.os.Build.SUPPORTED_ABIS) null else object : Splitter {
@@ -46,6 +48,7 @@ object SplitHost {
                 val have = md.digest().joinToString("") { "%02x".format(it) }
                 if (have != want) { tmp.delete(); return "the download came in damaged, try again" }
                 file.delete(); if (!tmp.renameTo(file)) return "could not keep the download"
+                File(dir, OLD).delete()
                 return null
             } catch (e: Exception) { tmp.delete(); return "the download stopped (${e.message ?: "no connection"})" }
             finally { c.disconnect() }

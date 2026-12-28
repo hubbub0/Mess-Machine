@@ -1938,6 +1938,7 @@ public class EngineTest {
     hitChopTests();
     keyEarTests(lib);
     sweep1223Tests(lib);
+    pullApartTests();
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
     mouthTests();
@@ -1959,6 +1960,53 @@ public class EngineTest {
     }
     out[2] = Math.sqrt(en[1] / Math.max(1e-30, en[0]));
     return out;
+  }
+
+  /** MM-P237 (Dec 28): Pull apart's loops, drum hits and best note (core engine/PullApart.kt). */
+  static void pullApartTests() {
+    int sr = 44100;
+    java.util.Random rnd = new java.util.Random(237);
+    // a drum part: one bar at 120 (2 s) of kick on 1 and 3, snare on 2 and 4, hats on the off beats, after 0.1 s of silence
+    float[] dr = new float[sr * 5];
+    int lead = sr / 10, beat = sr / 2;
+    for (int b = 0; b < 8; b++) {
+      int at = lead + b * beat;
+      boolean kick = b % 2 == 0;
+      for (int i = 0; i < sr / 4 && at + i < dr.length; i++) {
+        double t = (double) i / sr;
+        dr[at + i] += kick ? (float) (.8 * Math.sin(2 * Math.PI * (50 + 60 * Math.exp(-t * 40)) * t) * Math.exp(-t * 18))
+                           : (float) ((.5 * Math.sin(2 * Math.PI * 190 * t) + .25 * (rnd.nextDouble() * 2 - 1)) * Math.exp(-t * 25));
+      }
+      int h = at + beat / 2; double prev = 0;
+      for (int i = 0; i < sr / 20 && h + i < dr.length; i++) { double w = rnd.nextDouble() * 2 - 1; dr[h + i] += (float) (.3 * (w - prev) * Math.exp(-i / (double) sr * 90)); prev = w; }
+    }
+    int[] win = PullApart.loopWindow(dr, sr, 120);
+    check(win[1] - win[0] == 2 * PullApart.barLength(sr, 120) && Math.abs(win[0] - lead) < sr / 100,
+      "Pull apart: the loop is whole bars at the mess tempo (2 bars of 2 s in 5 s of sound) from where the sound starts: " + win[0] + ".." + win[1]);
+    float[] tiny = new float[sr];
+    int[] tw = PullApart.loopWindow(tiny, sr, 120);
+    check(tw[0] == 0 && tw[1] == sr, "Pull apart: a sound under one bar keeps its whole length");
+    java.util.List<PullApart.Cut> hits = PullApart.drumHits(dr, sr, 4);
+    java.util.Set<String> kinds = new java.util.HashSet<>();
+    for (PullApart.Cut c : hits) kinds.add(c.kind);
+    StringBuilder hs = new StringBuilder(); for (PullApart.Cut c : hits) hs.append(c.kind).append('@').append(c.from).append(' ');
+    check(hits.size() == 4 && kinds.contains("kick") && kinds.contains("snare") && kinds.contains("hat"), "Pull apart: the drums' 4 best hits have a kick, a snare and a hat, told apart by sound: " + hs);
+    boolean onBeat = true;
+    for (PullApart.Cut c : hits) { int rel = (c.from - lead) % (beat / 2); if (Math.min(rel, beat / 2 - rel) > sr / 50) onBeat = false; if (c.to <= c.from) onBeat = false; }
+    check(onBeat, "Pull apart: each hit starts on its hit (within 20 ms): " + hs);
+    // a bass part: three notes, the middle one an A (55 Hz) held cleanly and loudest
+    float[] bs = new float[sr * 4];
+    double[][] notes = { {0.2, 43, .3}, {1.2, 33, .6}, {2.6, 38, .25} };
+    for (double[] n : notes) {
+      int at = (int) (n[0] * sr); double f = 440 * Math.pow(2, (n[1] - 69) / 12.0);
+      for (int i = 0; i < sr && at + i < bs.length; i++) { double t = (double) i / sr; bs[at + i] += (float) (n[2] * (Math.sin(2 * Math.PI * f * t) + .3 * Math.sin(4 * Math.PI * f * t)) * Math.exp(-t * 2)); }
+    }
+    PullApart.Cut note = PullApart.bestNote(bs, sr);
+    check(note != null && "note".equals(note.kind) && Math.abs(note.midi - 33) < .3 && Math.abs(note.from - (int) (1.2 * sr)) < sr / 50,
+      "Pull apart: the best bass note is the loud clean A1 at 1.2 s, its note found: " + (note == null ? "nothing" : note.kind + " " + note.midi + " @" + note.from));
+    check(PullApart.bestNote(new float[sr * 2], sr) == null, "Pull apart: silence gives no sample");
+    float[] cut = PullApart.take(bs, sr, (int) (1.2 * sr), (int) (2.2 * sr));
+    check(cut.length == sr && cut[0] == 0f && cut[cut.length - 1] == 0f, "Pull apart: a cut fades in and out, so it never clicks");
   }
 
   static void sweep1223Tests(Library lib) throws Exception {

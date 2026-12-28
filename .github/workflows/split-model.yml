@@ -1,6 +1,6 @@
 name: Part splitter model
 
-# MM-ST2 (Dec 27): makes the part splitter's model (tools/split/export.py: Demucs htdemucs, drums and bass, as ONNX)
+# MM-ST2 (Dec 27): makes the part splitter's model (tools/split/export.py: Demucs htdemucs, all 4 parts since MM-P237, as ONNX)
 # and puts it on the split-model release, where the sideload app downloads it once. Runs when export.py changes, or by
 # hand. The model is about 175 MB, so it is never in the app or the repo. Skips the work when the release already has
 # a model made from this exact export.py.
@@ -38,15 +38,15 @@ jobs:
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           pip install -q demucs onnx onnxruntime einops
           python export.py
-          python -c "import onnxruntime as o; s=o.InferenceSession('htdemucs_core.onnx'); print([i.name for i in s.get_inputs()], [x.name for x in s.get_outputs()])"
-          sha256sum htdemucs_core.onnx | cut -c1-64 > htdemucs_core.onnx.sha256
+          python -c "import onnxruntime as o; s=o.InferenceSession('htdemucs_core4.onnx'); print([i.name for i in s.get_inputs()], [x.name for x in s.get_outputs()])"
+          sha256sum htdemucs_core4.onnx | cut -c1-64 > htdemucs_core4.onnx.sha256
           echo "${{ steps.have.outputs.want }}" > export.sha256
-          ls -la htdemucs_core.onnx
+          ls -la htdemucs_core4.onnx
       - name: Put it on the split-model release
         if: steps.have.outputs.have != 'true'
         working-directory: tools/split
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view split-model -R ${{ github.repository }} >/dev/null 2>&1 || gh release create split-model -R ${{ github.repository }} --title "Part splitter model" --notes "The model the app downloads once for Take the drums out and Take the bass out (MM-ST2). Made by .github/workflows/split-model.yml from tools/split/export.py: Demucs htdemucs (MIT license, Meta), drums and bass only, ONNX."
-          gh release upload split-model htdemucs_core.onnx htdemucs_core.onnx.sha256 export.sha256 --clobber -R ${{ github.repository }}
+          gh release view split-model -R ${{ github.repository }} >/dev/null 2>&1 || gh release create split-model -R ${{ github.repository }} --title "Part splitter model" --notes "The model the app downloads once for Pull apart (MM-P237). Made by .github/workflows/split-model.yml from tools/split/export.py: Demucs htdemucs (MIT license, Meta), all 4 parts, ONNX."
+          gh release upload split-model htdemucs_core4.onnx htdemucs_core4.onnx.sha256 export.sha256 --clobber -R ${{ github.repository }}

@@ -510,6 +510,70 @@ class BigTest : BigTestBase() {
         rule.runOnUiThread { state.rackToss("My wall") }
     }
 
+    /**
+     * MM-P237 (Tyler, Dec 28): Pull apart. A stand-in network (the real one is a 175 MB download) hands back the sound as
+     * the drums and nothing for the other parts. Drums as Both and Bass as a Loop, with The rest: one pad per output,
+     * then the drum hits offered to keep, and Keep puts the lit ones on pads.
+     */
+    @Test fun pullApartCard() {
+        val sr = 44100
+        val rnd = java.util.Random(237)
+        // a 2 bar drum loop at the mess tempo: kick, hat, snare, hat
+        val bpm = state.project.bpm; val beat = (sr * 60.0 / bpm).toInt()
+        val x = FloatArray(beat * 8 + sr / 10)
+        for (b in 0 until 16) { val at = b * beat / 2
+            for (i in 0 until minOf(sr / 5, x.size - at)) { val t = i.toDouble() / sr
+                x[at + i] += when (b % 4) {
+                    0 -> (.8 * Math.sin(2 * Math.PI * (50 + 60 * Math.exp(-t * 40)) * t) * Math.exp(-t * 18)).toFloat()
+                    2 -> ((.5 * Math.sin(2 * Math.PI * 190 * t) + .25 * (rnd.nextDouble() * 2 - 1)) * Math.exp(-t * 25)).toFloat()
+                    else -> (.3 * (rnd.nextDouble() * 2 - 1) * Math.exp(-t * 90) * (if (i % 2 == 0) 1 else -1)).toFloat()
+                } } }
+        val src = state.bench.addSample("imp", "Pull test loop", com.tideclock.messmachine.engine.Sample("t", x, sr), bpm.toDouble(), 8)
+        val fake = object : com.tideclock.messmachine.platform.Splitter {
+            override val ready = true
+            override val downloadMb = 175
+            override fun download(progress: (Float) -> Unit): String? = null
+            override fun open() = object : com.tideclock.messmachine.platform.Splitter.Session {
+                override fun run(mix: FloatArray, mag: FloatArray): Pair<FloatArray, FloatArray> {
+                    val spec = FloatArray(4 * 4 * com.tideclock.messmachine.engine.Split.FR * com.tideclock.messmachine.engine.Split.T); mag.copyInto(spec, 0)
+                    return spec to FloatArray(4 * 2 * com.tideclock.messmachine.engine.Split.SEG)
+                }
+                override fun close() {}
+            }
+        }
+        val real = state.splitter
+        rule.runOnUiThread { state.useSplitter(fake); state.edit { for (p in 1 until 16) clearPad(p); assign(0, src) } }; settle()
+        state.overlay = Overlay.Doctor(src); settle()
+        at("dtab-shape").performClick(); settle()
+        at("doc-pull").performClick(); settle()
+        at("pull-part-0").performClick(); settle()
+        at("pull-way-0-both").performClick(); settle()
+        at("pull-part-1").performClick(); settle()
+        rule.onNodeWithTag("pull-way-1").assertExists()
+        rule.onNodeWithTag("pull-rest").assertExists()
+        assertTrue("the card says guitar and keys stay in Everything else", textOfTag("pull-card").contains("Guitar and keys stay inside Everything else"))
+        shot("98-pull-apart-card")
+        val before = state.project.kit.count { it.isNotEmpty() }
+        at("pull-go").performClick(); settle()
+        waitFor("the pull to finish", 120000) { state.busy == null && state.pullHits.isNotEmpty() }
+        assertEquals("one pad per output: the drums loop, the bass loop and the rest", before + 3, state.project.kit.count { it.isNotEmpty() })
+        assertTrue("it says how long it took (${state.splitLast})", state.splitLast.startsWith("Pulled apart") && state.splitLast.contains(" in "))
+        val titles = state.project.kit.filter { it.isNotEmpty() }.map { state.lib.titleOf(it) }
+        assertTrue("the outputs are named for their parts: $titles", titles.contains("Pull test loop drums loop") && titles.contains("Pull test loop bass loop") && titles.contains("Pull test loop the rest"))
+        val loopLen = state.lib.load(state.project.kit.first { state.lib.titleOf(it) == "Pull test loop drums loop" })!!.data.size
+        assertTrue("the loop is whole bars at the mess tempo ($loopLen samples, bar ${beat * 4})", kotlin.math.abs(loopLen - beat * 8) < sr / 50)
+        val kinds = state.pullHits.map { it.second }
+        assertTrue("4 drum hits offered, with a kick, a snare and a hat: $kinds", kinds.size == 4 && kinds.containsAll(listOf("kick", "snare", "hat")))
+        at("pull-hit-hear-0").performClick(); settle()
+        shot("99-pull-apart-hits")
+        at("pull-hit-keep-3").performClick(); settle()
+        val mid = state.project.kit.count { it.isNotEmpty() }
+        at("pull-keep").performClick(); settle()
+        assertEquals("Keep puts the 3 lit hits on pads", mid + 3, state.project.kit.count { it.isNotEmpty() })
+        assertTrue("the offer is gone", state.pullHits.isEmpty())
+        rule.runOnUiThread { state.useSplitter(real); state.overlay = null }; settle()
+    }
+
     @Test fun midiMapInTheNewLayout() {
         // the MIDI map, one at a time, in the new layout (build84Pack runs it in Classic)
         assertEquals("new", state.layout)
