@@ -45,6 +45,8 @@ alive() {
   return 1
 }
 note() { echo "PHONE: $*"; echo "$*" >> $OUT/steps.txt; }
+# did a pad swipe open something? (the FX strip, the Edit tray, or the old popup menu), read from the last screen map
+padopened() { grep -q -e 'resource-id="fxstrip-' -e 'resource-id="menu-hear"' -e 'resource-id="edit-tabs"' -e "✂ SAMPLE" -e "&#9986; SAMPLE" $OUT/ui-now.xml; }
 # Dec 8 (run 293): the test sat 40 minutes on one adb call during the play step and the job ran out of time with no
 # word of where. Calls that wait on the app now give up after a limit, and a give-up is written down with the
 # process state and a screenshot, so the next run says where it stuck.
@@ -197,17 +199,21 @@ if [ -z "$xy" ]; then note "pad 6: NOT FOUND"; fail=1; else
   # nothing opened; if neither the FX strip nor a menu shows, swipe once more, slower, before calling it a failure
   # Dec 27 (note #32, nightly runs 417 and 423): one slower retry was not always enough on that emulator, so try twice
   # more, slower each time (400 ms, then 700 ms), with a longer wait for the strip to draw
-  for slow in 400 700; do
-    grep -q -e 'resource-id="fxstrip-' -e 'resource-id="menu-hear"' -e 'resource-id="edit-tabs"' -e "✂ SAMPLE" -e "&#9986; SAMPLE" $OUT/ui-now.xml && break
-    note "pad swipe right: nothing opened yet, swiping again over $slow ms"
-    adb shell input swipe $1 $2 $(( $1 + 260 )) $2 $slow; sleep 3; shot 05b-pad-menu-$slow; centre padmenu >/dev/null
+  # Dec 28 (issue #33, nightly run 444): slower was the wrong way. The app only takes a pad swipe that lifts within
+  # 300 ms of the touch (App.kt, "quick"; a slow drag is a scroll), so a 400 or 700 ms swipe can never open anything,
+  # and a slow emulator can stretch the 180 ms one past 300. Retry faster instead (100 ms, then 60 ms).
+  for fast in 100 60; do
+    padopened && break
+    note "pad swipe right: nothing opened yet, swiping again over $fast ms"
+    adb shell input swipe $1 $2 $(( $1 + 260 )) $2 $fast; sleep 3; shot 05b-pad-menu-$fast; centre padmenu >/dev/null
   done
   # the Edit tray (New layout) has test names; the old popup menu (Classic) only its words
   # Dec 10: on the new layouts the default swipe right opens the pad's FX strip (Dec 9); the same swipe closes it
   if grep -q 'resource-id="fxstrip-' $OUT/ui-now.xml; then note "pad swipe right: FX strip opened"; adb shell input swipe $1 $2 $(( $1 + 260 )) $2 180; sleep 1
   else
-    grep -q -e 'resource-id="menu-hear"' -e 'resource-id="edit-tabs"' -e "✂ SAMPLE" -e "&#9986; SAMPLE" $OUT/ui-now.xml && note "pad menu: opened" || { note "pad menu: DID NOT OPEN"; fail=1; }
-    adb shell input keyevent KEYCODE_BACK; sleep 1
+    # Dec 28 (issue #33): Back only when something opened; with nothing open Back leaves the app ("NOT IN FRONT")
+    if padopened; then note "pad menu: opened"; adb shell input keyevent KEYCODE_BACK; sleep 1
+    else note "pad menu: DID NOT OPEN"; fail=1; fi
   fi
   infront "after pad menu"
   cx=$1; cy=$2; r=$(( W / 30 ))
@@ -238,12 +244,24 @@ p=$(centre pad-1); e=$(centre open-padmenu)
 # Nov 29: the new layouts dropped the Edit key from the bottom bar; a swipe up on the pad opens its tray there
 if [ -n "$p" ]; then
   if [ -n "$e" ]; then adb shell input tap $p; sleep 1; adb shell input tap $e; sleep 1; adb shell input tap $p; sleep 2
-  else set -- $p; adb shell input swipe $1 $2 $(( $1 + 260 )) $2 180; sleep 2; fi
-  if [ -z "$e" ] && [ -z "$(centre edit-tabs)" ] && grep -q 'resource-id="fxstrip-' $OUT/ui-now.xml; then
+  else set -- $p; adb shell input swipe $1 $2 $(( $1 + 260 )) $2 180; sleep 2
+    # Dec 28 (issue #33): the same quick-swipe retries as the pad menu above (the app drops swipes over 300 ms)
+    centre edit-tabs >/dev/null
+    for fast in 100 60; do
+      padopened && break
+      note "edit tray swipe: nothing opened yet, swiping again over $fast ms"
+      adb shell input swipe $1 $2 $(( $1 + 260 )) $2 $fast; sleep 3; centre edit-tabs >/dev/null
+    done
+  fi
+  if [ -z "$e" ] && ! padopened; then
+    # Dec 28 (issue #33): nothing opened at all; say so once, and no Back (it would leave the app)
+    note "edit tray: pad swipe opened NOTHING (no FX strip, no tray)"; fail=1; shot "11-nothing"
+  elif [ -z "$e" ] && [ -z "$(centre edit-tabs)" ] && grep -q 'resource-id="fxstrip-' $OUT/ui-now.xml; then
     # Dec 10: since Dec 9 no default swipe opens the Edit tray on the new layouts (HotKeys can); its drawers are
     # covered by the big test. Here the FX strip opened: close it with the same swipe and check the app stays up.
     note "edit tray: not on a default swipe since Dec 9 (FX strip opened)"; shot "11-fx-strip"
     set -- $p; adb shell input swipe $1 $2 $(( $1 + 260 )) $2 180; sleep 1
+    [ -n "$(centre fxstrip-1)" ] && { adb shell input swipe $1 $2 $(( $1 + 260 )) $2 80; sleep 2; }
     [ -z "$(centre fxstrip-1)" ] && note "fx strip: the same swipe closed it" || { note "fx strip: the same swipe DID NOT close it"; fail=1; }
   else
   for d in sound fx keys mod more; do
