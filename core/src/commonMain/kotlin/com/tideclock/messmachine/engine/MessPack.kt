@@ -89,6 +89,13 @@ object MessPack {
         return o
     }
 
+    /** Dec 28 (MM-P248): the same zip written a piece at a time through [sink], so a big pack never sits in memory twice. */
+    fun zipTo(p: Pack, sink: (ByteArray) -> Unit) {
+        val z = ZipKit.Writer(sink)
+        for ((n, b) in entries(p)) z.add(n, b)
+        z.finish()
+    }
+
     /** Files stored without squeezing, which is how both apps write packs (sound doesn't squeeze). */
     @JvmStatic
     fun unzip(b: ByteArray): Map<String, ByteArray> {

@@ -279,6 +279,8 @@ class BigTest : BigTestBase() {
         shot("86-start-card")
         rule.onNodeWithTag("start-go").performClick(); settle()
         assertEquals(null, state.overlay)
+        assertTrue("MM-P249: Make a mess starts the beat that is in the mess", state.playing || (!state.project.pat().used() && state.project.songLen() == 0))
+        if (state.playing) { rule.runOnUiThread { state.stop() }; settle() }
         // build 105: an FX fader lands in the mess once the hand settles, and Undo puts it back
         val t = com.tideclock.messmachine.engine.Engine.T_RVB
         state.fxSendTo(0, t, .7f, false)
@@ -515,6 +517,33 @@ class BigTest : BigTestBase() {
      * the drums and nothing for the other parts. Drums as Both and Bass as a Loop, with The rest: one pad per output,
      * then the drum hits offered to keep, and Keep puts the lit ones on pads.
      */
+    /** MM-P244, MM-P255 (Dec 28): a mess with its own sound, and a backup, come back whole with new Workbench keys. */
+    @Test fun shareWithSoundsAndBackup() {
+        val sr = 44100
+        val tone = FloatArray(sr / 2) { (0.3 * Math.sin(2 * Math.PI * 220 * it / sr)).toFloat() }
+        val own = state.bench.addSample("mic", "Share test take", com.tideclock.messmachine.engine.Sample("t", tone, sr))
+        rule.runOnUiThread { state.edit { assign(5, own) }; state.saveMess("Bundle test", true) }; settle()
+        rule.runOnUiThread { state.shareMess() }
+        waitFor("the mess to pack") { state.busy == null && state.exports.lastFile.endsWith(".mess.zip") }
+        val bundle = state.exports.lastFile
+        val m = com.tideclock.messmachine.engine.MessPack.unzip(java.io.File(bundle).readBytes())
+        assertTrue("the bundle holds the mess and its sound", "mess.json" in m && m.keys.any { it.startsWith("sounds/") } && "sounds.json" in m)
+        val before = state.bench.items.size
+        rule.runOnUiThread { assertTrue(state.exports.importZipPath(bundle)) }
+        waitFor("the mess to open with its sound") { state.busy == null && state.bench.items.size > before }
+        val k = state.project.kit[5]
+        assertTrue("pad 6 plays the bundled sound under a new Workbench key", k != own && state.bench.item(k) != null && state.lib.load(k) != null)
+        shot("p244-bundle-opened")
+        // Save everything, then Open a backup
+        rule.runOnUiThread { state.saveEverything() }
+        waitFor("the backup") { state.busy == null && state.exports.lastFile.endsWith("mess-machine-backup.zip") }
+        val bz = com.tideclock.messmachine.engine.MessPack.unzip(java.io.File(state.exports.lastFile).readBytes())
+        assertTrue("the backup lists its messes and sounds", "backup.json" in bz && bz.keys.any { it.startsWith("messes/") } && bz.keys.any { it.startsWith("sounds/") })
+        val files0 = state.files.size
+        rule.runOnUiThread { assertTrue(state.exports.importZipPath(state.exports.lastFile)) }
+        waitFor("the backup to open") { state.busy == null && state.files.size > files0 }
+    }
+
     /** MM-P242 (Dec 28): the Latency sheet's Phone check key, and its answer when the loop is empty. */
     @Test fun phoneCheckKey() {
         state.overlay = Overlay.AudioCheck; settle()

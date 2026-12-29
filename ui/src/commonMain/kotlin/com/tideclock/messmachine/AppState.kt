@@ -2699,6 +2699,11 @@ class AppState(
         }
     }
 
+    /** MM-P249 (Dec 28): the welcome card's Make a mess starts the first mess's beat, so the first tap layers on a groove. */
+    fun startFirstBeat() {
+        if (!playing && (project.pat().used() || project.songLen() > 0)) { togglePlay(); notes.trail("first beat") }
+    }
+
     fun newMess() {
         replaceProject(Project.fourBars(Project.fullBank(Project.starter())), null)
         overlay = null
@@ -2733,6 +2738,8 @@ class AppState(
         // MM-ST3: the web fetches a station link itself and answers later on the page's thread
         if (uri.startsWith("https://") && device.fetchLink(uri) { b -> main.post { imported(uri, b) } }) return
         worker.execute {
+            // Dec 28 (MM-P244, P255): a mess with its sounds or a backup is read from a copy on disk, a piece at a time
+            if (!uri.startsWith("https://") && (try { exports.importZipFile(uri) } catch (_: Throwable) { false })) return@execute
             val b = try { device.readUri(uri) } catch (_: Throwable) { null }
             main.post { imported(uri, b) }
         }
@@ -2838,170 +2845,30 @@ class AppState(
     }
 
     /**
-     * Send to the Brotherwife station: one sound, this loop as one recording, or its stems. Loops come out in whole bars
-     * with their ring laid over the start, so the station can lay them end to end.
+     * Dec 28 (MM-P243 and the sweeps): everything that takes a mess out of the app or brings one in lives in Exports.kt.
+     * These stay so the screens keep calling state.bounce(...) and the rest as before.
      */
-    /**
-     * MM-ST1 (Tyler, Dec 27): with a station key pasted in, the five SEND TO COMMAND CENTER keys upload the pack straight
-     * into the Hubbub Library of the brotherwife-command-center project (tagged mess-machine-pack), so the station finds it
-     * with no file picked. Without one they share the zip as before. The key is a Hubbub worker key limited to that project.
-     */
-    var stationKey by mutableStateOf(prefs.getString("stationKey", "") ?: "")
-        private set
-    /** The keys upload rather than share: a key is set and this platform can send (Android). */
-    val stationDirect: Boolean get() = stationKey.isNotEmpty() && device.canHttpSend
-    /** The station key line shows only where the phone can send (Android). */
-    val canSendToStation: Boolean get() = device.canHttpSend
-    fun pasteStationKey() = device.clipboardText { t ->
-        val k = t.trim()
-        if (k.length < 20 || k.contains(' ') || k.contains('\n')) say("Copy the Command Center key first: Hubbub, Keys, the key made for Mess Machine.")
-        else { stationKey = k; prefs.edit().putString("stationKey", k).apply(); notes.trail("station key set"); say("Key saved. The keys above now send straight to Command Center.") }
-    }
-    fun forgetStationKey() { stationKey = ""; prefs.edit().putString("stationKey", "").apply(); notes.trail("station key forgotten"); say("Key removed. The keys share a file again.") }
-
-    /** Upload [bytes] as one Library file; the error in words, or null when it landed. On the worker thread. */
-    private fun uploadToStation(title: String, fileName: String, bytes: ByteArray): String? {
-        val base = "https://universe-canon.netlify.app/api/media"
-        val auth = mapOf("authorization" to "Bearer $stationKey")
-        fun enc(s: String) = s.encodeToByteArray().joinToString("") { b -> val c = b.toInt() and 0xff; if (c in 0x30..0x39 || c in 0x41..0x5a || c in 0x61..0x7a || c == 0x2d || c == 0x2e || c == 0x5f) c.toChar().toString() else "%" + c.toString(16).padStart(2, '0').uppercase() }
-        fun said(r: Pair<Int, String>?): String? = when {
-            r == null -> "this phone cannot send it"
-            r.first == 0 -> "no connection"
-            r.first == 401 -> "the Command Center key is not valid any more (paste a new one)"
-            r.first == 403 -> "the Command Center key cannot add files to its project"
-            r.first !in 200..299 -> (Regex("\"error\"\\s*:\\s*\"([^\"]+)\"").find(r.second)?.groupValues?.get(1) ?: "Hubbub said ${r.first}")
-            else -> null
-        }
-        if (bytes.size <= 4_000_000) {
-            val h = auth + mapOf("content-type" to "application/zip", "x-project" to STATION_PROJECT, "x-title" to enc(title), "x-dept" to "audio", "x-tags" to "mess-machine-pack", "x-file-name" to enc(fileName), "x-notes" to enc("Sent from Mess Machine"))
-            return said(device.httpSend("POST", base, h, bytes))
-        }
-        val start = "{\"project\":\"$STATION_PROJECT\",\"title\":${jsonStr(title)},\"type\":\"application/zip\",\"size\":${bytes.size},\"dept\":\"audio\",\"tags\":[\"mess-machine-pack\"],\"name\":${jsonStr(fileName)},\"notes\":\"Sent from Mess Machine\"}"
-        val r = device.httpSend("POST", "$base/start", auth + mapOf("content-type" to "application/json"), start.encodeToByteArray())
-        said(r)?.let { return it }
-        val id = Regex("\"upload\"\\s*:\\s*\"([^\"]+)\"").find(r!!.second)?.groupValues?.get(1) ?: return "Hubbub gave no upload"
-        val partBytes = Regex("\"part_bytes\"\\s*:\\s*(\\d+)").find(r.second)?.groupValues?.get(1)?.toIntOrNull() ?: return "Hubbub gave no part size"
-        var n = 0; var at = 0
-        while (at < bytes.size) {
-            val end = minOf(bytes.size, at + partBytes)
-            said(device.httpSend("PUT", "$base/part/$id/$n", auth + mapOf("content-type" to "application/octet-stream"), bytes.copyOfRange(at, end)))?.let { return it }
-            at = end; n++
-        }
-        return said(device.httpSend("POST", "$base/finish/$id", auth, ByteArray(0)))
-    }
-    private fun jsonStr(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ") + "\""
-
-    fun sendPack(what: String) {
-        val song = what == "song"
-        if (song && project.songLen() == 0) { say("The song lane is empty."); return }
-        if ((what == "loop" || what == "stems") && !project.pat().used()) { say("Loop ${Project.LETTERS[project.cur]} is empty."); return }
-        val one = project.kit.getOrNull(project.sel) ?: ""
-        if (what == "sound" && one.isEmpty()) { say("Pick a pad with a sound first."); return }
-        if (what == "kit" && project.kit.none { it.isNotEmpty() }) { say("There is no kit yet: every pad is empty."); return }
-        busy = "Packing…"; notes.trail("send pack $what"); val p = project.copy(); val name = project.name.ifEmpty { "Untitled mess" }; val L = Project.LETTERS[p.cur]
-        worker.execute {
-            try {
-                for (k in p.kit) if (k.isNotEmpty()) try { lib.load(k) } catch (_: Exception) {}
-                val steps = if (song) (0 until p.songLen()).sumOf { if (p.song[it] >= 0) p.pats[p.song[it]].len else 16 } else p.pat().len
-                val frames = (steps * 15.0 / p.bpm.toDouble() * 44100).roundToInt(); val bars = maxOf(1, (steps / 16.0).roundToInt())
-                fun role(k: String) = when (types.typeOf(k)) { "kick", "snare" -> "drums"; "hat", "perc" -> "perc"; "bass" -> "bass"; "pad" -> "pad"; "keys" -> "keys"; "voice" -> "vocal"; else -> "fx" }
-                val items = when (what) {
-                    "sound" -> { val s = lib.load(one) ?: throw IllegalStateException("that sound could not be read"); val n = com.tideclock.messmachine.engine.AutoPitch.noteOf(s.data, s.rate, 0, s.data.size); listOf(MessPack.Item(lib.titleOf(one).ifEmpty { "Sound" }, "sound", role(one), n ?: -1.0, wav = Wav.writeMono16(s.data, s.rate))) }
-                    // BCC-47: the whole kit, one item a pad, pad order; a sound on two pads goes once
-                    "kit" -> p.kit.filter { it.isNotEmpty() }.distinct().mapNotNull { k -> lib.load(k)?.let { s -> val n = com.tideclock.messmachine.engine.AutoPitch.noteOf(s.data, s.rate, 0, s.data.size); MessPack.Item(lib.titleOf(k).ifEmpty { "Sound" }, "sound", role(k), n ?: -1.0, wav = Wav.writeMono16(s.data, s.rate)) } }
-                    "loop" -> listOf(MessPack.Item("$name, loop $L", "loop", "fx", -1.0, p.bpm.toDouble(), bars, "", Wav.writeStereo16(MessPack.loopExact(Engine.bounce(p, lib, 44100, false, 1), frames), 44100)))
-                    else -> Engine.bounceStems(p, lib, 44100, song, 1).map { (k, w) -> MessPack.Item(lib.titleOf(k).ifEmpty { "Sound" }, "stem", role(k), -1.0, p.bpm.toDouble(), bars, "", Wav.writeStereo16(MessPack.loopExact(w, frames), 44100)) }
-                }
-                if (items.isEmpty()) { main.post { busy = null; say("Nothing to send: every sound is muted or silent.") }; return@execute }
-                val title = when (what) { "sound" -> items[0].name; "loop" -> "$name loop $L"; "kit" -> "$name kit"; "stems" -> "$name loop $L stems"; else -> "$name stems" }
-                val f = File(sharedDir(), slug(title) + "-mess-pack.zip")
-                val zip = MessPack.zip(MessPack.Pack(title, p.bpm.toDouble(), "", items, emptyList()))
-                f.writeBytes(zip)
-                // MM-ST1: straight into the station's Library when a station key is set
-                if (stationDirect) {
-                    main.post { busy = "Sending to Command Center…" }
-                    val err = uploadToStation(title, f.name, zip)
-                    main.post { busy = null; if (err == null) { notes.trail("sent to station ${zip.size / 1024} KB"); say("Sent \"$title\" to Command Center. It is in the Bucket, under From Mess Machine.") } else say("Could not send it: $err. Sharing the file instead."); if (err != null) share(f, "application/zip", "Send to Command Center") }
-                } else main.post { busy = null; share(f, "application/zip", "Send to Command Center") }
-            } catch (e: Throwable) { main.post { busy = null; say("The pack failed: ${e.message}") } }
-        }
-    }
-
-    private fun slug(s: String) = s.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "mess" }
-
-    private fun share(file: File, mime: String, title: String) = device.shareFile(file, mime, title, subject = true)
-
-    private fun sharedDir() = File(cacheDir, "shared").also { it.mkdirs() }
-
-    fun shareMess() {
-        val name = project.name.ifEmpty { "Untitled mess" }
-        val f = File(sharedDir(), slug(name) + ".json")
-        f.writeText(project.toJson())
-        share(f, "application/json", "Share \"$name\"")
-    }
-
-    fun bounce(song: Boolean, loops: Int) {
-        notes.trail("bounce ${if (song) "song" else "loop x$loops"}")
-        if (song && project.songLen() == 0) { say("The song lane is empty."); return }
-        if (!song && !project.pat().used()) { say("Loop ${Project.LETTERS[project.cur]} is empty."); return }
-        busy = "Bouncing…"
-        val p = project.copy()
-        val name = project.name.ifEmpty { "Untitled mess" }
-        worker.execute {
-            try {
-                for (k in p.kit) if (k.isNotEmpty()) try { lib.load(k) } catch (_: Exception) {}
-                val w = Engine.bounce(p, lib, 44100, song, loops)
-                val f = File(sharedDir(), slug(name) + (if (song) "-song" else "-loop-" + Project.LETTERS[p.cur].lowercase()) + ".wav")
-                f.writeBytes(Wav.writeStereo16(w, 44100))
-                main.post { busy = null; share(f, "audio/wav", "Share the bounce") }
-            } catch (e: Exception) {
-                main.post { busy = null; say("The bounce failed: ${e.message}") }
-            }
-        }
-    }
-
-    /** Build 7 of the overhaul: every sound as its own WAV, lined up from zero, in one zip for a DAW. */
-    fun shareStems(song: Boolean, loops: Int) {
-        notes.trail("stems ${if (song) "song" else "loop x$loops"}")
-        if (song && project.songLen() == 0) { say("The song lane is empty."); return }
-        if (!song && !project.pat().used()) { say("Loop ${Project.LETTERS[project.cur]} is empty."); return }
-        busy = "Bouncing stems…"
-        val p = project.copy()
-        val name = project.name.ifEmpty { "Untitled mess" }
-        worker.execute {
-            try {
-                for (k in p.kit) if (k.isNotEmpty()) try { lib.load(k) } catch (_: Exception) {}
-                val stems = Engine.bounceStems(p, lib, 44100, song, loops)
-                if (stems.isEmpty()) { main.post { busy = null; say("Nothing to bounce: every sound is muted or silent.") }; return@execute }
-                val f = File(sharedDir(), slug(name) + (if (song) "-song" else "-loop-" + Project.LETTERS[p.cur].lowercase()) + "-stems.zip")
-                val used = HashSet<String>()
-                val entries = stems.map { (k, w) ->
-                    val pad = p.kit.indexOf(k)
-                    var n = (pad + 1).toString().padStart(2, '0') + "-" + slug(lib.titleOf(k).ifEmpty { "sound" })
-                    while (!used.add(n)) n += "-2"
-                    "$n.wav" to Wav.writeStereo16(w, 44100)
-                }
-                device.writeZip(f, entries)
-                main.post { busy = null; share(f, "application/zip", "Share the stems") }
-            } catch (e: Exception) {
-                main.post { busy = null; say("The stems failed: ${e.message}") }
-            }
-        }
-    }
-
-    /** Build 7 of the overhaul: the notes as a MIDI file, one track per sound. */
-    fun shareMidi(song: Boolean) {
-        notes.trail("midi file ${if (song) "song" else "loop"}")
-        if (song && project.songLen() == 0) { say("The song lane is empty."); return }
-        if (!song && !project.pat().used()) { say("Loop ${Project.LETTERS[project.cur]} is empty."); return }
-        val name = project.name.ifEmpty { "Untitled mess" }
-        try {
-            val f = File(sharedDir(), slug(name) + (if (song) "-song" else "-loop-" + Project.LETTERS[project.cur].lowercase()) + ".mid")
-            val names = project.kit.filter { it.isNotEmpty() }.associateWith { lib.titleOf(it) }
-            f.writeBytes(com.tideclock.messmachine.engine.MidiOut.write(project, song, 1, names))
-            share(f, "audio/midi", "Share the MIDI file")
-        } catch (e: Exception) { say("The MIDI file failed: ${e.message}") }
-    }
+    val exports by lazy { Exports(this) }
+    internal val xDevice get() = device
+    internal val xMain get() = main
+    internal val xWorker get() = worker
+    internal val xPrefs get() = prefs
+    internal val xCacheDir get() = cacheDir
+    internal val xMessDir get() = messDir
+    internal fun xReplaceProject(p: Project, id: String?) = replaceProject(p, id)
+    /** MM-P247: Tyler's own sideload build shows the owner tools; Play and the public web leave them out. */
+    val ownerTools: Boolean get() = device.ownerBuild
+    val stationKey: String get() = exports.stationKey
+    val stationDirect: Boolean get() = exports.stationDirect
+    val canSendToStation: Boolean get() = exports.canSendToStation
+    fun pasteStationKey() = exports.pasteStationKey()
+    fun forgetStationKey() = exports.forgetStationKey()
+    fun sendPack(what: String) = exports.sendPack(what)
+    fun shareMess() = exports.shareMess()
+    fun bounce(song: Boolean, loops: Int, wav: Boolean = false) = exports.bounce(song, loops, wav)
+    fun shareStems(song: Boolean, loops: Int) = exports.shareStems(song, loops)
+    fun shareMidi(song: Boolean) = exports.shareMidi(song)
+    fun saveEverything() = exports.saveEverything()
 
     /* ---------------- notes for Claude ---------------- */
 
@@ -6073,7 +5940,6 @@ class AppState(
         private set
 
     // ours: messmachine://m/<token>, https://<site>/join/<token>, and (Nov 29) the play page's ?m=<token> and ?join=<token>
-    private val STATION_PROJECT = "brotherwife-command-center"
     private val STATION = Regex("(?:messmachine://pack/|https://universe-canon\\.netlify\\.app/media/)(med-[A-Za-z0-9-]{6,60})\\b")
     private val linkRe = Regex("(?:messmachine://|https?://[^/\\s]+/|https?://\\S*[?&])(j|join|m)[/=]([A-Za-z0-9_-]{16,80})")
 

@@ -209,39 +209,6 @@ jobs:
           git commit -q -m "Run ${GITHUB_RUN_NUMBER}: apk ${{ job.status }} [skip ci]"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" "$logbr"
 
-  core-other-platforms:
-    # Nov 23: the shared engine must also build for iOS (on a Mac) and the web. It does not hold up the phone build.
-    if: "!startsWith(github.ref, 'refs/heads/night/') && github.ref != 'refs/heads/exp'"
-    runs-on: macos-latest
-    timeout-minutes: 40
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Build the engine for the iPhone simulator, iPhones and the web
-        run: ./gradlew :core:compileKotlinIosSimulatorArm64 :core:compileKotlinIosArm64 :core:linkReleaseFrameworkIosSimulatorArm64 :core:compileKotlinJs -Pmm.ios -Pmm.js -Pmm.coreOnly --stacktrace
-
-      # CMP step 7 (docs/CMP-PLAN.md): the whole app (AppState and every screen) as the MessMachine framework for the
-      # iPhone simulator. The log goes to the cmp-ios-log release, since this job never stops the phone build.
-      - name: Build the MessMachine framework (the shared screens, cmp branch)
-        if: github.ref == 'refs/heads/cmp'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          rc=0
-          ./gradlew :ui:linkDebugFrameworkIosSimulatorArm64 -Pmm.ios --stacktrace > ios.log 2>&1 || rc=$?
-          tail -60 ios.log
-          echo "run ${GITHUB_RUN_NUMBER} ${GITHUB_SHA::7} MessMachine framework rc=$rc" > ios-run.txt
-          ls -la ui/build/bin/iosSimulatorArm64/debugFramework 2>/dev/null >> ios-run.txt || true
-          bash tools/release.sh cmp-ios-log "MessMachine framework log" "Run ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7}), result ${rc}." ios-run.txt ios.log || true
-          exit $rc
-
-  # Dec 10 (Tyler: cut the test time): the APK builds in its own job, side by side with the big test, so the phone
-  # test starts as soon as the APK exists instead of after the big test. Publishing still needs both to pass.
   release:
     runs-on: ubuntu-latest
     timeout-minutes: 30

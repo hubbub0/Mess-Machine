@@ -2237,6 +2237,11 @@ class BigTest2Play : BigTestBase() {
         val tone = FloatArray(sr) { (0.2 * Math.sin(2 * Math.PI * 110 * it / sr) * Math.exp(-it / 20000.0)).toFloat() }
         rule.runOnUiThread { state.liveRoom.keep("pedals", com.tideclock.messmachine.engine.Sample("t", tone, sr), "Unplay: the app was quiet, so there was nothing to take out.") }
         settle()
+        // MM-P250: with a pedal's knobs open the take folds to one line; close them to see the whole take
+        if (state.pedalOpen != null) {
+            rule.onNodeWithTag("pedals-take-folded").assertExists()
+            rule.runOnUiThread { state.pedalOpen = null }; settle()
+        }
         rule.onNodeWithTag("pedals-unplay").assertExists()
         at("pedals-play").performClick()
         waitFor("the take to play through the pedals") { state.liveRoom.playing == "pedals" }

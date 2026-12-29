@@ -90,6 +90,20 @@ class AndroidDevice(private val app: Context) : Device {
 
     private fun readFile(uri: String): ByteArray? = app.contentResolver.openInputStream(android.net.Uri.parse(uri))?.use { it.readBytes() }
 
+    override fun copyUri(uri: String, dest: String): Boolean = try {
+        app.contentResolver.openInputStream(android.net.Uri.parse(uri))?.use { i -> java.io.File(dest).outputStream().use { o -> i.copyTo(o, 1 shl 16) } } != null
+    } catch (_: Throwable) { false }
+
+    override val canEncodeM4a: Boolean get() = true
+    override fun encodeM4a(lr: FloatArray, rate: Int, dest: String): Boolean = MediaOut.m4a(lr, rate, dest)
+    override val canEncodeClip: Boolean get() = true
+    override fun encodeClip(w: Int, h: Int, fps: Int, frames: Int, frame: (Int, IntArray) -> Unit, lr: FloatArray, rate: Int, dest: String, progress: (Float) -> Unit): Boolean =
+        MediaOut.clip(w, h, fps, frames, frame, lr, rate, dest, progress)
+    override val ownerBuild: Boolean get() = !BuildConfig.PLAY
+    override fun sleepMs(ms: Long) { try { Thread.sleep(ms) } catch (_: InterruptedException) {} }
+    override fun putSecret(name: String, value: String) = Secrets.put(app, name, value)
+    override fun getSecret(name: String): String = Secrets.get(app, name)
+
     override fun displayName(uri: String): String =
         app.contentResolver.query(android.net.Uri.parse(uri), arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
             ?.use { c -> if (c.moveToFirst()) c.getString(0) else "" } ?: ""

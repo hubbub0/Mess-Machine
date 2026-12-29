@@ -139,6 +139,7 @@ object WebFiles : FileStore {
 }
 
 object WebDevice : Device {
+    override val ownerBuild: Boolean get() = try { jsInHub() } catch (_: Throwable) { false }
     override fun readAsset(path: String): ByteArray = Web.read("asset:$path") ?: throw IllegalStateException("no asset $path")
     override val outputRate: Int? = 48000
     override val outputBurst: Int? = 256

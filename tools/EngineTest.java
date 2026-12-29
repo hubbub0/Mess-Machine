@@ -1939,6 +1939,7 @@ public class EngineTest {
     keyEarTests(lib);
     sweep1223Tests(lib);
     pullApartTests();
+    zipKitTests();
     System.out.println(failures == 0 ? "ALL GOOD" : failures + " FAILED");
     repeatPatternTests(rate);
     mouthTests();
@@ -1963,6 +1964,21 @@ public class EngineTest {
   }
 
   /** MM-P237 (Dec 28): Pull apart's loops, drum hits and best note (core engine/PullApart.kt). */
+  /** Dec 28 (MM-P244, P248, P255): stored zips written a piece at a time read back by MessPack.unzip and by ranges. */
+  static void zipKitTests() {
+    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+    ZipKit.Writer w = new ZipKit.Writer(b -> { bo.write(b, 0, b.length); return kotlin.Unit.INSTANCE; });
+    byte[] a = new byte[70000]; for (int i = 0; i < a.length; i++) a[i] = (byte) (i * 7);
+    w.add("mess.json", "{\"v\":1}".getBytes(java.nio.charset.StandardCharsets.UTF_8)); w.add("sounds/a b.wav", a); w.finish();
+    byte[] z = bo.toByteArray();
+    java.util.Map<String, byte[]> m = MessPack.unzip(z);
+    check(m.size() == 2 && java.util.Arrays.equals(m.get("sounds/a b.wav"), a), "ZipKit: MessPack.unzip reads what ZipKit writes (" + m.size() + " entries)");
+    java.util.List<ZipKit.Entry> idx = ZipKit.INSTANCE.index(z.length, (off, n) -> java.util.Arrays.copyOfRange(z, (int) (long) off, (int) (long) off + n));
+    ZipKit.Entry e = idx.get(1);
+    byte[] back = java.util.Arrays.copyOfRange(z, (int) e.getDataAt(), (int) e.getDataAt() + e.getSize());
+    check(idx.size() == 2 && e.getName().equals("sounds/a b.wav") && java.util.Arrays.equals(back, a), "ZipKit: the index finds each entry by range (" + idx.size() + ")");
+  }
+
   static void pullApartTests() {
     int sr = 44100;
     java.util.Random rnd = new java.util.Random(237);

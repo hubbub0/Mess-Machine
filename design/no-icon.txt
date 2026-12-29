@@ -3,6 +3,8 @@
 # Take a line out when its key gets an icon. Format: tag | reason (optional).
 audio-check
 auto-rec
+backup-open
+backup-save
 chance-#
 check-phone-run
 check-save
@@ -60,6 +62,7 @@ menu-swap
 mess-new | Fix list E2 (Dec 23): New mess became MM-P209's DangerKey (Sure? on the second tap); no picture means "new" yet
 mess-open | Dec 27: the old Open a mess file key, now tagged for its help line; it never had an icon
 mess-save
+mess-share
 midi-loop
 midi-song
 midimap-acts
@@ -90,6 +93,10 @@ packs-refresh
 perform-edit
 pick-chord
 pick-scale
+pour-clip
+pour-once
+pour-song
+pour-x4
 pset-keys
 pset-n-down
 pset-n-up
@@ -139,6 +146,8 @@ undotap-change
 undotap-loop
 undotap-session
 update-check
+wav-loop
+wav-song
 xy-four
 xy-preset-Bend
 xy-preset-Dub

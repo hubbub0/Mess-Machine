@@ -1,18 +1,23 @@
 {
-  "title": "Phone check, and crashes reach Claude",
+  "title": "Share with sounds, clips, Save everything",
   "thisBuild": [
-    "Menu, Latency: new Phone check. One tap runs the speaker test, plays your loop for 60 seconds, then sends the numbers as a note by itself.",
-    "Notes, crashes and freezes now reach Claude with no GitHub key. They go to Hubbub. With a key, notes still go to GitHub and replies show here.",
-    "Android's own backup now keeps your messes, settings and Workbench list. Recordings and the Pull apart download stay out, so the backup stops being too big to run.",
-    "Pull apart from the last build is still here: open a sound, Shape, Pull apart."
+    "Share this mess now sends one file with your own sounds in it (takes, imports, Pull apart parts). It opens whole on another phone and on the web.",
+    "Pour it out shares a small M4A, about a tenth of the WAV. Full-quality WAV, stems and MIDI sit under For music software.",
+    "New: Share as a clip. Your loop as a vertical video over one of your Face drawings, the pads lighting in time, ready for TikTok, Reels or Shorts.",
+    "Messes: Save everything writes every mess and every sound you made into one file. Open a backup brings it all back on a new phone.",
+    "Make a mess on the welcome card now starts the first beat playing.",
+    "Command Center sends in parts and tries a dropped part again instead of starting over. The key now lives in the phone's locked storage.",
+    "While a pedal's or organ's knobs are open, the take folds to one line with Play. Drop on a take is now Toss.",
+    "The Phone check from the last build is in Menu, Latency."
   ],
   "watch": [
-    "Run the Phone check once on the Fold with a beat playing. Plug in a MIDI keyboard first if you have one and play a few notes during the 60 seconds.",
-    "Pull the drums and the bass out of one of your loops. How many seconds did it say?"
+    "Share a mess that has one of your takes in it to your own phone or the web, and open it. Does every pad play?",
+    "Make a clip of a loop. Does the sound line up with the pads lighting?",
+    "Run the Phone check once on the Fold with a beat playing."
   ],
   "limits": [
-    "Without a GitHub key, Claude's replies show in Hubbub, not under your notes here.",
-    "Recordings are not in Android's backup. Save everything for a new phone comes in the next build.",
-    "The Phone check needs the mic for its speaker test."
+    "Command Center sends straight in only once you make the new upload-only key in Hubbub and paste it (Messes, Paste its key).",
+    "The clip uses your Face drawing for the skin on the Face, or the runny one.",
+    "Clips and M4A files are made on Android only for now; the web and iPhone share WAV."
   ]
 }

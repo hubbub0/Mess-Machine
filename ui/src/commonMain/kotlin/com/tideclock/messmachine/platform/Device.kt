@@ -36,6 +36,24 @@ interface Device {
     fun clipboardText(done: (String) -> Unit) { done(try { clipboardText() } catch (_: Exception) { "" }) }
     /** the bytes of a file the person picked (the platform's address for it), or null */
     fun readUri(uri: String): ByteArray?
+    /** Dec 28 (MM-P244, P255): copy a picked or shared file to [dest] without holding it all in memory where the platform can. */
+    fun copyUri(uri: String, dest: String): Boolean = readUri(uri)?.let { MFile(dest).writeBytes(it); true } ?: false
+    /** Dec 28 (MM-P245): encode interleaved stereo [lr] at [rate] as AAC in an M4A at [dest]. false: this platform cannot. */
+    fun encodeM4a(lr: FloatArray, rate: Int, dest: String): Boolean = false
+    val canEncodeM4a: Boolean get() = false
+    /**
+     * Dec 28 (MM-P246): a video at [dest]: [frames] frames of [w] x [h] at [fps], each drawn into an ARGB array by
+     * [frame], with interleaved stereo [lr] at [rate] as its sound. false: this platform cannot.
+     */
+    fun encodeClip(w: Int, h: Int, fps: Int, frames: Int, frame: (Int, IntArray) -> Unit, lr: FloatArray, rate: Int, dest: String, progress: (Float) -> Unit): Boolean = false
+    val canEncodeClip: Boolean get() = false
+    /** Dec 28 (MM-P248): wait on a worker thread (between upload tries). */
+    fun sleepMs(ms: Long) {}
+    /** Dec 28 (MM-P247): this is Tyler's own sideload build, which shows the owner tools (Command Center, engineering switches). */
+    val ownerBuild: Boolean get() = false
+    /** Dec 28 (MM-P248): keep a secret (the Command Center key) in the phone's locked storage; "" to remove it. */
+    fun putSecret(name: String, value: String) {}
+    fun getSecret(name: String): String = ""
     /**
      * MM-ST3 (Dec 27): a station pack link fetched where reading takes a moment (a browser cannot wait for the network).
      * false: this platform reads links with readUri on a worker, as Android does.

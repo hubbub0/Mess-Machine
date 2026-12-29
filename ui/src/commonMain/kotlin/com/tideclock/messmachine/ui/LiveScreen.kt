@@ -423,6 +423,13 @@ fun TakeStrip(state: AppState, which: String) {
         if (recording) T(if (counting) "Counting in. Start on the one." else if (which == "vox") "Recording. Sing, then tap Stop." else "Recording. Play, then tap Stop.", size = 12.sp, color = C.Riot, modifier = Modifier.padding(top = 4.dp))
         else if (take == null) T(if (which == "vox") "Tap Rec and sing: the take waits here." else "Tap Rec and play: the take waits here.",
             size = 12.sp, color = C.Dim, weight = FontWeight.Medium, lines = 1, modifier = Modifier.tagged("$which-take-hint"))
+        // MM-P250 (Dec 28): while a pedal's or organ's knobs are open, the take folds to one line with Play, so the knobs keep the room
+        else if ((which == "pedals" && state.pedalOpen != null) || (which == "vox" && state.voxOpen != null)) {
+            Row(Modifier.padding(top = 2.dp).tagged("$which-take-folded"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                T("Take ${take.n} · ${com.tideclock.messmachine.platform.fmt(take.dry.seconds(), 1)} s", size = 12.sp, color = C.Teal, weight = FontWeight.Medium, lines = 1, modifier = Modifier.weight(1f))
+                Btn(if (playingHere) "■ Stop" else "▶ Play", { room.playTake(which) }, on = playingHere, icon = if (playingHere) "Stop" else "Play", tag = "$which-play", small = true)
+            }
+        }
         else {
             Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Btn(if (playingHere) "■ Stop" else "▶ Play", { room.playTake(which) }, on = playingHere, icon = if (playingHere) "Stop" else "Play", tag = "$which-play", small = true, modifier = Modifier.weight(1f))
@@ -431,7 +438,8 @@ fun TakeStrip(state: AppState, which: String) {
                 // MM-P216 (Dec 23): "Send" (it was cut to SEND T...); the pad it goes to is on the Pad key beside it
                 Btn("Send", { room.sendTake(which, pad) }, icon = "Record to pad", tag = "$which-send", small = true, modifier = Modifier.weight(1.4f))
                 Btn("Pad ${pad + 1}", { room.nextSendPad() }, icon = "Pads", tag = "$which-send-pad", small = true, tight = true)
-                Btn("Drop", { room.dropTake(which) }, icon = "Clear", tier = Tier.Danger, tag = "$which-drop", small = true)
+                // MM-P253 (Dec 28): "Toss", so it is never confused with the perform row's Drop
+                Btn("Toss", { room.dropTake(which) }, icon = "Clear", tier = Tier.Danger, tag = "$which-drop", small = true)
             }
             if (state.project.kit.getOrElse(room.sendPad()) { "" }.isNotEmpty())
                 T("Pad ${room.sendPad() + 1} has a sound: Send replaces it (Undo brings it back).", size = 11.sp, color = C.Yellow, modifier = Modifier.padding(top = 2.dp).tagged("$which-send-full"))

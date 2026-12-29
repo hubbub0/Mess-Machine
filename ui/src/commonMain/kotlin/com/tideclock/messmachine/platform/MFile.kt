@@ -28,6 +28,8 @@ class MFile(val path: String) {
     fun mkdirs(): Boolean = store.mkdirs(path)
     fun lastModified(): Long = store.lastModified(path)
     fun length(): Long = store.length(path)
+    fun append(b: ByteArray) = store.append(path, b)
+    fun readRange(offset: Long, n: Int): ByteArray = store.readRange(path, offset, n)
 
     override fun equals(other: Any?) = other is MFile && other.path == path
     override fun hashCode() = path.hashCode()
@@ -52,4 +54,8 @@ interface FileStore {
     fun mkdirs(path: String): Boolean
     fun lastModified(path: String): Long
     fun length(path: String): Long
+    /** Dec 28 (MM-P244, P248, P255): add to the end of a file (big zips are written a piece at a time). */
+    fun append(path: String, b: ByteArray) { writeBytes(path, if (exists(path)) readBytes(path) + b else b) }
+    /** [n] bytes from [offset] (big zips are read by ranges). */
+    fun readRange(path: String, offset: Long, n: Int): ByteArray = readBytes(path).copyOfRange(offset.toInt(), (offset + n).toInt())
 }

@@ -15,6 +15,8 @@ package com.tideclock.messmachine.platform
 @JsFun("(i, v) => window.mm.cur.setUint8(i, v)") private external fun jsSetU8(i: Int, v: Int)
 @JsFun("(k) => window.mm.keep(k)") private external fun jsKeep(k: String)
 @JsFun("(k) => window.mm.has(k)") external fun jsHas(k: String): Boolean
+/** MM-P247 (Dec 28): the web build inside Tyler's Hubbub shows the owner tools; the public page does not. */
+@JsFun("() => /(^|\\.)(hubbub-play|universe-canon)\\.netlify\\.app$/.test(location.hostname)") external fun jsInHub(): Boolean
 @JsFun("(k) => window.mm.isDir(k)") external fun jsIsDir(k: String): Boolean
 @JsFun("(k) => window.mm.del(k)") external fun jsDel(k: String): Boolean
 @JsFun("(a, b) => window.mm.rename(a, b)") external fun jsRename(a: String, b: String): Boolean

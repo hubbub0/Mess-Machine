@@ -81,16 +81,24 @@ fun FilesScreen(state: AppState) {
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
             Column {
                 T("POUR IT OUT", size = 12.sp, color = C.Yellow, spacing = .1.em)
-                Wrap(Modifier) {
+                // MM-P245 (Dec 28): a small M4A to share with people; MM-P253: keys say what they do; MM-P246: a clip
+                Wrap(Modifier.tagged("pour-chips")) {
                     val L = Project.LETTERS[P.cur]
-                    Btn("Loop $L once", { state.bounce(false, 1) }, small = true)
-                    Btn("Loop $L ×4", { state.bounce(false, 4) }, small = true)
-                    Btn("The song", { state.bounce(true, 1) }, small = true, enabled = P.songLen() > 0)
+                    Btn("Share loop $L once", { state.bounce(false, 1) }, small = true, tag = "pour-once")
+                    Btn("Share loop $L ×4", { state.bounce(false, 4) }, small = true, tag = "pour-x4")
+                    Btn("Share the song", { state.bounce(true, 1) }, small = true, enabled = P.songLen() > 0, tag = "pour-song")
+                    if (state.exports.canClip) {
+                        val art = org.jetbrains.compose.resources.imageResource(clipArt(state))
+                        Btn(if (state.exports.clipProgress >= 0f) "Making the clip ${(state.exports.clipProgress * 100).toInt()}%" else "Share as a clip",
+                            { state.exports.shareClip(art) }, small = true, enabled = state.exports.clipProgress < 0f, tag = "pour-clip")
+                    }
                 }
-                // build 7 of the overhaul: for a DAW. Each sound alone (lined up from zero), and the notes as MIDI
-                T("FOR A DAW", size = 10.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 10.dp))
+                // build 7 of the overhaul, MM-P245: for music software. Full-quality WAV, each sound alone, the notes as MIDI
+                T("FOR MUSIC SOFTWARE", size = 10.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 10.dp))
                 Wrap(Modifier.padding(top = 4.dp).tagged("daw-chips")) {
                     val L = Project.LETTERS[P.cur]
+                    Btn("WAV: loop $L", { state.bounce(false, 1, wav = true) }, small = true, tag = "wav-loop")
+                    Btn("WAV: the song", { state.bounce(true, 1, wav = true) }, small = true, enabled = P.songLen() > 0, tag = "wav-song")
                     Btn("Stems: loop $L", { state.shareStems(false, 1) }, small = true, tag = "stems-loop")
                     Btn("Stems: the song", { state.shareStems(true, 1) }, small = true, enabled = P.songLen() > 0, tag = "stems-song")
                     Btn("MIDI: loop $L", { state.shareMidi(false) }, small = true, tag = "midi-loop")
@@ -98,6 +106,8 @@ fun FilesScreen(state: AppState) {
                 }
             }
         }
+        // MM-P247 (Dec 28): Command Center is Tyler's own hub, so its card shows only on his sideload build
+        if (state.ownerTools) {
         // Dec 27: straight into the Brotherwife station's Bucket, or a new song there
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
             Column {
@@ -123,13 +133,17 @@ fun FilesScreen(state: AppState) {
                 }
             }
         }
+        }
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
             Column {
                 T("SITE AND PHONE", size = 12.sp, color = C.Yellow, spacing = .1.em)
                 androidx.compose.foundation.layout.Spacer(Modifier.size(1.dp, 6.dp))
-                Wrap(Modifier) {
+                // MM-P244 (Dec 28): Share this mess carries its own sounds; MM-P255: Save everything and Open a backup
+                Wrap(Modifier.tagged("site-chips")) {
                     Btn("Open a mess or a pack", { pick(arrayOf("application/json", "text/plain", "application/zip", "application/octet-stream", "audio/*")) }, small = true, tag = "mess-open")
-                    Btn("Share this mess", { state.shareMess() }, small = true)
+                    Btn("Share this mess", { state.shareMess() }, small = true, tag = "mess-share")
+                    Btn("Save everything", { state.saveEverything() }, small = true, tag = "backup-save")
+                    Btn("Open a backup", { pick(arrayOf("application/zip", "application/octet-stream")) }, small = true, tag = "backup-open")
                 }
             }
         }
@@ -369,6 +383,8 @@ fun PlaySettings(state: AppState) {
             Btn("Test", { state.overlay = com.tideclock.messmachine.Overlay.AudioCheck }, small = true, tight = true, tag = "audio-check")
         }
         RecTrimRow(state)  // MM-P201: Tap along's result as the Rec trim
+        // MM-P247 (Dec 28): the engineering switches show only on Tyler's own sideload build
+        if (state.ownerTools) {
         // Nov 21 (lag): the screen at 60 a second leaves more time for the sound
         SwitchLine("Smooth screen (off: 60 a second, more time for sound)", state.smoothScreen, { state.switchSmoothScreen(!state.smoothScreen) }, "set-smooth")
         SwitchLine("Steady buffer (off: tight, lower latency)", state.steadyBuffer, { state.switchSteadyBuffer(!state.steadyBuffer) }, "set-buffer")
@@ -376,6 +392,7 @@ fun PlaySettings(state: AppState) {
         SwitchLine("Fast sound path, AAudio (now: ${state.audio.path})", state.aaudio, { state.switchAAudio(!state.aaudio) }, "set-aaudio")
         // MM-P218 (Dec 23): the old reverb back, for an A/B until Tyler picks one
         SwitchLine("Old reverb (as it was before Dec 23)", state.engineFx.oldReverb, { state.engineFx.switchOldReverb(!state.engineFx.oldReverb) }, "set-oldverb")
+        }
         // MM-P225 (Dec 23): off by default; on, the live mic goes through the master throws and Squash too
         SwitchLine("Throws reach my voice (live mic through the master throws)", state.engineFx.throwsReachVoice, { state.engineFx.switchThrowsReachVoice(!state.engineFx.throwsReachVoice) }, "set-throwsvoice")
         SetLabel("BEAT GLOW")
@@ -456,4 +473,12 @@ fun TempoScreen(state: AppState) {
             Btn("Hear steps on tap", { state.switchPlayOnTap(!state.playOnTap) }, on = state.playOnTap, small = true, onColor = C.Teal)
         }
     }
+}
+
+/** MM-P246: the clip's drawing: the Face skin in use when it is one of Tyler's drawings, else the runny one. */
+private fun clipArt(state: AppState): org.jetbrains.compose.resources.DrawableResource = when (state.project.face.skin) {
+    "door" -> com.tideclock.messmachine.ui.res.Res.drawable.face_door
+    "root" -> com.tideclock.messmachine.ui.res.Res.drawable.face_root
+    "shed" -> com.tideclock.messmachine.ui.res.Res.drawable.face_shed
+    else -> com.tideclock.messmachine.ui.res.Res.drawable.face_runny
 }

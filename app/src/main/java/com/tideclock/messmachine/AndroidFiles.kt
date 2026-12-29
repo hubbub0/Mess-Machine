@@ -17,6 +17,9 @@ object JavaFileStore : FileStore {
     override fun mkdirs(path: String) = File(path).mkdirs()
     override fun lastModified(path: String) = File(path).lastModified()
     override fun length(path: String) = File(path).length()
+    override fun append(path: String, b: ByteArray) = File(path).appendBytes(b)
+    override fun readRange(path: String, offset: Long, n: Int): ByteArray =
+        java.io.RandomAccessFile(path, "r").use { f -> f.seek(offset); ByteArray(n).also { f.readFully(it) } }
 }
 
 /** Where an MFile meets an Android API that wants a java.io.File (sharing, the Workbench, zips). */

@@ -73,7 +73,8 @@ class BigTest3Menus : BigTestBase() {
      * DESIGN_CHECK=report only reports.
      */
     @Test fun designCheck() {
-        val surface = listOf("pad-", "steps-", "piano-keys-", "roll", "bar-", "slot-", "mess-pic-")
+        // MM-P250 (Dec 28): the pedal board and the Vox body are played (stomped, sung through), like the pads
+        val surface = listOf("pad-", "steps-", "piano-keys-", "roll", "bar-", "slot-", "mess-pic-", "pedalboard", "vox-body")
         val pages = linkedMapOf<String, List<String>>()
         fun labelOf(n: androidx.compose.ui.semantics.SemanticsNode): String =
             (n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString(" ") { it.text }

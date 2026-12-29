@@ -305,7 +305,7 @@ fun StartScreen(state: AppState) {
             }
         }
         Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Btn("Make a mess", { state.overlay = null }, tag = "start-go")
+            Btn("Make a mess", { state.overlay = null; state.startFirstBeat() }, tag = "start-go")
             Btn("Take a lesson", { state.overlay = Overlay.Learn }, tag = "start-learn")
         }
     }
@@ -402,8 +402,8 @@ fun Transport(state: AppState) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // MM-P147: red when Android has the sound on its slow path, so a jump to 100 ms says why
                         val slow = lag >= 0 && (state.audio as? com.tideclock.messmachine.platform.AudioChain)?.slowPath == true
-                        T(if (lag >= 0) "${lag.toInt()} MS" else "BPM", size = 9.sp, color = if (slow) C.Riot else if (state.look == "panel") Hw.Amber.copy(alpha = .6f) else C.Dim, lines = 1, family = if (state.look == "panel") Lcd else Mono, weight = FontWeight.Bold, modifier = Modifier.tagged("lag"))
-                        if (clicks > 0) T(" ${clicks}✕", size = 9.sp, color = C.Riot, lines = 1, family = if (state.look == "panel") Lcd else Mono, weight = FontWeight.Bold, modifier = Modifier.tagged("clicks"))
+                        T(if (lag >= 0 && state.ownerTools) "${lag.toInt()} MS" else "BPM", size = 9.sp, color = if (slow) C.Riot else if (state.look == "panel") Hw.Amber.copy(alpha = .6f) else C.Dim, lines = 1, family = if (state.look == "panel") Lcd else Mono, weight = FontWeight.Bold, modifier = Modifier.tagged("lag"))
+                        if (clicks > 0 && state.ownerTools) T(" ${clicks}✕", size = 9.sp, color = C.Riot, lines = 1, family = if (state.look == "panel") Lcd else Mono, weight = FontWeight.Bold, modifier = Modifier.tagged("clicks"))
                     }
                 }
             }
