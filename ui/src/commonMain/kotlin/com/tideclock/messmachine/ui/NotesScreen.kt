@@ -150,7 +150,8 @@ fun NotesScreen(state: AppState) {
 fun Guide(state: AppState) {
     val g = state.guide
     if (g.isEmpty()) return
-    Card(Modifier.fillMaxWidth().padding(bottom = 14.dp), color = C.Card2) {
+    // MM-DS6 (the final review): the guide sits in a well like every other section in the panel look (it kept a cream box)
+    Card(Modifier.fillMaxWidth().padding(bottom = 14.dp), color = if (UiLook.panel) C.Ink else C.Card2) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 6.dp)) {
                 FaqGuy(state.buildName, modifier = Modifier.padding(end = 10.dp))
@@ -162,7 +163,8 @@ fun Guide(state: AppState) {
             for ((k, head) in listOf("thisBuild" to "In this build", "watch" to "Try this", "limits" to "Not in yet")) {
                 val items = Json.list(g[k])
                 if (items.isEmpty()) continue
-                T(head, size = 13.sp, color = C.Yellow, modifier = Modifier.padding(top = 6.dp))
+                if (UiLook.panel) SectionPlate(head, Modifier.padding(top = 8.dp, bottom = 3.dp))
+                else T(head, size = 13.sp, color = C.Yellow, modifier = Modifier.padding(top = 6.dp))
                 for (line in items) T("• $line", size = 13.sp, weight = FontWeight.Medium)
             }
             Row(Modifier.padding(top = 10.dp)) {

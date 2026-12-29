@@ -2,7 +2,7 @@
   "title": "The design sweep: one kind of key",
   "thisBuild": [
     "Keys are dark caps now, with the family colour as a stripe down the left edge and in the drawing. Settings, Buttons has Panel (this), Filled (the colour caps as they were) and Classic.",
-    "Since build 460: the stripe is slimmer and a small key's word starts clear of it (it sat over the first letter of Run, Save, Hear, Simple).",
+    "Since build 460: the stripe is slimmer and a small key's word starts clear of it (it sat over the first letter of Run, Save, Hear, Simple). A step's card and this guide lost their coloured boxes.",
     "About 70 keys that only had words got a drawing: Save, Share, Pour, Stems, WAV, MIDI file, Pull apart, De-hiss, Route, Swap, Rename, Automation and more. First drafts: tell me which to redraw.",
     "Lists you pick from come up as a tray of keys at the bottom of the screen, in thumb reach. The top menu too.",
     "Switches in Settings are latch keys with a lamp. Text boxes are writing plates set into the panel.",

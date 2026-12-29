@@ -262,9 +262,14 @@ fun StepRow(state: AppState, k: String, col: Color, off: Int, ver: Int) {
 fun StepSheet(state: AppState, k: String, j: Int) {
     val pat = state.project.pat()
     val ch = pat.chance(k, j)
-    Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp).sticker(C.Card, radius = 6.dp, shadow = 3.dp, border = 2.dp, borderColor = C.Teal, shadowColor = C.Teal).padding(10.dp).tagged("stepsheet")) {
+    // MM-DS6 (Dec 28, the final review): in the panel look the step's card is the same tray every list and menu uses, with
+    // the stamped legend; the teal box and teal title stay in Classic
+    Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 6.dp)
+        .then(if (UiLook.panel) Modifier.trayFrame() else Modifier.sticker(C.Card, radius = 6.dp, shadow = 3.dp, border = 2.dp, borderColor = C.Teal, shadowColor = C.Teal))
+        .padding(10.dp).tagged("stepsheet")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            T("STEP ${j + 1}", size = 12.sp, color = C.Teal, spacing = .1.em, modifier = Modifier.weight(1f))
+            if (UiLook.panel) SectionPlate("STEP ${j + 1}", Modifier.weight(1f))
+            else T("STEP ${j + 1}", size = 12.sp, color = C.Teal, spacing = .1.em, modifier = Modifier.weight(1f))
             CloseScrew({ state.stepSheet = null }, tag = "stepsheet-done")
         }
         T("HOW OFTEN", size = 10.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 6.dp))
