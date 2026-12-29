@@ -36,7 +36,7 @@ fun PacksScreen(state: AppState) {
         // MM-DS7 (Dec 28): with no packs the sheet was one key on an empty screen; the heap jar keeps it company
         if (offers.isEmpty() && installed.isEmpty()) Column(Modifier.fillMaxWidth().padding(top = 28.dp).tagged("packs-empty"), horizontalAlignment = Alignment.CenterHorizontally) {
             androidx.compose.foundation.Image(org.jetbrains.compose.resources.painterResource(com.tideclock.messmachine.ui.res.Res.drawable.jar_heap), null,
-                Modifier.size(150.dp).alpha(.9f), filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+                Modifier.size(150.dp).alpha(.9f))
             T("NO PACKS YET", size = 15.sp, color = if (UiLook.panel) Hw.Engrave else C.Cream, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, spacing = .06.em, modifier = Modifier.padding(top = 10.dp))
             Note("Packs of sounds from the Vault land here, each as its own jar.", modifier = Modifier.padding(top = 4.dp))
         }
