@@ -511,6 +511,8 @@ fun Modifier.grit(): Modifier = this.drawBehind { val g = C.skin.grit; if (g > 0
 
 /** MM-P251 (Dec 28): the smallest words on screen, outside the pads and the step grid. */
 const val TEXT_FLOOR = 10f
+/** MM-P251: how far a word at the floor may be squashed sideways before it is cut. */
+const val SQUASH_MIN = .72f
 
 @Composable
 fun T(
@@ -533,11 +535,21 @@ fun T(
         // the smallest it may shrink to: 60 percent, and never under the 10 sp floor
         val minScale = maxOf(.62f, TEXT_FLOOR / size.value).coerceAtMost(1f)
         var fits by remember(wide) { mutableStateOf(false) }
+        var squash by remember(wide) { mutableFloatStateOf(1f) }
         Text(
             text, modifier = modifier.drawWithContent { if (fits) drawContent() }, color = color, maxLines = 1, softWrap = false,
-            overflow = if (scale <= minScale) TextOverflow.Ellipsis else TextOverflow.Clip,
-            style = TextStyle(fontFamily = family, fontWeight = weight, fontSize = size * scale, lineHeight = size * 1.25f, letterSpacing = spacing),
-            onTextLayout = { r -> if (r.didOverflowWidth && scale > minScale) scale = maxOf(minScale, scale * .9f) else fits = true },
+            // the kept scale never takes the word under the floor (it may have been found for a bigger size)
+            overflow = if (scale <= minScale && squash <= SQUASH_MIN) TextOverflow.Ellipsis else TextOverflow.Clip,
+            style = TextStyle(fontFamily = family, fontWeight = weight, fontSize = size * maxOf(scale, minScale), lineHeight = size * 1.25f, letterSpacing = spacing,
+                textGeometricTransform = if (squash < 1f) androidx.compose.ui.text.style.TextGeometricTransform(scaleX = squash) else null),
+            // MM-P251 (Dec 28): at the floor, a word that still does not fit is squashed sideways (to 72%, like the bar's
+            // block letters) before it would ever end in "..."
+            onTextLayout = { r ->
+                if (!r.didOverflowWidth) fits = true
+                else if (scale > minScale) scale = maxOf(minScale, scale * .9f)
+                else if (squash > SQUASH_MIN) squash = maxOf(SQUASH_MIN, squash * .92f)
+                else fits = true
+            },
         )
         return
     }

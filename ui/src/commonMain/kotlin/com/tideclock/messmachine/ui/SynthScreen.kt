@@ -126,7 +126,7 @@ fun SynthScreen(state: AppState) {
                     // the size of the Simple / Full and mode keys; the row they had on a narrow phone went to the creature
                     if (scratch) ScratchToPad(state, compact = !wideSynth)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     val full = state.synthView == "full"
                     // (the fold tab ends this row: the top row is full of pickers on a phone)
                     // MM-P251 (Dec 28): Simple / Full is one switch key (lamp lit = Full), so the mode stops beside it get

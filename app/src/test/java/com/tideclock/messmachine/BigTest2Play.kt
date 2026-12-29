@@ -2451,7 +2451,8 @@ class BigTest2Play : BigTestBase() {
         val foldedHeader = (box("piano-keys-$pad").top - box("piano-$pad").top) / d
         println("PADIANO FOLD keys $open dp open, $folded dp folded; header $openHeader dp open, $foldedHeader dp folded")
         assertTrue("folded, the keys are at least 25% taller ($open to $folded dp)", folded >= open * 1.25f - .5f)
-        assertTrue("folded, the header is one slim line ($foldedHeader dp)", foldedHeader <= 44f)
+        // MM-P251 (Dec 28): the fold tab is a 44 dp touch box now, so the slim line is 46 dp
+        assertTrue("folded, the header is one slim line ($foldedHeader dp)", foldedHeader <= 46.5f)
         checkFoldTab("fold-padiano-$pad")
         shot("dec20-padiano-folded-360")
         // the keys still play folded

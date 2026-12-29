@@ -85,10 +85,13 @@ fun FitT(
     Text(
         text, modifier = modifier, color = color, maxLines = lines, overflow = TextOverflow.Ellipsis,
         style = TextStyle(fontFamily = family, fontWeight = weight, fontSize = sz, lineHeight = sz * 1.15f, letterSpacing = spacing,
-            textAlign = if (center) TextAlign.Center else TextAlign.Start),
+            textAlign = if (center) TextAlign.Center else TextAlign.Start,
+            // MM-P251: a third step squashes the words sideways at the floor instead of cutting them
+            textGeometricTransform = if (step >= 2) androidx.compose.ui.text.style.TextGeometricTransform(scaleX = .8f) else null),
         onTextLayout = { r ->
             val cut = r.hasVisualOverflow || brokeWord(r, text)
             if (cut && step == 0) step = 1
+            else if (cut && step == 1 && floor) step = 2
             else if (cut) FitLog.cut.add(text)
             else FitLog.cut.remove(text)
         },

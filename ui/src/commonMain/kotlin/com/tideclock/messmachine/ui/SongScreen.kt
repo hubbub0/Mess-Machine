@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,15 +46,20 @@ fun SongBody(state: AppState) {
         )
         T("PAINT WITH", size = 12.sp, color = C.Dim, spacing = .1.em)
         // one row: the eight loops and Rest share the width (Nov 22: they used to wrap onto a second row)
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (i in 0 until Project.NSLOTS) {
-                Btn(
-                    Project.LETTERS[i].toString() + if (P.pats[i].used()) "" else "·", { state.brush = i },
-                    on = state.brush == i, onColor = C.Letters[i], small = true, tight = true, modifier = Modifier.weight(1f),
-                    icon = "Loop " + Project.LETTERS[i],
-                )
+        // MM-P251 (Dec 28): under 560 dp two rows (A to E, then F to H and Rest), so every brush is a thumb wide
+        val brushRows = if (UiLook.widthDp < 560) listOf(0 until 5, 5 until Project.NSLOTS + 1) else listOf(0 until Project.NSLOTS + 1)
+        Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (r in brushRows) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (i in r) {
+                    if (i < Project.NSLOTS) Btn(
+                        Project.LETTERS[i].toString() + if (P.pats[i].used()) "" else "·", { state.brush = i },
+                        on = state.brush == i, onColor = C.Letters[i], small = true, tight = true, modifier = Modifier.weight(1f),
+                        icon = "Loop " + Project.LETTERS[i],
+                    )
+                    else Btn("Rest", { state.brush = -1 }, on = state.brush == -1, onColor = C.Cream, small = true, tight = true, modifier = Modifier.weight(if (brushRows.size > 1) 1f else 1.4f), icon = "Rest")
+                }
+                if (brushRows.size > 1 && r.count() < 5) Spacer(Modifier.weight((5 - r.count()).toFloat()))
             }
-            Btn("Rest", { state.brush = -1 }, on = state.brush == -1, onColor = C.Cream, small = true, tight = true, modifier = Modifier.weight(1.4f), icon = "Rest")
         }
         val playBar = if (state.playing && P.songMode) state.heardSong else -1
         val shown = minOf(Project.MAXSONG, maxOf(16, ((len + 8) / 8) * 8))

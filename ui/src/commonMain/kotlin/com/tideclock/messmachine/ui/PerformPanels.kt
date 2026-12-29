@@ -105,7 +105,8 @@ fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
         }
         FxEditor(state)
         // MM-P99 (Dec 16): more throws; on a phone they sit in two rows (the second one shorter), a wide screen keeps one
-        val perRow = if (UiLook.widthDp > 560) names.size else (names.size + 1) / 2
+        // MM-P251 (Dec 28): never so many a row that a throw's pin is under 44 dp wide (a Fold's cover gets three rows)
+        val perRow = if (UiLook.widthDp > 560) names.size else minOf((names.size + 1) / 2, ((UiLook.widthDp - 28f) / 46f).toInt().coerceAtLeast(4))
         for ((r, rowItems) in names.withIndex().chunked(perRow).withIndex()) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             // MM-P190: a picked throw wears the chord Smash's lime corner
             for ((i, p) in rowItems) Box(Modifier.weight(1f)) { ThrowVial(state, p.first, p.second, C.Letters[i % C.Letters.size], Modifier.fillMaxWidth()); PickedCorner(state, p.first, Modifier.matchParentSize()) }

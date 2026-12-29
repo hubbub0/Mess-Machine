@@ -109,7 +109,7 @@ class NightStage3Test {
         settle()
         assertEquals(3 to listOf(0, 3), state.hiddenHits(k))
         rule.onNodeWithTag("steps-more-0").assertExists()
-        rule.onNodeWithText("+3 in bars 1, 4").assertExists()
+        rule.onNodeWithText("+3 hits in bars 1, 4").assertExists()
         shot("night3-01-steps-bar-strip")
 
         // Clear bar takes bar 3 only, for every sound; Undo brings it back

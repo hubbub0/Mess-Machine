@@ -300,7 +300,7 @@ w707-view70 | Snap | Dec 23 baseline
 w707-view70 | Spring | Dec 23 baseline
 w707-view70 | TAPE | Dec 23 baseline
 w707-view70 | Tabs in a slot (off: keys) | Dec 23 baseline
-w707-view70 | Unplay: take the app's own sound out of  | Dec 23 baseline
+w707-view70 | Clean: take the app's own sound out of m | Dec 23 baseline
 w707-view70 | VERB | Dec 23 baseline
 w707-view70 | Visual click: the picked pad flashes on  | Dec 23 baseline
 w707-view70 | Warm pad is on pad 16. Its knobs are her | Dec 23 baseline
@@ -389,7 +389,7 @@ w822-land-view70 | Snap | Dec 23 baseline
 w822-land-view70 | Spring | Dec 23 baseline
 w822-land-view70 | TAPE | Dec 23 baseline
 w822-land-view70 | Tabs in a slot (off: keys) | Dec 23 baseline
-w822-land-view70 | Unplay: take the app's own sound out of  | Dec 23 baseline
+w822-land-view70 | Clean: take the app's own sound out of m | Dec 23 baseline
 w822-land-view70 | VERB | Dec 23 baseline
 w822-land-view70 | Visual click: the picked pad flashes on  | Dec 23 baseline
 w822-land-view70 | Warm pad is on pad 16. Its knobs are her | Dec 23 baseline
