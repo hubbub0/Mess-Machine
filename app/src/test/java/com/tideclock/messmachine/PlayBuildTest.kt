@@ -63,4 +63,24 @@ class PlayBuildTest {
         for (perm in listOf("REQUEST_INSTALL_PACKAGES", "UPDATE_PACKAGES_WITHOUT_USER_ACTION"))
             assertTrue("$perm is removed", Regex("""$perm"\s+tools:node="remove"""").containsMatchIn(m))
     }
+
+    @Test fun crashReportsGoAsCrashWithASignature() {
+        // MM-P238: Hubbub counts kind "crash" apart from notes and a repeat (same sig) once
+        val body = Json.map(Json.parse(HubbubNotes.json("crash", "Crash at start", "450 sideload", "java.lang.IllegalStateException@com.tideclock.X.y")))
+        assertEquals("crash", body["kind"])
+        assertEquals("java.lang.IllegalStateException@com.tideclock.X.y", body["sig"])
+        assertTrue("the sideload build names itself", HubbubNotes.buildName().endsWith(" sideload"))
+    }
+
+    @Test fun backupLeavesOutTheBigFiles() {
+        // MM-P241: Android's backup stops past 25 MB, so the model, takes, packs and Workbench sounds stay out of it
+        for (name in listOf("backup_rules.xml", "data_extraction_rules.xml")) {
+            val f = listOf(File("src/main/res/xml/$name"), File("app/src/main/res/xml/$name")).first { it.exists() }
+            val cloud = f.readText().let { t -> if (name.startsWith("data")) t.substringAfter("<cloud-backup>").substringBefore("</cloud-backup>") else t }
+            assertTrue("$name keeps messes", cloud.contains("path=\"messes/\""))
+            assertTrue("$name keeps the Workbench list", cloud.contains("path=\"bench/bench.json\""))
+            for (big in listOf("models", "takes", "packs")) assertFalse("$name leaves out $big", Regex("include[^>]*path=\"$big").containsMatchIn(cloud))
+            assertFalse("$name does not take all of bench", cloud.contains("path=\"bench/\""))
+        }
+    }
 }

@@ -1,22 +1,18 @@
 {
-  "title": "Pull apart",
+  "title": "Phone check, and crashes reach Claude",
   "thisBuild": [
-    "Open a sound, then Shape: Take the drums out and Take the bass out are now one key, Pull apart. It opens one card.",
-    "Tap the parts you want: Drums, Bass, Vocals, Everything else. Each one gets a switch: Loop, Sample or Both.",
-    "Loop is whole bars at the mess tempo. Sample is the best single note, trimmed, with its note found so the Padiano plays it as a C.",
-    "Drums as a Sample offers its 4 best hits (kick, snare and hat, told apart by sound). Hear them, light the ones you want, then Keep.",
-    "The rest is on by default: everything you did not pick, as one loop. Go puts each piece on a free pad and says how long it took.",
-    "The splitter downloads once more (about 175 MB), because it now gives all four parts. The old one is deleted after."
+    "Menu, Latency: new Phone check. One tap runs the speaker test, plays your loop for 60 seconds, then sends the numbers as a note by itself.",
+    "Notes, crashes and freezes now reach Claude with no GitHub key. They go to Hubbub. With a key, notes still go to GitHub and replies show here.",
+    "Android's own backup now keeps your messes, settings and Workbench list. Recordings and the Pull apart download stay out, so the backup stops being too big to run.",
+    "Pull apart from the last build is still here: open a sound, Shape, Pull apart."
   ],
   "watch": [
-    "Pull the drums (Both) and the bass (Loop) out of one of your loops. How many seconds did it say, and do the loops line up with each other?",
-    "Drums, Sample: are the 4 hits a real kick, snare and hat? Which one was wrong?",
-    "Bass or Vocals as a Sample: is the note it picked a clean one, and does it play in tune on the Padiano?"
+    "Run the Phone check once on the Fold with a beat playing. Plug in a MIDI keyboard first if you have one and play a few notes during the 60 seconds.",
+    "Pull the drums and the bass out of one of your loops. How many seconds did it say?"
   ],
   "limits": [
-    "Guitar and keys stay inside Everything else. No model pulls them apart cleanly yet, so there is no chip for them.",
-    "Vocals and Everything else come out less clean than drums and bass.",
-    "Kick, snare and hat are told apart by how low or bright each hit is, so a deep snare or a bright kick can get the wrong name.",
-    "The splitter is only in this app, not in the Google Play build, the web version or the iPhone app yet."
+    "Without a GitHub key, Claude's replies show in Hubbub, not under your notes here.",
+    "Recordings are not in Android's backup. Save everything for a new phone comes in the next build.",
+    "The Phone check needs the mic for its speaker test."
   ]
 }

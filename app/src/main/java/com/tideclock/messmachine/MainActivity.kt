@@ -45,8 +45,8 @@ open class MessApp : Application() {  // open: the big test runs TestMessApp (ap
             try {
                 val (title, body) = ExitReports.lastWorthSending(this) ?: return@Thread
                 // MM-P72A: the Google Play build sends it to Tyler's Hubbub, with no key
-                if (BuildConfig.PLAY) { HubbubNotes.post("bug", title + "\n\n" + body, HubbubNotes.buildName()); return@Thread }
-                if (key.isEmpty()) return@Thread
+                // MM-P72A, MM-P238: Play, or the sideload build with no key: to Hubbub as a crash report
+                if (BuildConfig.PLAY || key.isEmpty()) { HubbubNotes.crash(title + "\n\n" + body, title.take(100)); return@Thread }
                 val c = java.net.URL("https://api.github.com/repos/$REPO/issues").openConnection() as java.net.HttpURLConnection
                 c.requestMethod = "POST"; c.doOutput = true
                 c.setRequestProperty("Accept", "application/vnd.github+json")
@@ -60,6 +60,14 @@ open class MessApp : Application() {  // open: the big test runs TestMessApp (ap
                 c.disconnect()
             } catch (_: Throwable) {}
         }, "exit-send").start()
+    }
+
+    /** A crash's signature for Hubbub's repeat count: the exception line and the first app frame, without numbers that change. */
+    private fun crashSig(trace: String): String {
+        val lines = trace.lines()
+        val first = lines.firstOrNull().orEmpty().substringBefore(':').take(80)
+        val frame = lines.firstOrNull { it.trim().startsWith("at com.tideclock") }?.trim()?.substringBefore('(')?.take(80).orEmpty()
+        return "$first@$frame"
     }
 
     /** The crash being sent at start, if any; the first screen waits for it (up to 9 s) so a crash at start cannot cut it off. */
@@ -78,13 +86,13 @@ open class MessApp : Application() {  // open: the big test runs TestMessApp (ap
         val sig = trace.hashCode().toString()
         if (sentPrefs.getString("sig", "") == sig) return null
         val key = getSharedPreferences("notes-key", MODE_PRIVATE).getString("key", "").orEmpty()
-        if (key.isEmpty() && !BuildConfig.PLAY) return null
         val build = try { packageManager.getPackageInfo(packageName, 0).longVersionCode.toString() } catch (_: Throwable) { "?" }
-        // MM-P72A: the Google Play build sends the crash to Tyler's Hubbub, with no key
-        if (BuildConfig.PLAY) return Thread({
+        // MM-P72A: the Google Play build sends the crash to Tyler's Hubbub, with no key; MM-P238 (Dec 28): so does the
+        // sideload build when no GitHub key is saved (it used to drop the crash), as a "crash" Hubbub counts apart from notes
+        if (BuildConfig.PLAY || key.isEmpty()) return Thread({
             val first = trace.lineSequence().firstOrNull().orEmpty().take(80)
             val text = "[Bug] Crash at start, build $build: $first\n\nSent by itself at start: the last run crashed (${Build.MODEL}, Android ${Build.VERSION.RELEASE}).\n\n" + trace.take(3500)
-            if (HubbubNotes.post("bug", text, HubbubNotes.buildName()) in 200..299) sentPrefs.edit().putString("sig", sig).commit()
+            if (HubbubNotes.crash(text, crashSig(trace)) in 200..299) sentPrefs.edit().putString("sig", sig).commit()
         }, "crash-send").also { it.start() }
         return Thread({
             try {
@@ -184,23 +192,15 @@ class MainActivity : ComponentActivity() {
         } catch (_: Throwable) {}
     }
 
-    /** GitHub's new-issue page with the crash filled in (you tap Submit); works without the notes key. */
+    /** The crash screen's Send: to Hubbub as a crash report, no key needed (MM-P72A, MM-P238). */
     private fun sendCrashPage(t: String) {
         val build = try { packageManager.getPackageInfo(packageName, 0).longVersionCode.toString() } catch (_: Throwable) { "?" }
-        // MM-P72A: the Google Play build sends it to Tyler's Hubbub instead of opening GitHub
-        if (BuildConfig.PLAY) {
-            val text = "[Bug] Crash at start, build $build: " + t.lineSequence().firstOrNull().orEmpty().take(70) + "\n\n(${Build.MODEL}, Android ${Build.VERSION.RELEASE})\n\n" + t.take(3500)
-            Thread({
-                val ok = HubbubNotes.post("bug", text, HubbubNotes.buildName()) in 200..299
-                runOnUiThread { android.widget.Toast.makeText(this, if (ok) "Sent to Tyler. Thanks." else "It did not go. Check the connection and tap Send again.", android.widget.Toast.LENGTH_SHORT).show() }
-            }, "crash-page").start()
-            return
-        }
-        val title = "[Bug] Crash at start, build $build: " + t.lineSequence().firstOrNull().orEmpty().take(70)
-        val body = "Crash at start (build $build, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}).\n\n```\n" + t.take(5000) + "\n```\n"
-        fun enc(x: String) = java.net.URLEncoder.encode(x, "UTF-8")
-        val url = "https://github.com/$REPO/issues/new?title=" + enc(title) + "&labels=" + enc("from-app,bug") + "&body=" + enc(body)
-        try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Throwable) {}
+        // MM-P72A: the Google Play build sends it to Tyler's Hubbub instead of opening GitHub; MM-P238: the sideload build too
+        val text = "[Bug] Crash at start, build $build: " + t.lineSequence().firstOrNull().orEmpty().take(70) + "\n\n(${Build.MODEL}, Android ${Build.VERSION.RELEASE})\n\n" + t.take(3500)
+        Thread({
+            val ok = HubbubNotes.crash(text, t.lineSequence().firstOrNull().orEmpty().substringBefore(':').take(100)) in 200..299
+            runOnUiThread { android.widget.Toast.makeText(this, if (ok) (if (BuildConfig.PLAY) "Sent to Tyler. Thanks." else "Sent to Hubbub for Claude.") else "It did not go. Check the connection and tap Send again.", android.widget.Toast.LENGTH_SHORT).show() }
+        }, "crash-page").start()
     }
 
     /** True while the old app's files are coming over; nothing may touch the AppState until then. */
@@ -273,7 +273,7 @@ private fun CrashScreen(trace: String, onCopy: () -> Unit, onSend: () -> Unit, o
         androidx.compose.material3.Text(if (BuildConfig.PLAY) "Send this to Tyler so it can be fixed. Then try opening the app." else "Send this to Claude so it can be fixed. Then try opening the app.", color = cream, fontSize = 14.sp,
             modifier = androidx.compose.ui.Modifier.padding(top = 6.dp, bottom = 10.dp))
         androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-            androidx.compose.material3.Button(onClick = onSend) { androidx.compose.material3.Text(if (BuildConfig.PLAY) "Send to Tyler" else "Send on GitHub") }
+            androidx.compose.material3.Button(onClick = onSend) { androidx.compose.material3.Text(if (BuildConfig.PLAY) "Send to Tyler" else "Send to Claude") }
             androidx.compose.material3.Button(onClick = onCopy) { androidx.compose.material3.Text("Copy") }
             androidx.compose.material3.Button(onClick = onOpen) { androidx.compose.material3.Text("Open the app") }
         }

@@ -129,7 +129,8 @@ class NotesBook(private val app: Context, private val hubbub: Boolean = BuildCon
         if (hubbub) { postHubbub(n, details, done); return }
         val key = keyPrefs.getString("key", "").orEmpty()
         if (key.isNotEmpty()) { post(n, details, key, done); return }
-        openPage(n, details)
+        // MM-P238 (Dec 28): with no key the sideload build sends to Hubbub too, where Claude picks it up (no page to submit)
+        postHubbub(n, details, done)
     }
 
     private fun titleOf(n: MNote) = (if (n.cat == "discuss") "[Discuss: ${n.topic.ifEmpty { "general" }}] " else "[${catLabel(n.cat)}] ") +
@@ -207,7 +208,7 @@ class NotesBook(private val app: Context, private val hubbub: Boolean = BuildCon
         io.execute {
             val code = HubbubNotes.post(n.cat, text, HubbubNotes.buildName())
             val msg = when {
-                code in 200..299 -> { main.post { replace(n.copy(sent = true, status = HubbubNotes.SENT)) }; "Sent to Tyler. Thanks." }
+                code in 200..299 -> { main.post { replace(n.copy(sent = true, status = HubbubNotes.SENT)) }; if (hubbub) "Sent to Tyler. Thanks." else "Sent to Hubbub for Claude. Replies show there, not here (paste a GitHub key for replies in the app)." }
                 code < 0 -> { main.post { replace(n.copy(sent = false, status = "waiting to send")) }; "No connection. The note waits and goes out with the next Send." }
                 code == 429 -> { main.post { replace(n.copy(sent = false, status = "")) }; "Too many notes today. The note is kept; send it tomorrow." }
                 else -> { main.post { replace(n.copy(sent = false, status = "")) }; "The note did not go ($code). It is kept; tap Send to try again." }
@@ -220,7 +221,7 @@ class NotesBook(private val app: Context, private val hubbub: Boolean = BuildCon
     override fun sendWaiting(details: (MNote) -> String, done: (String) -> Unit) {
         if (hubbub) { for (n in notes.filter { it.status == "waiting to send" && !it.sent }) postHubbub(n, details(n), done); return }
         val key = keyPrefs.getString("key", "").orEmpty()
-        if (key.isEmpty()) return
+        if (key.isEmpty()) { for (n in notes.filter { it.status == "waiting to send" && !it.sent }) postHubbub(n, details(n), done); return }
         for (n in notes.filter { it.status == "waiting to send" && it.issue == 0 }) post(n, details(n), key, done)
     }
 
@@ -351,15 +352,18 @@ object HubbubNotes {
     const val MAX = 4000
     const val SENT = "sent to Tyler"
 
-    /** How a Play build names itself in Hubbub, like "397 play". */
-    fun buildName(): String = "${BuildConfig.VERSION_CODE} play"
+    /** How a build names itself in Hubbub, like "397 play" or "397 sideload" (MM-P238). */
+    fun buildName(): String = "${BuildConfig.VERSION_CODE} " + (if (BuildConfig.PLAY) "play" else if (BuildConfig.EXP) "exp" else "sideload")
 
     /** The request body. kind is the note's category (bug, tuning, feature, question, discuss, wishlist). */
-    fun json(kind: String, text: String, build: String): String =
-        Json.write(linkedMapOf<String, Any?>("project" to PROJECT, "kind" to kind, "text" to text.take(MAX), "build" to build))
+    fun json(kind: String, text: String, build: String, sig: String = ""): String =
+        Json.write(linkedMapOf<String, Any?>("project" to PROJECT, "kind" to kind, "text" to text.take(MAX), "build" to build).also { if (sig.isNotEmpty()) it["sig"] = sig.take(120) })
+
+    /** MM-P238: a crash or freeze goes as kind "crash" with a signature, so Hubbub counts it apart from notes and a repeat once. */
+    fun crash(text: String, sig: String): Int = post("crash", text, buildName(), sig)
 
     /** Posts one note; answers the HTTP code, or -1 with no connection. Call it off the main thread. */
-    fun post(kind: String, text: String, build: String): Int = try {
+    fun post(kind: String, text: String, build: String, sig: String = ""): Int = try {
         val c = URL(ENDPOINT).openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"
@@ -368,7 +372,7 @@ object HubbubNotes {
             c.setRequestProperty("User-Agent", "MessMachine-Android")
             c.connectTimeout = 10000
             c.readTimeout = 20000
-            c.outputStream.use { it.write(json(kind, text, build).toByteArray()) }
+            c.outputStream.use { it.write(json(kind, text, build, sig).toByteArray()) }
             c.responseCode
         } finally { c.disconnect() }
     } catch (_: Exception) { -1 }

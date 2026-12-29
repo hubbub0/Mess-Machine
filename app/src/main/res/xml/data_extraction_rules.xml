@@ -1,12 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Accounts: the signed-in session (prefs "cloud") and the cloud files stay on this phone (Android 12 and up). -->
+<!-- MM-P241 (Dec 28): the same rules as backup_rules.xml, for Android 12 and up (see the note there). -->
 <data-extraction-rules>
     <cloud-backup>
+        <include domain="sharedpref" path="." />
         <exclude domain="sharedpref" path="cloud.xml" />
-        <exclude domain="file" path="cloud" />
+        <exclude domain="sharedpref" path="notes-key.xml" />
+        <exclude domain="sharedpref" path="station-key.xml" />
+        <include domain="file" path="messes/" />
+        <include domain="file" path="current.json" />
+        <include domain="file" path="kids/messes/" />
+        <include domain="file" path="kids/current.json" />
+        <include domain="file" path="hunt/" />
+        <include domain="file" path="bench/bench.json" />
+        <include domain="file" path="notes.json" />
     </cloud-backup>
+    <!-- a phone-to-phone move has no 25 MB limit: everything but the session, the keys and the stem model (downloads again) -->
     <device-transfer>
         <exclude domain="sharedpref" path="cloud.xml" />
+        <exclude domain="sharedpref" path="notes-key.xml" />
+        <exclude domain="sharedpref" path="station-key.xml" />
         <exclude domain="file" path="cloud" />
+        <exclude domain="file" path="models" />
     </device-transfer>
 </data-extraction-rules>

@@ -515,6 +515,17 @@ class BigTest : BigTestBase() {
      * the drums and nothing for the other parts. Drums as Both and Bass as a Loop, with The rest: one pad per output,
      * then the drum hits offered to keep, and Keep puts the lit ones on pads.
      */
+    /** MM-P242 (Dec 28): the Latency sheet's Phone check key, and its answer when the loop is empty. */
+    @Test fun phoneCheckKey() {
+        state.overlay = Overlay.AudioCheck; settle()
+        at("check-phone-run").assertExists(); shot("p242-phone-check")
+        rule.runOnUiThread { state.clearLoopHits() }; settle()
+        if (!state.project.pat().used() && state.project.songLen() == 0) {
+            rule.runOnUiThread { state.phoneCheck(1) }; settle()
+            assertTrue("an empty loop is not played", !state.phoneCheckRunning)
+        }
+    }
+
     @Test fun pullApartCard() {
         val sr = 44100
         val rnd = java.util.Random(237)

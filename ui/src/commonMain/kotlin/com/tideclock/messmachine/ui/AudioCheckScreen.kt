@@ -120,6 +120,16 @@ fun AudioCheckScreen(state: AppState) {
                 }
             }
         }
+        // MM-P242 (Dec 28): one tap runs the speaker test and 60 seconds of play, then sends the numbers as a note
+        Card(Modifier.fillMaxWidth().padding(bottom = 14.dp).tagged("check-phone")) {
+            Column {
+                PanelHeading("PHONE CHECK")
+                Btn("Run the phone check", {
+                    if (mic.granted) state.phoneCheck() else mic.ask()
+                }, small = true, tag = "check-phone-run", enabled = !state.phoneCheckRunning)
+                if (state.phoneCheckLine.isNotEmpty()) T(state.phoneCheckLine, size = 15.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
         Btn("Save as a note", {
             state.saveNote("tuning", "audio check", state.audioCheckSummary(), false)
             state.overlay = Overlay.Notes

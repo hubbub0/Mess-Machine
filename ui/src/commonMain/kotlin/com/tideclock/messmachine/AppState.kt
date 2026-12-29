@@ -1335,6 +1335,7 @@ class AppState(
         private set
 
     fun tick(now: Long) {
+        phoneCheckTick(now)
         if (lastFrame != 0L) {
             val dt = now - lastFrame
             frames++
@@ -1631,6 +1632,7 @@ class AppState(
     }
 
     fun midiDown(note: Int) {
+        phoneCheckMidi(note, true)
         if (midiMapOn) {
             // a key already taught Shift still works as Shift while mapping, so second jobs can be taught with it held
             val ex = midiNotes[pageKey(note)]
@@ -1648,7 +1650,7 @@ class AppState(
         midiHeld[note] = kid
         melodicDown(kid, pad, intArrayOf(p))
     }
-    fun midiUp(note: Int) { engine.trimOff = true; try { midiUpNow(note) } finally { engine.trimOff = false } }
+    fun midiUp(note: Int) { phoneCheckMidi(note, false); engine.trimOff = true; try { midiUpNow(note) } finally { engine.trimOff = false } }
     private fun midiUpNow(note: Int) {
         val t = midiHeldT.remove(note)
         if (t != null) {
@@ -3083,6 +3085,54 @@ class AppState(
                 notes.trail("speaker test ${r.second}")
             }
         }
+    }
+
+    /**
+     * MM-P242 (Dec 28): Phone check. One tap: the speaker test, then the loop plays for 60 seconds while the app counts
+     * dropouts, the slowest sound blocks and screen stutters (and MIDI notes in, if a keyboard is plugged in), then the
+     * numbers go out as a note by themselves. "" before a run; the line under the key while it runs and after.
+     */
+    var phoneCheckLine by mutableStateOf("")
+        private set
+    private var pcOn = false; private var pcFrames = 0; private var pcSlow = 0; private var pcWorst = 0L; private var pcLast = 0L
+    private var pcMidiDown = 0; private val pcMidiHeld = HashSet<Int>()
+    val phoneCheckRunning: Boolean get() = pcOn || phoneCheckLine.startsWith("Speaker") || phoneCheckLine.startsWith("Playing")
+    fun phoneCheck(seconds: Int = 60) {
+        if (phoneCheckRunning) return
+        if (!project.pat().used() && project.songLen() == 0) { say("Phone check plays your loop: put a beat on this loop first (the first mess has one)."); return }
+        notes.trail("phone check")
+        phoneCheckLine = "Speaker test..."
+        device.thread("phone-check") {
+            val sp = try { device.speakerTest(engine, rate, clickSample) } catch (_: Throwable) { -1.0 to "the speaker test could not run" }
+            main.post {
+                speakerMs = sp.first; speakerNote = sp.second; latency.speakerDone(sp.first)
+                val u0 = audio.underruns
+                pcFrames = 0; pcSlow = 0; pcWorst = 0L; pcLast = 0L; pcMidiDown = 0; pcMidiHeld.clear(); pcOn = true
+                if (!playing) togglePlay()
+                phoneCheckLine = "Playing for $seconds seconds. Leave the phone be."
+                main.postDelayed({ phoneCheckDone(sp, audio.underruns - u0, seconds) }, seconds * 1000L)
+            }
+        }
+    }
+    private fun phoneCheckTick(now: Long) {
+        if (!pcOn) return
+        if (pcLast != 0L) { val dt = now - pcLast; pcFrames++; if (dt > 33_000_000L) pcSlow++; if (dt > pcWorst) pcWorst = dt }
+        pcLast = now
+    }
+    private fun phoneCheckMidi(note: Int, down: Boolean) {
+        if (!pcOn) return
+        if (down) { pcMidiDown++; pcMidiHeld.add(note) } else pcMidiHeld.remove(note)
+    }
+    private fun phoneCheckDone(sp: Pair<Double, String>, underruns: Int, seconds: Int) {
+        pcOn = false
+        if (playing) togglePlay()
+        val stuck = pcMidiHeld.size
+        val text = "Phone check on build $buildName: speaker ${if (sp.first > 0) "${sp.first.toInt()} ms" else "not measured (${sp.second})"}. " +
+            "${lagText()}. In $seconds s of play: $underruns dropouts, slowest sound blocks ${audio.longBlocksText()}, engine ${audio.loadText()}, " +
+            "screen ${pcFrames} frames, $pcSlow stutters, worst ${pcWorst / 1_000_000} ms" +
+            (if (pcMidiDown > 0 || stuck > 0) ". MIDI: $pcMidiDown notes in, $stuck stuck" else ". MIDI: no notes in") + "."
+        phoneCheckLine = "Sent: $underruns dropouts, $pcSlow stutters, speaker ${if (sp.first > 0) "${sp.first.toInt()} ms" else "not measured"}."
+        saveNote("tuning", "phone check", text, true)
     }
 
     fun audioCheckSummary(): String = "Audio check on build $buildName. ${lagText()}. Long blocks: ${audio.longBlocksText()}. Engine ${audio.loadText()}, ${audio.underruns} underruns."

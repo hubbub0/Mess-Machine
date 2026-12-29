@@ -99,9 +99,8 @@ fun NotesScreen(state: AppState) {
                 }
                 T(
                     if (state.notes.keyless) "Send goes straight to Tyler. It carries the build, your phone model, the audio buffer and your last few taps. Only Tyler and his helpers read it. Leave personal details out."
-                    else (if (state.notes.hasKey) "Send posts the note straight to GitHub with your key"
-                    else "Send opens GitHub with the note filled in; tap Submit there while signed in as hubbub0") +
-                        ". It carries the build, your phone, the audio buffer and your last few taps. The repo is public, so anyone can read these notes.",
+                    else if (state.notes.hasKey) "Send posts the note straight to GitHub with your key. It carries the build, your phone, the audio buffer and your last few taps. The repo is public, so anyone can read these notes."
+                    else "Send posts the note to Hubbub, where Claude picks it up. It carries the build, your phone, the audio buffer and your last few taps. Paste a GitHub key below to read Claude's replies here.",
                     size = 11.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp),
                 )
             }
@@ -223,7 +222,7 @@ fun NoteKeyCard(state: AppState) {
                 )
                 Wrap(Modifier.padding(top = 8.dp)) {
                     Btn("Save key", { state.notes.saveKey(key); key = ""; state.say("Key saved. Send now posts notes from inside the app.") }, small = true, enabled = key.length > 20, tag = "notekey-save")
-                    if (state.notes.hasKey) Btn("Remove key", { state.notes.forgetKey(); state.say("Key removed. Send opens GitHub again.") }, small = true, tier = Tier.Danger, tag = "notekey-forget")
+                    if (state.notes.hasKey) Btn("Remove key", { state.notes.forgetKey(); state.say("Key removed. Notes go to Hubbub again.") }, small = true, tier = Tier.Danger, tag = "notekey-forget")
                 }
                 T("The key stays on this phone and can only file issues on that one repo. When it runs out, Send says so.", size = 11.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
             }

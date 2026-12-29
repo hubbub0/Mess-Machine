@@ -1,6 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Accounts: the signed-in session (prefs "cloud") and the cloud files stay on this phone, out of backups. -->
+<!--
+  MM-P241 (Dec 28): Android's backup holds at most 25 MB per app and backs up nothing past that. The stem model (models/,
+  174 MB), recordings (takes/), Workbench sounds (bench/*.wav) and packs used to sit in it, so it never ran. Now only the
+  small things go: settings, messes, the Workbench list, notes. Sounds move with Save everything (MM-P255).
+  Accounts: the signed-in session (prefs "cloud") and the cloud files stay on this phone. The keys stay out too.
+-->
 <full-backup-content>
+    <include domain="sharedpref" path="." />
     <exclude domain="sharedpref" path="cloud.xml" />
-    <exclude domain="file" path="cloud" />
+    <exclude domain="sharedpref" path="notes-key.xml" />
+    <exclude domain="sharedpref" path="station-key.xml" />
+    <include domain="file" path="messes/" />
+    <include domain="file" path="current.json" />
+    <include domain="file" path="kids/messes/" />
+    <include domain="file" path="kids/current.json" />
+    <include domain="file" path="hunt/" />
+    <include domain="file" path="bench/bench.json" />
+    <include domain="file" path="notes.json" />
 </full-backup-content>
