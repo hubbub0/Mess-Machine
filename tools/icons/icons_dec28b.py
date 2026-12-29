@@ -142,7 +142,7 @@ def _():
     line(d, [(245, 176), (245, 354)], CR, 28); line(d, [(156, 265), (334, 265)], CR, 28)
     return im
 
-@add('tool', 'Save')
+@add('tool', 'Save mess')
 def _():
     im, d = new()
     # a floppy disk

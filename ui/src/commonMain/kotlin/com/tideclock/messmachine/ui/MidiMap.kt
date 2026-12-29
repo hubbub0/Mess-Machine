@@ -1,5 +1,6 @@
 package com.tideclock.messmachine.ui
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,7 +82,7 @@ fun MidiMapPanel(state: AppState, modifier: Modifier = Modifier) {
                 Select("Buttons", state.midiActs, { state.midiAimAct(it) }, tag = "midimap-acts")
                 // a knob on the picked pad's volume (Nov 18)
                 // MM-P216 (Dec 23): "Vol" (PAD VOL was cut at 344 dp); the key aims at the picked pad's volume
-                Btn("Vol", { state.midiAim(com.tideclock.messmachine.MidiTarget("vol", state.project.sel)) }, small = true, tight = true, tag = "midimap-vol")
+                Btn("Vol", { state.midiAim(com.tideclock.messmachine.MidiTarget("vol", state.project.sel)) }, small = true, tight = true, tag = "midimap-vol", modifier = Modifier.widthIn(min = 44.rdp))
             }
             if (list) MidiMapList(state)
         }

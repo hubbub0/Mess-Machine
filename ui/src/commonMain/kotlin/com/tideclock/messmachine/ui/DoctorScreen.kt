@@ -1,5 +1,6 @@
 package com.tideclock.messmachine.ui
 
+import androidx.compose.foundation.layout.heightIn
 import kotlin.math.pow
 
 import com.tideclock.messmachine.platform.jround
@@ -322,7 +323,7 @@ fun DoctorScreen(state: AppState, key: String) {
                 // Dec 16 (MM-P104): steady room noise out (hiss, hum, fan), learned from the take's quietest half second
                 // MM-P108 (Dec 16): "Clean" also named the clean screen, so the noise tool is De-hiss
                 Btn("De-hiss", { state.cleanSound(key) { state.overlay = null } }, small = true, tag = "doc-clean")
-                Btn("Effects", { fxOpen = !fxOpen }, on = fxOpen, small = true, tag = "doc-rack")
+                Btn("Effects", { fxOpen = !fxOpen }, on = fxOpen, small = true, tag = "doc-rack", modifier = Modifier.widthIn(min = 44.rdp).heightIn(min = 44.rdp))
             }
             // MM-P237 (Tyler, Dec 28): one key, Pull apart, opens one card (it replaced Take the drums out and Take the bass
             // out). The splitter is a one-time download, sideload app only.

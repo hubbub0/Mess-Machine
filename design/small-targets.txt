@@ -412,3 +412,4 @@ w344 | DARK | Dec 28: as above
 w344 | LONG | Dec 28: as above
 w344 | PUNCHY | Dec 28: as above
 w411 | Search every jar | Dec 28: the stock text field, replaced by the writing plate in design sweep card MM-DSB (DS4)
+* | Search every jar | Dec 28: the audit measures the typing area inside the writing plate; the plate round it is 48 dp tall

@@ -805,7 +805,8 @@ fun Card(modifier: Modifier = Modifier, color: Color = C.Ink, content: @Composab
 @Composable
 fun SectionPlate(text: String, modifier: Modifier = Modifier, lines: Int = 1) {
     if (!UiLook.panel) { T(text.uppercase(), size = 12.sp, color = C.Yellow, spacing = .1.em, lines = lines, modifier = modifier); return }
-    Box(modifier) {
+    // (merged, so a tag on the legend still reads its words)
+    Box(modifier.semantics(mergeDescendants = true) { }) {
         Box(Modifier.drawBehind {
             val r = CornerRadius(3.dp.toPx())
             drawRoundRect(Color(0xFF14110F), cornerRadius = r)
@@ -830,7 +831,7 @@ fun PanelHeading(text: String, modifier: Modifier = Modifier) = SectionPlate(tex
 fun DetailsDrawer(title: String, tag: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     var open by remember(tag) { mutableStateOf(false) }
     Column(modifier) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { open = !open }.tagged("$tag-open").semantics { stateDescription = if (open) "open" else "shut" },
+        Row(Modifier.fillMaxWidth().heightIn(min = if (44.rdp > 44.dp) 44.rdp else 44.dp).clickable { open = !open }.tagged("$tag-open").semantics { stateDescription = if (open) "open" else "shut" },
             verticalAlignment = Alignment.CenterVertically) {
             SectionPlate(title, Modifier.weight(1f))
             T(if (open) "▴" else "▾", size = 16.sp, color = if (UiLook.panel) SECTION_GOLD else C.Yellow, lines = 1, modifier = Modifier.padding(horizontal = 10.dp))

@@ -1,5 +1,6 @@
 package com.tideclock.messmachine.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.graphics.lerp
 import com.tideclock.messmachine.ui.res.Res
 import com.tideclock.messmachine.ui.res.face_door
@@ -266,7 +267,8 @@ fun SetLabel(text: String) = T(text, size = 11.sp, color = C.Dim, spacing = .1.e
 fun SwitchLine(label: String, on: Boolean, onToggle: () -> Unit, tag: String) {
     Row(
         // MM-P229 (Dec 23): every Settings row is 48 dp tall
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onToggle() }.tagged(tag)
+        // MM-DS4 (Dec 28): and never under 44 real dp at a small view size (Tyler plays at 70 percent)
+        Modifier.fillMaxWidth().heightIn(min = if (44.rdp > 48.dp) 44.rdp else 48.dp).clickable { onToggle() }.tagged(tag)
             .semantics { role = androidx.compose.ui.semantics.Role.Switch; stateDescription = if (on) "on" else "off" },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -274,8 +276,9 @@ fun SwitchLine(label: String, on: Boolean, onToggle: () -> Unit, tag: String) {
         // MM-DS4 (Dec 28): a switch is a latch key with the lamp every picked key has (it was a phone-settings pill);
         // Classic keeps its pill, lit yellow
         if (UiLook.panel) Box(
+            // (the row already says on or off to a screen reader: the latch's own word is drawing only)
             Modifier.size(width = 54.dp, height = 28.dp + UiLook.lip).offset(y = if (on) 1.5.dp else 0.dp)
-                .bakelite(on, Hw.Amber, pressed = on, lamped = true, stitches = false),
+                .bakelite(on, Hw.Amber, pressed = on, lamped = true, stitches = false).clearAndSetSemantics { },
             contentAlignment = Alignment.Center,
         ) {
             T(if (on) "ON" else "OFF", size = 10.sp, lines = 1, family = Block, weight = FontWeight.Black, spacing = .04.em,
