@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -255,14 +256,18 @@ fun DoctorScreen(state: AppState, key: String) {
                 if (said.isNotEmpty()) T(said, size = 12.sp, color = C.Dim, lines = 2, modifier = Modifier.weight(1f).tagged("repitch-heard"))
                 else androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 // a note from here carries this line and the sound's name
-                MenuLadybug(state, size = 32.dp, tag = "sample-note", onTap = { state.noteFromSample(key) })
+                // MM-P253 (Dec 28): the bug says what it is, "Notes", on both builds, with a 44 dp touch area
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    MenuLadybug(state, size = 32.dp, tag = "sample-note", onTap = { state.noteFromSample(key) }, touch = 44.dp)
+                    T("NOTES", size = 10.sp, color = C.Cream, weight = FontWeight.Bold, lines = 1, modifier = Modifier.offset(y = (-4).dp))
+                }
             }
             // MM-P158, MM-P159 (Dec 19): a mic take switches Clean (Unplay) and Dry room here, made again from the untouched
             // take kept beside it; the other version takes this one's place on the pads and the sheet follows it
             @Suppress("UNUSED_VARIABLE") val fv = state.liveRoom.takes.famV
             state.liveRoom.takes.flags(key)?.let { fl ->
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp).tagged("doc-take"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Btn("Clean (Unplay)", { state.liveRoom.takes.toggle(key, com.tideclock.messmachine.TakeKeep.CLEAN) { nk -> state.overlay = com.tideclock.messmachine.Overlay.Doctor(nk) } },
+                    Btn("Clean", { state.liveRoom.takes.toggle(key, com.tideclock.messmachine.TakeKeep.CLEAN) { nk -> state.overlay = com.tideclock.messmachine.Overlay.Doctor(nk) } },
                         on = fl and com.tideclock.messmachine.TakeKeep.CLEAN != 0, onColor = C.Teal, small = true, icon = "Ghost", tag = "doc-take-clean", modifier = Modifier.weight(1f))
                     Btn("Dry room", { state.liveRoom.takes.toggle(key, com.tideclock.messmachine.TakeKeep.DRY) { nk -> state.overlay = com.tideclock.messmachine.Overlay.Doctor(nk) } },
                         on = fl and com.tideclock.messmachine.TakeKeep.DRY != 0, onColor = C.Teal, small = true, icon = "Dry room", tag = "doc-take-dry", modifier = Modifier.weight(1f))

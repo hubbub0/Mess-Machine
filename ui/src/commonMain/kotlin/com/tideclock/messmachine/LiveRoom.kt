@@ -290,7 +290,7 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
     }
 
     private fun unplayOffLine(played: FloatArray): String =
-        if (played.isEmpty()) "Unplay is off (Settings, Playing)." else "Unplay is off (Settings, Playing), so the beat is still in the take."
+        if (played.isEmpty()) "Clean is off (Settings, Playing)." else "Clean is off (Settings, Playing), so the beat is still in the take."
 
     /* ---------------- MM-P158, MM-P159: Clean and Dry room on the Rec strip ---------------- */
 
@@ -351,18 +351,18 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
         var e = 0.0
         for (v in played) e += v * v
         val loud = played.size > 4096 && e / played.size > 1e-5
-        if (!loud) return Unplayed(take0, if (on) "Unplay: the app was quiet, so there was nothing to take out." else "Unplay is off (Settings, Playing).", 0, false)
-        if (!on && !align) return Unplayed(take0, "Unplay is off (Settings, Playing), so the beat is still in the take.", 0, false)
+        if (!loud) return Unplayed(take0, if (on) "Clean: the app was quiet, so there was nothing to take out." else "Clean is off (Settings, Playing).", 0, false)
+        if (!on && !align) return Unplayed(take0, "Clean is off (Settings, Playing), so the beat is still in the take.", 0, false)
         return try {
             val u = Unplay.run(take0, played, playedRate)
             s.notes.trail("unplay delay ${u.delay} match ${fmt(u.match, 2)} removed ${fmt(u.removedDb, 1)} dB")
             val matched = u.match > .08
             when {
-                !on -> Unplayed(take0, "Unplay is off (Settings, Playing), so the beat is still in the take.", u.delay, matched)
-                matched -> Unplayed(u.out, "Unplay took out the beat (${kotlin.math.round(u.removedDb).toInt()} dB).", u.delay, true)
-                else -> Unplayed(take0, "Unplay: the beat barely reached the mic, so nothing was taken out.", u.delay, false)
+                !on -> Unplayed(take0, "Clean is off (Settings, Playing), so the beat is still in the take.", u.delay, matched)
+                matched -> Unplayed(u.out, "Clean took out the beat (${kotlin.math.round(u.removedDb).toInt()} dB).", u.delay, true)
+                else -> Unplayed(take0, "Clean: the beat barely reached the mic, so nothing was taken out.", u.delay, false)
             }
-        } catch (_: Throwable) { Unplayed(take0, "Unplay could not run on this take (it was too long), so it is as the mic heard it.", 0, false) }
+        } catch (_: Throwable) { Unplayed(take0, "Clean could not run on this take (it was too long), so it is as the mic heard it.", 0, false) }
     }
 
     /** Main thread only. */
@@ -390,7 +390,7 @@ class LiveRoom(private val s: AppState, plat: com.tideclock.messmachine.platform
     fun switchClean() {
         s.switchUnplay(!s.unplay)
         // MM-P160: the strip's Clean also makes the station's kept take again (from its untouched copy)
-        if (!remake(TakeKeep.CLEAN, s.unplay)) s.say(if (s.unplay) "Clean (Unplay) on: the app's own sound comes out of the next take." else "Clean (Unplay) off: takes keep the app's sound in them.")
+        if (!remake(TakeKeep.CLEAN, s.unplay)) s.say(if (s.unplay) "Clean on: the app's own sound comes out of the next take." else "Clean off: takes keep the app's sound in them.")
     }
 
     /** MM-P160: Hear yourself live was opened by hand while no wired headphones are in (this session). */

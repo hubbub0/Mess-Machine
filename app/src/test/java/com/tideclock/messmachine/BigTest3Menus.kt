@@ -128,7 +128,7 @@ class BigTest3Menus : BigTestBase() {
         rule.runOnUiThread { state.liveRoom.liveFoldOpen = true }; page("Live: pool, live panel")
         rule.runOnUiThread { state.liveRoom.liveFoldOpen = false; state.liveRoom.openView("pedals") }; page("Live: pedals")
         val tone = FloatArray(44100) { (0.2 * Math.sin(2 * Math.PI * 110 * it / 44100) * Math.exp(-it / 20000.0)).toFloat() }
-        rule.runOnUiThread { state.liveRoom.keep("pedals", com.tideclock.messmachine.engine.Sample("check", tone, 44100), "Unplay: the app was quiet, so there was nothing to take out.") }
+        rule.runOnUiThread { state.liveRoom.keep("pedals", com.tideclock.messmachine.engine.Sample("check", tone, 44100), "Clean: the app was quiet, so there was nothing to take out.") }
         page("Live: pedals, take")
         rule.runOnUiThread { state.pedalOpen = "verb" }; page("Live: pedals, knobs")
         rule.runOnUiThread { state.pedalOpen = null; state.liveRoom.openView("vox") }; page("Live: vox")

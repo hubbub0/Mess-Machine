@@ -135,7 +135,7 @@ fun StepsScreen(state: AppState) {
                 }
                 // MM-P22: hits this row has in bars that are off screen, by its name
                 val (more, inBars) = state.hiddenHits(k)
-                if (more > 0) T("+$more in ${barsWord(inBars)}", size = 9.sp, color = C.Yellow, family = Mono, weight = FontWeight.Bold, lines = 1,
+                if (more > 0) T("+$more ${if (more == 1) "hit" else "hits"} in ${barsWord(inBars)}", size = 10.sp, color = C.Yellow, family = Mono, weight = FontWeight.Bold, lines = 1,
                     modifier = Modifier.padding(start = 8.dp, top = 1.dp).tagged("steps-more-$i"))
                 if (state.stepStrip == i) { RowTools(state, i); StepPitchStrip(state, i, k, col) }
                 val sheetAt = state.stepSheet

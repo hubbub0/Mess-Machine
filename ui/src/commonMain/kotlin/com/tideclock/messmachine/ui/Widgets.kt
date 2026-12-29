@@ -440,7 +440,7 @@ fun InlayIcon(res: org.jetbrains.compose.resources.DrawableResource, maxDp: andr
     Box(modifier.size(side)) {
         androidx.compose.foundation.Image(img, null, Modifier.size(side).offset(1.dp, 1.5.dp), filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
             colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.Black.copy(alpha = .7f), androidx.compose.ui.graphics.BlendMode.SrcIn))
-        androidx.compose.foundation.Image(img, label, Modifier.size(side), filterQuality = androidx.compose.ui.graphics.FilterQuality.None, colorFilter = enamel(lit))
+        androidx.compose.foundation.Image(img, label.ifEmpty { null }, Modifier.size(side), filterQuality = androidx.compose.ui.graphics.FilterQuality.None, colorFilter = enamel(lit))
     }
 }
 
@@ -509,11 +509,17 @@ fun gritBrush(): ShaderBrush {
 
 fun Modifier.grit(): Modifier = this.drawBehind { val g = C.skin.grit; if (g > 0f) drawRect(gritBrush(), alpha = g.coerceAtMost(1f)); if (g > 1f) drawRect(gritBrush(), topLeft = Offset(48f, 31f), alpha = g - 1f) }
 
+/** MM-P251 (Dec 28): the smallest words on screen, outside the pads and the step grid. */
+const val TEXT_FLOOR = 10f
+
 @Composable
 fun T(
     text: String, modifier: Modifier = Modifier, color: Color = C.Cream, size: TextUnit = 14.sp,
     weight: FontWeight = FontWeight.ExtraBold, lines: Int = Int.MAX_VALUE, family: FontFamily = Archivo, spacing: TextUnit = TextUnit.Unspecified,
 ) {
+    // MM-P251 (Dec 28): no word on a screen is under 10 sp (the pads and the step grid draw their own words, smaller on
+    // purpose, with FitT or the canvas). A smaller size asked for is raised to 10, and a word that shrinks to fit stops at 10.
+    @Suppress("NAME_SHADOWING") val size = if (size.isSp && size.value < TEXT_FLOOR) TEXT_FLOOR.sp else size
     if (lines == 1 && size.isSp) {
         // Nov 22 (Tyler: readouts never cut off): a one-line text that doesn't fit shrinks until it does (down to 60%),
         // instead of ending in "..."; only past that does it cut. It is drawn once it fits, so it never flickers big.
@@ -524,12 +530,14 @@ fun T(
         // size changes. A key that sizes its word from its own width (a square key) shrank the word, got narrower, picked
         // a new size, started over at full size, grew back, and never settled
         var scale by remember(wide) { mutableFloatStateOf(1f) }
+        // the smallest it may shrink to: 60 percent, and never under the 10 sp floor
+        val minScale = maxOf(.62f, TEXT_FLOOR / size.value).coerceAtMost(1f)
         var fits by remember(wide) { mutableStateOf(false) }
         Text(
             text, modifier = modifier.drawWithContent { if (fits) drawContent() }, color = color, maxLines = 1, softWrap = false,
-            overflow = if (scale <= .62f) TextOverflow.Ellipsis else TextOverflow.Clip,
+            overflow = if (scale <= minScale) TextOverflow.Ellipsis else TextOverflow.Clip,
             style = TextStyle(fontFamily = family, fontWeight = weight, fontSize = size * scale, lineHeight = size * 1.25f, letterSpacing = spacing),
-            onTextLayout = { r -> if (r.didOverflowWidth && scale > .62f) scale *= .9f else fits = true },
+            onTextLayout = { r -> if (r.didOverflowWidth && scale > minScale) scale = maxOf(minScale, scale * .9f) else fits = true },
         )
         return
     }
@@ -674,7 +682,9 @@ fun Btn(
     val famBg = fam?.color
     val bg = when {
         famBg != null -> if (on) famBg else lerp(famBg, C.Ink, .55f)
-        on -> if (onColor == C.Pink) C.Yellow else onColor
+        // MM-P252 (Dec 28): one picked look; a meaning colour (teal, pink, lime, purple...) lights yellow like every
+        // other switch. Red stays for recording, and a sound's own colour (a loop letter, a pad) is content and stays.
+        on -> if (onColor == C.Riot || !isMeaningColor(onColor)) onColor else C.Yellow
         else -> color
     }
     val sh = when (tier) { Tier.Primary -> if (small) 4.dp else 5.dp; Tier.Quiet -> 0.dp; else -> if (small) 3.dp else 4.dp }
@@ -1084,9 +1094,11 @@ fun PickSlider(
         // the raised block that slides to the pick
         if (shown in 0 until n) Box(
             Modifier.offset(x = x, y = y).size(w, h).let {
-                // MM-P15: the pick wears its family's hue (its icon's, else the group's own colour), brighter, with a cream outline
-                if (UiLook.panel) { val g = stops.getOrNull(shown)?.second?.let { n -> Icons.groupOf(n) }?.let { tileFill(it) } ?: pickHue(onColor)
-                    it.bakelite(true, onColor, false, lamped = false, tint = g, fill = g != null).pickedOutline() } else it.sticker(pickHue(onColor) ?: onColor, shadow = 2.dp, border = 2.dp, borderColor = C.Cream)
+                // MM-P252 (Dec 28, one picked look): the pick is the same on every row, whatever its colour: pressed in, a cream
+                // outline and the amber lamp lit. It no longer wears its family's hue (bottom tabs were purple, Sample chips
+                // lime or teal), so colour only says the family and the lamp says picked.
+                if (UiLook.panel) it.bakelite(true, Hw.Amber, true, lamped = true).pickedOutline()
+                else it.sticker(C.Yellow, shadow = 2.dp, border = 2.dp, borderColor = C.Cream)
             },
         )
         Column(Modifier.fillMaxWidth()) {
@@ -1096,8 +1108,7 @@ fun PickSlider(
                 val on = i == shown
                 val res = if (icons && (!slim || slimIcons)) st.second?.let { Icons.named(it) } else null
                 if (slim) {
-                    val g = if (on) ((if (icons) st.second?.let { n -> Icons.groupOf(n) }?.let { tileFill(it) } else null) ?: pickHue(onColor)) else null
-                    val wc = if (UiLook.panel) (if (g != null) capInk(g) else if (on) lerp(Hw.Engrave, onColor, .35f) else Hw.Engrave.copy(alpha = .75f)) else if (on) ink(onColor) else C.Cream
+                    val wc = pickWord(on)
                     Row(
                         Modifier.width(w).fillMaxHeight()
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled) { if (i != picked) pick(i) }
@@ -1118,8 +1129,7 @@ fun PickSlider(
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
                     if (res != null) Box(Modifier.alpha(if (on) 1f else .8f)) { InlayIcon(res, iconDp, true, st.first) }
-                    val g = if (on) ((if (icons) st.second?.let { n -> Icons.groupOf(n) }?.let { tileFill(it) } else null) ?: pickHue(onColor)) else null
-                    val wc = if (UiLook.panel) (if (g != null) capInk(g) else if (on) lerp(Hw.Engrave, onColor, .35f) else Hw.Engrave.copy(alpha = .75f)) else if (on) ink(onColor) else C.Cream
+                    val wc = pickWord(on)
                     T(st.first.uppercase(), size = (if (res != null) 9.5f else 12f).let { (it * UiLook.big).sp }, color = wc, lines = 1, spacing = 0.em,
                         family = if (UiLook.panel) Block else Archivo, weight = if (UiLook.panel) FontWeight.Black else FontWeight.ExtraBold,
                         modifier = Modifier.padding(horizontal = 2.dp, vertical = if (res != null) 1.dp else 0.dp))
@@ -1136,10 +1146,12 @@ fun PickSlider(
  * (Rec, Automation, Record to pad). Oxblood: on, for a key that takes sound away (mute, drop, a danger key). "On" never
  * borrows pink or a family's hue. A sound's own colour (a loop letter, a pad) is kept: that is content.
  */
+fun isMeaningColor(c: Color): Boolean = c == C.Yellow || c == C.Teal || c == C.Pink || c == C.Riot || c == C.Cream || c == Hw.Oxblood ||
+    c == C.Lime || c == C.Purple || c == Hw.Amber
+
 fun lampFor(tag: String?, onColor: Color, danger: Boolean): Color {
     val t = tag.orEmpty()
-    val meaning = onColor == C.Yellow || onColor == C.Teal || onColor == C.Pink || onColor == C.Riot || onColor == C.Cream || onColor == Hw.Oxblood ||
-        onColor == C.Lime || onColor == C.Purple || onColor == Hw.Amber
+    val meaning = isMeaningColor(onColor)
     return when {
         RECORDING.containsMatchIn(t) || t == "auto-rec" -> C.Riot
         danger || onColor == Hw.Oxblood || t == "mute-key" || t == "drop-key" -> Hw.Oxblood
@@ -1175,6 +1187,9 @@ fun pickHue(onColor: Color): Color? = when (onColor) {
     C.Pink, C.Lime, C.Teal, C.Purple, C.Riot -> onColor
     else -> null
 }
+
+/** MM-P252: a pick-one stop's word: amber-tinted engraving when picked, plain engraving when not (ink on yellow in Classic). */
+fun pickWord(on: Boolean): Color = if (UiLook.panel) (if (on) lerp(Hw.Engrave, Hw.Amber, .45f) else Hw.Engrave.copy(alpha = .75f)) else if (on) ink(C.Yellow) else C.Cream
 
 /** MM-P15: picked is brighter and raised with a cream outline (never a coloured one). */
 fun Modifier.pickedOutline(): Modifier = if (!UiFlags.s2Colors) this else this.drawWithContent {

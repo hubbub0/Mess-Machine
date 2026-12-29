@@ -27,10 +27,11 @@ class BarWord(val sp: Float, val squash: Float)
 val LocalBarWord = compositionLocalOf<BarWord?> { null }
 
 /** The plates' normal word size and squash (Nov 22: block letters squashed to 86% to fill the plate). */
-const val PLATE_SP = 9.5f
+// MM-P251 (Dec 28): 10 sp, the floor for words on screen; a narrow key squashes the word instead of shrinking it
+const val PLATE_SP = 10f
 const val PLATE_SQUASH = .86f
 /** MM-P230: the smallest word in a bar. */
-const val BAR_WORD_MIN = 9f
+const val BAR_WORD_MIN = 10f
 
 /**
  * The size for a bar whose keys are each [slotDp] wide (app dp) and show [words]. [padDp] is what the plate takes out of

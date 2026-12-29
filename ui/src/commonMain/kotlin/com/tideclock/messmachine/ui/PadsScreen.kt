@@ -345,7 +345,7 @@ fun BottomDock(state: AppState) {
         BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 6.dp)) {
             val tm = androidx.compose.ui.text.rememberTextMeasurer()
             val dens = androidx.compose.ui.platform.LocalDensity.current
-            val wordStyle = androidx.compose.ui.text.TextStyle(fontFamily = Block, fontWeight = FontWeight.Black, fontSize = (9.5f * UiLook.big).sp)
+            val wordStyle = androidx.compose.ui.text.TextStyle(fontFamily = Block, fontWeight = FontWeight.Black, fontSize = (maxOf(9.5f * UiLook.big, TEXT_FLOOR)).sp)
             val wordW = keys.maxOf { k -> k.words.maxOf { w -> with(dens) { tm.measure(w.uppercase(), wordStyle).size.width.toDp().value } } } * .86f + 10f
             val base = maxOf(Floor.KEY.rdp.value, wordW, if (state.look == "panel") 46.rdp.value * UiLook.big else 38f)
             val gap = 5f
@@ -385,12 +385,12 @@ fun BottomDock(state: AppState) {
             if (!state.opens(com.tideclock.messmachine.Feat.KEY_PANEL)) Spacer(Modifier.weight(1f))
             else if (state.look == "classic") Btn(keyText + (if (earKey != null) " · ear $earKey" else ""), { state.switchKeysBar() }, small = true, tight = true, tier = Tier.Quiet, tag = "keysbar-open", modifier = Modifier.weight(1f))
             // Nov 21 video: in the panel Look the key reads out on an amber LCD like BPM and Loop (the pink key tile was left over)
-            else if (UiLook.panel) BoxWithConstraints(Modifier.weight(1f).padding(start = 4.dp, end = 2.dp).heightIn(min = 40.dp).lcd().clickable { state.switchKeysBar() }.tagged("keysbar-open")
+            else if (UiLook.panel) BoxWithConstraints(Modifier.weight(1f).padding(start = 4.dp, end = 2.dp).heightIn(min = 44.dp).lcd().clickable { state.switchKeysBar() }.tagged("keysbar-open")
                 .padding(horizontal = 6.dp, vertical = 4.dp), contentAlignment = Alignment.CenterStart) {
                 // MM-P74 F5 (Dec 13): two lines. MM-P216 (Dec 23): the key in shorthand ("Cm") over the chord set, in the
                 // longest form that fits ("TRIADS", "BASEMENT", "BM"), so it never ends in "..." at any width
                 val lcd = Lcd
-                val chordStyle = androidx.compose.ui.text.TextStyle(fontFamily = lcd, fontSize = 9.5.sp)
+                val chordStyle = androidx.compose.ui.text.TextStyle(fontFamily = lcd, fontSize = 10.sp)
                 val room = constraints.maxWidth
                 val chord = chordLine(state.chordMode, room) { tm.measure(it, chordStyle, maxLines = 1, softWrap = false).size.width }
                 Column {
@@ -824,12 +824,12 @@ fun Pad(state: AppState, d: Int, modifier: Modifier, height: Dp? = null, nameSp:
         ) {
             MicGlyph(onPad, if (padDp >= 64f) 22.dp else 17.dp)
             if (nameSp != null) T(take, size = nameSp.sp, color = onPad, weight = FontWeight.Black, lines = 1, modifier = Modifier.tagged("pad-take-$d"))
-            else FitT(take, size = padFont(take, state.dockOpen, padDp), color = onPad, weight = FontWeight.Black, lines = 1, modifier = Modifier.tagged("pad-take-$d"))
+            else FitT(take, size = padFont(take, state.dockOpen, padDp), color = onPad, weight = FontWeight.Black, lines = 1, floor = false, modifier = Modifier.tagged("pad-take-$d"))
         }
         // MM-P216 (Dec 23): every pad's name at the grid's one size, up to three lines, never cut
         // (a pad without the grid's size, on My Desk, sizes its own name the same way, up to three lines)
         else if (!empty) PadName(main, nameSp ?: padFont(main, state.dockOpen, padDp).value, onPad, if (namesUp) Modifier.align(Alignment.TopStart).padding(top = 18.dp) else Modifier.align(Alignment.BottomStart), up = namesUp)
-        else FitT(main, size = padFont(main, state.dockOpen, padDp), color = C.Empty, weight = FontWeight.Black, lines = 2, modifier = Modifier.align(Alignment.BottomStart))
+        else FitT(main, size = padFont(main, state.dockOpen, padDp), color = C.Empty, weight = FontWeight.Black, lines = 2, floor = false, modifier = Modifier.align(Alignment.BottomStart))
     }
 }
 

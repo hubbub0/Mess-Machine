@@ -259,7 +259,7 @@ fun RecStrip(state: AppState) {
     Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 6.dp).tagged("live-strip")) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val layering = which == "pool" && room.layering && state.micOn
-            Btn(if (recording && !layering) "■ Stop" else "● Rec", { if (which == "pool") room.poolRec() else room.rec(which) }, on = recording && !layering, onColor = C.Riot, icon = "Rec",
+            Btn(if (recording && !layering) "■ Stop" else "● Rec", { if (which == "pool") room.poolRec() else room.rec(which) }, on = recording && !layering, onColor = C.Riot, icon = if (recording && !layering) "Stop" else "Mic",
                 tag = "live-rec", modifier = Modifier.weight(1.25f))
             // MM-P227 (Dec 23): Layer beside Rec on the Pool adds the next pass onto the last pool pad; the count is its layers
             if (which == "pool") {
@@ -300,7 +300,7 @@ fun PoolView(state: AppState) {
             "count" -> if (room.poolRolling) "Starts at the top of the loop…" else "Counting in…"
             "rec" -> "Recording: ${com.tideclock.messmachine.platform.fmt(room.poolDone.toDouble(), 1)} s of ${com.tideclock.messmachine.platform.fmt(room.poolBars * 240.0 / state.project.bpm, 1)} s"
             "save" -> "Lining it up with the beat…"
-            else -> (if (state.unplay) "Clean (Unplay) is on: the loop's own sound comes out of the take." else "Clean (Unplay) is off: the loop's sound stays in the take (use headphones).") +
+            else -> (if (state.unplay) "Clean is on: the loop's own sound comes out of the take." else "Clean is off: the loop's sound stays in the take (use headphones).") +
                 if (room.dryRoom) " Dry room is on." else ""
         }, size = 13.sp, color = if (room.poolPhase.isNotEmpty()) C.Riot else C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp).tagged("pool-status"))
         // MM-P227: the last pool pad's layers, and Undo layer

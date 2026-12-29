@@ -1,0 +1,2 @@
+# MM-P251 (Dec 28): words under 10 sp allowed at an audit width, with a reason. A word under 10 sp not listed fails AuditTest.
+# Format: <width> | <the words as the audit prints them> | <reason>

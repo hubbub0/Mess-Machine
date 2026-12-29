@@ -197,7 +197,8 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
         state.fxEditing(pad)?.let { t -> FxSettingsCard(state, pad, t, all.firstOrNull { it.first == t }?.second ?: "") }
         // Nov 22 (Tyler: the strip under the row needs wider vials to stay playable): on a phone they sit in two rows
         // of six and five, about twice as wide as eleven in one row; a wide screen keeps one row
-        val perRow = if (!underRow || UiLook.widthDp > 560) all.size else 6
+        // MM-P251 (Dec 28): under 560 dp six vials a row (the tray too), so each name plate is 44 dp wide or near it
+        val perRow = if (UiLook.widthDp > 560) all.size else 6
         for (rowItems in all.chunked(perRow)) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for ((t, name) in rowItems) {
                 if (t == LEVEL_VIAL) { LevelVial(state, pad, vialH, nameSp, Modifier.weight(1f), iconsOnly); continue }
@@ -225,14 +226,15 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
                     if (!iconsOnly) Icons.named(name)?.let { InlayIcon(it, 30.dp * UiLook.big, inNow, name, Modifier.padding(top = 4.dp).alpha(if (inNow) 1f else .5f)) }
                     // the name is a little plate: tap it for this effect's settings
                     Box(
-                        Modifier.padding(top = 2.dp).fillMaxWidth().heightIn(min = if (iconsOnly) 30.dp * UiLook.big + 6.dp else 26.dp)
+                        Modifier.padding(top = 2.dp).fillMaxWidth().heightIn(min = 44.rdp)
                             .drawBehind { drawRoundRect(if (picked) vialColor(t).copy(alpha = .35f) else Hw.PlateTop, cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())) }
                             .clickable { state.fxEdit = if (picked) null else "$pad:$t" }.tagged("fxname-$t-$pad")
                             .then(if (iconsOnly) Modifier.semantics { contentDescription = vialWord(name) } else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
                         val ic = if (iconsOnly) Icons.named(name) else null
-                        if (ic != null) InlayIcon(ic, 30.dp * UiLook.big, inNow, vialWord(name), Modifier.alpha(if (inNow) 1f else .5f))
+                        // MM-P251: read once (the plate says the name; the icon inside it says nothing)
+                        if (ic != null) InlayIcon(ic, 30.dp * UiLook.big, inNow, "", Modifier.alpha(if (inNow) 1f else .5f))
                         else T(name.uppercase(), size = (if (name.length > 4) nameSp else nameSp + 1.5f).sp, color = if (inNow) Hw.Engrave else Hw.Engrave.copy(alpha = .45f), lines = 1, spacing = (-.02).em, family = Stencil,
                             weight = FontWeight.Normal)
                     }
@@ -269,7 +271,7 @@ private fun LevelVial(state: AppState, pad: Int, vialH: androidx.compose.ui.unit
             T("${(vol * 100).toInt()}", size = 10.sp, color = Hw.Engrave, lines = 1, family = Mono)
         }
         Box(
-            Modifier.padding(top = if (iconsOnly) 2.dp else 4.dp + 30.dp * UiLook.big + 2.dp).fillMaxWidth().heightIn(min = if (iconsOnly) 30.dp * UiLook.big + 6.dp else 26.dp)
+            Modifier.padding(top = if (iconsOnly) 2.dp else 4.dp + 30.dp * UiLook.big + 2.dp).fillMaxWidth().heightIn(min = 44.rdp)
                 .drawBehind { drawRoundRect(Hw.PlateTop, cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx())) }.tagged("fxname-level-$pad"),
             contentAlignment = Alignment.Center,
         ) {

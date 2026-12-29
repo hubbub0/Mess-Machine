@@ -1,23 +1,23 @@
 {
-  "title": "Share with sounds, clips, Save everything",
+  "title": "Share with sounds, clips, one picked look",
   "thisBuild": [
-    "Share this mess now sends one file with your own sounds in it (takes, imports, Pull apart parts). It opens whole on another phone and on the web.",
-    "Pour it out shares a small M4A, about a tenth of the WAV. Full-quality WAV, stems and MIDI sit under For music software.",
-    "New: Share as a clip. Your loop as a vertical video over one of your Face drawings, the pads lighting in time, ready for TikTok, Reels or Shorts.",
-    "Messes: Save everything writes every mess and every sound you made into one file. Open a backup brings it all back on a new phone.",
-    "Make a mess on the welcome card now starts the first beat playing.",
-    "Command Center sends in parts and tries a dropped part again instead of starting over. The key now lives in the phone's locked storage.",
-    "While a pedal's or organ's knobs are open, the take folds to one line with Play. Drop on a take is now Toss.",
-    "The Phone check from the last build is in Menu, Latency."
+    "Share this mess sends one file with your own sounds in it (takes, imports, Pull apart parts). Save everything backs up every mess and sound in one file; Open a backup brings it back.",
+    "Pour it out shares a small M4A. New: Share as a clip, your loop as a vertical video over a Face drawing with the pads lighting in time.",
+    "Make a mess on the welcome card starts the first beat playing.",
+    "One picked look: tabs, modes and switches show picked the same way everywhere, pressed in with the amber lamp lit. Colour now only says the key's family.",
+    "No word on screen is under 10 sp any more, and small keys got a 44 dp touch area (fold tabs, the Edit drawers, FX name plates, MIDI MAP, the key readout).",
+    "Synth: Simple and Full is one switch key, so Mono, Poly and Acid get more room.",
+    "Live: Clean everywhere (the word Unplay is gone). The Rec key there has its own mic drawing. A take's Drop is Toss.",
+    "The Sample sheet's bug says Notes. Steps says +12 hits in bars 2 to 4."
   ],
   "watch": [
-    "Share a mess that has one of your takes in it to your own phone or the web, and open it. Does every pad play?",
-    "Make a clip of a loop. Does the sound line up with the pads lighting?",
-    "Run the Phone check once on the Fold with a beat playing."
+    "Look at the bottom tabs, the Edit drawers and Settings: does picked read the same everywhere?",
+    "On the Fold's cover, is any word cut off with ... that wasn't before?",
+    "Share a mess with one of your takes to the web and open it. Does every pad play?"
   ],
   "limits": [
-    "Command Center sends straight in only once you make the new upload-only key in Hubbub and paste it (Messes, Paste its key).",
-    "The clip uses your Face drawing for the skin on the Face, or the runny one.",
-    "Clips and M4A files are made on Android only for now; the web and iPhone share WAV."
+    "Command Center sends straight in only once you make the upload-only key in Hubbub and paste it (Messes, Paste its key).",
+    "Keys are still filled with their family colour; the design sweep's cards ask about that.",
+    "Clips and M4A are made on Android only for now; the web and iPhone share WAV."
   ]
 }

@@ -181,8 +181,8 @@ class TakeKeep(private val s: AppState, plat: com.tideclock.messmachine.platform
     }
 
     private fun sayOf(bit: Int, on: Boolean, line: String?): String = when {
-        bit == CLEAN && on -> line ?: "Clean (Unplay) on: the app's sound is out of this take."
-        bit == CLEAN -> "Clean (Unplay) off: the app's sound is back in this take."
+        bit == CLEAN && on -> line ?: "Clean on: the app's sound is out of this take."
+        bit == CLEAN -> "Clean off: the app's sound is back in this take."
         on -> line ?: "Dry room on."
         else -> "Dry room off: the room is back in this take."
     } + " Tap again to switch back."
@@ -239,7 +239,7 @@ class TakeKeep(private val s: AppState, plat: com.tideclock.messmachine.platform
         if (r.fitBpm > 0) t = Beat.fitTake(t, r.fitBpm).first
         val f = chainOf(r)
         t = if (r.cutLen > 0) poolLoop(t, r.cutStart, r.cutLen, f) else try { f(t) } catch (_: Throwable) { t }
-        return Made(Sample("take", t.data, t.rate), lines.joinToString(" ").ifEmpty { "Clean (Unplay) is off for this take: the app's sound is still in it." }, got)
+        return Made(Sample("take", t.data, t.rate), lines.joinToString(" ").ifEmpty { "Clean is off for this take: the app's sound is still in it." }, got)
     }
 
     companion object {

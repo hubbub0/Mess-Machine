@@ -35,7 +35,7 @@ class BigTestGuide23 : BigTestBase() {
         Job("Play", "play the music or a sound (the transport, a take, a chord)", Regex("play|cplay|.*-play|song-play-.*|play-what|chord-play|dtab-play|undotap-.*|learn-.*|faq-.*|start-.*")),
         Job("More", "the bar's overflow", Regex("dock-more")),
         Job("Seq", "the Seq tab", Regex("tab-Steps")),
-        Job("Clean", "Unplay on a take", Regex("live-clean|doc-take-clean|live-next|doc-take")),
+        Job("Clean", "Clean on a take", Regex("live-clean|doc-take-clean|live-next|doc-take")),
         Job("Padiano", "the keyboard for a pad", Regex("edit-tab-keys|piano-.*|pkeys-.*|pset-.*|pmode-.*|strip-padiano-.*|fold-padiano-.*|folded-padiano-.*|packtray-keys|menu-.*|swipe-.*|faq-.*")),
     )
 

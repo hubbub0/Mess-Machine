@@ -273,8 +273,10 @@ fun SwitchLine(label: String, on: Boolean, onToggle: () -> Unit, tag: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         T(label, size = 14.sp, color = C.Cream, modifier = Modifier.weight(1f))
-        Box(Modifier.size(width = 44.dp, height = 24.dp).background(if (on) C.Teal else C.Well, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-            .border(2.dp, if (on) C.Teal else C.Dim, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(3.dp),
+        // MM-P252 (Dec 28): on is the same lamp as every picked key (amber on the panel skins, yellow in Classic), not teal
+        val lit = if (UiLook.panel) Hw.Amber else C.Yellow
+        Box(Modifier.size(width = 44.dp, height = 24.dp).background(if (on) lit else C.Well, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            .border(2.dp, if (on) lit else C.Dim, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(3.dp),
             contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
             Box(Modifier.size(18.dp).background(if (on) C.Ink else C.Dim, androidx.compose.foundation.shape.CircleShape))
         }
@@ -356,7 +358,7 @@ fun PlaySettings(state: AppState) {
         SwitchLine("Auto trim new recordings", state.autoTrim, { state.switchAutoTrim(!state.autoTrim) }, "set-autotrim")
         // MM-P105 (Dec 16): the app's own sound out of mic takes, after the take and (some phones) while it records
         // MM-P111 (Dec 16): Unplay only where the engine plays here (not the web's worker, which keeps no copy yet)
-        if (!state.engine.relayed) SwitchLine("Unplay: take the app's own sound out of mic takes", state.unplay, { state.switchUnplay(!state.unplay) }, "set-unplay")
+        if (!state.engine.relayed) SwitchLine("Clean: take the app's own sound out of mic takes", state.unplay, { state.switchUnplay(!state.unplay) }, "set-unplay")
         SwitchLine("Ignore the speaker while recording (experimental: phone echo cancel, can sound thinner)", state.ignoreSpeaker, { state.switchIgnoreSpeaker(!state.ignoreSpeaker) }, "set-ignore-speaker")
         // MM-P176 (Dec 22): Force into key, for this mess; with it on, which way a note outside the key goes
         SwitchLine("Force into key: no notes outside the key", state.forceKeyOn(), { state.switchForceKey() }, "set-forcekey")

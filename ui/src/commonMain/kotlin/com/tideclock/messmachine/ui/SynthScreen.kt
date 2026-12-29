@@ -129,11 +129,16 @@ fun SynthScreen(state: AppState) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     val full = state.synthView == "full"
                     // (the fold tab ends this row: the top row is full of pickers on a phone)
-                    PickSlider(listOf("Simple" to "Simple", "Full" to "Full"), if (full) 1 else 0, { state.synthView = if (it == 1) "full" else "simple" }, Modifier.weight(1f),
-                        tags = listOf("synthview-simple", "synthview-full"), tag = "synthview-chips", onColor = C.Yellow, wrap = false)
+                    // MM-P251 (Dec 28): Simple / Full is one switch key (lamp lit = Full), so the mode stops beside it get
+                    // a thumb's width on a Fold's cover; the tags stay for the tests and MIDI
+                    // (the key's tag names what a tap does: "synthview-full" while Simple shows, "synthview-simple" while Full does)
+                    Box(Modifier.tagged("synthview-chips")) {
+                        Btn(if (full) "Full" else "Simple", { state.synthView = if (full) "simple" else "full" }, on = full, small = true, tight = true,
+                            icon = if (full) "Full" else "Simple", tag = if (full) "synthview-simple" else "synthview-full")
+                    }
                     sp.kind.params.firstOrNull { it.id == "mode" }?.let { mp ->
                         val m = sp.get("mode").toInt().coerceIn(0, mp.choices.size - 1)
-                        PickSlider(mp.choices.map { it to it }, m, { state.setSynth(pad, "mode", it.toDouble(), true) }, Modifier.weight(1.5f),
+                        PickSlider(mp.choices.map { it to it }, m, { state.setSynth(pad, "mode", it.toDouble(), true) }, Modifier.weight(1f),
                             tags = mp.choices.indices.map { "synthmode-$it" }, tag = "synthmode-chips", onColor = C.Yellow,
                             wrap = false)  // Fix list E2: the compact row beside the tile (MM-P178) stays one row
                     }

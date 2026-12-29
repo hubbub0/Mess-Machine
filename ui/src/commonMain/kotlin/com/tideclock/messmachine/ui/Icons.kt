@@ -17,6 +17,8 @@ object Icons {
         "Play" to (Res.drawable.ic_play to "transport"),
         "Stop" to (Res.drawable.ic_stop to "transport"),
         "Rec" to (Res.drawable.ic_rec to "record"),
+        // MM-P253 (Dec 28): the Live room's mic Rec key has its own drawing, so it is not a second top-bar Rec
+        "Mic" to (Res.drawable.ic_mic to "record"),
         "Undo" to (Res.drawable.ic_undo to "transport"),
         "Redo" to (Res.drawable.ic_redo to "transport"),
         "Tempo" to (Res.drawable.ic_tempo to "transport"),

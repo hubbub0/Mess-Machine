@@ -58,7 +58,8 @@ class AuditTest {
      */
     private val smallDp = 44f
     private val tinySp = 10f
-    private val surface = listOf("pad-", "steps-", "piano-keys-", "roll", "bar-", "slot-", "mess-pic-")
+    // MM-P251 (Dec 28): the caterpillar (the loops A to H) is one of the creature pickers, drawn like the pads on purpose
+    private val surface = listOf("pad-", "steps-", "piano-keys-", "roll", "bar-", "slot-", "mess-pic-", "caterpillar")
 
     @Before fun setUp() {
         UiFlags.testing = true
@@ -148,16 +149,21 @@ class AuditTest {
             val w = node.size.width / d
             val h = node.size.height / d
             val name = labelOf(node).ifEmpty { tags.firstOrNull() ?: "?" }.take(40)
-            if (w < smallDp || h < smallDp) { add("small button", "$name (${w.toInt()} x ${h.toInt()} dp)"); smallNames.add(name.trim()) }
-            // Nov 22 sizing: the keys of a played bar are at least 44 real dp each way, at every view size
             val own = node.config.getOrNull(SemanticsProperties.TestTag)
+            // MM-P251 (Dec 28): a key of the top bar or the perform row is held to the bar floor below (Tyler, Nov 22: 38 wide
+            // on a narrow screen rather than leave the bar, 44 tall), not counted again as a small button
+            val barKey = own != null && (own in barKeys || own in topKeys || own.startsWith("tab-"))
+            if ((w < smallDp || h < smallDp) && !(barKey && w >= 37.5f && h >= 43.5f)) { add("small button", "$name (${w.toInt()} x ${h.toInt()} dp)"); smallNames.add(name.trim()) }
+            // Nov 22 sizing: the keys of a played bar are at least 44 real dp each way, at every view size
             // (the bottom bar's keys may go down to 38 wide on a narrow screen, Tyler's call; tall stays 44)
             val minW = if (own != null && own.startsWith("loop-")) 43.5f else 37.5f
             // MM-P206 (Dec 23): Click and Count are one whole key by the bank worm again (MM-P149's half keys are gone)
             val minH = 43.5f
             if (own != null && own in barKeys && (w < minW || h < minH)) barProblems.add("$page: $own is ${"%.1f".format(w)} x ${"%.1f".format(h)} real dp")
             val right = node.positionInRoot.x + node.size.width
-            if (right > screenW + 2f && b.width > 0f) add("off the right edge", "$name (by ${((right - screenW) / d).toInt()} dp)")
+            // MM-P251 (Dec 28): a chip in a row that scrolls sideways is reached by scrolling, not cut off
+            val scrolls = generateSequence(node) { it.parent }.any { it.config.getOrNull(SemanticsProperties.HorizontalScrollAxisRange) != null }
+            if (right > screenW + 2f && b.width > 0f && !scrolls) add("off the right edge", "$name (by ${((right - screenW) / d).toInt()} dp)")
         }
         controls[page] = n
         // Nov 22 sizing: a drum pad is at least 64 real dp, at every view size
@@ -180,7 +186,8 @@ class AuditTest {
             val cut = (0 until r.lineCount).any { r.isLineEllipsized(it) } || r.multiParagraph.didExceedMaxLines
             if (cut) { add("cut off text", "\"$txt\""); cutNames.add(txt) }
             val fs = r.layoutInput.style.fontSize
-            if (fs.isSp && fs.value < tinySp) add("tiny text", "\"$txt\" (${"%.1f".format(fs.value)} sp)")
+            // MM-P251: words drawn on a playing surface (a pad's name, the step grid) may be smaller on purpose
+            if (fs.isSp && fs.value < tinySp && tags.none { t -> surface.any { t.startsWith(it) } }) { add("tiny text", "\"$txt\" (${"%.1f".format(fs.value)} sp)"); tinyNames.add(txt) }
         }
         pages.add(page)
         shot("audit-$width-${page.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')}")
@@ -245,7 +252,7 @@ class AuditTest {
         rule.runOnUiThread { state.liveRoom.liveFoldOpen = false; state.liveRoom.openView("pedals") }; settle(); audit(width, "Live pedals")
         val sr = 44100
         val tone = FloatArray(sr) { (0.2 * Math.sin(2 * Math.PI * 110 * it / sr) * Math.exp(-it / 20000.0)).toFloat() }
-        rule.runOnUiThread { state.liveRoom.keep("pedals", com.tideclock.messmachine.engine.Sample("audit", tone, sr), "Unplay: the app was quiet, so there was nothing to take out.") }
+        rule.runOnUiThread { state.liveRoom.keep("pedals", com.tideclock.messmachine.engine.Sample("audit", tone, sr), "Clean: the app was quiet, so there was nothing to take out.") }
         settle(); audit(width, "Live pedals with a take")
         rule.runOnUiThread { state.pedalOpen = "verb" }; settle(); audit(width, "Live pedals knobs open")
         rule.runOnUiThread { state.pedalOpen = null; state.liveRoom.openView("vox") }; settle(); audit(width, "Live vox")
@@ -288,6 +295,7 @@ class AuditTest {
     /** MM-P229, MM-P216: what this walk found under 44 dp, and every cut word, by name (for the ratchet files). */
     private val smallNames = java.util.TreeSet<String>()
     private val cutNames = java.util.TreeSet<String>()
+    private val tinyNames = java.util.TreeSet<String>()
 
     /** A design/ list: "<width> | <name> | <reason>" lines; "*" as the width means every width. */
     private fun allowed(file: String, width: String): Set<String>? {
@@ -310,12 +318,20 @@ class AuditTest {
             val fresh = smallNames.filter { it !in base }
             assertTrue("new controls under 44 dp at $width (make them 44 dp, or list them in design/small-targets.txt with a reason): $fresh", fresh.isEmpty())
         }
+        // MM-P251 (Dec 28): words under 10 sp fail at every width a phone in use has, unless design/tiny-text.txt lists them
+        File("build/screens/tiny-text-$width.txt").writeText(tinyNames.joinToString("\n") + "\n")
+        if (width != "w344") {
+            val okTiny = allowed("tiny-text.txt", width).orEmpty()
+            val tinyNow = tinyNames.filter { it !in okTiny }
+            assertTrue("words under 10 sp at $width (make them 10 sp, or list them in design/tiny-text.txt with a reason): $tinyNow", tinyNow.isEmpty())
+        }
         val okCut = allowed("cut-words.txt", width).orEmpty()
         val cutNow = cutNames.filter { it !in okCut }
         assertTrue("words cut off with ... at $width (make them fit, or list them in design/cut-words.txt with a reason): $cutNow", cutNow.isEmpty())
     }
     private val barKeys = setOf("open-padmenu", "pack-toggle", "midi-key", "mixer-key", "repitch-key", "hold-toggle", "chords-toggle", "repeat-toggle", "fx-toggle", "mute-key", "drop-key", "dock-more",
         "loop-click", "loop-countin", "loop-clone")
+    private val topKeys = setOf("play", "stop", "rec", "undo", "redo", "menu", "help-toggle")
     private val barProblems = ArrayList<String>()
 
     @Test fun auditPhone() {

@@ -55,7 +55,7 @@ class UnplayTest {
     private fun energy(x: FloatArray, from: Int, to: Int): Double { var e = 0.0; for (i in from until minOf(to, x.size)) e += x[i] * x[i]; return e }
 
     @Test fun takesLoseTheLoop() {
-        assertTrue("Unplay is on by default", state.unplay)
+        assertTrue("Clean is on by default", state.unplay)
         assertFalse("Ignore the speaker is off by default", state.ignoreSpeaker)
         val rate = state.engine.rate()
         // the loop plays while the mic listens: the engine keeps its copy
@@ -79,7 +79,7 @@ class UnplayTest {
         var vo = 0.0
         for (i in rate until rate * 3 / 2) vo += got[i] * voice[i]
         assertTrue("the voice stays (${vo / vIn})", vo / vIn > .75)
-        assertTrue("the message says so: ${state.toast}", state.toast?.contains("Unplay took out the beat") == true)
+        assertTrue("the message says so: ${state.toast}", state.toast?.contains("Clean took out the beat") == true)
         state.togglePlay(); settle()
 
         // nothing playing: the take comes in as it was
@@ -90,7 +90,7 @@ class UnplayTest {
         waitFor("the second take") { state.project.kit[10].isNotEmpty() && state.lib.get(state.project.kit[10]) != null }
         val q2 = state.lib.get(state.project.kit[10])!!.data
         assertEquals("kept as it came", energy(quiet, 0, quiet.size), energy(q2, 0, q2.size), energy(quiet, 0, quiet.size) * .02)
-        assertFalse("nothing taken out: ${state.toast}", state.toast?.contains("Unplay took out") == true)
+        assertFalse("nothing taken out: ${state.toast}", state.toast?.contains("Clean took out") == true)
 
         // the switches
         state.switchUnplay(false); assertFalse(state.unplay)

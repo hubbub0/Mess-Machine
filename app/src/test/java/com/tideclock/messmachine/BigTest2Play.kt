@@ -906,7 +906,7 @@ class BigTest2Play : BigTestBase() {
         assertEquals("0.1 s after the lift it has settled on F, the nearest key note (a tie goes down)", 5.0, semi, 1e-9)
         assertTrue("a key note ($semi in ${state.project.scale})", semi == Math.rint(semi) &&
             com.tideclock.messmachine.engine.Theory.inScale(state.project.root + semi.toInt(), state.project.scale, state.project.root))
-        at("synthview-full").performClick(); settle()
+        if (state.synthView != "full") { at("synthview-full").performClick(); settle() }
         at("snap-semi2").performScrollTo(); settle()
         rule.onAllNodesWithText("Glide").fetchSemanticsNodes().isNotEmpty().let { assertTrue("the knob's mark reads Glide", it) }
         shot("dec22-snap-glide-knob")
@@ -2235,7 +2235,7 @@ class BigTest2Play : BigTestBase() {
         // MM-P113: a kept take plays through the pedals and goes to a pad
         val sr = 44100
         val tone = FloatArray(sr) { (0.2 * Math.sin(2 * Math.PI * 110 * it / sr) * Math.exp(-it / 20000.0)).toFloat() }
-        rule.runOnUiThread { state.liveRoom.keep("pedals", com.tideclock.messmachine.engine.Sample("t", tone, sr), "Unplay: the app was quiet, so there was nothing to take out.") }
+        rule.runOnUiThread { state.liveRoom.keep("pedals", com.tideclock.messmachine.engine.Sample("t", tone, sr), "Clean: the app was quiet, so there was nothing to take out.") }
         settle()
         // MM-P250: with a pedal's knobs open the take folds to one line; close them to see the whole take
         if (state.pedalOpen != null) {
@@ -2259,7 +2259,7 @@ class BigTest2Play : BigTestBase() {
         at("pedals-send").performClick()
         waitFor("the take to land on the pad") { state.project.kit[pad] != before && state.busy == null }
         assertTrue("the sent take is a mic take in the Workbench", state.bench.item(state.project.kit[pad])?.kind == "mic")
-        assertTrue("and keeps its Unplay line", state.liveRoom.takeLine(state.project.kit[pad])?.startsWith("Unplay") == true)
+        assertTrue("and keeps its Clean line", state.liveRoom.takeLine(state.project.kit[pad])?.startsWith("Clean") == true)
         // MM-P114: the held tuner shows its display when the Tuner is on
         if ("tuner" !in state.pedalOn) { at("pedal-tuner").performTouchInput { down(center); up() }; rule.mainClock.advanceTimeBy(400); settle() }
         rule.onNodeWithTag("tuner-readout").assertExists()
@@ -2298,10 +2298,10 @@ class BigTest2Play : BigTestBase() {
         // Dec 19 review: one count-in key wording everywhere
         assertTrue("the pool's count key reads like Play's", rule.onAllNodesWithText(com.tideclock.messmachine.ui.countKeyLabel(state.countInBars), substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty())
         // MM-P122: the Clean switch is Unplay, and says so
-        assertTrue("Clean says it is Unplay", rule.onAllNodesWithText("Clean (Unplay)", substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty())
+        assertTrue("MM-P253: the word Unplay is retired", rule.onAllNodesWithText("Unplay", substring = true, ignoreCase = true).fetchSemanticsNodes().isEmpty())
         val was = state.unplay
         at("live-clean").performClick(); settle()
-        assertEquals("Clean flips Unplay", !was, state.unplay)
+        assertEquals("Clean flips the setting", !was, state.unplay)
         at("live-clean").performClick(); settle()
         // the top menu no longer has the Pedal Station or Vox
         rule.onNodeWithTag("menu").performClick(); settle()
@@ -2358,7 +2358,7 @@ class BigTest2Play : BigTestBase() {
             val note = if (t >= 0 && t < 1.2) .25 * Math.sin(2 * Math.PI * 220 * i / sr) * Math.exp(-t * 2) else 0.0
             (hum + note).toFloat()
         }
-        rule.runOnUiThread { state.liveRoom.keep("pedals", com.tideclock.messmachine.engine.Sample("t", roomy, sr), "Unplay: the app was quiet, so there was nothing to take out.") }
+        rule.runOnUiThread { state.liveRoom.keep("pedals", com.tideclock.messmachine.engine.Sample("t", roomy, sr), "Clean: the app was quiet, so there was nothing to take out.") }
         settle()
         at("live-dry").performClick()
         waitFor("the take made again with Dry room") { state.liveRoom.pedalTake?.flags == TakeKeep.DRY && state.busy == null }

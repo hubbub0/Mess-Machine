@@ -47,14 +47,15 @@ fun FoldTab(state: AppState, sheet: String, tag: String, modifier: Modifier = Mo
     val folded = state.folds.folded(sheet)
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
+    // MM-P251 (Dec 28): the touch box is 44 real dp each way; the tab is drawn at its old size at the top of it
     Box(
-        modifier.size(width.coerceAtLeast(36f).rdp, TAB_H.rdp)
+        modifier.size(width.coerceAtLeast(44f).rdp, 44f.rdp)
             .clickable(src, indication = null, onClickLabel = if (folded) "Unfold" else "Fold") { state.folds.switch(sheet) }
             .tagged(tag)
             .semantics { contentDescription = "Fold"; stateDescription = if (folded) "folded" else "open" },
         contentAlignment = Alignment.TopCenter,
     ) {
-        Canvas(Modifier.fillMaxSize().padding(horizontal = 3.dp)) {
+        Canvas(Modifier.size(width.coerceAtLeast(36f).rdp, TAB_H.rdp).padding(horizontal = 3.dp)) {
             val w = size.width; val h = size.height * .86f
             val sk = 1.2.dp.toPx()
             // the tab: a slanted lip hanging off the sheet's top edge, like the tab of a folder, drawn twice for the ink look

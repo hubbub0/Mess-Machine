@@ -58,8 +58,9 @@ fun EditTray(state: AppState, pad: Int) {
                 // the panel Look: five drawer keys, the open drawer's lamp lit in the pad's colour; narrow words, so a Fold's cover fits them
                 val on = state.editTab == id
                 androidx.compose.foundation.layout.Box(
-                    Modifier.weight(1f).heightIn(min = (34f / UiLook.scale.coerceIn(.4f, 2f)).coerceAtLeast(32f).dp + UiLook.lip)
-                        .bakelite(on, col, false).clickable { pick(id) }.tagged("edit-tab-$id")
+                    // MM-P251 (Dec 28): 44 real dp tall; MM-P252: the open drawer's lamp is the one amber lamp
+                    Modifier.weight(1f).heightIn(min = 44.rdp)
+                        .bakelite(on, Hw.Amber, false).clickable { pick(id) }.tagged("edit-tab-$id")
                         .semantics { selected = on }.padding(start = 2.dp, end = 2.dp, bottom = UiLook.lip),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -69,7 +70,7 @@ fun EditTray(state: AppState, pad: Int) {
                         Icons.named(EDIT_TAB_ICONS[id] ?: name)?.let { InlayIcon(it, 22.dp * UiLook.big, on, name) }
                         // MM-P215: a two-word drawer name (PAD SETTINGS) stacks one word a line, so each keeps its size
                         for (w in name.uppercase().split(' '))
-                            T(w, size = 11.sp, color = if (on) lerp(Hw.Engrave, col, .35f) else Hw.Engrave, lines = 1, spacing = 0.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal)
+                            T(w, size = 11.sp, color = pickWord(on).copy(alpha = 1f), lines = 1, spacing = 0.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal)
                     }
                 }
             } else Btn(name, { pick(id) }, on = state.editTab == id, onColor = col, small = true, tight = true,

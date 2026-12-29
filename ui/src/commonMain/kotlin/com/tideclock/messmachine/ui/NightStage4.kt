@@ -76,9 +76,12 @@ private fun brokeWord(r: TextLayoutResult, text: String): Boolean {
 fun FitT(
     text: String, size: TextUnit, modifier: Modifier = Modifier, color: Color = C.Cream, lines: Int = 2,
     weight: FontWeight = FontWeight.ExtraBold, family: FontFamily = Archivo, spacing: TextUnit = TextUnit.Unspecified, center: Boolean = false,
+    /** MM-P251: false only on a playing surface (a pad's own name), which may go under the 10 sp floor. */
+    floor: Boolean = true,
 ) {
     var step by remember(text, size) { mutableIntStateOf(0) }
-    val sz = if (step == 0) size else size * .85f
+    val base = if (floor && size.isSp && size.value < TEXT_FLOOR) TEXT_FLOOR.sp else size
+    val sz = if (step == 0) base else if (floor && base.isSp) maxOf(base.value * .85f, TEXT_FLOOR).sp else base * .85f
     Text(
         text, modifier = modifier, color = color, maxLines = lines, overflow = TextOverflow.Ellipsis,
         style = TextStyle(fontFamily = family, fontWeight = weight, fontSize = sz, lineHeight = sz * 1.15f, letterSpacing = spacing,

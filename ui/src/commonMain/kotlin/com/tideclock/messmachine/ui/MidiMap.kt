@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -44,7 +45,7 @@ fun MidiMapPanel(state: AppState, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             T(if (state.midiMapTucked) "MIDI · $next" else "MIDI MAP", size = 12.sp, color = C.Yellow, spacing = .06.em, lines = 1,
-                modifier = Modifier.weight(1f).clickable { state.midiMapTucked = !state.midiMapTucked }.tagged("midimap-tuck"))
+                modifier = Modifier.weight(1f).heightIn(min = 44.dp).clickable { state.midiMapTucked = !state.midiMapTucked }.tagged("midimap-tuck").wrapContentHeight())
             if (state.midiShift) T("⇧", size = 13.sp, color = C.Pink, family = Mono)
             Btn("Skip", { state.midiSkip() }, small = true, tight = true, enabled = c != null, tag = "midimap-skip")
             Btn(if (state.midiMapTucked) "▴" else "▾", { state.midiMapTucked = !state.midiMapTucked }, small = true, tight = true, tag = "midimap-fold")
