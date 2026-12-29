@@ -259,9 +259,11 @@ fun Modifier.bakelite(on: Boolean, lamp: Color, pressed: Boolean, danger: Boolea
         drawRoundRect(cap, topLeft = Offset(bez, bez), size = Size(size.width - bez * 2, capH), cornerRadius = capR)
         // MM-DS1: the family stripe, enamel set into the cap's left edge
         if (stripe != null && capH > 12.dp.toPx()) {
-            val sx = bez + 3.2.dp.toPx(); val y0 = capTop + 5.dp.toPx(); val y1 = capBot - 5.dp.toPx()
-            drawLine(Color.Black.copy(alpha = .5f), Offset(sx + 1f, y0 + 1f), Offset(sx + 1f, y1 + 1f), 3.2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
-            drawLine(if (pressed) lerp(stripe, Color.Black, .25f) else stripe, Offset(sx, y0), Offset(sx, y1), 2.6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            // (build 460: at 3.2 dp in and 2.6 dp wide it reached 7 dp, over the first letter of a tight key, whose words start at 4 dp.
+            // Now it ends at 5.8 dp and a tight key's words start at 7: Btn's padding below)
+            val sx = bez + 2.2.dp.toPx(); val y0 = capTop + 5.dp.toPx(); val y1 = capBot - 5.dp.toPx()
+            drawLine(Color.Black.copy(alpha = .5f), Offset(sx + 1f, y0 + 1f), Offset(sx + 1f, y1 + 1f), 2.8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(if (pressed) lerp(stripe, Color.Black, .25f) else stripe, Offset(sx, y0), Offset(sx, y1), 2.2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
             drawLine(Color.White.copy(alpha = .35f), Offset(sx - .6.dp.toPx(), y0 + 1.dp.toPx()), Offset(sx - .6.dp.toPx(), y0 + (y1 - y0) * .35f), .8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
         }
         // wear: a few pale scuffs on the cap, the same on every redraw for a given size
@@ -654,6 +656,7 @@ fun Btn(
         val keyTile = fam?.color
         // MM-DS1 (Dec 28): the cap is dark and the family is a stripe, unless Settings, Buttons says Filled
         val filled = keyTile != null && UiLook.fill
+        val striped = keyTile != null && !filled && tier != Tier.Danger
         val dens = androidx.compose.ui.platform.LocalDensity.current
         // MM-P27: the key's own width, measured after it is placed (0 until then: a tight key starts stacked, others side by side)
         var keyW by remember { mutableFloatStateOf(0f) }
@@ -671,12 +674,13 @@ fun Btn(
                 .offset(0.dp, if (pressed && enabled) 2.dp else 0.dp)
                 .bakelite(on, lamp, pressed && enabled, danger = tier == Tier.Danger, brass = tier == Tier.Primary, lamped = lamped,
                     tint = if (filled) keyTile else null, fill = filled, deco = (tag ?: text).hashCode(), drip = marks.none { it == "up" || it == "down" },
-                    stitches = "up" !in marks, doorMark = door != null, stripe = if (filled || tier == Tier.Danger) null else keyTile)
+                    stitches = "up" !in marks, doorMark = door != null, stripe = if (striped) keyTile else null)
                 .alpha(if (enabled) 1f else .4f)
                 .then(touch)
                 .then(if (tag != null) Modifier.tagged(tag) else Modifier)
                 .semantics { selected = on }
-                .padding(start = if (tight) 4.dp else 10.dp, end = if (tight) 4.dp else 10.dp, top = padV, bottom = padV + UiLook.lip),
+                // MM-DS1: a tight key with a stripe moves its words clear of it (7 and 2 instead of 4 and 4: one dp wider)
+                .padding(start = if (tight) (if (striped) 7.dp else 4.dp) else 10.dp, end = if (tight) (if (striped) 2.dp else 4.dp) else 10.dp, top = padV, bottom = padV + UiLook.lip),
             contentAlignment = Alignment.Center,
         ) {
             // with the icon showing, the little symbol in the words (✂, ☆, •) goes: the icon says it better
