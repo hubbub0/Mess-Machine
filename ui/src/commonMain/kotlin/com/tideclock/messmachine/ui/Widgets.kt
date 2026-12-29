@@ -1124,8 +1124,11 @@ fun PickSlider(
     slim: Boolean = false,
     /** Fix list E2: wrap into rows when a stop would be under 44 dp wide; false keeps one row (a compact header row). */
     wrap: Boolean = true,
+    /** MM-DS8 (Dec 29): the stops that mean "off" (picked, they get the pewter rim and a dark lamp). Null: found by word ([isOffWord]). */
+    offStops: Set<Int>? = null,
 ) {
     val n = stops.size.coerceAtLeast(1)
+    val offs = offStops ?: stops.indices.filter { isOffWord(stops[it].first) }.toSet()
     var drag by remember { mutableStateOf(-1) }
     val pick by androidx.compose.runtime.rememberUpdatedState(onPick)
     val shown = if (drag >= 0) drag else picked
@@ -1173,12 +1176,17 @@ fun PickSlider(
         val x by androidx.compose.animation.core.animateDpAsState(w * (shown.coerceIn(0, n - 1) % cols), androidx.compose.animation.core.tween(140), label = "pick")
         val y by androidx.compose.animation.core.animateDpAsState(h * (shown.coerceIn(0, n - 1) / cols), androidx.compose.animation.core.tween(140), label = "pickRow")
         // the raised block that slides to the pick
+        val shownOff = shown in offs
         if (shown in 0 until n) Box(
             Modifier.offset(x = x, y = y).size(w, h).let {
                 // MM-P252 (Dec 28, one picked look): the pick is the same on every row, whatever its colour: pressed in, a cream
                 // outline and the amber lamp lit. It no longer wears its family's hue (bottom tabs were purple, Sample chips
                 // lime or teal), so colour only says the family and the lamp says picked.
-                if (UiLook.panel) it.bakelite(true, Hw.Amber, true, lamped = true).pickedOutline()
+                // MM-DS8 (Dec 29, Tyler: "give the border a different color for the off position as well"): a picked Off,
+                // None or Nothing is pressed in with a pewter rim and its lamp dark, so the lamp still only says on.
+                if (UiLook.panel) (if (shownOff) it.bakelite(false, Hw.Amber, true, lamped = true).pickedOutline(OFF_RIM)
+                    else it.bakelite(true, Hw.Amber, true, lamped = true).pickedOutline())
+                else if (shownOff) it.sticker(C.Card, shadow = 2.dp, border = 2.dp, borderColor = OFF_RIM)
                 else it.sticker(C.Yellow, shadow = 2.dp, border = 2.dp, borderColor = C.Cream)
             },
         )
@@ -1189,12 +1197,12 @@ fun PickSlider(
                 val on = i == shown
                 val res = if (icons && (!slim || slimIcons)) st.second?.let { Icons.named(it) } else null
                 if (slim) {
-                    val wc = pickWord(on)
+                    val wc = pickWord(on, off = i in offs)
                     Row(
                         Modifier.width(w).fillMaxHeight()
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled) { if (i != picked) pick(i) }
                             .then(tags.getOrNull(i)?.let { Modifier.tagged(it) } ?: Modifier)
-                            .semantics { selected = i == picked },
+                            .semantics { selected = i == picked; if (i == picked) lampLit = i !in offs },
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
                     ) {
                         if (res != null) Box(Modifier.alpha(if (on) 1f else .8f)) { InlayIcon(res, 16.dp, true, st.first) }
@@ -1205,12 +1213,12 @@ fun PickSlider(
                     Modifier.width(w).fillMaxHeight()
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled) { if (i != picked) pick(i) }
                         .then(tags.getOrNull(i)?.let { Modifier.tagged(it) } ?: Modifier)
-                        .semantics { selected = i == picked }
+                        .semantics { selected = i == picked; if (i == picked) lampLit = i !in offs }
                         .padding(bottom = if (UiLook.panel && on) UiLook.lip else 0.dp),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                 ) {
                     if (res != null) Box(Modifier.alpha(if (on) 1f else .8f)) { InlayIcon(res, iconDp, true, st.first) }
-                    val wc = pickWord(on)
+                    val wc = pickWord(on, off = i in offs)
                     T(st.first.uppercase(), size = (if (res != null) 9.5f else 12f).let { (it * UiLook.big).sp }, color = wc, lines = 1, spacing = 0.em,
                         family = if (UiLook.panel) Block else Archivo, weight = if (UiLook.panel) FontWeight.Black else FontWeight.ExtraBold,
                         modifier = Modifier.padding(horizontal = 2.dp, vertical = if (res != null) 1.dp else 0.dp))
@@ -1270,13 +1278,28 @@ fun pickHue(onColor: Color): Color? = when (onColor) {
 }
 
 /** MM-P252: a pick-one stop's word: amber-tinted engraving when picked, plain engraving when not (ink on yellow in Classic). */
-fun pickWord(on: Boolean): Color = if (UiLook.panel) (if (on) lerp(Hw.Engrave, Hw.Amber, .45f) else Hw.Engrave.copy(alpha = .75f)) else if (on) ink(C.Yellow) else C.Cream
+fun pickWord(on: Boolean, off: Boolean = false): Color = if (on && off) (if (UiLook.panel) Hw.Engrave else C.Cream)
+    else if (UiLook.panel) (if (on) lerp(Hw.Engrave, Hw.Amber, .45f) else Hw.Engrave.copy(alpha = .75f)) else if (on) ink(C.Yellow) else C.Cream
+
+/**
+ * MM-DS8 (Dec 29): the rim of a picked stop that means off. Pewter (the bezel metal, Hw.Metal), not cream: it reads
+ * "this is the pick" without the cream that goes with a lit lamp.
+ */
+val OFF_RIM = Hw.Metal
+
+/** MM-DS8: the words that mean a pick-one stop is the off choice. */
+private val OFF_WORDS = setOf("off", "none", "nothing", "no", "shut", "bypass")
+fun isOffWord(word: String): Boolean = word.trim().lowercase() in OFF_WORDS
+
+/** MM-DS8: whether a picked stop's lamp is lit, for the big test (a picked Off keeps its lamp dark). */
+val LampLit = androidx.compose.ui.semantics.SemanticsPropertyKey<Boolean>("LampLit")
+var androidx.compose.ui.semantics.SemanticsPropertyReceiver.lampLit by LampLit
 
 /** MM-P15: picked is brighter and raised with a cream outline (never a coloured one). */
-fun Modifier.pickedOutline(): Modifier = if (!UiFlags.s2Colors) this else this.drawWithContent {
+fun Modifier.pickedOutline(rim: Color = C.Cream): Modifier = if (!UiFlags.s2Colors) this else this.drawWithContent {
     drawContent()
     val w = 2.dp.toPx()
-    drawRoundRect(C.Cream, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), cornerRadius = CornerRadius(7.dp.toPx()), style = Stroke(w))
+    drawRoundRect(rim, topLeft = Offset(w / 2, w / 2), size = Size(size.width - w, size.height - w), cornerRadius = CornerRadius(7.dp.toPx()), style = Stroke(w))
 }
 
 /** Words on a filled tile cap: dark on yellow and teal, cream on the darker tiles. */

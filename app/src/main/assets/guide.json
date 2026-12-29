@@ -1,6 +1,7 @@
 {
-  "title": "The design sweep: one kind of key",
+  "title": "A picked Off keeps its lamp dark",
   "thisBuild": [
+    "A picked Off, None or Nothing now has a pewter (grey metal) rim and a dark lamp. The cream rim and the amber lamp are only for a pick that is on. You see it most on a step's card (Filter shut, Reverb, Echo), the pad Doctor's Choke and Beat glow.",
     "Keys are dark caps now, with the family colour as a stripe down the left edge and in the drawing. Settings, Buttons has Panel (this), Filled (the colour caps as they were) and Classic.",
     "Since build 460: the stripe is slimmer and a small key's word starts clear of it (it sat over the first letter of Run, Save, Hear, Simple). A step's card and this guide lost their coloured boxes.",
     "About 70 keys that only had words got a drawing: Save, Share, Pour, Stems, WAV, MIDI file, Pull apart, De-hiss, Route, Swap, Rename, Automation and more. First drafts: tell me which to redraw.",
@@ -13,11 +14,13 @@
     "Packs has the heap jar for company when it is empty. Mouth control has a pen mouth that opens as wide as you are loud."
   ],
   "watch": [
+    "Hold a step and look at Filter shut, Reverb and Echo: does Off read as picked but off? Then pick 30%: the lamp should light.",
     "Play screen first: do the dark keys with a stripe read better than the filled ones? Flip Settings, Buttons between Panel and Filled.",
     "Open the Menu and a preset list: is the bottom tray easy to reach, and does a tap outside close it?",
     "Which new drawings are wrong or ugly? Send a note per key."
   ],
   "limits": [
+    "An Off is found by its word. A pick that means off but says something else (Dry on the Live room) still lights its lamp: tell me which ones.",
     "The bottom tray may sit close to the gesture bar on some phones.",
     "Clips and M4A are Android and iPhone only; the web shares WAV.",
     "Two MIDI map keys (Presets, Save) and a synth knob group's side label keep words only: there is no room for a drawing or a plate at the Fold's cover width."

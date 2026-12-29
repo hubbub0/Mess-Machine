@@ -663,8 +663,18 @@ class BigTest : BigTestBase() {
         at("lock-${com.tideclock.messmachine.engine.Engine.T_FILTER}-75").performClick(); settle()
         assertEquals(.75f, state.project.pat().lock(k, com.tideclock.messmachine.engine.Engine.T_FILTER, 2), .001f)
         shot("100-step-lock")
+        // MM-DS8 (Dec 29): a picked 75% lights its lamp; a picked Off has the pewter rim and a dark lamp
+        fun lit(tag: String) = rule.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().config.getOrNull(com.tideclock.messmachine.ui.LampLit)
+        assertEquals("a picked 75% has its lamp lit", true, lit("lock-${com.tideclock.messmachine.engine.Engine.T_FILTER}-75"))
+        assertEquals("Reverb Off is picked with a dark lamp", false, lit("lock-${com.tideclock.messmachine.engine.Engine.T_RVB}-off"))
         at("lock-${com.tideclock.messmachine.engine.Engine.T_FILTER}-off").performClick(); settle()
         assertTrue(state.project.pat().lock(k, com.tideclock.messmachine.engine.Engine.T_FILTER, 2).isNaN())
+        assertEquals("a picked Off keeps its lamp dark", false, lit("lock-${com.tideclock.messmachine.engine.Engine.T_FILTER}-off"))
+        at("lock-${com.tideclock.messmachine.engine.Engine.T_RVB}-30").performClick(); settle()
+        assertEquals("a picked 30% has its lamp lit", true, lit("lock-${com.tideclock.messmachine.engine.Engine.T_RVB}-30"))
+        shot("100b-step-off-dark")
+        at("lock-${com.tideclock.messmachine.engine.Engine.T_RVB}-off").performClick(); settle()
+        assertTrue("isOffWord knows Off, None and Nothing", listOf("Off", "NONE", "Nothing").all { com.tideclock.messmachine.ui.isOffWord(it) } && !com.tideclock.messmachine.ui.isOffWord("30%"))
         state.stepSheet = null
         tab("Pads"); settle()
         state.overlay = Overlay.Tempo; settle()
