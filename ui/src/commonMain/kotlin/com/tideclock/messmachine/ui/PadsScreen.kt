@@ -10,8 +10,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -362,7 +360,7 @@ fun BottomDock(state: AppState) {
                 if (plan.overflow.isNotEmpty() && moreKeys.isEmpty()) Spacer(Modifier.width(base.dp))
                 if (moreKeys.isNotEmpty()) Box(Modifier.width(base.dp), contentAlignment = Alignment.Center) {
                     BarBtn(state, "More", "More", { state.dockMoreOpen = true }, on = state.dockMoreOpen, tag = "dock-more", word = "More", modifier = Modifier.fillMaxWidth())
-                    DropdownMenu(expanded = state.dockMoreOpen, onDismissRequest = { state.dockMoreOpen = false }, modifier = Modifier.background(if (UiLook.panel) Hw.Plate else C.Ink).tagged("dock-more-menu")) {
+                    PanelMenu(expanded = state.dockMoreOpen, onDismissRequest = { state.dockMoreOpen = false }, modifier = Modifier.tagged("dock-more-menu")) {
                         Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
                             // a key in here closes the menu when the finger lifts (after it has done its job)
                             for (i in moreKeys) Box(Modifier.pointerInput(Unit) {
@@ -495,10 +493,9 @@ fun SetMaker(state: AppState) {
     val P = state.project
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).background(C.Card2).padding(8.dp).tagged("set-maker")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            androidx.compose.material3.OutlinedTextField(
+            PlateField(
                 value = d.name, onValueChange = { state.draftName(it) }, singleLine = true,
                 textStyle = androidx.compose.ui.text.TextStyle(color = C.Cream, fontFamily = Mono, fontSize = 15.sp),
-                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Teal, unfocusedBorderColor = C.Card, cursorColor = C.Teal),
                 modifier = Modifier.weight(1f).tagged("set-name"),
             )
             CloseScrew({ state.setDraft = null }, tag = "set-close", label = "Close without saving", small = true)
@@ -569,8 +566,8 @@ fun RootDrag(state: AppState, tag: String, small: Boolean) {
             T(Theory.NN[P.root], size = if (small) 15.sp else 22.sp, color = if (UiLook.panel) Hw.Amber else C.Yellow, family = if (UiLook.panel) Lcd else Mono, weight = FontWeight.Bold)
             T("‹ ›", size = 9.sp, color = C.Dim, modifier = Modifier.align(Alignment.BottomCenter))  // MM-P230: 9 sp floor
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink)) {
-            for ((i, n) in Theory.NN.withIndex()) DropdownMenuItem(text = { T(n, size = 15.sp, color = if (i == P.root) C.Yellow else C.Cream) }, onClick = { open = false; state.setRoot(i) })
+        PanelMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier) {
+            for ((i, n) in Theory.NN.withIndex()) PanelMenuItem(text = { T(n, size = 15.sp, color = if (i == P.root) C.Yellow else C.Cream) }, onClick = { open = false; state.setRoot(i) })
         }
     }
 }

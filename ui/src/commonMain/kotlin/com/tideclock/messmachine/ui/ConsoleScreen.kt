@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -79,10 +78,9 @@ fun ConsoleScreen(state: AppState) {
             // this desk: its name, a saved copy, or throw it away
             var deskName by remember(state.deskIdx) { mutableStateOf(state.desks.getOrNull(state.deskIdx)?.name ?: "") }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 10.dp)) {
-                androidx.compose.material3.OutlinedTextField(
+                PlateField(
                     value = deskName, onValueChange = { deskName = it.take(24); state.renameDesk(deskName) }, singleLine = true,
                     textStyle = androidx.compose.ui.text.TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 14.sp),
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Pink, unfocusedBorderColor = C.Card2, cursorColor = C.Pink),
                     modifier = Modifier.weight(1f).tagged("desk-name"),
                 )
                 Btn("Save a copy", { state.copyDesk() }, small = true, tag = "desk-copy")
@@ -160,7 +158,7 @@ private fun DeskPiece(state: AppState, i: Int, m: Module, col: Dp, unit: Dp, arr
                     Box {
                         // MM-P75 (Dec 13): a screwdriver, not a gear (the Menu key keeps the only gear)
                         Box(Modifier.clickable { gear = true }.padding(horizontal = 6.dp).tagged("mod-gear-$i")) { Icons.named("Screwdriver")?.let { InlayIcon(it, 18.dp, true, "Piece settings") } }
-                        DropdownMenu(expanded = gear, onDismissRequest = { gear = false }, modifier = Modifier.background(C.Ink)) {
+                        PanelMenu(expanded = gear, onDismissRequest = { gear = false }, modifier = Modifier) {
                             ModuleControls(state, i, m)
                         }
                     }

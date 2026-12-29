@@ -1,5 +1,6 @@
 package com.tideclock.messmachine.ui
 
+import androidx.compose.foundation.layout.widthIn
 import com.tideclock.messmachine.platform.jround
 
 import com.tideclock.messmachine.ui.res.*
@@ -22,8 +23,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -83,9 +82,7 @@ fun SoundsScreen(state: AppState, pickFor: Int?) {
         if (state.huntMode) Note("aRPGio: your ${state.career.owned.size} cards. Hunt or win sounds for more.", color = C.Purple, modifier = Modifier.padding(start = 14.dp, top = 8.dp).tagged("hunt-sounds"))
         // each view at its own width; on a narrow phone Packs drops to a second line (equal shares cut every word short there)
         Wrap(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), gap = 6.dp) {
-            Btn("By type", { state.soundsMode = "type"; q = "" }, on = mode == "type", small = true, tag = "mode-type")
-            Btn("By jar", { state.soundsMode = "jar"; q = "" }, on = mode == "jar", small = true, tag = "mode-jar")
-            Btn("★ Starred", { state.soundsMode = "fav"; q = "" }, on = mode == "fav", small = true, tag = "mode-fav")
+            PickOne(listOf("type" to "By type", "jar" to "By jar", "fav" to "Starred"), mode, { "mode-$it" }, Modifier.widthIn(max = 270.dp), tag = "soundsmode-chips") { state.soundsMode = it; q = "" }
             Btn("Packs", { state.overlay = com.tideclock.messmachine.Overlay.Packs; if (state.packOffers == null) state.refreshPacks() }, small = true, tag = "open-packs")
         }
         when (mode) {
@@ -113,12 +110,10 @@ fun SoundsScreen(state: AppState, pickFor: Int?) {
             }
             else -> Note("No stars yet.", color = C.Yellow, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
         }
-        OutlinedTextField(
+        PlateField(
             value = q, onValueChange = { q = it }, singleLine = true,
             placeholder = { Note("Search every jar") },
             textStyle = TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 15.sp),
-            shape = RectangleShape,
-            colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Pink, unfocusedBorderColor = C.Cream, cursorColor = C.Pink),
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp).tagged("search"),
         )
         if (mode == "jar" && cab == "mine" && q.isBlank()) {

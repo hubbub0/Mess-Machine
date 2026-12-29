@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
@@ -46,7 +44,6 @@ fun NotesScreen(state: AppState) {
     val speak = rememberSpeechAsk("Say your note", { said -> text = if (text.isBlank()) said else text.trimEnd() + " " + said }) {
         state.say("No speech app on this phone. The keyboard's mic key works too.")
     }
-    val fieldColors = OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Pink, unfocusedBorderColor = C.Card2, cursorColor = C.Pink)
     ScrollPane(hPad = 14.dp, vPad = 0.dp) {
         Guide(state)
         SpeedCard(state)
@@ -77,17 +74,17 @@ fun NotesScreen(state: AppState) {
                     size = 12.sp, color = C.Dim, weight = FontWeight.Medium,
                 )
                 if (cat == "discuss") {
-                    OutlinedTextField(
+                    PlateField(
                         value = topic, onValueChange = { topic = it.take(40) }, singleLine = true,
                         placeholder = { T("Topic, like \"keys mode\"", color = C.Dim, weight = FontWeight.Medium) },
-                        textStyle = TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 15.sp), colors = fieldColors,
+                        textStyle = TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 15.sp),
                         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                     )
                 }
-                OutlinedTextField(
+                PlateField(
                     value = text, onValueChange = { text = it },
                     placeholder = { T("What happened, or what you want. You can start with \"wishlist:\" or \"discuss keys:\" too.", color = C.Dim, weight = FontWeight.Medium) },
-                    textStyle = TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 15.sp), colors = fieldColors,
+                    textStyle = TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 15.sp),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 110.dp).padding(top = 8.dp),
                 )
                 Wrap(Modifier.padding(top = 10.dp)) {
@@ -212,12 +209,11 @@ fun NoteKeyCard(state: AppState) {
                         "Repository access: only hubbub0/Mess-Machine. Permissions: Issues, read and write. Nothing else. Copy the token and paste it here.",
                     size = 12.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp),
                 )
-                OutlinedTextField(
+                PlateField(
                     value = key, onValueChange = { key = it.trim() }, singleLine = true,
                     placeholder = { T("github_pat_…", color = C.Dim, weight = FontWeight.Medium) },
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     textStyle = TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 15.sp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Teal, unfocusedBorderColor = C.Card2, cursorColor = C.Teal),
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp).tagged("notekey-field"),
                 )
                 Wrap(Modifier.padding(top = 8.dp)) {

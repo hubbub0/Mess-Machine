@@ -1,24 +1,13 @@
+# MM-DS3 (Dec 28): the action keys below this line got drawings (Icons.byTag); what is left are values, numbers,
+# names and a few keys Tyler has not seen a drawing for yet.
 # MM-P84 (Dec 16): keys drawn without an icon on Dec 16, build 388 (the audit at 411 dp). A key not listed here fails
 # the audit until it gets an icon or a line here. Numbers in tags are #; a line ending in * matches every tag it starts.
 # Take a line out when its key gets an icon. Format: tag | reason (optional).
-audio-check
-auto-rec
-backup-open
-backup-save
 chance-#
-check-phone-run
-check-save
-check-speaker
-chop-clear
-console-edit
 crepeat-pattern
 crepeat-rate
 desk-#
-doc-clean
-doc-pull | Dec 28 (MM-P237): a word key beside De-hiss and Effects, which have none either; Tyler draws the glyphs
-doc-rack | Dec 27: a word key beside De-hiss, which has no icon either; Tyler draws the glyphs
 face-pick-# | a list of pad names in the Face's sound picker
-face-pick-reset | a word key under the Face's sound picker list
 feel-bright
 feel-busy
 feel-dark
@@ -26,7 +15,6 @@ feel-gritty
 feel-long
 feel-punchy
 feel-tonal
-fx-auto-#
 glide-always-#
 glide-legato-#
 hold-down
@@ -39,47 +27,19 @@ layout-new
 layout-pads
 layout-side
 learn-speed
-lfo-more-#
-lfo-retrig-#
 lfo-target-#
 lock-#-#
 lock-#-off
 look-classic
 look-panel
-menu-autosample
-menu-clear
-menu-clearloop
-menu-hear
-menu-keep
-menu-levels
-menu-move
-menu-piano
-menu-record
-menu-route
-menu-share
-menu-short | Fix list E2 (Dec 23): the pad menu's Short name key, now in MM-P210's door tray (it was a dropdown line, never audited); it opens a name field, and no picture means "name" yet
-menu-swap
-mess-new | Fix list E2 (Dec 23): New mess became MM-P209's DangerKey (Sure? on the second tap); no picture means "new" yet
-mess-open | Dec 27: the old Open a mess file key, now tagged for its help line; it never had an icon
-mess-save
-mess-share
-midi-loop
-midi-song
 midimap-acts
-midimap-clear
 midimap-fold
-midimap-list
 midimap-one
-midimap-presets
 midimap-run
-midimap-save
-midimap-skip
 midimap-vol
-mode-fav
 mouth-letgo
 mouth-level-to
 mouth-stay
-mouth-toggle
 nosynth-preset
 notecat-bug
 notecat-discuss
@@ -87,17 +47,9 @@ notecat-feature
 notecat-question
 notecat-tuning
 notecat-wishlist
-notekey-open
-open-packs
-packs-refresh
-perform-edit
 pick-chord
 pick-scale
-pour-clip
-pour-once
-pour-song
 pour-x4
-pour-x#
 pset-keys
 pset-n-down
 pset-n-up
@@ -105,57 +57,35 @@ pset-rows-#
 pset-size-#
 pset-squares
 pset-teeth | a look switch beside Squares and Keyboard, which have no icons either
-pull-go | Dec 28 (MM-P237): a word key on the Pull apart card
 pull-hit-* | Dec 28 (MM-P237): Hear and the hit names on the Pull apart card
-pull-keep | Dec 28 (MM-P237): a word key on the Pull apart card
 pull-part-* | Dec 28 (MM-P237): part chips on the Pull apart card, words like the Sample sheet keys around them
 pull-rest | Dec 28 (MM-P237): a word key on the Pull apart card
 pull-way-* | Dec 28 (MM-P237): Loop, Sample, Both, words on a switch
 put-*
 rectrim-earlier | Fix list E2 (Dec 23): MM-P201's Rec trim stepper (5 ms earlier), a tight word key like the other steppers
 rectrim-later | Fix list E2 (Dec 23): MM-P201's Rec trim stepper (5 ms later), a tight word key like the other steppers
-rectrim-test | Fix list E2 (Dec 23): MM-P201's shortcut to the Latency sheet beside the trim; the stopwatch is the delay test's (MM-P217, one icon one meaning)
 repeat-map-* | the Repeat key's moves in its menu: each row is a choice list named by its word
 roll-key
 roll-pad
-rough
 set-pulse-#
-share-song
 skin-classic
 skin-specimen
 skin-stage
 station-key-forget | Dec 27 (MM-ST1): a word key beside Paste a station link, which has none either
-station-key-paste | Dec 27 (MM-ST1): a word key beside Paste a station link, which has none either
-station-kit | Dec 27 (BCC-47): Send to Command Center word key, like the ones beside it
-station-paste | Dec 27: a word key under From the station, beside the Send word keys
-station-song | Dec 27: Send to the station word key, like the stems and MIDI keys above it
-station-sound | Dec 27: Send to the station word key, like the stems and MIDI keys above it
-station-stems | Dec 27: Send to the station word key, like the stems and MIDI keys above it
-stems-loop
-stems-song
 strength-#
 swipe-down
-synth-new-empty
-synth-new-here
 synth-pad
 synth-preset
-throws-pick | MM-P190 word key, the twin of the chord Smash's Pick chords
-throws-smash | MM-P190 word key, the twin of the chord Smash's Smash
 type-all
 undotap-bar
 undotap-change
 undotap-loop
 undotap-session
-update-check
-wav-loop
-wav-song
 xy-four
 xy-preset-Bend
 xy-preset-Dub
 xy-preset-Lo-fi
 xy-preset-Scrub
 xy-preset-Sweep
-xy-save
-xy-spring
 xy-steps
 xy-two

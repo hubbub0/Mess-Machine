@@ -470,7 +470,7 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
         if (state.look == "panel") MenuLadybug(state, Modifier.align(Alignment.TopStart).offset(x = (-14).dp, y = (-12).dp), size = 28.dp, tag = "notes",
             touch = 44.dp, drawX = 4.dp, drawY = 12.dp)
         else MenuLadybug(state, Modifier.align(Alignment.BottomStart).offset(x = (-9).dp, y = 14.dp), size = 26.dp, tag = "notes")
-        androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream).tagged("topmenu")) {
+        PanelMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.tagged("topmenu")) {
             // accounts: the Account entry is there only on a build with a server (state.store is null otherwise)
             val store = state.store
             // MM-P205 (Dec 23): under 560 dp What the FAQ is the menu's first row (the top bar keeps its key from 560 dp)
@@ -489,7 +489,7 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
                 // MM-P140 (Dec 18): the Pedal Station and Vox left this menu for the Live tab on the bottom bar
                 Triple("Redo", "redo") { state.redo() },
             )) {
-                androidx.compose.material3.DropdownMenuItem(
+                PanelMenuItem(
                     text = { T(label, size = 15.sp, weight = FontWeight.Medium) },
                     // MM-P75 (Dec 13): the app's own pixel icons, not emoji (Settings is a screwdriver: one gear in the app)
                     leadingIcon = { MENU_ICONS[tag]?.let { n -> Icons.named(n) }?.let { InlayIcon(it, 26.dp, tag != "redo" || state.canRedo, label) } },

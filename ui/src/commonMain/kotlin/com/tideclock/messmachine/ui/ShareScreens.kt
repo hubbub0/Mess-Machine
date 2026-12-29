@@ -2,8 +2,6 @@ package com.tideclock.messmachine.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.layout.Box
@@ -167,11 +165,10 @@ fun AccountPeople(state: AppState) {
             T("PEOPLE", size = 12.sp, color = C.Yellow, spacing = .1.em)
             // Nov 28 (Tyler: "it forces you to have it in your clipboard"): type the code or paste the link into a box
             var typed by remember { mutableStateOf("") }
-            OutlinedTextField(
+            PlateField(
                 value = typed, onValueChange = { typed = it.take(300) }, singleLine = true,
                 placeholder = { T("Invite code or link", color = C.Dim, weight = FontWeight.Medium) },
                 textStyle = TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 16.sp),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Pink, unfocusedBorderColor = C.Card2, cursorColor = C.Pink),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false),
                 modifier = Modifier.fillMaxWidth().padding(top = 6.dp).tagged("link-field"),
             )
@@ -232,11 +229,7 @@ private fun ShareExtras(state: AppState, cid: String, mine: Boolean) {
             val mode = link?.share_mode ?: "off"
             T(when (mode) { "view" -> "Anyone with the link can listen. They cannot change it or copy it."; "copy" -> "Anyone with the link can listen and make their own copy."; else -> "Off. Nobody without an invite can open this mess." },
                 size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
-            Wrap {
-                Btn("Off", { state.setShare(cid, "off", false) }, small = true, on = mode == "off", enabled = link != null, tag = "share-link-off")
-                Btn("Listen", { state.setShare(cid, "view", false) }, small = true, on = mode == "view", enabled = link != null, tag = "share-link-view")
-                Btn("Listen and copy", { state.setShare(cid, "copy", false) }, small = true, on = mode == "copy", enabled = link != null, tag = "share-link-copy")
-            }
+            PickOne(listOf("off" to "Off", "view" to "Listen", "copy" to "Listen and copy"), mode, { "share-link-$it" }, enabled = link != null) { state.setShare(cid, it, false) }
             if (link != null && mode != "off" && link.share_token.isNotEmpty()) {
                 T(state.shareUrl(link.share_token), size = 12.sp, color = C.Cream, weight = FontWeight.Normal, family = Mono, modifier = Modifier.padding(top = 8.dp))
                 Wrap(Modifier.padding(top = 8.dp)) {
@@ -325,11 +318,10 @@ fun DeleteAccountCard(state: AppState, s: CloudStore) {
                     Btn("Keep my account", { state.deleteCancel() }, small = true, tag = "del-no")
                 }
             } else {
-                androidx.compose.material3.OutlinedTextField(
+                PlateField(
                     value = code, onValueChange = { t -> code = t.filter { it.isDigit() }.take(10) }, singleLine = true,
                     placeholder = { T("123456", color = C.Dim, weight = FontWeight.Medium) },
                     textStyle = androidx.compose.ui.text.TextStyle(color = C.Cream, fontFamily = Mono, fontSize = 20.sp),
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Pink, unfocusedBorderColor = C.Card2, cursorColor = C.Pink),
                     keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).tagged("del-code"),
                 )
@@ -368,10 +360,9 @@ fun VaultScreen(state: AppState, key: String) {
                     T(g?.body ?: "Fetching the words.", size = 13.sp, weight = FontWeight.Medium)
                 }
                 T("CREDIT IT TO", size = 12.sp, color = C.Yellow, spacing = .1.em)
-                androidx.compose.material3.OutlinedTextField(
+                PlateField(
                     value = credit, onValueChange = { credit = it.take(40) }, singleLine = true,
                     textStyle = androidx.compose.ui.text.TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 16.sp),
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Pink, unfocusedBorderColor = C.Card2, cursorColor = C.Pink),
                     modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).tagged("vault-credit"),
                 )
                 Wrap(Modifier.padding(top = 4.dp)) {

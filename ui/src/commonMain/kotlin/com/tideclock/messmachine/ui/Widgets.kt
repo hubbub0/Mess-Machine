@@ -46,8 +46,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -657,7 +655,8 @@ fun Btn(
         val dens = androidx.compose.ui.platform.LocalDensity.current
         // MM-P27: the key's own width, measured after it is placed (0 until then: a tight key starts stacked, others side by side)
         var keyW by remember { mutableFloatStateOf(0f) }
-        val iconRes = if (icon != null) Icons.named(icon) else if (tight) null else Icons.forLabel(text)
+        // MM-DS3 (Dec 28): a key that names no drawing gets the one its tag has (Icons.byTag)
+        val iconRes = if (icon != null) Icons.named(icon) else Icons.forTag(tag) ?: if (tight) null else Icons.forLabel(text)
         if (UiFlags.testing && iconRes == null && tag != null) UiFlags.noIcon.add(tag.replace(Regex("[0-9]+"), "#"))
         val side = keyShapeSide(keyW, minH, tight)
         // a long key with an icon has no padding above and below: the icon fills the cap to its edges without making the key taller
@@ -766,10 +765,10 @@ fun <V> Select(
     var open by remember { mutableStateOf(false) }
     Box(modifier, propagateMinConstraints = true) {
         Btn("$label ▾", { open = true }, small = small, color = color, enabled = !LocalLocked.current, tag = tag, icon = icon, tight = tight)
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink).border(2.dp, C.Cream)) {
+        PanelMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier) {
             for ((v, name) in options) {
                 val res = rowIcon?.invoke(v)
-                DropdownMenuItem(
+                PanelMenuItem(
                     text = { T(name, size = 14.sp, weight = FontWeight.Medium) },
                     leadingIcon = if (res == null) null else ({ InlayIcon(res, 24.dp, true, name) }),
                     onClick = { open = false; onPick(v) },
@@ -811,7 +810,11 @@ fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float
             Note(show(value), color = C.Yellow)
         }
         // MM-P47 (Dec 9, Claude's pick): in the panel Look a slider is a slime tube, filled in its colour to the value
-        if (UiLook.panel && steps == 0) SlimeTube(value, range, accent, onChange, onDone, label)
+        // MM-DS4 (Dec 28): a stepped slider is a slime tube too, landing on its steps (it was the stock slider)
+        if (UiLook.panel) SlimeTube(value, range, accent, if (steps == 0) onChange else { v ->
+            val step = (range.endInclusive - range.start) / (steps + 1)
+            onChange(if (step > 0f) range.start + kotlin.math.round((v - range.start) / step) * step else v)
+        }, onDone, label)
         else Slider(
             value = value.coerceIn(range.start, range.endInclusive), onValueChange = onChange, valueRange = range,
             onValueChangeFinished = onDone, steps = steps,

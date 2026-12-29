@@ -21,4 +21,10 @@ class DesignRulesTest {
         val bad = hits(Regex("""onColor = C\.(Teal|Pink|Lime|Purple|Cream|Yellow)\b(?![\w.\[(])""")) { _, l -> l.contains("onColor: Color") }
         assertTrue("a screen sets its own on colour (the lamp says on; colour says the family): $bad", bad.isEmpty())
     }
+
+    /** MM-DS4: the stock Android parts (drop-down list, outlined text box, switch) are drawn as panel parts everywhere. */
+    @Test fun noStockAndroidParts() {
+        val bad = hits(Regex("""(?<![\w.])(DropdownMenu|DropdownMenuItem|OutlinedTextField|Switch)\(|material3\.(DropdownMenu|OutlinedTextField|Switch)\b"""))
+        assertTrue("a stock part is back (use PanelMenu, PanelMenuItem, PlateField, SwitchLine): $bad", bad.isEmpty())
+    }
 }

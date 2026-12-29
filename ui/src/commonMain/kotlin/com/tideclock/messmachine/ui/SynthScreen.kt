@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -402,7 +401,7 @@ fun Knob(pm: Synth.Param, value: Double, set: (Double, Boolean) -> Unit, modifie
             text = {
                 Column {
                     if (pm.curve == Synth.CHOICE) for ((i, n) in pm.choices.withIndex()) TextButton({ set(pm.min + i, true); typing = false }) { Text(n) }
-                    else OutlinedTextField(text, { text = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    else PlateField(text, { text = it }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         supportingText = { Text("From ${pm.show(pm.min)} to ${pm.show(pm.max)}" + if (pm.unit == "%") ", as 0 to 1" else "") })
                     // a pitch or speed knob: its Snap (the mess's pitch or speed Snap) lives here
                     // (a plain dialog key like the card's others: the fitted SnapKey words never settle in a dialog's measure)

@@ -1,5 +1,6 @@
 package com.tideclock.messmachine.ui
 
+import androidx.compose.ui.graphics.lerp
 import com.tideclock.messmachine.ui.res.Res
 import com.tideclock.messmachine.ui.res.face_door
 import com.tideclock.messmachine.ui.res.face_root
@@ -29,8 +30,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,11 +67,10 @@ fun FilesScreen(state: AppState) {
                 T("THIS MESS", size = 12.sp, color = C.Yellow, spacing = .1.em)
                 // accounts: who else has this mess open right now (only in a mess edited together; never on the pads)
                 if (state.store != null) HereChips(state)
-                OutlinedTextField(
+                PlateField(
                     value = name, onValueChange = { name = it.take(48) }, singleLine = true,
                     placeholder = { T("Untitled mess", color = C.Dim, weight = FontWeight.Medium) },
                     textStyle = TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 16.sp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Pink, unfocusedBorderColor = C.Card2, cursorColor = C.Pink),
                     modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
                 )
                 Wrap(Modifier) {
@@ -273,10 +271,17 @@ fun SwitchLine(label: String, on: Boolean, onToggle: () -> Unit, tag: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         T(label, size = 14.sp, color = C.Cream, modifier = Modifier.weight(1f))
-        // MM-P252 (Dec 28): on is the same lamp as every picked key (amber on the panel skins, yellow in Classic), not teal
-        val lit = if (UiLook.panel) Hw.Amber else C.Yellow
-        Box(Modifier.size(width = 44.dp, height = 24.dp).background(if (on) lit else C.Well, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-            .border(2.dp, if (on) lit else C.Dim, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(3.dp),
+        // MM-DS4 (Dec 28): a switch is a latch key with the lamp every picked key has (it was a phone-settings pill);
+        // Classic keeps its pill, lit yellow
+        if (UiLook.panel) Box(
+            Modifier.size(width = 54.dp, height = 28.dp + UiLook.lip).offset(y = if (on) 1.5.dp else 0.dp)
+                .bakelite(on, Hw.Amber, pressed = on, lamped = true, stitches = false),
+            contentAlignment = Alignment.Center,
+        ) {
+            T(if (on) "ON" else "OFF", size = 10.sp, lines = 1, family = Block, weight = FontWeight.Black, spacing = .04.em,
+                color = if (on) lerp(Hw.Engrave, Hw.Amber, .45f) else Hw.Engrave.copy(alpha = .6f), modifier = Modifier.padding(bottom = UiLook.lip))
+        } else Box(Modifier.size(width = 44.dp, height = 24.dp).background(if (on) C.Yellow else C.Well, androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            .border(2.dp, if (on) C.Yellow else C.Dim, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(3.dp),
             contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
             Box(Modifier.size(18.dp).background(if (on) C.Ink else C.Dim, androidx.compose.foundation.shape.CircleShape))
         }
@@ -406,9 +411,8 @@ fun PlaySettings(state: AppState) {
         // MM-P225 (Dec 23): off by default; on, the live mic goes through the master throws and Squash too
         SwitchLine("Throws reach my voice (live mic through the master throws)", state.engineFx.throwsReachVoice, { state.engineFx.switchThrowsReachVoice(!state.engineFx.throwsReachVoice) }, "set-throwsvoice")
         SetLabel("BEAT GLOW")
-        Wrap(Modifier.tagged("glow-chips"), gap = 6.dp) {
-            for ((v, n) in listOf(0 to "Off", 1 to "Soft", 2 to "Full")) Btn(n, { state.setPulse(v) }, on = state.pulseLevel == v, small = true, tight = true, tag = "set-pulse-$v")
-        }
+        // MM-DS5 (Dec 28): a pick-one group is the one selector bank
+        PickOne(listOf(0 to "Off", 1 to "Soft", 2 to "Full"), state.pulseLevel, { "set-pulse-$it" }, tag = "glow-chips") { state.setPulse(it) }
     }
 }
 

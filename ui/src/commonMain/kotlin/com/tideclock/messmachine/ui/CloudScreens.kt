@@ -14,8 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -55,7 +53,6 @@ private const val TERMS_SHORT = "You must be 13 or older. Your messes and sounds
 
 /** The text fields look like the mess name field on the Messes sheet. */
 @Composable
-private fun fieldColors() = OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Pink, unfocusedBorderColor = C.Card2, cursorColor = C.Pink)
 
 private fun openPage(ctx: androidx.compose.ui.platform.UriHandler, state: AppState, path: String) {
     if (state.siteHost.isEmpty()) return
@@ -236,10 +233,10 @@ private fun SignIn(state: AppState, s: CloudStore) {
         Column {
             T("SAVE YOUR MESSES ONLINE", size = 12.sp, color = C.Yellow, spacing = .1.em)
             T("Sign in with your email. We mail you a code. No password.", size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
-            OutlinedTextField(
+            PlateField(
                 value = email, onValueChange = { email = it.trim().take(120); err = "" }, singleLine = true,
                 placeholder = { T("you@example.com", color = C.Dim, weight = FontWeight.Medium) },
-                textStyle = TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 16.sp), colors = fieldColors(),
+                textStyle = TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 16.sp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).tagged("acct-email"),
             )
@@ -247,10 +244,10 @@ private fun SignIn(state: AppState, s: CloudStore) {
                 Btn("Send me a code", { send() }, small = true, enabled = !busy && email.contains('@'), tag = "acct-send")
             } else {
                 T("We mailed a code to ${s.codeSentTo}.", size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
-                OutlinedTextField(
+                PlateField(
                     value = code, onValueChange = { t -> code = t.filter { it.isDigit() }.take(10); err = "" }, singleLine = true,
                     placeholder = { T("123456", color = C.Dim, weight = FontWeight.Medium) },
-                    textStyle = TextStyle(color = C.Cream, fontFamily = Mono, fontSize = 20.sp), colors = fieldColors(),
+                    textStyle = TextStyle(color = C.Cream, fontFamily = Mono, fontSize = 20.sp),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).tagged("acct-code"),
                 )
@@ -268,10 +265,10 @@ private fun SignIn(state: AppState, s: CloudStore) {
             var pass by remember { mutableStateOf("") }
             Btn(if (review) "Hide reviewer sign-in" else "Reviewer sign-in", { review = !review }, small = true, tier = Tier.Quiet, tag = "acct-review", modifier = Modifier.padding(top = 12.dp))
             if (review) {
-                OutlinedTextField(
+                PlateField(
                     value = pass, onValueChange = { pass = it.take(80); err = "" }, singleLine = true,
                     placeholder = { T("Reviewer password", color = C.Dim, weight = FontWeight.Medium) },
-                    textStyle = TextStyle(color = C.Cream, fontFamily = Mono, fontSize = 16.sp), colors = fieldColors(),
+                    textStyle = TextStyle(color = C.Cream, fontFamily = Mono, fontSize = 16.sp),
                     visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                     modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).tagged("acct-review-pass"),
@@ -322,9 +319,9 @@ fun NameCard(state: AppState, s: CloudStore, asking: Boolean) {
         Column {
             T(if (asking) "WHAT SHOULD OTHERS CALL YOU?" else "YOUR NAME", size = 12.sp, color = C.Yellow, spacing = .1.em)
             if (asking) T("They see it when you share a mess. You can change it later here.", size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
-            OutlinedTextField(
+            PlateField(
                 value = name, onValueChange = { name = it.take(24); err = "" }, singleLine = true,
-                textStyle = TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 16.sp), colors = fieldColors(),
+                textStyle = TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 16.sp),
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).tagged(if (asking) "name-ask" else "acct-name"),
             )
             Wrap(Modifier) {

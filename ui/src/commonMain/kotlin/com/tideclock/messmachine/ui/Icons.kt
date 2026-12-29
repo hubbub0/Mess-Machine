@@ -19,6 +19,37 @@ object Icons {
         "Rec" to (Res.drawable.ic_rec to "record"),
         // MM-P253 (Dec 28): the Live room's mic Rec key has its own drawing, so it is not a second top-bar Rec
         "Mic" to (Res.drawable.ic_mic to "record"),
+        // MM-DS3 (Dec 28): first drafts for the keys that only had words (tools/icons/icons_dec28b.py); Tyler reviews them
+        "Automation" to (Res.drawable.ic_automation to "record"),
+        "Backup" to (Res.drawable.ic_backup to "tool"),
+        "Open backup" to (Res.drawable.ic_open_backup to "tool"),
+        "Phone check" to (Res.drawable.ic_phone_check to "tool"),
+        "Speaker" to (Res.drawable.ic_speaker to "tool"),
+        "Pull apart" to (Res.drawable.ic_pull_apart to "shape"),
+        "De-hiss" to (Res.drawable.ic_de_hiss to "shape"),
+        "Retrigger" to (Res.drawable.ic_retrigger to "shape"),
+        "Auto sample" to (Res.drawable.ic_auto_sample to "source"),
+        "Levels" to (Res.drawable.ic_levels to "play"),
+        "Route" to (Res.drawable.ic_route to "tool"),
+        "Rename" to (Res.drawable.ic_rename to "tool"),
+        "Swap" to (Res.drawable.ic_swap to "source"),
+        "New mess" to (Res.drawable.ic_new_mess to "tool"),
+        "Save" to (Res.drawable.ic_save to "tool"),
+        "MIDI file" to (Res.drawable.ic_midi_file to "tool"),
+        "Stems" to (Res.drawable.ic_stems to "tool"),
+        "WAV" to (Res.drawable.ic_wav to "tool"),
+        "Pour" to (Res.drawable.ic_pour to "tool"),
+        "Clip" to (Res.drawable.ic_clip to "tool"),
+        "List" to (Res.drawable.ic_list to "tool"),
+        "Skip" to (Res.drawable.ic_skip to "transport"),
+        "To pad" to (Res.drawable.ic_to_pad to "place"),
+        "Key" to (Res.drawable.ic_key to "tool"),
+        "Send" to (Res.drawable.ic_send to "place"),
+        "Packs" to (Res.drawable.ic_packs to "source"),
+        "Refresh" to (Res.drawable.ic_refresh to "tool"),
+        "Rough" to (Res.drawable.ic_rough to "tool"),
+        "Pick" to (Res.drawable.ic_pick to "play"),
+        "Smash" to (Res.drawable.ic_smash to "play"),
         "Undo" to (Res.drawable.ic_undo to "transport"),
         "Redo" to (Res.drawable.ic_redo to "transport"),
         "Tempo" to (Res.drawable.ic_tempo to "transport"),
@@ -208,6 +239,39 @@ object Icons {
         "Random" to "Random steps", "Echo throw" to "Echo", "Dirty" to "Dirt", "Oct down" to "Octave down", "Mod" to "LFO",
         "Wavetable" to "Wavetable", "Granular" to "Granular", "Drums" to "Drums",
     )
+    /**
+     * MM-DS3 (Dec 28): the drawing for a key that names none itself, by its tag (digits read as #, a trailing * takes
+     * any ending). One icon, one meaning (MM-P217): a tag only borrows a drawing that already means the same thing.
+     * Values and numbers (1/8, 75%, Small, a preset's name) are not here on purpose: they stay words.
+     */
+    val byTag: Map<String, String> = mapOf(
+        "audio-check" to "Stopwatch", "rectrim-test" to "Stopwatch",
+        "auto-rec" to "Automation", "fx-auto-#" to "Auto",
+        "backup-save" to "Backup", "backup-open" to "Open backup",
+        "check-phone-run" to "Phone check", "check-save" to "Notes (bug)", "check-speaker" to "Speaker",
+        "chop-clear" to "Clear", "menu-clear" to "Clear", "midimap-clear" to "Clear", "menu-clearloop" to "Clear loop",
+        "console-edit" to "Edit", "perform-edit" to "Edit",
+        "doc-clean" to "De-hiss", "doc-pull" to "Pull apart", "pull-go" to "Pull apart", "doc-rack" to "FX",
+        "face-pick-reset" to "Skull", "lfo-retrig-#" to "Retrigger", "lfo-more-#" to "More",
+        "menu-autosample" to "Auto sample", "menu-hear" to "Ear", "pull-hit-hear-#" to "Ear", "menu-keep" to "Bottle it", "pull-keep" to "Bottle it",
+        "menu-levels" to "Levels", "menu-move" to "Move", "menu-piano" to "Keys", "menu-record" to "Record to pad", "menu-route" to "Route",
+        "menu-share" to "Share", "menu-short" to "Rename", "menu-swap" to "Swap",
+        "mess-new" to "New mess", "mess-open" to "Import", "mess-save" to "Save", "mess-share" to "Share",
+        "xy-save" to "Save preset", "midimap-save" to "Save preset", "midimap-presets" to "Load preset",
+        "midi-loop" to "MIDI file", "midi-song" to "MIDI file", "stems-loop" to "Stems", "stems-song" to "Stems", "wav-loop" to "WAV", "wav-song" to "WAV",
+        "pour-once" to "Pour", "pour-x#" to "Pour", "pour-song" to "Pour", "share-song" to "Pour", "pour-clip" to "Clip",
+        "midimap-list" to "List", "midimap-skip" to "Skip", "mode-fav" to "Star", "mouth-toggle" to "Mouth",
+        "synth-new-empty" to "To pad", "synth-new-here" to "To pad",
+        "notekey-open" to "Key", "station-key-paste" to "Key", "station-paste" to "Paste",
+        "station-kit" to "Send", "station-loop" to "Send", "station-song" to "Send", "station-sound" to "Send", "station-stems" to "Send",
+        "open-packs" to "Packs", "packs-refresh" to "Refresh", "update-check" to "Update",
+        "rough" to "Rough", "throws-pick" to "Pick", "throws-smash" to "Smash", "xy-spring" to "Spring",
+    )
+    private val tagDigits = Regex("[0-9]+")
+    fun forTag(tag: String?): org.jetbrains.compose.resources.DrawableResource? {
+        if (tag == null) return null
+        return named(byTag[tag] ?: byTag[tag.replace(tagDigits, "#")])
+    }
     /** The icon for a name, through the short names. */
     fun named(name: String?): org.jetbrains.compose.resources.DrawableResource? = if (name == null) null else all[alias[name] ?: name]?.first
     /** The tile colour group of an icon by name or by a button's words; null when there is no icon. */

@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -177,11 +175,7 @@ fun FxEditor(state: AppState) {
         }
         SliderRow("Amount", s.amount, 0f..1f, { "${(it * 100).toInt()}%" }, { v -> state.changeFx(id, s.copy(amount = v)) }, {})
         Note("How it plays", modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
-        Wrap(gap = 6.dp) {
-            for ((b, n) in listOf("held" to "While held", "stays" to "Stays on", "slider" to "Slider")) {
-                Btn(n, { state.changeFx(id, s.copy(behave = b)) }, on = s.behave == b, small = true, tag = "fxb-$id-$b")
-            }
-        }
+        PickOne(listOf("held" to "While held", "stays" to "Stays on", "slider" to "Slider"), s.behave, { "fxb-$id-$it" }) { b -> state.changeFx(id, s.copy(behave = b)) }
         // MM-P99: Formant, Harmony, Punch and Radio work on the whole mix only
         if (id in com.tideclock.messmachine.MIX_ONLY) Note("Works on the whole mix.", modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
         else Note("Where it acts", modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
@@ -382,8 +376,8 @@ private fun XyAxisBox(state: AppState, pad: Int, x: XySetup, axis: Int, modifier
             T(xyTarget(d.target).name.uppercase(), size = 11.sp, color = C.Cream, lines = 1, modifier = Modifier.weight(1f))
             T("▾", size = 11.sp, color = C.Dim)
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink).tagged("xy-axis-menu")) {
-            for (t in XY_TARGETS) DropdownMenuItem(text = { T(t.name, size = 14.sp, color = if (t.id == d.target) C.Yellow else C.Cream) }, onClick = {
+        PanelMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.tagged("xy-axis-menu")) {
+            for (t in XY_TARGETS) PanelMenuItem(text = { T(t.name, size = 14.sp, color = if (t.id == d.target) C.Yellow else C.Cream) }, onClick = {
                 open = false
                 val dirs = x.dirs.toMutableList(); dirs[axis] = XyDir(t.id, t.def, 0f)
                 state.setXy(pad, x.copy(dirs = dirs))

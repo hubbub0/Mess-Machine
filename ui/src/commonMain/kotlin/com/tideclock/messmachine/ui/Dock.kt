@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -207,7 +205,7 @@ private fun SideSlider(value: Float, color: androidx.compose.ui.graphics.Color, 
 @Composable
 private fun SidePitch(state: AppState) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        SideSlider(state.wheelAt, C.Yellow, "dock-pitch", "BEND", Modifier.weight(1f), centred = true) { v, on ->
+        SideSlider(state.wheelAt, SLIDER_FILL, "dock-pitch", "BEND", Modifier.weight(1f), centred = true) { v, on ->
             if (v != null) state.pitchWheel(v, true, snap = true) else if (!on) state.pitchWheel(state.wheelAt, false)
         }
         SideWord("±${state.wheelRange}", C.Yellow, "dock-pitch-range") { state.cycleWheelRange() }
@@ -222,8 +220,8 @@ private fun SidePitch(state: AppState) {
 @Composable
 private fun SideFilter(state: AppState) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        SideSlider(state.dockCut, C.Teal, "dock-cut", "CUT", Modifier.weight(1f)) { v, on -> if (on) state.midiAim(com.tideclock.messmachine.MidiTarget("dock", 0, 0, "cut")); if (v != null) state.dockCut = v; state.dockFilter(on) }
-        SideSlider(state.dockRes, C.Pink, "dock-res", "RES", Modifier.weight(1f)) { v, on -> if (on) state.midiAim(com.tideclock.messmachine.MidiTarget("dock", 0, 0, "res")); if (v != null) state.dockRes = v; state.dockFilter(on) }
+        SideSlider(state.dockCut, SLIDER_FILL, "dock-cut", "CUT", Modifier.weight(1f)) { v, on -> if (on) state.midiAim(com.tideclock.messmachine.MidiTarget("dock", 0, 0, "cut")); if (v != null) state.dockCut = v; state.dockFilter(on) }
+        SideSlider(state.dockRes, SLIDER_FILL, "dock-res", "RES", Modifier.weight(1f)) { v, on -> if (on) state.midiAim(com.tideclock.messmachine.MidiTarget("dock", 0, 0, "res")); if (v != null) state.dockRes = v; state.dockFilter(on) }
         SideWord(if (state.dockTarget < 0) "MIX" else "P${state.dockTarget + 1}", C.Yellow, "dock-target") { state.cycleDockTarget() }
         SideIconWord(if (state.dockStay) "Stay" else "Spring", if (state.dockStay) "Stay" else "Spring", "dock-stay") { state.dockStay = !state.dockStay; if (!state.dockStay) state.dockFilter(false) }
     }
@@ -323,16 +321,16 @@ fun Dock(state: AppState) {
         var pick by remember { mutableStateOf(false) }
         Box {
             DockBtn("⋯", { pick = true }, tag = "dock-edit", enabled = !state.locked)
-            DropdownMenu(expanded = pick, onDismissRequest = { pick = false }, modifier = Modifier.background(C.Ink)) {
+            PanelMenu(expanded = pick, onDismissRequest = { pick = false }, modifier = Modifier) {
                 T("ON THE DOCK", size = 11.sp, color = C.Yellow, spacing = .08.em, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
                 for ((id, name) in DOCK_TYPES) if (id !in sideSkip) {
-                    DropdownMenuItem(
+                    PanelMenuItem(
                         text = { T((if (id in state.dockItems) "✓ " else "    ") + name, size = 14.sp, weight = FontWeight.Medium) },
                         onClick = { state.toggleDockItem(id) },
                         modifier = Modifier.tagged("dock-pick-$id"),
                     )
                 }
-                DropdownMenuItem(
+                PanelMenuItem(
                     text = { T((if (state.lockPin) "✓ " else "    ") + "Lock pins the screen", size = 14.sp, weight = FontWeight.Medium) },
                     onClick = { state.switchLockPin(!state.lockPin) },
                 )
@@ -498,8 +496,8 @@ private fun PitchWheel(state: AppState) {
 private fun DockFilter(state: AppState) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            UpSlider(state.dockCut, C.Teal, "dock-cut") { v, on -> if (on) state.midiAim(com.tideclock.messmachine.MidiTarget("dock", 0, 0, "cut")); if (v != null) state.dockCut = v; state.dockFilter(on) }
-            UpSlider(state.dockRes, C.Pink, "dock-res") { v, on -> if (on) state.midiAim(com.tideclock.messmachine.MidiTarget("dock", 0, 0, "res")); if (v != null) state.dockRes = v; state.dockFilter(on) }
+            UpSlider(state.dockCut, SLIDER_FILL, "dock-cut") { v, on -> if (on) state.midiAim(com.tideclock.messmachine.MidiTarget("dock", 0, 0, "cut")); if (v != null) state.dockCut = v; state.dockFilter(on) }
+            UpSlider(state.dockRes, SLIDER_FILL, "dock-res") { v, on -> if (on) state.midiAim(com.tideclock.messmachine.MidiTarget("dock", 0, 0, "res")); if (v != null) state.dockRes = v; state.dockFilter(on) }
         }
         Row(Modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             T("C", size = 9.sp, color = C.Teal, family = Mono)
@@ -556,7 +554,7 @@ private fun UpSlider(value: Float, color: androidx.compose.ui.graphics.Color, ta
 @Composable
 private fun RepeatMenu(state: AppState, open: Boolean, part: String = "rate", onClose: () -> Unit) {
     @Suppress("UNUSED_VARIABLE") val lv = state.liveV
-    DropdownMenu(expanded = open, onDismissRequest = onClose, modifier = Modifier.background(C.Ink)) {
+    PanelMenu(expanded = open, onDismissRequest = onClose, modifier = Modifier) {
         Column(Modifier.width(268.dp).padding(horizontal = 12.dp, vertical = 4.dp)) {
           // Nov 21 note: how fast (the rate) and what pattern are two separate controls, each with its own menu
           if (part == "pattern") {

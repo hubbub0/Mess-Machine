@@ -217,10 +217,9 @@ fun ShortNameDialog(state: AppState) {
         ) {
             T("SHORT NAME", size = 13.sp, color = C.Yellow, spacing = .1.em, lines = 1)
             T(state.lib.titleOf(key), size = 12.sp, color = C.Dim, lines = 2)
-            androidx.compose.material3.OutlinedTextField(
+            PlateField(
                 value = text, onValueChange = { text = it.take(24) }, singleLine = true,
                 textStyle = TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 15.sp),
-                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedBorderColor = C.Pink, unfocusedBorderColor = C.Cream, cursorColor = C.Pink),
                 modifier = Modifier.fillMaxWidth().tagged("short-name"),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

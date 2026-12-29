@@ -24,8 +24,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -106,8 +104,8 @@ fun FxStrip(state: AppState, pad: Int, col: Color, underRow: Boolean = false) {
             var pick by remember(pad) { mutableStateOf(false) }
             Box {
                 Btn("Faders ▾", { pick = true }, small = true, tight = true, tag = "fxstrip-pick-$pad")
-                DropdownMenu(expanded = pick, onDismissRequest = { pick = false }, modifier = Modifier.background(C.Ink).tagged("fxstrip-pickmenu")) {
-                    for (name in com.tideclock.messmachine.FX_FADERS) DropdownMenuItem(
+                PanelMenu(expanded = pick, onDismissRequest = { pick = false }, modifier = Modifier.tagged("fxstrip-pickmenu")) {
+                    for (name in com.tideclock.messmachine.FX_FADERS) PanelMenuItem(
                         text = { T((if (name in state.fxShown) "✓ " else "    ") + name, size = 14.sp, weight = FontWeight.Medium) },
                         onClick = { state.toggleFxShown(name) },
                         modifier = Modifier.tagged("fxshow-$name"),

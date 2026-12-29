@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,9 +59,9 @@ fun TypeBadge(state: AppState, key: String?, size: Dp, modifier: Modifier = Modi
                 T("?", size = (size.value * .28f).sp, color = C.Cream, lines = 1, family = Mono, weight = FontWeight.Bold)
             }
         }
-        if (canFix && key != null) DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream).tagged("type-menu")) {
+        if (canFix && key != null) PanelMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.tagged("type-menu")) {
             T("WHAT IS IT?", size = 12.sp, color = C.Yellow, lines = 1, spacing = .06.em, modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp))
-            for (ty in Library.TYPES) DropdownMenuItem(
+            for (ty in Library.TYPES) PanelMenuItem(
                 text = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         PixIcon("Type ${ty[0]}", 22.dp)

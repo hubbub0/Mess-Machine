@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -189,9 +187,9 @@ private fun DrawScope.loopRing(bars: Int, playing: Int, col: Color, wait: Boolea
 fun ClonePicker(state: AppState, where: String) {
     val P = state.project
     // one picker at a time: the one under whatever opened it
-    DropdownMenu(expanded = state.clonePickerOpen && state.clonePickerAt == where, onDismissRequest = { state.clonePickerOpen = false }, modifier = Modifier.background(C.Ink).border(3.dp, C.Cream).tagged("clone-menu")) {
+    PanelMenu(expanded = state.clonePickerOpen && state.clonePickerAt == where, onDismissRequest = { state.clonePickerOpen = false }, modifier = Modifier.tagged("clone-menu")) {
         T("CLONE LOOP ${Project.LETTERS[P.cur]} TO", size = 11.sp, color = C.Dim, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
-        for (i in 0 until Project.NSLOTS) if (i != P.cur) DropdownMenuItem(
+        for (i in 0 until Project.NSLOTS) if (i != P.cur) PanelMenuItem(
             text = { T("Loop ${Project.LETTERS[i]}" + if (P.pats.getOrNull(i)?.used() == true) "  (has notes: replaces them)" else "", size = 14.sp, weight = FontWeight.Medium) },
             onClick = { state.clonePickerOpen = false; state.copySlotTo(i) },
             modifier = Modifier.tagged("clone-to-$i"),

@@ -1,23 +1,21 @@
 {
-  "title": "Share with sounds, clips, one picked look",
+  "title": "The design sweep: one kind of key",
   "thisBuild": [
-    "Share this mess sends one file with your own sounds in it (takes, imports, Pull apart parts). Save everything backs up every mess and sound in one file; Open a backup brings it back.",
-    "Pour it out shares a small M4A. New: Share as a clip, your loop as a vertical video over a Face drawing with the pads lighting in time.",
-    "Make a mess on the welcome card starts the first beat playing.",
-    "One picked look: tabs, modes and switches show picked the same way everywhere, pressed in with the amber lamp lit. Colour now only says the key's family.",
-    "No word on screen is under 10 sp any more, and small keys got a 44 dp touch area (fold tabs, the Edit drawers, FX name plates, MIDI MAP, the key readout).",
-    "Synth: Simple and Full is one switch key, so Mono, Poly and Acid get more room.",
-    "Live: Clean everywhere (the word Unplay is gone). The Rec key there has its own mic drawing. A take's Drop is Toss.",
-    "The Sample sheet's bug says Notes. Steps says +12 hits in bars 2 to 4."
+    "Keys are dark caps now, with the family colour as a stripe down the left edge and in the drawing. Settings, Buttons has Panel (this), Filled (the colour caps as they were) and Classic.",
+    "About 70 keys that only had words got a drawing: Save, Share, Pour, Stems, WAV, MIDI file, Pull apart, De-hiss, Route, Swap, Rename, Automation and more. First drafts: tell me which to redraw.",
+    "Lists you pick from come up as a tray of keys at the bottom of the screen, in thumb reach. The top menu too.",
+    "Switches in Settings are latch keys with a lamp. Text boxes are writing plates set into the panel.",
+    "Every slider fills the same pale metal. Colour now only says a key's family; the lamp says on.",
+    "Some pick-one rows became the milled selector: Beat glow, Sounds By type / By jar / Starred, an auto lane's Every, a throw's How it plays."
   ],
   "watch": [
-    "Look at the bottom tabs, the Edit drawers and Settings: does picked read the same everywhere?",
-    "On the Fold's cover, is any word cut off with ... that wasn't before?",
-    "Share a mess with one of your takes to the web and open it. Does every pad play?"
+    "Play screen first: do the dark keys with a stripe read better than the filled ones? Flip Settings, Buttons between Panel and Filled.",
+    "Open the Menu and a preset list: is the bottom tray easy to reach, and does a tap outside close it?",
+    "Which new drawings are wrong or ugly? Send a note per key."
   ],
   "limits": [
-    "Command Center sends straight in only once you make the upload-only key in Hubbub and paste it (Messes, Paste its key).",
-    "Keys are still filled with their family colour; the design sweep's cards ask about that.",
-    "Clips and M4A are made on Android only for now; the web and iPhone share WAV."
+    "Stage C of the design sweep (one sheet layout, your art on every sheet) is in the next build.",
+    "The bottom tray may sit close to the gesture bar on some phones.",
+    "Clips and M4A are Android and iPhone only; the web shares WAV."
   ]
 }

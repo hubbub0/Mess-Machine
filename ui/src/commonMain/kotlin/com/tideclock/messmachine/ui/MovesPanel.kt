@@ -132,7 +132,7 @@ fun MovesPanel(state: AppState, onClose: () -> Unit = { state.movesOpen = false 
         }
         Row(Modifier.padding(top = 6.dp).tagged("moves-span-chips"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             T("EVERY", size = 11.sp, color = C.Dim, spacing = .1.em)
-            for ((sp, n) in listOf(4 to "Beat", 8 to "Half bar", 16 to "Bar")) Btn(n, { span = sp }, on = span == sp, small = true, tight = true, tag = "moves-span-$sp")
+            PickOne(listOf(4 to "Beat", 8 to "Half bar", 16 to "Bar"), span, { "moves-span-$it" }, Modifier.weight(1f)) { span = it }
         }
         SliderRow("Strength", strength, 0f..1f, { "${(it * 100).toInt()}%" }, { strength = it }, { })
         Btn("Stamp the shape", { state.stampLane(lane, shape, span, strength) }, small = true, tag = "moves-stamp")
