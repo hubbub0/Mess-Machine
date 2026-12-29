@@ -127,8 +127,9 @@ fun StepsScreen(state: AppState) {
                             modifier = Modifier.padding(start = 4.dp, end = 3.dp),
                         )
                         // two short lines, so a name like KICK BASEMENT reads whole (Nov 14 test pass); MM-P19: the short name
+                        // MM-P251 (Dec 28): the row's name is part of the step grid, drawn small on purpose (the 10 sp floor stops at the grid)
                         FitT(state.shortOf(k).uppercase() + if (state.stepStrip == i) " ▾" else "", size = 8.5.sp, lines = 2, spacing = .02.em, color = if (i == P.sel) C.Yellow else C.Cream,
-                            modifier = Modifier.weight(1f).padding(end = 2.dp))
+                            floor = false, modifier = Modifier.weight(1f).padding(end = 2.dp))
                         if (i < Project.NPADS) Box { PadMenu(state, i) }
                     }
                     Box(Modifier.weight(1f).alpha(if (audible) 1f else .45f).tagged("steps-$i")) { StepRow(state, k, col, off, state.version) }

@@ -407,3 +407,8 @@ w411 | Pin | Fix list E2: 44 dp tall, but as wide as its throw's column: 8 throw
 w707 | Pin | Fix list E2: 44 dp tall, but as wide as its throw's column: 8 throws share a row on a phone (16 on the open Fold), 33 to 41 dp each; wider would push the vials into three rows (MM-P99's two) or overlap the next pin
 w707-view70 | Pin | Fix list E2: 44 dp tall, but as wide as its throw's column: 8 throws share a row on a phone (16 on the open Fold), 33 to 41 dp each; wider would push the vials into three rows (MM-P99's two) or overlap the next pin
 w368-view70 | ACID | Fix list E2: a synth mode stop in the compact row beside the tile (MM-P178, Tyler: keep that space), 43 dp wide at 70% view like its listed neighbours POLY, FULL and SIMPLE; it stays one row on purpose
+w344 | BRIGHT | Dec 28: the Sounds Feel chips in a row that scrolls, at a width narrower than any phone
+w344 | DARK | Dec 28: as above
+w344 | LONG | Dec 28: as above
+w344 | PUNCHY | Dec 28: as above
+w411 | Search every jar | Dec 28: the stock text field, replaced by the writing plate in design sweep card MM-DSB (DS4)
