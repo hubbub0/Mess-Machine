@@ -35,7 +35,9 @@ look-panel
 midimap-acts
 midimap-fold
 midimap-one
+midimap-presets | the MIDI map sits over the pads and its second row has no room for a drawing at 369 dp (Vol was squeezed to 3 dp)
 midimap-run
+midimap-save | as midimap-presets
 midimap-vol
 mouth-letgo
 mouth-level-to

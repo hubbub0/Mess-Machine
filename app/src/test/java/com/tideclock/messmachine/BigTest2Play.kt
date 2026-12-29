@@ -2293,7 +2293,10 @@ class BigTest2Play : BigTestBase() {
         at("pool-bars-2").performClick(); settle()
         assertEquals(2, state.liveRoom.poolBars)
         at("pool-via-vox").performClick(); settle()
-        assertEquals("vox", state.liveRoom.poolChain)
+        // this tap has missed twice (Dec 28) and passed on the next run: say where the key was when it does
+        val viaAt = rule.onNodeWithTag("pool-via-vox").fetchSemanticsNode().boundsInRoot
+        assertEquals("Through: Vox (key at $viaAt, screen ${rule.onRoot().fetchSemanticsNode().boundsInRoot}, message ${state.toast}, live panel open ${state.liveRoom.liveFoldOpen})",
+            "vox", state.liveRoom.poolChain)
         shot("dec18-08-live-pool")
         // Dec 19 review: one count-in key wording everywhere
         assertTrue("the pool's count key reads like Play's", rule.onAllNodesWithText(com.tideclock.messmachine.ui.countKeyLabel(state.countInBars), substring = true, ignoreCase = true).fetchSemanticsNodes().isNotEmpty())

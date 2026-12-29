@@ -1,6 +1,5 @@
 package com.tideclock.messmachine.ui
 
-import androidx.compose.foundation.layout.heightIn
 import kotlin.math.pow
 
 import com.tideclock.messmachine.platform.jround
@@ -318,12 +317,13 @@ fun DoctorScreen(state: AppState, key: String) {
             SliderRow("Tone", e.tone.toFloat(), -1f..1f, { if (abs(it) < .02f) "open" else if (it < 0) "darker ${(-it * 100).roundToInt()}" else "thinner ${(it * 100).roundToInt()}" }, { v -> upd(false) { tone = v.toDouble() } }, { upd(true) {} }, icon = "Shape tone")
             SliderRow("Attack", e.att.toFloat(), 0f..1f, { "${(it * 1000).roundToInt()} ms" }, { v -> upd(false) { att = v.toDouble() } }, { upd(true) {} }, icon = "Shape attack")
             SliderRow("Release", e.rel.toFloat(), 0f..1.5f, { "${(it * 1000).roundToInt()} ms" }, { v -> upd(false) { rel = v.toDouble() } }, { upd(true) {} }, icon = "Shape release")
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // MM-DS3 (Dec 28): with a drawing on each key the three no longer fit one line at 369 dp, so they wrap
+            Wrap(Modifier.padding(top = 10.dp), gap = 8.dp) {
                 Btn("Normalize", { upd(true) { norm = !norm } }, on = e.norm, small = true, icon = "Steamroller", tag = "doc-norm")
                 // Dec 16 (MM-P104): steady room noise out (hiss, hum, fan), learned from the take's quietest half second
                 // MM-P108 (Dec 16): "Clean" also named the clean screen, so the noise tool is De-hiss
                 Btn("De-hiss", { state.cleanSound(key) { state.overlay = null } }, small = true, tag = "doc-clean")
-                Btn("Effects", { fxOpen = !fxOpen }, on = fxOpen, small = true, tag = "doc-rack", modifier = Modifier.widthIn(min = 44.rdp).heightIn(min = 44.rdp))
+                Btn("Effects", { fxOpen = !fxOpen }, on = fxOpen, small = true, tag = "doc-rack")
             }
             // MM-P237 (Tyler, Dec 28): one key, Pull apart, opens one card (it replaced Take the drums out and Take the bass
             // out). The splitter is a one-time download, sideload app only.

@@ -77,8 +77,12 @@ class KidsTest {
     /** The kids' sounds that load from files (the Music jar's synths need no loading). */
     private fun soundsLoaded() = state.project.kit.filter { it.isNotEmpty() && !Project.isSynth(it) }.all { state.lib.loaded(it) }
     private fun render(blocks: Int) { repeat(blocks) { state.engine.render(FloatArray(512), 256) } }
-    private fun textOf(tag: String): String = rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().first()
-        .config.getOrElse(SemanticsProperties.Text) { emptyList() }.joinToString("") { it.text }
+    // MM-DS6 (Dec 28): a legend's tag sits on its plate and the words on the text inside, so read the node and what it holds
+    private fun textOf(tag: String): String {
+        fun walk(n: androidx.compose.ui.semantics.SemanticsNode): String =
+            n.config.getOrElse(SemanticsProperties.Text) { emptyList() }.joinToString("") { it.text } + n.children.joinToString("") { walk(it) }
+        return walk(rule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().first())
+    }
 
     @Test fun kidsFlow() {
         val fullKit = state.project.kit.toList()

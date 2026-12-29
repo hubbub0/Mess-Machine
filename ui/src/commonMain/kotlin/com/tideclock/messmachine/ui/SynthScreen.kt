@@ -184,7 +184,8 @@ fun SynthScreen(state: AppState) {
                     if (ps.isEmpty()) continue
                     androidx.compose.foundation.layout.Box(Modifier.width(40.dp).height(76.dp).tagged("knobs-${g.lowercase().replace(' ', '-')}-chips"),
                         contentAlignment = Alignment.CenterStart) {
-                        SectionPlate(g.uppercase(), lines = 3)
+                        // (a side label in a 40 dp column, not a SectionPlate: the plate's padding cut OSCILLATOR at 70% view)
+                        T(g.uppercase(), size = 10.sp, color = if (UiLook.panel) SECTION_GOLD else C.Yellow, spacing = .08.em, lines = 3)
                     }
                     for (pm in ps) KnobCell(state, pad, sp, pm)
                 }

@@ -805,8 +805,7 @@ fun Card(modifier: Modifier = Modifier, color: Color = C.Ink, content: @Composab
 @Composable
 fun SectionPlate(text: String, modifier: Modifier = Modifier, lines: Int = 1) {
     if (!UiLook.panel) { T(text.uppercase(), size = 12.sp, color = C.Yellow, spacing = .1.em, lines = lines, modifier = modifier); return }
-    // (merged, so a tag on the legend still reads its words)
-    Box(modifier.semantics(mergeDescendants = true) { }) {
+    Box(modifier) {
         Box(Modifier.drawBehind {
             val r = CornerRadius(3.dp.toPx())
             drawRoundRect(Color(0xFF14110F), cornerRadius = r)

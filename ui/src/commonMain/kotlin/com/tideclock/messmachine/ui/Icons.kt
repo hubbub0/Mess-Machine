@@ -257,7 +257,7 @@ object Icons {
         "menu-levels" to "Levels", "menu-move" to "Move", "menu-piano" to "Keys", "menu-record" to "Record to pad", "menu-route" to "Route",
         "menu-share" to "Share", "menu-short" to "Rename", "menu-swap" to "Swap",
         "mess-new" to "New mess", "mess-open" to "Import", "mess-save" to "Save mess", "mess-share" to "Share",
-        "xy-save" to "Save preset", "midimap-save" to "Save preset", "midimap-presets" to "Load preset",
+        "xy-save" to "Save preset", 
         "midi-loop" to "MIDI file", "midi-song" to "MIDI file", "stems-loop" to "Stems", "stems-song" to "Stems", "wav-loop" to "WAV", "wav-song" to "WAV",
         "pour-once" to "Pour", "pour-x#" to "Pour", "pour-song" to "Pour", "share-song" to "Pour", "pour-clip" to "Clip",
         "midimap-list" to "List", "midimap-skip" to "Skip", "mode-fav" to "Star", "mouth-toggle" to "Mouth",
