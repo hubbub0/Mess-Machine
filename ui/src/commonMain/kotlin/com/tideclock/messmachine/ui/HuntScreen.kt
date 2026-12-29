@@ -75,7 +75,7 @@ fun HuntScreen(state: AppState) {
         val lvl = c.level
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("LEVEL $lvl", size = 22.sp, color = C.Yellow, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f).tagged("hunt-level"))
-            Btn(if (state.huntMode) "Full mode" else "Play aRPGio", { state.switchMode(!state.huntMode) }, small = true, onColor = C.Purple, tag = "hunt-mode")
+            Btn(if (state.huntMode) "Full mode" else "Play aRPGio", { state.switchMode(!state.huntMode) }, small = true, tag = "hunt-mode")
         }
         // XP to the next level
         val lo = Hunt.xpFor(lvl); val hi = Hunt.xpFor(lvl + 1)
@@ -113,7 +113,7 @@ fun HuntScreen(state: AppState) {
                     T(k.name.uppercase() + if (k.cab in c.beaten) " · BEATEN" else "", size = 13.sp, color = if (open) C.Cream else C.Dim, lines = 1)
                     T(state.lib.cab(k.cab).name + when { Hunt.playsChords(i) && Hunt.playsRuns(i) -> " · plays runs and chords"; Hunt.playsRuns(i) -> " · plays runs"; else -> "" }, size = 10.sp, color = C.Dim, lines = 1)
                 }
-                Btn(if (open) "Battle" else "Locked", { if (!state.huntMode) state.switchMode(true); battle = i }, small = true, enabled = open && c.owned.isNotEmpty(), onColor = C.Pink, tag = "battle-$i")
+                Btn(if (open) "Battle" else "Locked", { if (!state.huntMode) state.switchMode(true); battle = i }, small = true, enabled = open && c.owned.isNotEmpty(), tag = "battle-$i")
             }
         }
     }
@@ -359,7 +359,7 @@ fun HuntCapture(state: AppState) {
             if (take == null) Btn(if (state.huntListening) "Stop" else "Listen", { state.huntListen() }, small = true, on = state.huntListening, onColor = C.Riot, tag = "hunt-listen", modifier = Modifier.weight(1f))
             else {
                 Btn("Hear", { state.huntHear() }, small = true, tag = "hunt-hear", modifier = Modifier.weight(1f))
-                Btn("Keep", { state.huntKeep() }, small = true, enabled = card != null, onColor = C.Lime, tag = "hunt-keep", modifier = Modifier.weight(1f))
+                Btn("Keep", { state.huntKeep() }, small = true, enabled = card != null, tag = "hunt-keep", modifier = Modifier.weight(1f))
                 Btn("Toss", { state.huntToss() }, small = true, tag = "hunt-toss", modifier = Modifier.weight(1f))
             }
         }

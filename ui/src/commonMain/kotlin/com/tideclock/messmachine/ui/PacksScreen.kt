@@ -39,7 +39,7 @@ fun PacksScreen(state: AppState) {
                     Note("${o.clips} sounds · ${fmt(o.bytes / 1e6, 1)} MB" + (if (have != null) " · installed" + (if (have < o.version) ", a newer version is here" else "") else ""), modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)) // format-ok: number only
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         val busy = state.packBusy == o.id
-                        if (have == null || have < o.version) Btn(if (busy) "Installing…" else if (have == null) "Install" else "Update", { state.installPack(o) }, on = true, onColor = C.Teal, small = true, enabled = state.packBusy.isEmpty(), tag = "pack-install-${o.id}")
+                        if (have == null || have < o.version) Btn(if (busy) "Installing…" else if (have == null) "Install" else "Update", { state.installPack(o) }, on = true, small = true, enabled = state.packBusy.isEmpty(), tag = "pack-install-${o.id}")
                         if (have != null) Btn("Remove", { state.removePack(o.id) }, small = true, tier = Tier.Quiet, tag = "pack-remove-${o.id}")
                     }
                 }

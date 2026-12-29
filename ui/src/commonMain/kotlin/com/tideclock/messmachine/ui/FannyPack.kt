@@ -186,7 +186,7 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
             Select("Load", state.fxPresets().map { it.first to it.first }, { state.loadFxPreset(pad, it) }, tag = "fxpreset-load", modifier = Modifier.weight(1f), icon = "Load preset")
             Btn("Save", { state.saveFxPreset(pad) }, small = true, tight = true, icon = "Save preset", tag = "fxpreset-save", modifier = Modifier.weight(1f))
             Btn("Auto", { state.laneHere = if (state.laneHere == pad) -1 else pad; if (state.laneHere == pad && state.moveLanes().none { it.startsWith("$pad:") }) state.newLane(pad, com.tideclock.messmachine.engine.Engine.T_RVB) },
-                on = state.laneHere == pad, onColor = C.Teal, small = true, tight = true, tag = "fx-auto-$pad", modifier = Modifier.weight(1f))
+                on = state.laneHere == pad, small = true, tight = true, tag = "fx-auto-$pad", modifier = Modifier.weight(1f))
             Btn("Bypass", { state.toggleBypass(pad) }, on = pad in state.padBypass, onColor = Hw.Oxblood, small = true, tight = true, icon = "Bypass", tag = "fxstrip-off-$pad", modifier = Modifier.weight(1f))
             // Dec 9: with swipe up now muting a pad, the pad's Edit tray (Sample, XY, Star) is one tap on from here
             // MM-P152 (Dec 19): Edit wears the screwdriver and hammer of the Dec 15 icon pass
@@ -293,7 +293,7 @@ fun FxSettingsCard(state: AppState, pad: Int, t: Int, name: String) {
             T("${name.uppercase()} · PAD ${pad + 1}", size = 12.sp, color = vialColor(t), spacing = .08.em, modifier = Modifier.weight(1f))
             CloseScrew({ state.fxEdit = null }, tag = "fx-settings-close", label = "Close the settings")
         }
-        SliderRow(if (t == com.tideclock.messmachine.engine.Engine.T_FILTER) "How much it cuts" else "Amount", state.fxSend["$pad:$t"] ?: 0f, 0f..1f, { "${(it * 100).toInt()}%" }, { v -> state.fxSendTo(pad, t, v, true) }, { state.fxSendTo(pad, t, state.fxSend["$pad:$t"] ?: 0f, false) }, accent = vialColor(t))
+        SliderRow(if (t == com.tideclock.messmachine.engine.Engine.T_FILTER) "How much it cuts" else "Amount", state.fxSend["$pad:$t"] ?: 0f, 0f..1f, { "${(it * 100).toInt()}%" }, { v -> state.fxSendTo(pad, t, v, true) }, { state.fxSendTo(pad, t, state.fxSend["$pad:$t"] ?: 0f, false) })
         // MM-P219 (Dec 23): the reverb's Size is the mess's own (Damp and Size below); a pad's Verb is how much it sends
         // Fix list E13 (MM-P209): the echo's time is a pick-one, so it is the slider of stops
         if (k.isNotEmpty() && t == com.tideclock.messmachine.engine.Engine.T_ECHO) Row(Modifier.padding(top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -311,7 +311,7 @@ fun FxSettingsCard(state: AppState, pad: Int, t: Int, name: String) {
             E.T_PUMP -> FxKnobs(state, "pump", vialColor(t))
         }
         Wrap(Modifier.padding(top = 6.dp), gap = 6.dp) {
-            Btn("Auto lane", { state.openLaneHere(pad, t) }, on = state.laneHere == pad && state.moveLane == "$pad:$t", onColor = C.Teal, small = true, tag = "fx-settings-lane")
+            Btn("Auto lane", { state.openLaneHere(pad, t) }, on = state.laneHere == pad && state.moveLane == "$pad:$t", small = true, tag = "fx-settings-lane")
         }
     }
 }
@@ -448,7 +448,7 @@ fun LfoStrip(state: AppState, pad: Int, col: Color) {
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).sticker(C.Well, shadow = 0.dp, border = 2.dp, borderColor = col).padding(8.dp).tagged("lfostrip-$pad")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             T("LFO", size = 12.sp, color = C.Yellow, spacing = .1.em)
-            Btn(if (o.lfoOn) "On" else "Off", { set { lfoOn = !lfoOn } }, on = o.lfoOn, onColor = C.Teal, small = true, tight = true, tag = "lfo-on-$pad", icon = "On / off")
+            Btn(if (o.lfoOn) "On" else "Off", { set { lfoOn = !lfoOn } }, on = o.lfoOn, small = true, tight = true, tag = "lfo-on-$pad", icon = "On / off")
             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             val wave = LFO_WAVES.firstOrNull { it.first == o.lfoWave }?.second ?: "Sine"
             Btn("$wave · " + (LFO_TARGETS.firstOrNull { it.first == o.lfoTarget }?.second ?: "Filter") + " ▾", { state.openTray("lfo:$pad") }, small = true, tight = true, tier = Tier.Quiet, tag = "lfo-more-$pad")
@@ -462,14 +462,14 @@ fun LfoStrip(state: AppState, pad: Int, col: Color) {
         PickSlider(listOf("Straight" to "Straight", "Triplet" to "Triplet", "Dotted" to "Dotted"), if (feel < 1.0) 1 else if (feel > 1.0) 2 else 0,
             { i -> set { lfoRate = base * when (i) { 1 -> 2.0 / 3; 2 -> 1.5; else -> 1.0 } } }, Modifier.padding(top = 4.dp),
             tags = listOf("lfo-straight-$pad", "lfo-trip-$pad", "lfo-dot-$pad"), tag = "lfofeel-chips")
-        SliderRow("Depth", o.lfoDepth.toFloat(), 0f..1f, { "${(it * 100).toInt()}%" }, { v -> state.midiAim(com.tideclock.messmachine.MidiTarget("lfo", pad, 0, "depth")); set(false) { lfoDepth = v.toDouble() } }, { set { } }, accent = col, icon = "LFO depth")
+        SliderRow("Depth", o.lfoDepth.toFloat(), 0f..1f, { "${(it * 100).toInt()}%" }, { v -> state.midiAim(com.tideclock.messmachine.MidiTarget("lfo", pad, 0, "depth")); set(false) { lfoDepth = v.toDouble() } }, { set { } }, icon = "LFO depth")
         // build 106: the LFO has no filter of its own; aimed at the filter it moves the pad filter, and these set where
         // that filter rests (the same as the FX strip's Cut and Res)
         val ft = com.tideclock.messmachine.engine.Engine.T_FILTER
         val rt = com.tideclock.messmachine.engine.Engine.T_RES
         if (o.lfoTarget == ft || o.lfoTarget == rt) {
-            SliderRow("Cutoff", 1f - (state.fxSend["$pad:$ft"] ?: 0f), 0f..1f, { "${(90 * (20000.0 / 90).pow(it.toDouble())).toInt()} Hz" }, { v -> state.fxSendTo(pad, ft, 1f - v, true) }, { state.fxSendTo(pad, ft, 1f - (state.fxSend["$pad:$ft"] ?: 0f), false) }, accent = C.Teal)
-            SliderRow("Res", state.fxSend["$pad:$rt"] ?: 0f, 0f..1f, { "${(it * 100).toInt()}%" }, { v -> state.fxSendTo(pad, rt, v, true) }, { state.fxSendTo(pad, rt, state.fxSend["$pad:$rt"] ?: 0f, false) }, accent = C.Pink)
+            SliderRow("Cutoff", 1f - (state.fxSend["$pad:$ft"] ?: 0f), 0f..1f, { "${(90 * (20000.0 / 90).pow(it.toDouble())).toInt()} Hz" }, { v -> state.fxSendTo(pad, ft, 1f - v, true) }, { state.fxSendTo(pad, ft, 1f - (state.fxSend["$pad:$ft"] ?: 0f), false) })
+            SliderRow("Res", state.fxSend["$pad:$rt"] ?: 0f, 0f..1f, { "${(it * 100).toInt()}%" }, { v -> state.fxSendTo(pad, rt, v, true) }, { state.fxSendTo(pad, rt, state.fxSend["$pad:$rt"] ?: 0f, false) })
         }
     }
 }
@@ -483,16 +483,16 @@ fun LfoTray(state: AppState, pad: Int) {
     fun set(f: com.tideclock.messmachine.engine.PadOpts.() -> Unit) = state.setPadOpt(pad, true, f)
     // the wave is one pick, so a slider of its shapes (Nov 22); teal is the colour of shapes
     PickSlider(LFO_WAVES.map { it.second to it.second }, LFO_WAVES.indexOfFirst { it.first == o.lfoWave }, { i -> set { lfoWave = LFO_WAVES[i].first; lfoOn = true } },
-        Modifier.padding(bottom = 6.dp), tags = LFO_WAVES.map { "lfo-wave-${it.first}-$pad" }, tag = "lfowave-chips", onColor = C.Teal)
+        Modifier.padding(bottom = 6.dp), tags = LFO_WAVES.map { "lfo-wave-${it.first}-$pad" }, tag = "lfowave-chips")
     Wrap(gap = 6.dp) {
         // the old Wobble effect, folded in as a preset (Nov 18): a gentle pitch sway on a quarter-note sine
         Btn("Wobble", { set { lfoOn = true; lfoWave = 0; lfoRate = 4.0; lfoTarget = com.tideclock.messmachine.engine.Engine.T_PITCH; lfoDepth = .03; lfoRetrig = false } },
-            on = o.lfoOn && o.lfoTarget == com.tideclock.messmachine.engine.Engine.T_PITCH && o.lfoDepth <= .05, onColor = C.Yellow, small = true, tight = true, tag = "lfo-wobble-$pad", icon = "Wobble")
+            on = o.lfoOn && o.lfoTarget == com.tideclock.messmachine.engine.Engine.T_PITCH && o.lfoDepth <= .05, small = true, tight = true, tag = "lfo-wobble-$pad", icon = "Wobble")
     }
     // build 106: the pad filter's kind (everything that moves the filter moves this one); one pick, a slider
     T("PAD FILTER", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
     PickSlider(listOf("Lo" to "Lo", "Hi" to "Hi", "Band" to "Band"), o.ftype - 1, { i -> set { ftype = i + 1 } },
-        tags = (1..3).map { "lfo-type-$it-$pad" }, tag = "lfotype-chips", onColor = C.Teal)
+        tags = (1..3).map { "lfo-type-$it-$pad" }, tag = "lfotype-chips")
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         Select("Target: " + (LFO_TARGETS.firstOrNull { it.first == o.lfoTarget }?.second ?: "Filter"), LFO_TARGETS, { t -> set { lfoTarget = t; lfoOn = true } }, tag = "lfo-target-$pad",
             rowIcon = { t -> xyTargetIcon(t) ?: LFO_TARGETS.firstOrNull { it.first == t }?.second?.let { Icons.named(it) } })
@@ -508,7 +508,7 @@ fun LfoTray(state: AppState, pad: Int) {
 fun RateStrip(stop: Double, col: Color, tag: String, onPick: (Double, Boolean) -> Unit) {
     // MM-P209 (Dec 23): the rate table is the pick-one slider like every other pick-one (tap a stop, or drag and let go)
     val idx = LFO_STOPS.indexOfFirst { it.first == stop }
-    PickRow(LFO_STOPS.mapIndexed { i, s -> Triple(s.second, "$tag-$i") { onPick(s.first, false); onPick(s.first, true) } }, idx, Modifier.padding(top = 6.dp), tag = tag, onColor = C.Teal)
+    PickRow(LFO_STOPS.mapIndexed { i, s -> Triple(s.second, "$tag-$i") { onPick(s.first, false); onPick(s.first, true) } }, idx, Modifier.padding(top = 6.dp), tag = tag)
 }
 
 /** The FX strip's settings in the tray: which faders show, and straight to a fader's automation lane (Auto). */
@@ -518,7 +518,7 @@ fun FxTray(state: AppState, pad: Int) {
     if (!UiLook.panel) {
         T("SHOW", size = 11.sp, color = C.Dim, spacing = .1.em)
         Wrap(Modifier.padding(top = 4.dp), gap = 6.dp) {
-            for (name in com.tideclock.messmachine.FX_FADERS) Btn(name, { state.toggleFxShown(name) }, on = name in state.fxShown, onColor = C.Teal, small = true, tight = true, tag = "fxshow-$name")
+            for (name in com.tideclock.messmachine.FX_FADERS) Btn(name, { state.toggleFxShown(name) }, on = name in state.fxShown, small = true, tight = true, tag = "fxshow-$name")
         }
     }
     T("AUTO LANE", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 10.dp))
@@ -533,6 +533,6 @@ fun PackTray(state: AppState, pad: Int) {
     val packed = state.packOf(pad)
     Wrap(gap = 6.dp) {
         // MM-P152 (Dec 19): the XY strip's key wears the XY pad icon
-        for ((id, name) in PACK_STRIPS) Btn(name, { state.togglePackStrip(pad, id) }, on = id in packed, onColor = C.Teal, small = true, icon = if (id == "xy") "XY square" else null, tag = "packtray-$id")
+        for ((id, name) in PACK_STRIPS) Btn(name, { state.togglePackStrip(pad, id) }, on = id in packed, small = true, icon = if (id == "xy") "XY square" else null, tag = "packtray-$id")
     }
 }

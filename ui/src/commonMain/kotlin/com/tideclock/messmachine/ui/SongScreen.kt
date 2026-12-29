@@ -56,7 +56,7 @@ fun SongBody(state: AppState) {
                         on = state.brush == i, onColor = C.Letters[i], small = true, tight = true, modifier = Modifier.weight(1f),
                         icon = "Loop " + Project.LETTERS[i],
                     )
-                    else Btn("Rest", { state.brush = -1 }, on = state.brush == -1, onColor = C.Cream, small = true, tight = true, modifier = Modifier.weight(if (brushRows.size > 1) 1f else 1.4f), icon = "Rest")
+                    else Btn("Rest", { state.brush = -1 }, on = state.brush == -1, small = true, tight = true, modifier = Modifier.weight(if (brushRows.size > 1) 1f else 1.4f), icon = "Rest")
                 }
                 if (brushRows.size > 1 && r.count() < 5) Spacer(Modifier.weight((5 - r.count()).toFloat()))
             }
@@ -105,7 +105,7 @@ fun SongBody(state: AppState) {
 fun SongPlayKeys(state: AppState) {
     val P = state.project
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Btn("Play loop", { state.setSongMode(false) }, on = !P.songMode, onColor = C.Teal, small = true, tight = true, tag = "song-play-loop", icon = "Play loop")
-        Btn("Play song", { state.setSongMode(true) }, on = P.songMode, onColor = C.Pink, small = true, tight = true, tag = "song-play-song", icon = "Play song")
+        Btn("Play loop", { state.setSongMode(false) }, on = !P.songMode, small = true, tight = true, tag = "song-play-loop", icon = "Play loop")
+        Btn("Play song", { state.setSongMode(true) }, on = P.songMode, small = true, tight = true, tag = "song-play-song", icon = "Play song")
     }
 }

@@ -212,7 +212,7 @@ private fun FoldedStation(state: AppState, which: String) {
                     state.setVoxKnob("throat", 2, next)
                     if (next != .5f && "throat" !in state.voxOn) state.voxSwitch("throat")
                     room.touched("vox")
-                }, on = sh != 0, onColor = C.Pink, small = true, icon = if (sh < 0) "Octave down" else "Octave up", tag = "folded-vox-shift")
+                }, on = sh != 0, small = true, icon = if (sh < 0) "Octave down" else "Octave up", tag = "folded-vox-shift")
             } else {
                 val tunerOn = "tuner" in state.pedalOn
                 val note = room.tunerNote
@@ -268,8 +268,8 @@ fun RecStrip(state: AppState) {
                     enabled = true, tag = "live-layer", small = true, tight = true, modifier = Modifier.weight(1f))
             }
             Btn(countKeyLabel(state.countInBars), { state.cycleCountIn() }, on = state.countInBars > 0, icon = "Count in", tag = "live-count", small = true, tight = true, modifier = Modifier.weight(1f))
-            Btn("Clean", { room.switchClean() }, on = state.unplay, onColor = C.Teal, icon = "Ghost", tag = "live-clean", small = true, tight = true, modifier = Modifier.weight(1f))
-            Btn("Dry room", { room.switchDry() }, on = room.dryRoom, onColor = C.Teal, icon = "Dry room", tag = "live-dry", small = true, tight = true, modifier = Modifier.weight(1f))
+            Btn("Clean", { room.switchClean() }, on = state.unplay, icon = "Ghost", tag = "live-clean", small = true, tight = true, modifier = Modifier.weight(1f))
+            Btn("Dry room", { room.switchDry() }, on = room.dryRoom, icon = "Dry room", tag = "live-dry", small = true, tight = true, modifier = Modifier.weight(1f))
         }
         Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             androidx.compose.foundation.layout.Spacer(Modifier.weight(if (which == "pool") 3.25f else 2.25f))

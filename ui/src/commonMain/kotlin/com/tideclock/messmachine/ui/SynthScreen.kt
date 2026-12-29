@@ -139,7 +139,7 @@ fun SynthScreen(state: AppState) {
                     sp.kind.params.firstOrNull { it.id == "mode" }?.let { mp ->
                         val m = sp.get("mode").toInt().coerceIn(0, mp.choices.size - 1)
                         PickSlider(mp.choices.map { it to it }, m, { state.setSynth(pad, "mode", it.toDouble(), true) }, Modifier.weight(1f),
-                            tags = mp.choices.indices.map { "synthmode-$it" }, tag = "synthmode-chips", onColor = C.Yellow,
+                            tags = mp.choices.indices.map { "synthmode-$it" }, tag = "synthmode-chips",
                             wrap = false)  // Fix list E2: the compact row beside the tile (MM-P178) stays one row
                     }
                     FoldTab(state, com.tideclock.messmachine.Folds.SYNTH, "fold-synth")
@@ -154,12 +154,12 @@ fun SynthScreen(state: AppState) {
         PickSlider(kinds.map { kindShort(it) to it.name }, kinds.indexOf(sp.kind), { i -> val k = kinds[i]
                 if (scratch && k == Synth.GRAIN) { if (sp.kind != k) grainAsk = true }
                 else { grainAsk = false; if (sp.kind != k) state.loadSynthPreset(pad, k.presets.first()) } },
-            Modifier.padding(bottom = 8.dp, end = 4.dp), tags = kinds.map { if (scratch) "scratchkind-${it.id}" else "synthkind-${it.id}" }, tag = "synthkind-chips", onColor = C.Yellow)
+            Modifier.padding(bottom = 8.dp, end = 4.dp), tags = kinds.map { if (scratch) "scratchkind-${it.id}" else "synthkind-${it.id}" }, tag = "synthkind-chips")
         if (grainAsk) GrainAsk(state, { grainAsk = false })
         // the model choice some kinds have (drums' kit, the plucked string's body)
         sp.kind.params.firstOrNull { it.id == "model" }?.let { mp ->
             Wrap(Modifier.padding(bottom = 10.dp).tagged("synthmodel-chips")) {
-                for ((i, n) in mp.choices.withIndex()) Btn(n, { state.setSynth(pad, "model", i.toDouble(), true) }, on = sp.get("model").toInt() == i, onColor = C.Yellow, small = true, icon = if (n == "Hat") "Closed hat" else n, tag = "synthmodel-$i")
+                for ((i, n) in mp.choices.withIndex()) Btn(n, { state.setSynth(pad, "model", i.toDouble(), true) }, on = sp.get("model").toInt() == i, small = true, icon = if (n == "Hat") "Closed hat" else n, tag = "synthmodel-$i")
             }
         }
         // SE-15: a granular synth reads one of the mess's sounds
@@ -295,7 +295,7 @@ private fun KnobCell(state: AppState, pad: Int, sp: Synth.Patch, pm: Synth.Param
     if (pm.id == "glide") {
         val on = sp.get("glide") > pm.min * 2
         Column(Modifier.width(68.dp).height(76.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Btn("Glide", { state.setSynth(pad, "glide", if (on) pm.min else .06, true) }, on = on, onColor = C.Teal, small = true, tight = true,
+            Btn("Glide", { state.setSynth(pad, "glide", if (on) pm.min else .06, true) }, on = on, small = true, tight = true,
                 icon = "Glide", tag = "synth-glide-$pad")
         }
     }

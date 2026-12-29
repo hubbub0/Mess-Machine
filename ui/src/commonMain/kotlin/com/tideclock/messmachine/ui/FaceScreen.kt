@@ -438,7 +438,7 @@ fun FaceScreen(state: AppState, piece: Boolean = false) {
             Btn("Skin", { skinsOpen = true }, small = true, tight = true, tag = "face-skin", modifier = Modifier.widthIn(min = Floor.KEY.rdp))
             if (!piece) Btn("Pads", { f.show(false) }, small = true, tight = true, icon = "Pads", tag = "face-pads")
         }
-        Btn(if (f.editing) "Done" else "Edit", { f.switchEdit() }, on = f.editing, onColor = C.Yellow, small = true, tight = true, tag = "face-edit",
+        Btn(if (f.editing) "Done" else "Edit", { f.switchEdit() }, on = f.editing, small = true, tight = true, tag = "face-edit",
             modifier = Modifier.align(Alignment.BottomEnd).corner(androidx.compose.ui.graphics.TransformOrigin(1f, 1f)).padding(6.dp).widthIn(min = Floor.KEY.rdp))
         if (f.editing) Box(Modifier.align(Alignment.TopCenter).padding(top = 4.dp).background(C.Ink.copy(alpha = .85f)).border(2.dp, C.Yellow).padding(horizontal = 10.dp, vertical = 4.dp).tagged("face-edit-banner")) {
             T("EDIT: TAP A PART TO PICK ITS SOUND", size = 11.sp, color = C.Yellow, spacing = .06.em, lines = 1)
@@ -472,7 +472,7 @@ private fun FacePicker(state: AppState, id: String) {
             val nowName = if (now >= 0) "pad ${now + 1}, " + state.shortOf(state.project.kit[now]).ifEmpty { state.lib.titleOf(state.project.kit[now]) } else s.start
             Note("Plays $nowName now." + (if (id == "teeth-up") " The ${f.partName("beard").lowercase()} strums it too." else "") + " Pick one of your pads:", modifier = Modifier.padding(bottom = 6.dp), color = C.Cream)
             Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (b in 0 until Project.NPADS / Project.BANK) Btn("${b + 1}", { bank = b }, on = bank == b, onColor = C.Teal, small = true, tag = "face-pick-bank-$b", modifier = Modifier.weight(1f))
+                for (b in 0 until Project.NPADS / Project.BANK) Btn("${b + 1}", { bank = b }, on = bank == b, small = true, tag = "face-pick-bank-$b", modifier = Modifier.weight(1f))
             }
             for (r in 0 until 4) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (c in 0 until 4) {
@@ -510,7 +510,7 @@ private fun FaceSkinPicker(state: AppState, close: () -> Unit) {
             for ((id, name) in FaceState.SKINS) {
                 val custom = !state.project.face.maps[id].isNullOrEmpty()
                 Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Btn(name + if (custom) "  (your sounds)" else "", { f.pickSkin(id); close() }, on = f.skin == id, onColor = C.Yellow, small = true, tag = "face-skin-${id.ifEmpty { "classic" }}", modifier = Modifier.fillMaxWidth())
+                    Btn(name + if (custom) "  (your sounds)" else "", { f.pickSkin(id); close() }, on = f.skin == id, small = true, tag = "face-skin-${id.ifEmpty { "classic" }}", modifier = Modifier.fillMaxWidth())
                 }
             }
         }

@@ -307,8 +307,11 @@ fun LookSettings(state: AppState) {
         PickRow(Skins.all.map { k -> Triple(k.name, "skin-${k.id}") { state.pickSkin(k.id) } }, Skins.all.indexOfFirst { it.id == state.skin }, tag = "skin-chips")
         // the looks: Panel (the hardware keys) or Classic (Dec 7: the two Pro looks are gone)
         SetLabel("BUTTONS")
-        PickRow(listOf(Triple("Panel", "look-panel") { state.pickLook("panel") }, Triple("Classic", "look-classic") { state.pickLook("classic") }),
-            listOf("panel", "classic").indexOf(state.look), tag = "look-chips")
+        // MM-DS1 (Dec 28): Panel is the dark key with a family stripe; Filled keeps the colour-filled caps (Nov 22)
+        PickRow(listOf(Triple("Panel", "look-panel") { state.pickLook("panel"); state.pickKeyFill(false) },
+            Triple("Filled", "look-filled") { state.pickLook("panel"); state.pickKeyFill(true) },
+            Triple("Classic", "look-classic") { state.pickLook("classic") }),
+            if (state.look == "classic") 2 else if (state.keyFill) 1 else 0, tag = "look-chips")
         }
         if (state.look != "classic") SwitchLine("Words under icons", state.proWords, { state.switchProWords() }, "look-words")
         if (state.look == "panel") SwitchLine("Tabs in a slot (off: keys)", state.tabSlot, { state.switchTabSlot() }, "look-tabslot")
@@ -320,7 +323,7 @@ fun LookSettings(state: AppState) {
         if (state.opens(com.tideclock.messmachine.Feat.LAYOUTS)) {
         SetLabel("LAYOUT")
         PickRow(listOf(Triple("New", "layout-new") { state.pickLayout("new") }, Triple("Row on the side", "layout-side") { state.pickLayout("side") },
-            Triple("Classic", "layout-classic") { state.pickLayout("classic") }), listOf("new", "side", "classic").indexOf(state.layout), tag = "layout-chips", onColor = C.Teal)
+            Triple("Classic", "layout-classic") { state.pickLayout("classic") }), listOf("new", "side", "classic").indexOf(state.layout), tag = "layout-chips")
         // My Desk is a way of seeing the machine, so it lives here (Tyler, Nov 18): the Play tab shows the pads or your desk
         SetLabel("PADS TAB SHOWS")
         run {
@@ -330,7 +333,7 @@ fun LookSettings(state: AppState) {
             PickRow(listOf(Triple("Pads", "layout-pads") { state.face.pick(false); state.pickPlayLayout(false) },
                 Triple("My Desk", "layout-desk") { state.face.pick(false); state.pickPlayLayout(true) },
                 Triple("Face", "layout-face") { state.face.pick(true); state.pickPlayLayout(false) }),
-                if (desk) 1 else if (face) 2 else 0, tag = "playlayout-chips", onColor = C.Purple)
+                if (desk) 1 else if (face) 2 else 0, tag = "playlayout-chips")
         }
         }
     }
@@ -464,20 +467,20 @@ fun TempoScreen(state: AppState) {
         SliderRow("Tempo", bpm, 60f..180f, { "${it.roundToInt()} BPM" },
             { bpm = it; val v = it.roundToInt().coerceIn(60, 180); if (v != state.project.bpm) state.edit(commit = false) { this.bpm = v } },
             { state.setBpm(bpm.roundToInt()) })
-        SliderRow("Swing", swing, 0f..100f, { "${it.roundToInt()}%" }, { swing = it }, { state.edit { this.swing = swing.roundToInt() } }, accent = C.Teal)
+        SliderRow("Swing", swing, 0f..100f, { "${it.roundToInt()}%" }, { swing = it }, { state.edit { this.swing = swing.roundToInt() } })
         // the last build of the overhaul: the master bus, the last thing every sound goes through
         var squash by remember { mutableStateOf(P.squash.toFloat()) }
         var level by remember { mutableStateOf(P.level.toFloat()) }
         T("THE MASTER BUS", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 4.dp).tagged("master-bus"))
         SliderRow("Squash", squash, 0f..1f, { v -> when { v < .05f -> "off"; v < .35f -> "light"; v < .65f -> "medium"; v < .85f -> "pressed"; else -> "flattened" } },
-            { squash = it; state.setMaster(squash = it.toDouble(), commit = false) }, { state.setMaster(squash = squash.toDouble()) }, accent = C.Pink)
+            { squash = it; state.setMaster(squash = it.toDouble(), commit = false) }, { state.setMaster(squash = squash.toDouble()) })
         SliderRow("Level", level, 0f..1.6f, { "${(it * 100).roundToInt()}%" },
-            { level = it; state.setMaster(level = it.toDouble(), commit = false) }, { state.setMaster(level = level.toDouble()) }, accent = C.Teal)
+            { level = it; state.setMaster(level = it.toDouble(), commit = false) }, { state.setMaster(level = level.toDouble()) })
         // MM-P46 (Dec 9): As it was is gone (it only reset Squash and Level, and read as a bypass)
         Wrap(gap = 6.dp) {
-            Btn("Click", { state.switchClick() }, on = state.live.click, onColor = C.Yellow, small = true, tight = true, icon = "Click", tag = "tempo-click")
-            Btn(if (state.countInBars == 0) "Count-in: off" else "Count-in: ${state.countInBars} bar${if (state.countInBars > 1) "s" else ""}", { state.cycleCountIn() }, small = true, tight = true, on = state.countInBars > 0, onColor = C.Yellow, icon = "Count in", tag = "tempo-countin")
-            Btn("Hear steps on tap", { state.switchPlayOnTap(!state.playOnTap) }, on = state.playOnTap, small = true, onColor = C.Teal)
+            Btn("Click", { state.switchClick() }, on = state.live.click, small = true, tight = true, icon = "Click", tag = "tempo-click")
+            Btn(if (state.countInBars == 0) "Count-in: off" else "Count-in: ${state.countInBars} bar${if (state.countInBars > 1) "s" else ""}", { state.cycleCountIn() }, small = true, tight = true, on = state.countInBars > 0, icon = "Count in", tag = "tempo-countin")
+            Btn("Hear steps on tap", { state.switchPlayOnTap(!state.playOnTap) }, on = state.playOnTap, small = true)
         }
     }
 }

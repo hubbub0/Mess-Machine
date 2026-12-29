@@ -169,7 +169,7 @@ private fun RowScope.BarButtons(state: AppState) {
     val bars = state.project.pat().len / 16
     T("BAR", size = 11.sp, color = C.Yellow, spacing = .1.em)
     for (b in 0 until maxOf(1, minOf(bars, 8))) {
-        Btn("${b + 1}", modifier = Modifier.weight(1f), onClick = { state.page = b }, on = state.page == b, small = true, onColor = C.Yellow, tag = "stepbar-$b")
+        Btn("${b + 1}", modifier = Modifier.weight(1f), onClick = { state.page = b }, on = state.page == b, small = true, tag = "stepbar-$b")
     }
 }
 
@@ -245,7 +245,7 @@ private fun dockKeys(state: AppState): ArrayList<DockKey> {
             keys.add(DockKey("open-padmenu", 0, listOf("Menu")) { m ->
                 // Menu, then tap anything: its settings. Menu twice: what you touched last (Nov 18)
                 Box(m, contentAlignment = Alignment.Center) {
-                    BarBtn(state, if (state.menuArmed) "Menu ●" else "Menu", "Menu", { state.menuTap() }, on = state.menuArmed || state.padMenu >= 0 || state.tray != null, onColor = C.Yellow,
+                    BarBtn(state, if (state.menuArmed) "Menu ●" else "Menu", "Menu", { state.menuTap() }, on = state.menuArmed || state.padMenu >= 0 || state.tray != null,
                         enabled = !state.locked, tag = "open-padmenu", word = "Menu", modifier = Modifier.fillMaxWidth())
                     if (state.padMenu >= 0) PadMenu(state, state.padMenu)
                 }
@@ -254,7 +254,7 @@ private fun dockKeys(state: AppState): ArrayList<DockKey> {
             if (state.opens(com.tideclock.messmachine.Feat.PAD_SWIPES)) keys.add(DockKey("pack-toggle", 6, listOf("Pack"), blank = state.tab == com.tideclock.messmachine.Tab.Synth) { m ->
                 // MM-P174: the Padiano key wears Sing's badge while Sing plays a pad whose Padiano is shut
                 if (state.tab == com.tideclock.messmachine.Tab.Synth) Spacer(m) else Box(m) {
-                BarBtn(state, "Pack", "Pack", { state.togglePack(state.project.sel) }, on = state.project.sel in state.keyboards, onColor = C.Teal,
+                BarBtn(state, "Pack", "Pack", { state.togglePack(state.project.sel) }, on = state.project.sel in state.keyboards,
                     enabled = !state.locked && !state.keysMode && state.project.kit.getOrNull(state.project.sel).orEmpty().isNotEmpty(), tag = "pack-toggle", word = "Pack", modifier = Modifier.fillMaxWidth())
                 SingDockBadge(state)
                 }
@@ -266,23 +266,23 @@ private fun dockKeys(state: AppState): ArrayList<DockKey> {
             Box(m, contentAlignment = Alignment.Center) {
                 // review fix (Dec 19): on the Face, Hold is both silver fillings (face notes never use the pads' Hold)
                 if (state.tab == com.tideclock.messmachine.Tab.Pads && state.face.on) BarBtn(state, if (state.face.teethHeld) "● Hold" else "○ Hold", "Hold", { state.face.holdTeeth() },
-                    on = state.face.teethHeld, onColor = C.Yellow, tag = "hold-toggle", word = "Hold", modifier = Modifier.fillMaxWidth())
+                    on = state.face.teethHeld, tag = "hold-toggle", word = "Hold", modifier = Modifier.fillMaxWidth())
                 else BarBtn(state, if (!state.holdOn) "○ Hold" else if (state.holdCount == 0) "● Last" else "● ${state.latched.size}/${state.holdCount}", "Hold", { state.switchHold() },
-                    on = state.holdOn, onColor = C.Yellow, tag = "hold-toggle", word = if (!state.holdOn) "Hold" else if (state.holdCount == 0) "Last" else "${state.latched.size}/${state.holdCount}", modifier = Modifier.fillMaxWidth())
+                    on = state.holdOn, tag = "hold-toggle", word = if (!state.holdOn) "Hold" else if (state.holdCount == 0) "Last" else "${state.latched.size}/${state.holdCount}", modifier = Modifier.fillMaxWidth())
                 if (menuOnHold && state.padMenu >= 0) PadMenu(state, state.padMenu)
             }
         })
         if (state.opens(com.tideclock.messmachine.Feat.CHORDS)) keys.add(DockKey("chords-toggle", 2, listOf("Chords")) { m ->
-            BarBtn(state, if (state.chordMode == "off") "○ Chords" else "● Chords", "Chords", { state.toggleChords() }, on = state.chordMode != "off", onColor = C.Teal, tag = "chords-toggle", word = "Chords", modifier = m.levelGlow(state, com.tideclock.messmachine.Feat.CHORDS))
+            BarBtn(state, if (state.chordMode == "off") "○ Chords" else "● Chords", "Chords", { state.toggleChords() }, on = state.chordMode != "off", tag = "chords-toggle", word = "Chords", modifier = m.levelGlow(state, com.tideclock.messmachine.Feat.CHORDS))
         })
         // the perform effects (stutter, echo throw, tape stop...), moved down from the view row (Nov 18)
         if (state.layout == "classic") { if (state.tab == com.tideclock.messmachine.Tab.Pads && state.opens(com.tideclock.messmachine.Feat.FX)) keys.add(DockKey("fx-toggle", 1, listOf("FX")) { m ->
-            BarBtn(state, "FX", "FX", { state.showFx = !state.showFx }, on = state.showFx, onColor = C.Pink, tag = "fx-toggle", word = "FX", modifier = m)
+            BarBtn(state, "FX", "FX", { state.showFx = !state.showFx }, on = state.showFx, tag = "fx-toggle", word = "FX", modifier = m)
         }) }
         // build 107: Repeat sits beside Hold (the throws moved into the perform row); Edit, then Repeat, for its rate
         else if (state.opens(com.tideclock.messmachine.Feat.REPEAT)) keys.add(DockKey("repeat-toggle", 1, listOf("Repeat")) { m ->
             // Dec 22 (Tyler): tap plays Arp up-down; swipes up, down, left and right and a hold are RepeatSwipes.kt's
-            BarBtn(state, if (state.live.nr) "● Repeat" else "○ Repeat", "Repeat", { state.repeatKey.tap() }, on = state.live.nr, onColor = C.Pink, tag = "repeat-toggle", word = "Repeat",
+            BarBtn(state, if (state.live.nr) "● Repeat" else "○ Repeat", "Repeat", { state.repeatKey.tap() }, on = state.live.nr, tag = "repeat-toggle", word = "Repeat",
                 modifier = m.levelGlow(state, com.tideclock.messmachine.Feat.REPEAT).repeatKeyGestures(state, "repeat-toggle"))
         })
         // Nov 21 (second video): MUTE turns the pads into mute switches (hold it, or tap it to stay on); DROP, held,
@@ -298,23 +298,23 @@ private fun dockKeys(state: AppState): ArrayList<DockKey> {
             // from a pad (hold), anchored on the MIDI key.
             if (state.opens(com.tideclock.messmachine.Feat.MIDI)) keys.add(DockKey("midi-key", 0, listOf("MIDI")) { m ->
                 Box(m, contentAlignment = Alignment.Center) {
-                    BarBtn(state, "MIDI", "MIDI map", { state.switchMidiMap() }, on = state.midiMapOn, onColor = C.Yellow, enabled = !state.locked, tag = "midi-key", word = "MIDI", modifier = Modifier.fillMaxWidth())
+                    BarBtn(state, "MIDI", "MIDI map", { state.switchMidiMap() }, on = state.midiMapOn, enabled = !state.locked, tag = "midi-key", word = "MIDI", modifier = Modifier.fillMaxWidth())
                     if (state.padMenu >= 0) PadMenu(state, state.padMenu)
                 }
             })
             if (state.opens(com.tideclock.messmachine.Feat.MIXER)) keys.add(DockKey("mixer-key", 6, listOf("Mixer")) { m ->
-                BarBtn(state, "Mixer", "Mixer", { state.switchMixerView() }, on = state.mixerOn && state.tab == com.tideclock.messmachine.Tab.Steps, onColor = C.Teal,
+                BarBtn(state, "Mixer", "Mixer", { state.switchMixerView() }, on = state.mixerOn && state.tab == com.tideclock.messmachine.Tab.Steps,
                     enabled = !state.locked, tag = "mixer-key", word = "Mixer", modifier = m)
             })
             // MM-P208: on Synth the Re-pitch slot stays, empty, so the dock is laid out the same on every tab
             if (state.opens(com.tideclock.messmachine.Feat.REPITCH)) keys.add(DockKey("repitch-key", 6, listOf("Re-pitch"), blank = state.tab == com.tideclock.messmachine.Tab.Synth) { m ->
-                if (state.tab == com.tideclock.messmachine.Tab.Synth) Spacer(m) else BarBtn(state, "Re-pitch", "Tuning fork", { state.repitchPicked() }, onColor = C.Pink,
+                if (state.tab == com.tideclock.messmachine.Tab.Synth) Spacer(m) else BarBtn(state, "Re-pitch", "Tuning fork", { state.repitchPicked() },
                     enabled = !state.locked && state.project.kit.getOrNull(state.project.sel).orEmpty().isNotEmpty(), tag = "repitch-key", word = "Re-pitch", modifier = m)
             })
         }
         if (state.opens(com.tideclock.messmachine.Feat.MUTE_DROP)) keys.add(DockKey("drop-key", 5, listOf("Drop")) { m ->
             PressKey({ down, _ -> state.drop(down) }, m) {
-                BarBtn(state, "Drop", "Drop", {}, on = state.dropOn, onColor = C.Pink, enabled = !state.locked, tag = "drop-key", word = "Drop", modifier = Modifier.fillMaxWidth())
+                BarBtn(state, "Drop", "Drop", {}, on = state.dropOn, enabled = !state.locked, tag = "drop-key", word = "Drop", modifier = Modifier.fillMaxWidth())
             }
         })
         return keys
@@ -361,7 +361,7 @@ fun BottomDock(state: AppState) {
                 for (i in plan.shown) keys[i].body(Modifier.width(plan.slot.dp))
                 if (plan.overflow.isNotEmpty() && moreKeys.isEmpty()) Spacer(Modifier.width(base.dp))
                 if (moreKeys.isNotEmpty()) Box(Modifier.width(base.dp), contentAlignment = Alignment.Center) {
-                    BarBtn(state, "More", "More", { state.dockMoreOpen = true }, on = state.dockMoreOpen, onColor = C.Yellow, tag = "dock-more", word = "More", modifier = Modifier.fillMaxWidth())
+                    BarBtn(state, "More", "More", { state.dockMoreOpen = true }, on = state.dockMoreOpen, tag = "dock-more", word = "More", modifier = Modifier.fillMaxWidth())
                     DropdownMenu(expanded = state.dockMoreOpen, onDismissRequest = { state.dockMoreOpen = false }, modifier = Modifier.background(if (UiLook.panel) Hw.Plate else C.Ink).tagged("dock-more-menu")) {
                         Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(gap.dp)) {
                             // a key in here closes the menu when the finger lifts (after it has done its job)
@@ -463,10 +463,9 @@ fun KeysPanel(state: AppState) {
         if (state.setDraft != null) SetMaker(state)
         if (state.chordMode != "off") Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PickSlider(listOf("Play" to "Chords", "Show" to "Keys"), if (state.chordPlay) 0 else 1, { state.switchChordPlay(it == 0) },
-                Modifier.weight(1f), tags = listOf("chord-play", "chord-show"), onColor = C.Teal)
+                Modifier.weight(1f), tags = listOf("chord-play", "chord-show"))
             // Nov 22: Smooth (the default) picks the inversion closest to the last chord; Root plays every chord from its root
-            Btn(if (state.chordSmooth) "Smooth" else "From root", { state.switchChordSmooth(!state.chordSmooth) }, on = state.chordSmooth, small = true, tight = true,
-                onColor = C.Teal, icon = "Glide", tag = "chord-smooth")
+            Btn(if (state.chordSmooth) "Smooth" else "From root", { state.switchChordSmooth(!state.chordSmooth) }, on = state.chordSmooth, small = true, tight = true, icon = "Glide", tag = "chord-smooth")
         }
         }
         // MM-P17: what the slime on the chord keys means: the three colours, each with its shapes
@@ -508,8 +507,7 @@ fun SetMaker(state: AppState) {
         for (r in 0 until 3) Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for (c in 0 until 4) {
                 val j = r * 4 + c
-                Btn(Theory.chordName(d.roots[j], d.quals[j], P.root), { state.draftSlot(j) }, on = j == d.slot, small = true, tight = true,
-                    onColor = C.Teal, tag = "set-slot-$j", modifier = Modifier.weight(1f))
+                Btn(Theory.chordName(d.roots[j], d.quals[j], P.root), { state.draftSlot(j) }, on = j == d.slot, small = true, tight = true, tag = "set-slot-$j", modifier = Modifier.weight(1f))
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -518,7 +516,7 @@ fun SetMaker(state: AppState) {
                 { state.draftPick(it.first, it.second) }, tag = "set-chord", modifier = Modifier.weight(1f))
         }
         Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn("Save set", { state.saveDraft() }, small = true, onColor = C.Teal, tag = "set-save", modifier = Modifier.weight(1f))
+            Btn("Save set", { state.saveDraft() }, small = true, tag = "set-save", modifier = Modifier.weight(1f))
             if (d.was != null) Btn("Delete set", { state.deleteOwnSet(d.was) }, small = true, tier = Tier.Quiet, tag = "set-delete")
         }
     }
@@ -866,7 +864,7 @@ fun HoldBar(state: AppState, modifier: Modifier = Modifier) {
 @Composable
 fun HoldToggle(state: AppState, tag: String, modifier: Modifier = Modifier) {
     Btn(if (!state.holdOn) "○ Hold" else if (state.holdCount == 0) "● Hold last" else "● Hold ${state.latched.size}/${state.holdCount}", { state.switchHold() }, modifier = modifier.widthIn(min = 92.dp),
-        on = state.holdOn, onColor = C.Yellow, small = true, tag = tag)
+        on = state.holdOn, small = true, tag = tag)
 }
 
 /**

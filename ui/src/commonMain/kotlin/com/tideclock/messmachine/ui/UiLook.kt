@@ -12,6 +12,11 @@ import androidx.compose.ui.unit.dp
 object UiLook {
     var id by mutableStateOf("panel")
     val panel get() = id == "panel"
+    /**
+     * MM-DS1 (Dec 28): false, a panel key is a dark cap with its family's colour as a stripe down its left edge and in
+     * its drawing. true ("Filled" in Settings, Buttons) keeps the Nov 22 caps filled with the family colour.
+     */
+    var fill by mutableStateOf(false)
     /** the view size (70% and so on): panel keys keep a real 40 dp hit area at any view size */
     var scale by mutableStateOf(1f)
     /** the screen's width in the app's own dp (after the view size): keys grow with it and stop at a cap */

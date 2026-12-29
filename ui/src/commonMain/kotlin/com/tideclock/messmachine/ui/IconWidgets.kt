@@ -148,14 +148,15 @@ fun PanelKey(
         androidx.compose.foundation.layout.Box(
             androidx.compose.ui.Modifier.widthIn(max = capW.dp).fillMaxWidth().height(capH.dp + UiLook.lip).offset(0.dp, if (pressed) 2.dp else 0.dp)
                 .bakelite(on, lamp, pressed, danger = tier == Tier.Danger, brass = tier == Tier.Primary, lamped = lamped,
-                    tint = fam?.color, fill = fam != null, deco = (tag ?: text).hashCode(), drip = false,
-                    stitches = tag == null || "up" !in state.swipeWashFor(tag).keys, doorMark = door != null)
+                    tint = if (UiLook.fill) fam?.color else null, fill = fam != null && UiLook.fill, deco = (tag ?: text).hashCode(), drip = false,
+                    stitches = tag == null || "up" !in state.swipeWashFor(tag).keys, doorMark = door != null,
+                    stripe = if (UiLook.fill || tier == Tier.Danger) null else fam?.color)
                 .padding(bottom = UiLook.lip),
             contentAlignment = androidx.compose.ui.Alignment.Center,
         ) {
             // the icon in its own colours (aged, crisp whole pixels), centred on the cap
             if (res != null) InlayIcon(res, (capH - 4f).dp, true, text)
-            else T((if (text.length <= 5) text else text.take(3)).uppercase(), size = 12.sp, color = if (fam != null) capInk(fam.color) else if (on) lerp(Hw.Engrave, lamp, .5f) else Hw.Engrave, lines = 1, spacing = 0.em, family = Block, weight = androidx.compose.ui.text.font.FontWeight.Normal)
+            else T((if (text.length <= 5) text else text.take(3)).uppercase(), size = 12.sp, color = if (fam != null && UiLook.fill) capInk(fam.color) else if (on) lerp(Hw.Engrave, lamp, .5f) else Hw.Engrave, lines = 1, spacing = 0.em, family = Block, weight = androidx.compose.ui.text.font.FontWeight.Normal)
         }
         if (state.proWords && word != null) {
             if (state.wordPlate) PlateWord(word, on, lamp)

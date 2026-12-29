@@ -323,7 +323,7 @@ internal fun PedalKnobsBody(state: AppState, p: Pedals.Pedal) {
                     PickRow(stops.mapIndexed { k, v -> Triple(Pedals.label(p.id, 0, v), "pedal-verb-type-$k") { state.setPedalKnob(p.id, 0, v); state.liveRoom.touched("pedals") } },
                         Pedals.verbType(state.pedalKnob(p.id, 0)), Modifier.weight(1f), tag = "verbtype-chips", onColor = col)
                 }
-            } else SliderRow(name, state.pedalKnob(p.id, i), 0f..1f, { Pedals.label(p.id, i, it) }, { x -> state.setPedalKnob(p.id, i, x); state.liveRoom.touched("pedals") }, {}, accent = col)
+            } else SliderRow(name, state.pedalKnob(p.id, i), 0f..1f, { Pedals.label(p.id, i, it) }, { x -> state.setPedalKnob(p.id, i, x); state.liveRoom.touched("pedals") }, {})
         }
     }
 }

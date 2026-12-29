@@ -179,18 +179,18 @@ fun FxEditor(state: AppState) {
         Note("How it plays", modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
         Wrap(gap = 6.dp) {
             for ((b, n) in listOf("held" to "While held", "stays" to "Stays on", "slider" to "Slider")) {
-                Btn(n, { state.changeFx(id, s.copy(behave = b)) }, on = s.behave == b, onColor = C.Teal, small = true, tag = "fxb-$id-$b")
+                Btn(n, { state.changeFx(id, s.copy(behave = b)) }, on = s.behave == b, small = true, tag = "fxb-$id-$b")
             }
         }
         // MM-P99: Formant, Harmony, Punch and Radio work on the whole mix only
         if (id in com.tideclock.messmachine.MIX_ONLY) Note("Works on the whole mix.", modifier = Modifier.padding(top = 8.dp, bottom = 2.dp))
         else Note("Where it acts", modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
         if (id !in com.tideclock.messmachine.MIX_ONLY) Wrap(gap = 6.dp) {
-            Btn("Mix", { state.changeFx(id, s.copy(target = -1)) }, on = s.target < 0, onColor = C.Pink, small = true, tag = "fxt-$id-mix")
-            for (b in 1..4) Btn("Bus $b", { state.changeFx(id, s.copy(target = 64 + b)) }, on = s.target == 64 + b, onColor = C.Pink, small = true, tag = "fxt-$id-bus$b")
+            Btn("Mix", { state.changeFx(id, s.copy(target = -1)) }, on = s.target < 0, small = true, tag = "fxt-$id-mix")
+            for (b in 1..4) Btn("Bus $b", { state.changeFx(id, s.copy(target = 64 + b)) }, on = s.target == 64 + b, small = true, tag = "fxt-$id-bus$b")
             val sel = state.project.sel
-            Btn("Pad ${sel + 1}", { state.changeFx(id, s.copy(target = sel)) }, on = s.target == sel, onColor = C.Pink, small = true, tag = "fxt-$id-pad")
-            if (s.target in 0..63 && s.target != sel) Btn("Pad ${s.target + 1}", {}, on = true, onColor = C.Pink, small = true)
+            Btn("Pad ${sel + 1}", { state.changeFx(id, s.copy(target = sel)) }, on = s.target == sel, small = true, tag = "fxt-$id-pad")
+            if (s.target in 0..63 && s.target != sel) Btn("Pad ${s.target + 1}", {}, on = true, small = true)
         }
         // MM-P99 (Dec 16): the effect's own controls, the same ones its pad vial shows
         FxKnobs(state, id, C.Yellow)
@@ -216,7 +216,7 @@ fun FxKnobs(state: AppState, effect: String, accent: androidx.compose.ui.graphic
                 val at = P.stop(k, v)
                 for (i in stops.indices) Btn(stops[i], { state.setFxKnob(k, P.atStop(k, i), true) }, on = at == i, onColor = accent, small = true, tag = "fxk-$k-$i")
             }
-        } else SliderRow(kn.name, v, 0f..1f, { P.label(k, it) }, { x -> state.setFxKnob(k, x, false) }, { state.setFxKnob(k, state.fxKnob(k), true) }, accent = accent)
+        } else SliderRow(kn.name, v, 0f..1f, { P.label(k, it) }, { x -> state.setFxKnob(k, x, false) }, { state.setFxKnob(k, state.fxKnob(k), true) })
     }
 }
 
@@ -413,13 +413,13 @@ fun XyEditor(state: AppState, pad: Int) {
             modifier = Modifier.padding(bottom = 10.dp))
         T("PRESETS", size = 12.sp, color = C.Yellow, spacing = .1.em)
         Wrap(Modifier.padding(top = 6.dp, bottom = 12.dp), gap = 6.dp) {
-            for (p in state.allXy()) Btn(p.name, { state.setXy(pad, p) }, on = x.name == p.name, onColor = C.Teal, small = true, tag = "xy-preset-${p.name}")
+            for (p in state.allXy()) Btn(p.name, { state.setXy(pad, p) }, on = x.name == p.name, small = true, tag = "xy-preset-${p.name}")
         }
         // MM-P209 (Dec 23): Two-way or Four-way, and the size, are pick-one sliders above the switches
         PickRow(listOf(Triple("Two-way", "xy-two") { state.setXy(pad, x.copy(four = false)) }, Triple("Four-way", "xy-four") { state.setXy(pad, x.copy(four = true, size = maxOf(1, x.size))) }),
-            if (x.four) 1 else 0, Modifier.padding(bottom = 6.dp), onColor = C.Teal)
+            if (x.four) 1 else 0, Modifier.padding(bottom = 6.dp))
         val sizes = (if (x.four) 1 else 0)..2
-        PickRow(sizes.map { z -> Triple(listOf("Small", "Medium", "Large")[z], "xy-size-$z") { state.setXy(pad, x.copy(size = z)) } }, sizes.indexOf(x.size), Modifier.padding(bottom = 6.dp), onColor = C.Teal)
+        PickRow(sizes.map { z -> Triple(listOf("Small", "Medium", "Large")[z], "xy-size-$z") { state.setXy(pad, x.copy(size = z)) } }, sizes.indexOf(x.size), Modifier.padding(bottom = 6.dp))
         Wrap(Modifier.padding(bottom = 10.dp), gap = 6.dp) {
             Btn(if (x.spring) "Springs back" else "Stays put", { state.setXy(pad, x.copy(spring = !x.spring)) }, small = true, tag = "xy-spring")
             Btn(if (x.ring) "Ring" else "Square", { state.setXy(pad, x.copy(ring = !x.ring)) }, small = true, tag = "xy-shape")
@@ -440,11 +440,11 @@ fun XyEditor(state: AppState, pad: Int) {
             if (d.target >= 0) SliderRow("At the start", d.from, t.lo..t.hi, { v -> "${fmt(v.toDouble(), 2)} ${t.unit}".trim() }, { v -> // format-ok: units are letters only (Xy.kt)
                 val nd = x.dirs.toMutableList(); nd[i] = d.copy(from = v)
                 state.setXy(pad, x.copy(dirs = nd, name = "Custom"))
-            }, {}, accent = C.Teal)
+            }, {})
             if (d.target >= 0) SliderRow("At the edge", d.to, t.lo..t.hi, { v -> "${fmt(v.toDouble(), 2)} ${t.unit}".trim() }, { v -> // format-ok: units are letters only (Xy.kt)
                 val nd = x.dirs.toMutableList(); nd[i] = d.copy(to = v)
                 state.setXy(pad, x.copy(dirs = nd, name = "Custom"))
-            }, {}, accent = C.Teal)
+            }, {})
         }
         Wrap(Modifier.padding(top = 10.dp, bottom = 12.dp), gap = 6.dp) {
             Btn("Save as mine", { state.saveMyXy(x) }, small = true, tag = "xy-save")

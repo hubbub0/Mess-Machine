@@ -270,10 +270,10 @@ fun StepSheet(state: AppState, k: String, j: Int) {
         T("HOW OFTEN", size = 10.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 6.dp))
         // MM-P209 (Dec 23): every pick-one here is a slider (one value: a step is either a chance or a time round)
         val often = intArrayOf(100, 75, 50, 25)
-        PickRow(often.map { v -> Triple(if (v == 100) "Always" else "$v%", "chance-$v") { state.setStepChance(k, j, v) } }, often.indexOf(ch), Modifier.padding(top = 4.dp), onColor = C.Teal)
+        PickRow(often.map { v -> Triple(if (v == 100) "Always" else "$v%", "chance-$v") { state.setStepChance(k, j, v) } }, often.indexOf(ch), Modifier.padding(top = 4.dp))
         T("WHICH TIME ROUND", size = 10.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 6.dp))
         val rounds = listOf(101 to "1st of 2", 102 to "2nd of 2", 103 to "1st of 4", 104 to "4th of 4")
-        PickRow(rounds.map { (v, name) -> Triple(name, "chance-$v") { state.setStepChance(k, j, v) } }, rounds.indexOfFirst { it.first == ch }, Modifier.padding(top = 4.dp), onColor = C.Teal)
+        PickRow(rounds.map { (v, name) -> Triple(name, "chance-$v") { state.setStepChance(k, j, v) } }, rounds.indexOfFirst { it.first == ch }, Modifier.padding(top = 4.dp))
         // step locks: these snap back on the next step
         T("THIS STEP ONLY", size = 10.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 6.dp))
         for ((t, name, vals) in listOf(
@@ -287,13 +287,13 @@ fun StepSheet(state: AppState, k: String, j: Int) {
                 Box(Modifier.weight(1f)) {
                     PickRow(listOf(Triple("Off", "lock-$t-off") { state.setStepLock(k, j, t, Float.NaN) }) +
                         vals.map { v -> Triple("${(v * 100).toInt()}%", "lock-$t-${(v * 100).toInt()}") { state.setStepLock(k, j, t, v) } },
-                        if (cur.isNaN()) 0 else vals.indexOfFirst { kotlin.math.abs(cur - it) < .01f }.let { if (it < 0) -1 else it + 1 }, onColor = C.Teal)
+                        if (cur.isNaN()) 0 else vals.indexOfFirst { kotlin.math.abs(cur - it) < .01f }.let { if (it < 0) -1 else it + 1 })
                 }
             }
         }
         T("HOW HARD", size = 10.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 6.dp))
         val st = pat.strength(k, j)
-        PickRow(listOf(0 to "Quiet", 1 to "Normal", 2 to "Loud").map { (v, name) -> Triple(name, "strength-$v") { state.setStepStrength(k, j, v) } }, st, Modifier.padding(top = 4.dp), onColor = C.Pink)
+        PickRow(listOf(0 to "Quiet", 1 to "Normal", 2 to "Loud").map { (v, name) -> Triple(name, "strength-$v") { state.setStepStrength(k, j, v) } }, st, Modifier.padding(top = 4.dp))
     }
 }
 
@@ -332,7 +332,7 @@ fun RowTools(state: AppState, pad: Int) {
             Btn("−", { spread = (spread - 1).coerceAtLeast(1) }, small = true, tag = "row-spread-down")
             T("$spread", size = 14.sp, color = C.Yellow, family = Mono)
             Btn("+", { spread = (spread + 1).coerceAtMost(16) }, small = true, tag = "row-spread-up")
-            Btn("Spread $spread hits", { state.rowTool(pad, "spread$spread") }, small = true, tight = true, onColor = C.Teal, tag = "row-spread")
+            Btn("Spread $spread hits", { state.rowTool(pad, "spread$spread") }, small = true, tight = true, tag = "row-spread")
         }
     }
 }

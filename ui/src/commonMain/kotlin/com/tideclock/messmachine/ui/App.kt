@@ -373,7 +373,7 @@ fun Transport(state: AppState) {
     ) {
         // MM-P54 (Dec 9): the count-in shows on Play as a small 1 or 2 in its corner
         Box(Modifier.weight(if (state.look == "panel") 1f else 1.25f)) {
-            BarBtn(state, if (state.playing) "❚❚" else "▶ Play", "Play", { state.togglePlay() }, color = C.Teal, on = state.playing, onColor = C.Yellow, tag = "play", tier = Tier.Primary, word = if (state.playing) "Pause" else "Play", modifier = Modifier.fillMaxWidth())
+            BarBtn(state, if (state.playing) "❚❚" else "▶ Play", "Play", { state.togglePlay() }, color = C.Teal, on = state.playing, tag = "play", tier = Tier.Primary, word = if (state.playing) "Pause" else "Play", modifier = Modifier.fillMaxWidth())
             CountBadge(state, Modifier.align(Alignment.TopStart).offset(x = 2.dp, y = 2.dp))
         }
         BarBtn(state, "■", "Stop", { state.stop() }, tag = "stop", word = "Stop", modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
@@ -412,18 +412,18 @@ fun Transport(state: AppState) {
         // strip; swipe up adds a bar, down drops one, right doubles, left flips Now and Wait bar; hold then swipe right clones
         LoopKey(state, Modifier.weight(loopW), wide = false, free = free)
         // Nov 29 (Tyler's review): Play song / Play loop out of the Loop page, beside the loop chip, once there is a song
-        if (P.songLen() > 0) BarBtn(state, if (P.songMode) "SONG" else "LOOP", "Song", { state.setSongMode(!P.songMode) }, on = P.songMode, onColor = C.Yellow,
+        if (P.songLen() > 0) BarBtn(state, if (P.songMode) "SONG" else "LOOP", "Song", { state.setSongMode(!P.songMode) }, on = P.songMode,
             enabled = free, tag = "play-what", word = if (P.songMode) "Song" else "Loop", modifier = Modifier.weight(if (state.look == "panel") 1f else .6f))
         // Nov 24 (Tyler's video: "the click and count-in should just be right there in all the screens"): on a wide screen
         // they sit in the top bar on every page; a narrow phone keeps them on the Play page and in Tempo
         if (topClick()) {
-            BarBtn(state, "Click", "Click", { state.switchClick() }, on = state.live.click, onColor = C.Yellow, tag = "loop-click", word = "Click", tier = Tier.Quiet, modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
-            BarBtn(state, countKeyLabel(state.countInBars), "Count in", { state.cycleCountIn() }, on = state.countInBars > 0, onColor = C.Yellow, tag = "loop-countin",
+            BarBtn(state, "Click", "Click", { state.switchClick() }, on = state.live.click, tag = "loop-click", word = "Click", tier = Tier.Quiet, modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
+            BarBtn(state, countKeyLabel(state.countInBars), "Count in", { state.cycleCountIn() }, on = state.countInBars > 0, tag = "loop-countin",
                 word = if (state.countInBars == 0) "Count" else "Count ${state.countInBars}", tier = Tier.Quiet, modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
         }
         // What the FAQ (Tyler's name): tap it, then tap anything to learn what it is. Page help moved onto its card
         // MM-P205: in the top bar from 560 dp; narrower, it is the Menu's first row
-        if (wide) BarBtn(state, "?", "What the FAQ", { state.switchFaq() }, on = state.faqOn, onColor = C.Teal, tag = "help-toggle", tier = Tier.Quiet, word = "FAQ", modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
+        if (wide) BarBtn(state, "?", "What the FAQ", { state.switchFaq() }, on = state.faqOn, tag = "help-toggle", tier = Tier.Quiet, word = "FAQ", modifier = Modifier.weight(if (state.look == "panel") 1f else .55f))
         TopMenu(state, Modifier.weight(if (state.look == "panel") 1f else .55f))
     }
     }
@@ -517,7 +517,7 @@ fun RepeatControls(state: AppState, tag: String = "repeat") {
     // Nov 23 (Tyler: "tapping Click isn't working most of the time"): the live settings are not Compose state; reading
     // liveV makes this redraw when one changes (Click toggled, but its key only showed it on the next redraw)
     @Suppress("UNUSED_VARIABLE") val lvBump = state.liveV
-    Btn("Repeat", { state.switchRepeat() }, on = state.live.nr, onColor = C.Pink, small = true, tag = tag)
+    Btn("Repeat", { state.switchRepeat() }, on = state.live.nr, small = true, tag = tag)
     // Nov 21 note: the rate and the pattern are two choices, not one list
     Select(
         "Rate " + rateName(state.live.nrRate) + styleShort(state.live.nrStyle),
@@ -543,7 +543,7 @@ fun CpuBanner(state: AppState) {
         T("Live grain on " + (if (pads.size == 1) "pad ${pads[0] + 1}" else "${pads.size} pads") + " costs three times a plain sound. Baking keeps the lag low and sounds cleaner.",
             size = 13.sp, weight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn("Bake them", { state.bakePads(pads); state.cpuAsk = false }, on = true, onColor = C.Teal, small = true, tag = "cpu-bake")
+            Btn("Bake them", { state.bakePads(pads); state.cpuAsk = false }, on = true, small = true, tag = "cpu-bake")
             Btn("Latency", { state.cpuAsk = false; state.overlay = Overlay.AudioCheck }, small = true, tag = "cpu-latency")
             Btn("Not now", { state.cpuAsk = false }, small = true, tag = "cpu-no")
         }
@@ -561,7 +561,7 @@ fun TwoPhonesBanner(state: AppState, t: com.tideclock.messmachine.cloud.TwoPhone
         T(if (t.canMerge) "Merge them, keep this phone's as the main one, or keep both." else "Keep this phone's as the main one, or keep both.",
             size = 13.sp, weight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
         Wrap(gap = 8.dp) {
-            if (t.canMerge) Btn("Merge", { state.answerTwo(com.tideclock.messmachine.cloud.CloudStore.TWO_MERGE) }, on = true, onColor = C.Teal, small = true, tag = "two-merge")
+            if (t.canMerge) Btn("Merge", { state.answerTwo(com.tideclock.messmachine.cloud.CloudStore.TWO_MERGE) }, on = true, small = true, tag = "two-merge")
             Btn("Keep this phone's", { state.answerTwo(com.tideclock.messmachine.cloud.CloudStore.TWO_THIS_ONE) }, small = true, tag = "two-this")
             Btn("Keep both", { state.answerTwo(com.tideclock.messmachine.cloud.CloudStore.TWO_KEEP_BOTH) }, small = true, tag = "two-both")
         }
@@ -944,7 +944,7 @@ fun LoopStrip(state: AppState) {
             // Nov 24 (Tyler's video: "song feels a little bit too big"): the Loop and Song switch is only as wide as its words
             // MM-P64: Song mode opens at Caterpillar
             if (state.opens(com.tideclock.messmachine.Feat.SONG)) PickSlider(listOf("Loop" to null, (if (P.songMode) "Song on" else "Song") to null), if (state.songOpen) 1 else 0, { state.songOpen = it == 1 },
-                Modifier.width(if (state.songOpen && UiLook.widthDp < 560) 132.dp else 190.dp), tags = listOf("loop-tab-loop", "loop-song"), tag = "loopside-chips", onColor = C.Yellow, icons = false)
+                Modifier.width(if (state.songOpen && UiLook.widthDp < 560) 132.dp else 190.dp), tags = listOf("loop-tab-loop", "loop-song"), tag = "loopside-chips", icons = false)
             // Fix list E15 (Dec 23 review): the song's keys share what is left, so the close screw keeps its 48 dp (it was
             // squeezed to 5 dp wide with a song open)
             // (on a phone the Loop and Song slider gives up some width for them, so the strip stays one row tall)
@@ -976,7 +976,7 @@ private fun LoopSide(state: AppState, bars: Int) {
             Btn("− Bar", { state.dropBar() }, small = true, tight = true, enabled = P.pat().len > 16, tag = "loop-bar-drop", icon = "Bar minus")
             Btn("+ Bar", { state.addBar() }, small = true, tight = true, enabled = P.pat().len < 128, tag = "loop-bar-add", icon = "Bar plus")
             Btn("Clear loop", { state.clearSlot() }, small = true, tight = true, enabled = P.pat().used(), tier = Tier.Danger, tag = "loop-clear", icon = "Clear loop")
-            Btn("Auto", { state.movesOpen = !state.movesOpen }, on = state.movesOpen, onColor = C.Teal, small = true, tight = true, tag = "moves-open", icon = "Auto")
+            Btn("Auto", { state.movesOpen = !state.movesOpen }, on = state.movesOpen, small = true, tight = true, tag = "moves-open", icon = "Auto")
             if (P.pat().hasMotion()) Btn("Clear auto", { state.clearMoves() }, small = true, tight = true, tier = Tier.Danger, icon = "Clear auto", tag = "clear-moves")
             Btn("Bottle it", { state.bottleIt() }, small = true, tight = true, enabled = P.pat().used(), tag = "bottle", icon = "Bottle it")
         }
@@ -1176,7 +1176,7 @@ fun SettingsTray(state: AppState, kind: String, modifier: Modifier = Modifier) {
                 "wheel" -> Wrap(gap = 6.dp) {
                     Btn("Range ±${state.wheelRange}", { state.cycleWheelRange() }, small = true, tag = "tray-wheel-range")
                     Btn(if (state.wheelAll) "Bends every pad" else "Bends the picked pad", { state.switchWheelAll() }, small = true, tag = "tray-wheel-what")
-                    Btn(if (state.wheelStay) "Stay" else "Spring", { state.switchWheelStay() }, on = state.wheelStay, onColor = C.Teal, small = true, tag = "tray-wheel-stay")
+                    Btn(if (state.wheelStay) "Stay" else "Spring", { state.switchWheelStay() }, on = state.wheelStay, small = true, tag = "tray-wheel-stay")
                     SnapKey(state.snapOn(1), "tray-wheel-snap", Modifier.heightIn(min = 36.dp), glide = state.snapGlideOn()) { state.switchSnap(1) }
                 }
                 "dockfilter" -> DockFilterTray(state)
@@ -1195,7 +1195,7 @@ private fun TrayStripControl(state: AppState, base: String, pad: Int) {
     when (base) {
         "fx" -> if (k.isNotEmpty()) Btn("FX off", { state.fxSendsOff(pad); state.openPadFilter(pad) }, small = true, tight = true, tag = "strip-fx-off")
         "edit" -> if (k.isNotEmpty()) Btn("Hear it", { state.preview(k) }, small = true, tight = true, tag = "strip-edit-hear")
-        "padiano" -> Btn(if (state.padianoKeys) "Keyboard" else "Squares", { state.switchPadianoKeys(!state.padianoKeys) }, small = true, tight = true, onColor = C.Teal, tag = "strip-padiano-keys")
+        "padiano" -> Btn(if (state.padianoKeys) "Keyboard" else "Squares", { state.switchPadianoKeys(!state.padianoKeys) }, small = true, tight = true, tag = "strip-padiano-keys")
         else -> {}
     }
 }

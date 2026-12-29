@@ -40,7 +40,7 @@ fun PerformScreen(state: AppState) {
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             T("PERFORM", size = 11.sp, color = C.Dim, spacing = .12.em)
             PickSlider(listOf("Master" to "FX", "Pad" to "XY square"), state.performSide, { state.pickPerformSide(it) }, Modifier.weight(1f),
-                tags = listOf("perform-master", "perform-pad"), tag = "perform-switch", onColor = C.Pink)
+                tags = listOf("perform-master", "perform-pad"), tag = "perform-switch")
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             // Nov 22 (second video): no row of loops here; the loop readout and the strip it pulls down are on every page
@@ -147,7 +147,7 @@ private fun MixerFaders(state: AppState, pads: List<Int>) {
         androidx.compose.foundation.layout.Box(Modifier.tagged("mixer-bank")) { SliderRow("Bank ${state.bank + 1}", bankLvl, 0f..2f, { "${(it * 100).roundToInt()}%" }, { nv ->
             bankLvl = nv
             state.setBankVol(state.bank, nv.toDouble(), false)
-        }, { state.setBankVol(state.bank, bankLvl.toDouble()) }, accent = C.Yellow) }
+        }, { state.setBankVol(state.bank, bankLvl.toDouble()) }) }
         // MM-P6 (Dec 4, Tyler: "the mixers only showing up to eight different channels"): two rows of 8 that fit the
         // width. It was one sideways-scrolling row, but a Vial takes every touch on landing, so the row never scrolled
         // and pads past the first screen could not be reached.

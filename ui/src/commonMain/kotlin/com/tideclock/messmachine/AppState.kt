@@ -3156,6 +3156,11 @@ class AppState(
         private set
     init { com.tideclock.messmachine.ui.UiLook.id = look }
     fun pickLook(v: String) { val k = keptLook(v); look = k; com.tideclock.messmachine.ui.UiLook.id = k; prefs.edit().putString("look", k).apply(); notes.trail("look $k") }
+    /** MM-DS1 (Dec 28): panel keys are dark with a family stripe; "Filled" (Settings, Buttons) keeps the colour-filled caps. */
+    var keyFill by mutableStateOf(prefs.getBoolean("keyFill", false))
+        private set
+    init { com.tideclock.messmachine.ui.UiLook.fill = keyFill }
+    fun pickKeyFill(v: Boolean) { keyFill = v; com.tideclock.messmachine.ui.UiLook.fill = v; prefs.edit().putBoolean("keyFill", v).apply(); notes.trail("key fill $v") }
     /** Large keys (Nov 21): every key about a quarter bigger, for playing at 70 to 80 percent view size */
     var largeKeys by mutableStateOf(prefs.getBoolean("largeKeys", false))
         private set

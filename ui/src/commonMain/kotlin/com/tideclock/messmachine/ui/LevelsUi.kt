@@ -74,7 +74,7 @@ fun LevelUpCard(state: AppState) {
                 }
             }
             T(l.line, size = 17.sp, color = C.Cream, weight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.padding(top = 10.dp, bottom = 12.dp))
-            Btn("Show me", { state.closeLevelUp() }, on = true, onColor = C.Lime, tag = "levelup-ok", icon = "Go", modifier = Modifier.fillMaxWidth())
+            Btn("Show me", { state.closeLevelUp() }, on = true, tag = "levelup-ok", icon = "Go", modifier = Modifier.fillMaxWidth())
         }
     }
 }

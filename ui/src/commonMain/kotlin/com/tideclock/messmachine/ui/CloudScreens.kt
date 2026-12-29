@@ -371,7 +371,7 @@ private fun AccountPage(state: AppState, s: CloudStore) {
         Column {
             T("SOUNDS", size = 12.sp, color = C.Yellow, spacing = .1.em)
             Btn(if (state.cloudData) "Use mobile data for sounds: on" else "Use mobile data for sounds: off", { state.switchCloudData(!state.cloudData) },
-                on = state.cloudData, onColor = C.Teal, small = true, tag = "acct-data", modifier = Modifier.padding(top = 6.dp))
+                on = state.cloudData, small = true, tag = "acct-data", modifier = Modifier.padding(top = 6.dp))
             T("Off: your own sounds go up and come down on Wi-Fi only.", size = 12.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))
         }
     }

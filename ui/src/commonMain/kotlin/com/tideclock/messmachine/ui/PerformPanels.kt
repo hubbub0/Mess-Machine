@@ -79,8 +79,8 @@ fun FxPanel(state: AppState, xyHeight: Dp = 180.dp) {
             DuckKnob(state)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)) {
                 T(if (state.xyHP) "THIN\nFILTER" else "MUD\nFILTER", size = 13.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
-                Btn("Low pass", { state.switchXyHP(false) }, on = !state.xyHP, small = true, onColor = C.Teal)
-                Btn("High pass", { state.switchXyHP(true) }, on = state.xyHP, small = true, onColor = C.Teal)
+                Btn("Low pass", { state.switchXyHP(false) }, on = !state.xyHP, small = true)
+                Btn("High pass", { state.switchXyHP(true) }, on = state.xyHP, small = true)
             }
             XyPad(state, xyHeight)
         }
@@ -100,7 +100,7 @@ fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T("MASTER · THROWS", size = 13.sp, color = Hw.Brass, spacing = .12.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
             // Dec 16 (MM-P89): Edit turns the throws into settings keys until you tap it again
-            Btn("Set up", { state.throwEdit = !state.throwEdit; if (!state.throwEdit) state.fxEditing = null }, on = state.throwEdit, small = true, tight = true, icon = "Screwdriver", onColor = C.Yellow, tag = "throws-edit")
+            Btn("Set up", { state.throwEdit = !state.throwEdit; if (!state.throwEdit) state.fxEditing = null }, on = state.throwEdit, small = true, tight = true, icon = "Screwdriver", tag = "throws-edit")
             AutomationKey(state)
         }
         FxEditor(state)
@@ -120,7 +120,7 @@ fun MasterThrows(state: AppState, xyHeight: Dp = 180.dp) {
             T(if (state.xyHP) "THIN\nFILTER" else "MUD\nFILTER", size = 13.sp, color = Hw.Brass, spacing = .1.em, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, modifier = Modifier.weight(1f))
             // Fix list E13 (MM-P209): the filter pair is a pick-one, so it is the slider
             PickRow(listOf(Triple("Low pass", "xy-lowpass") { state.switchXyHP(false) }, Triple("High pass", "xy-highpass") { state.switchXyHP(true) }),
-                if (state.xyHP) 1 else 0, Modifier.weight(1.4f), tag = "xyfilter-chips", icons = listOf("Low pass", "High pass"), onColor = C.Teal)
+                if (state.xyHP) 1 else 0, Modifier.weight(1.4f), tag = "xyfilter-chips", icons = listOf("Low pass", "High pass"))
         }
         XyPad(state, xyHeight)
     }
@@ -137,12 +137,12 @@ fun DuckKnob(state: AppState) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.weight(1.5f).tagged("master-duck")) {
             SliderRow("Duck", state.fxKnob(k), 0f..1f, { if (it < .02f) "off" else "${(it * 100).toInt()}%" },
-                { v -> state.setFxKnob(k, v, false) }, { state.setFxKnob(k, state.fxKnob(k), true) }, accent = C.Teal)
+                { v -> state.setFxKnob(k, v, false) }, { state.setFxKnob(k, state.fxKnob(k), true) })
         }
         // Fix list E12 (Dec 23 review: the reverb A/B was buried in Settings): the same Old reverb setting, flipped here
         // while the loop plays (MM-P218, the lead's call for Tyler's A/B)
         PickRow(listOf(Triple("New verb", "verb-new") { state.engineFx.switchOldReverb(false) }, Triple("Old verb", "verb-old") { state.engineFx.switchOldReverb(true) }),
-            if (state.engineFx.oldReverb) 1 else 0, Modifier.weight(1f), tag = "verbab-chips", onColor = C.Teal)
+            if (state.engineFx.oldReverb) 1 else 0, Modifier.weight(1f), tag = "verbab-chips")
     }
 }
 
@@ -421,7 +421,7 @@ fun PianoKeyboard(state: AppState, pad: Int, keysHeight: Dp = 132.dp, filter: Bo
                     // a synth's Padiano on the grid: one tap to its knobs
                     if (isSynth && !synthUp) SynthKey(state, pad)
                     // MM-P152 (Dec 19): XY wears the XY pad icon
-                    Btn("XY", { showXy = !showXy }, on = showXy, onColor = C.Pink, small = true, tight = true, icon = "XY square", tag = "piano-xy-$pad")
+                    Btn("XY", { showXy = !showXy }, on = showXy, small = true, tight = true, icon = "XY square", tag = "piano-xy-$pad")
                     // MM-P152: the settings key wears the screwdriver and hammer of the Dec 15 icon pass
                     if (UiLook.panel) Btn("", { showSet = !showSet }, Modifier.semantics { contentDescription = "Padiano settings" }, small = true, tight = true, icon = "Screwdriver", on = showSet, tier = Tier.Quiet, tag = "piano-set-$pad")
                     else Btn("⚙", { showSet = !showSet }, small = true, tight = true, on = showSet, tier = Tier.Quiet, tag = "piano-set-$pad")
@@ -471,7 +471,7 @@ fun foldedKeys(h: Dp): Dp = maxOf(h + 56.dp, h * 1.25f)
 @Composable
 fun PadianoExtras(state: AppState, pad: Int) {
     val o = state.project.opt(pad)
-    Btn("Glide", { state.setPadOpt(pad) { glide = !glide } }, on = o.glide, onColor = C.Teal, small = true, tight = true, icon = "Glide", tag = "glide-$pad")
+    Btn("Glide", { state.setPadOpt(pad) { glide = !glide } }, on = o.glide, small = true, tight = true, icon = "Glide", tag = "glide-$pad")
 }
 
 /** The Padiano's close key. */
@@ -495,10 +495,10 @@ fun GlideRow(state: AppState, pad: Int) {}
 fun GlideTray(state: AppState, pad: Int) {
     val o = state.project.opt(pad)
     Column(Modifier.fillMaxWidth()) {
-        SliderRow("Glide time", o.glideT.toFloat(), 0f..1f, { "${(it * 1000).toInt()} ms" }, { v -> state.setPadOpt(pad, commit = false) { glideT = v.toDouble() } }, { state.setPadOpt(pad) {} }, accent = C.Teal)
+        SliderRow("Glide time", o.glideT.toFloat(), 0f..1f, { "${(it * 1000).toInt()} ms" }, { v -> state.setPadOpt(pad, commit = false) { glideT = v.toDouble() } }, { state.setPadOpt(pad) {} })
         // MM-P209 (Dec 23): pick-one groups are sliders
         PickRow(listOf(Triple("Always", "glide-always-$pad") { state.setPadOpt(pad) { legato = false } }, Triple("Legato only", "glide-legato-$pad") { state.setPadOpt(pad) { legato = true } }),
-            if (o.legato) 1 else 0, onColor = C.Pink)
+            if (o.legato) 1 else 0)
     }
 }
 
@@ -509,10 +509,10 @@ fun PadianoSettings(state: AppState) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(Modifier.weight(1f)) {
                 PickRow(listOf(Triple("Squares", "pset-squares") { state.switchPadianoKeys(false) }, Triple("Keyboard", "pset-keys") { state.switchPadianoKeys(true) }),
-                    if (state.padianoKeys) 1 else 0, onColor = C.Pink)
+                    if (state.padianoKeys) 1 else 0)
             }
             // MM-P142: Teeth changes how the keys look, never where they are, so it works with both
-            Btn("Teeth", { state.face.switchTeeth() }, on = state.face.teeth, onColor = C.Pink, small = true, tag = "pset-teeth")
+            Btn("Teeth", { state.face.switchTeeth() }, on = state.face.teeth, small = true, tag = "pset-teeth")
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
             T("NOTES", size = 11.sp, color = C.Dim, spacing = .1.em)
@@ -522,12 +522,12 @@ fun PadianoSettings(state: AppState) {
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
             T("SIZE", size = 11.sp, color = C.Dim, spacing = .1.em)
-            Box(Modifier.weight(1f)) { PickRow(listOf("S", "M", "L", "XL", "Full").mapIndexed { z, n -> Triple(n, "pset-size-$z") { state.changePadianoSize(z) } }, state.padianoSize, onColor = C.Pink) }
+            Box(Modifier.weight(1f)) { PickRow(listOf("S", "M", "L", "XL", "Full").mapIndexed { z, n -> Triple(n, "pset-size-$z") { state.changePadianoSize(z) } }, state.padianoSize) }
         }
         // its own line: beside Size the third button ran off the edge on a phone
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
             T("ROWS", size = 11.sp, color = C.Dim, spacing = .1.em)
-            Box(Modifier.weight(1f)) { PickRow((1..3).map { r -> Triple("$r", "pset-rows-$r") { state.changePadianoRows(r) } }, state.padianoRows - 1, onColor = C.Pink) }
+            Box(Modifier.weight(1f)) { PickRow((1..3).map { r -> Triple("$r", "pset-rows-$r") { state.changePadianoRows(r) } }, state.padianoRows - 1) }
         }
     }
 }
@@ -645,8 +645,8 @@ fun ChordSlots(state: AppState, pad: Int, col: Color, oct: Int, folded: Boolean 
             (if (!state.chordPlay) " · showing" else "") +
             (if (state.smashPicking) " · tap boxes to pick them" else if (picks.isEmpty()) "" else if (smashed) " · ${picks.size} of $n" else " · ${picks.size} picked"), modifier = Modifier.weight(1f))
         // MM-P106: Pick turns taps into picking; MM-P102: Smash down to the picks, Unsmash back to every box
-        Btn("Pick chords", { state.smashPicking = !state.smashPicking }, on = state.smashPicking, onColor = C.Lime, small = true, tag = "smash-pick-$pad")
-        if (picks.isNotEmpty()) Btn(if (smashed) "Unsmash" else "Smash", { state.switchSmash(pad) }, on = smashed, onColor = C.Lime, small = true, tag = "smash-$pad")
+        Btn("Pick chords", { state.smashPicking = !state.smashPicking }, on = state.smashPicking, small = true, tag = "smash-pick-$pad")
+        if (picks.isNotEmpty()) Btn(if (smashed) "Unsmash" else "Smash", { state.switchSmash(pad) }, on = smashed, small = true, tag = "smash-$pad")
     }
 }
 
@@ -902,7 +902,7 @@ fun PadFilterStrip(state: AppState, pad: Int, modifier: Modifier = Modifier, hei
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
             T("FILTER", size = 12.sp, color = if (at != null) C.Yellow else C.Dim, spacing = .1.em)
             Note(if (at == null) "open · pad ${pad + 1} ${state.lib.titleOf(k).lowercase()} only" else "cut ${(at.first * 100).toInt()} · res ${(at.second * 100).toInt()}", color = if (at != null) C.Cream else C.Dim, modifier = Modifier.weight(1f))
-            Btn(if (stay) "Stay on" else "Stay", { state.switchFiltStay(pad) }, on = stay, onColor = C.Teal, small = true, tag = "pfilt-stay-$pad")
+            Btn(if (stay) "Stay on" else "Stay", { state.switchFiltStay(pad) }, on = stay, small = true, tag = "pfilt-stay-$pad")
             if (stay && at != null) Btn("Open", { state.openPadFilter(pad) }, small = true, tag = "pfilt-open-$pad")
         }
         Canvas(

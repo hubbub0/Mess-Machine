@@ -210,7 +210,7 @@ private fun ReportCard(state: AppState, cid: String, token: String, title: Strin
         T(title.uppercase(), size = 12.sp, color = C.Yellow, spacing = .1.em)
         T("What is wrong? We look at every report within 24 hours.", size = 12.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
         Wrap {
-            for ((id, word) in state.reportReasons) Btn(word, { state.reportReason = id }, small = true, on = state.reportReason == id, onColor = C.Yellow, tag = "report-r-$id")
+            for ((id, word) in state.reportReasons) Btn(word, { state.reportReason = id }, small = true, on = state.reportReason == id, tag = "report-r-$id")
         }
         Wrap(Modifier.padding(top = 8.dp)) {
             Btn("Send report", { state.sendReport(cid, token, false) }, small = true, enabled = state.reportReason.isNotEmpty(), tag = "report-send")
@@ -234,8 +234,8 @@ private fun ShareExtras(state: AppState, cid: String, mine: Boolean) {
                 size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
             Wrap {
                 Btn("Off", { state.setShare(cid, "off", false) }, small = true, on = mode == "off", enabled = link != null, tag = "share-link-off")
-                Btn("Listen", { state.setShare(cid, "view", false) }, small = true, on = mode == "view", onColor = C.Teal, enabled = link != null, tag = "share-link-view")
-                Btn("Listen and copy", { state.setShare(cid, "copy", false) }, small = true, on = mode == "copy", onColor = C.Teal, enabled = link != null, tag = "share-link-copy")
+                Btn("Listen", { state.setShare(cid, "view", false) }, small = true, on = mode == "view", enabled = link != null, tag = "share-link-view")
+                Btn("Listen and copy", { state.setShare(cid, "copy", false) }, small = true, on = mode == "copy", enabled = link != null, tag = "share-link-copy")
             }
             if (link != null && mode != "off" && link.share_token.isNotEmpty()) {
                 T(state.shareUrl(link.share_token), size = 12.sp, color = C.Cream, weight = FontWeight.Normal, family = Mono, modifier = Modifier.padding(top = 8.dp))
@@ -375,7 +375,7 @@ fun VaultScreen(state: AppState, key: String) {
                     modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp).tagged("vault-credit"),
                 )
                 Wrap(Modifier.padding(top = 4.dp)) {
-                    Btn(if (agreed) "I agree: yes" else "I agree", { agreed = !agreed }, small = true, on = agreed, onColor = C.Teal, enabled = g != null, tag = "vault-agree")
+                    Btn(if (agreed) "I agree: yes" else "I agree", { agreed = !agreed }, small = true, on = agreed, enabled = g != null, tag = "vault-agree")
                     Btn(if (state.vaultBusy) "Sending" else "Send it", { state.vaultSend(key, credit) }, small = true,
                         enabled = agreed && g != null && credit.isNotBlank() && !state.vaultBusy, tag = "vault-send")
                 }

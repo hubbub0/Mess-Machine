@@ -133,7 +133,7 @@ fun LearnScreen(state: AppState) {
                         // MM-P58 (Dec 9, Tyler: "make those something fun... a stoplight with a green light"): GO with its
                         // green lamp lit; a lesson already done reads Again, lamp off
                         if (isDone) Btn("Again", { state.startTutorial(t) }, small = true, on = false, tag = "learn-${t.id}")
-                        else Btn("Go", { state.startTutorial(t) }, small = true, on = true, onColor = C.Lime, tag = "learn-${t.id}", icon = "Go")
+                        else Btn("Go", { state.startTutorial(t) }, small = true, on = true, tag = "learn-${t.id}", icon = "Go")
                     }
                 }
             }

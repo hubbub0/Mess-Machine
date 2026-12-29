@@ -21,7 +21,6 @@ fun NoteModeSwitch(state: AppState, tags: List<String>, modifier: Modifier = Mod
         modifier,
         tags = tags,
         tag = tag,
-        onColor = C.Pink,
         slim = slim,
         icons = icons,
         wrap = wrap,

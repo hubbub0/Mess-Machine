@@ -36,9 +36,9 @@ fun JamListen(state: AppState) {
     val j = state.jam
     Group("Listen", tag = "jam-group") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn("Listen", { j.switch() }, on = j.on, onColor = C.Teal, small = true, tight = true, icon = "Ear", tag = "jam-listen")
+            Btn("Listen", { j.switch() }, on = j.on, small = true, tight = true, icon = "Ear", tag = "jam-listen")
             PickSlider(listOf("What's playing" to null, "Mic" to null), if (j.source == "mic") 1 else 0, { j.pick(if (it == 1) "mic" else "mix") },
-                Modifier.weight(1f), tags = listOf("jam-src-mix", "jam-src-mic"), onColor = C.Teal, icons = false)
+                Modifier.weight(1f), tags = listOf("jam-src-mix", "jam-src-mic"), icons = false)
         }
         if (j.on) {
             val h = j.heard
@@ -76,7 +76,7 @@ fun JamListen(state: AppState) {
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Btn("Use this key", { j.useKey() }, enabled = named && !j.messFits(), small = true, tight = true, icon = "Key and scale", tag = "jam-use", modifier = Modifier.weight(1f))
-                Btn("Keep on", { j.switchStay() }, on = j.stay, onColor = C.Teal, small = true, tight = true, icon = "Stay", tag = "jam-stay")
+                Btn("Keep on", { j.switchStay() }, on = j.stay, small = true, tight = true, icon = "Stay", tag = "jam-stay")
             }
         }
     }

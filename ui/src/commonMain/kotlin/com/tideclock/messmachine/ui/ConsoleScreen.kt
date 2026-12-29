@@ -65,10 +65,10 @@ fun ConsoleScreen(state: AppState) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
             Heading("M(ess)(y) Desk", size = 18.sp, modifier = Modifier.weight(1f))
             Btn(if (arranging) "Done" else "Arrange", { state.consoleEdit = !state.consoleEdit }, small = true,
-                on = arranging, onColor = C.Pink, enabled = !state.locked, tag = "console-edit")
+                on = arranging, enabled = !state.locked, tag = "console-edit")
         }
         Wrap(Modifier.padding(bottom = 10.dp), gap = 6.dp) {
-            for ((k, d) in state.desks.withIndex()) Btn(d.name, { state.switchDesk(k) }, on = k == state.deskIdx, onColor = C.Teal, small = true, enabled = !state.locked, tag = "desk-$k")
+            for ((k, d) in state.desks.withIndex()) Btn(d.name, { state.switchDesk(k) }, on = k == state.deskIdx, small = true, enabled = !state.locked, tag = "desk-$k")
             if (arranging) Btn("+ New", { state.newDesk() }, small = true, tag = "desk-new")
         }
         if (arranging) {
@@ -274,8 +274,8 @@ private fun ModuleBody(state: AppState, m: Module) {
         "xy" -> Column {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
                 T(if (state.xyHP) "THIN" else "MUD", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
-                Btn("LP", { state.switchXyHP(false) }, on = !state.xyHP, small = true, onColor = C.Teal)
-                Btn("HP", { state.switchXyHP(true) }, on = state.xyHP, small = true, onColor = C.Teal)
+                Btn("LP", { state.switchXyHP(false) }, on = !state.xyHP, small = true)
+                Btn("HP", { state.switchXyHP(true) }, on = state.xyHP, small = true)
             }
             // Fix list D17: the pad fills its piece under the LP / HP row (the piece's height less 3 dp each side and
             // that row), so a piece made taller (the Smash's, beside the throws) is filled and none is clipped
@@ -300,8 +300,8 @@ private fun ModuleBody(state: AppState, m: Module) {
             Select(P.scale, Theory.SCALES.keys.map { it to it }, { state.setScale(it) })
             Select(chordName(state.chordMode), chordOptions(P.scale, P.root), { state.pickChordMode(it) })
             if (state.chordMode != "off") {
-                Btn("Play", { state.switchChordPlay(true) }, on = state.chordPlay, small = true, onColor = C.Teal)
-                Btn("Show", { state.switchChordPlay(false) }, on = !state.chordPlay, small = true, onColor = C.Pink)
+                Btn("Play", { state.switchChordPlay(true) }, on = state.chordPlay, small = true)
+                Btn("Show", { state.switchChordPlay(false) }, on = !state.chordPlay, small = true)
             }
         }
         "beat" -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -323,7 +323,7 @@ private fun EmptyModule(msg: String) {
 @Composable
 private fun TransportModule(state: AppState) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(end = 4.dp)) {
-        Btn(if (state.playing) "❚❚" else "▶ Play", { state.togglePlay() }, on = state.playing, onColor = C.Yellow, tag = "cplay", modifier = Modifier.weight(1.2f))
+        Btn(if (state.playing) "❚❚" else "▶ Play", { state.togglePlay() }, on = state.playing, tag = "cplay", modifier = Modifier.weight(1.2f))
         Btn("■", { state.stop() }, modifier = Modifier.weight(.6f))
         RecBtn(state, Modifier.weight(1f))
         Btn("${state.project.bpm} BPM", { state.overlay = Overlay.Tempo }, modifier = Modifier.weight(1.1f))

@@ -71,7 +71,7 @@ fun RollScreen(state: AppState) {
         val lo = state.rollLo.coerceIn(Theory.ROLL_LO, Theory.ROLL_HI - 24)
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val keyText = "${Theory.NN[P.root]} ${P.scale.lowercase()}" + (if (state.chordMode != "off") " · " + chordName(state.chordMode) else "") + if (state.keysBarOpen) " ▴" else " ▾"
-            Btn(keyText, { state.switchKeysBar() }, on = state.keysBarOpen, onColor = C.Pink, small = true, tight = true, tag = "roll-key", modifier = Modifier.weight(1f))
+            Btn(keyText, { state.switchKeysBar() }, on = state.keysBarOpen, small = true, tight = true, tag = "roll-key", modifier = Modifier.weight(1f))
             Octopus("${Theory.noteName(lo)} to ${Theory.noteName(lo + 24)}", (lo + 24 < Theory.ROLL_HI), (lo > Theory.ROLL_LO), { state.rollOctave(it) },
                 Modifier.width(78.dp).height(54.dp), tag = "roll-octopus")
             Btn("Clear", { state.clearNotes() }, small = true, tight = true, icon = "Clear", tier = Tier.Danger, enabled = k.isNotEmpty() && pat.notes(k).isNotEmpty(), tag = "roll-clear")
@@ -88,7 +88,7 @@ fun RollScreen(state: AppState) {
             if (rollWide) NoteModeSwitch(state, listOf("roll-mode-notes", "roll-mode-inkey", "roll-mode-chords"), Modifier.weight(1f), tag = "roll-mode-chips")
             PickSlider(listOf("1 step" to "Note 16th", "2 steps" to "Note 8th", "Beat" to "Note quarter", "Half" to "Note half", "Bar" to "Note whole"),
                 lens.indexOfFirst { it.first == state.noteLen }.coerceAtLeast(0), { state.noteLen = lens[it].first },
-                Modifier.weight(1f), tags = lens.map { "notelen-${it.first}" }, tag = "notelen-chips", onColor = C.Teal)
+                Modifier.weight(1f), tags = lens.map { "notelen-${it.first}" }, tag = "notelen-chips")
         }
         if (k.isEmpty()) {
             Note("Pick a pad with a sound.", color = C.Yellow)

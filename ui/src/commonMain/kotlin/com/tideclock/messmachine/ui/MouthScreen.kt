@@ -30,7 +30,7 @@ fun MouthScreen(state: AppState) {
     val k = P.kit.getOrNull(pad).orEmpty()
     ScrollPane(hPad = 14.dp, vPad = 0.dp) {
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Btn(if (state.mouthOn) "● Listening" else "○ Listen", { state.switchMouth() }, on = state.mouthOn, onColor = C.Pink, tag = "mouth-toggle")
+            Btn(if (state.mouthOn) "● Listening" else "○ Listen", { state.switchMouth() }, on = state.mouthOn, tag = "mouth-toggle")
             // MM-P57 (Dec 9, Tyler: "the text seems really really small"): body text at the app's normal size
             T(if (k.isEmpty()) "Pick a pad with a sound first." else "Moves pad ${pad + 1}, ${state.lib.titleOf(k).lowercase()}", size = 15.sp, color = C.Cream, weight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.weight(1f))
         }
@@ -42,8 +42,8 @@ fun MouthScreen(state: AppState) {
         PanelHeading("WHEN YOU GO QUIET", modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
         // MM-P209 (Dec 23): pick-one groups are sliders
         PickRow(listOf(Triple("Stay put", "mouth-stay") { state.switchMouthStay(true) }, Triple("Spring back", "mouth-letgo") { state.switchMouthStay(false) }),
-            if (state.mouthStay) 0 else 1, tag = "mouth-quiet-chips", icons = listOf("Stay", "Spring"), onColor = C.Teal)
-        SliderRow("Sensitivity", -state.mouthGate, 20f..70f, { "quiet under -${it.toInt()} dB" }, { state.changeMouthGate(-it) }, {}, accent = C.Pink)
+            if (state.mouthStay) 0 else 1, tag = "mouth-quiet-chips", icons = listOf("Stay", "Spring"))
+        SliderRow("Sensitivity", -state.mouthGate, 20f..70f, { "quiet under -${it.toInt()} dB" }, { state.changeMouthGate(-it) }, {})
         T(" ", size = 30.sp)
     }
 }

@@ -281,7 +281,7 @@ internal fun VoxKnobsBody(state: AppState, o: Vox.Organ) {
         }
         T(o.what, size = 12.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(bottom = 4.dp).tagged("vox-what"))
         for ((i, name) in o.knobs.withIndex()) {
-            SliderRow(name, state.voxKnob(o.id, i), 0f..1f, { Vox.label(o.id, i, it) }, { x -> state.setVoxKnob(o.id, i, x); state.liveRoom.touched("vox") }, {}, accent = col)
+            SliderRow(name, state.voxKnob(o.id, i), 0f..1f, { Vox.label(o.id, i, it) }, { x -> state.setVoxKnob(o.id, i, x); state.liveRoom.touched("vox") }, {})
         }
     }
 }

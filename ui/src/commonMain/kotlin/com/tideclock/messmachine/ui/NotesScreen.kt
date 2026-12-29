@@ -107,7 +107,7 @@ fun NotesScreen(state: AppState) {
         }
         if (!state.notes.keyless) NoteKeyCard(state)
         if (state.notes.hasKey) Row(Modifier.padding(bottom = 12.dp)) {
-            Btn(if (state.quickSendNow) "Quick notes: send right away" else "Quick notes: wait on the phone", { state.switchQuickSendNow() }, on = state.quickSendNow, onColor = C.Teal, small = true, tag = "notes-sendnow")
+            Btn(if (state.quickSendNow) "Quick notes: send right away" else "Quick notes: wait on the phone", { state.switchQuickSendNow() }, on = state.quickSendNow, small = true, tag = "notes-sendnow")
         }
         Row(Modifier.padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             T("Your notes", size = 16.sp, modifier = Modifier.weight(1f))
@@ -166,7 +166,7 @@ fun Guide(state: AppState) {
                 for (line in items) T("• $line", size = 13.sp, weight = FontWeight.Medium)
             }
             Row(Modifier.padding(top = 10.dp)) {
-                Btn(if (state.guideOn) "Shows on each new build" else "Hidden on new builds", { state.switchGuide(!state.guideOn) }, on = state.guideOn, onColor = C.Teal, small = true)
+                Btn(if (state.guideOn) "Shows on each new build" else "Hidden on new builds", { state.switchGuide(!state.guideOn) }, on = state.guideOn, small = true)
             }
         }
     }
@@ -204,7 +204,7 @@ fun NoteKeyCard(state: AppState) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 T("Send without the browser", size = 15.sp, modifier = Modifier.weight(1f))
-                Btn(if (open) "Hide" else if (state.notes.hasKey) "Key in ✓" else "Set up", { open = !open }, on = state.notes.hasKey, onColor = C.Teal, small = true, tag = "notekey-open")
+                Btn(if (open) "Hide" else if (state.notes.hasKey) "Key in ✓" else "Set up", { open = !open }, on = state.notes.hasKey, small = true, tag = "notekey-open")
             }
             if (open) {
                 T(

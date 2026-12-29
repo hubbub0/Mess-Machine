@@ -119,22 +119,22 @@ fun MovesPanel(state: AppState, onClose: () -> Unit = { state.movesOpen = false 
         }
         Note("${t.name}: bottom is ${t.lo}${t.unit}, top is ${t.hi}${t.unit}. the whole loop, ${n / 16} bar${if (n > 16) "s" else ""}.", modifier = Modifier.padding(top = 4.dp))
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn("Draw", { erase = false }, on = !erase, onColor = C.Teal, small = true, tight = true, tag = "moves-draw")
-            Btn("Erase", { erase = true }, on = erase, onColor = C.Pink, small = true, tight = true, tag = "moves-erase")
+            Btn("Draw", { erase = false }, on = !erase, small = true, tight = true, tag = "moves-draw")
+            Btn("Erase", { erase = true }, on = erase, small = true, tight = true, tag = "moves-erase")
             Btn("Smooth", { state.smoothLane(lane) }, small = true, tight = true, tag = "moves-smooth")
             Btn("Clear lane", { state.clearLane(lane) }, small = true, tight = true, tier = Tier.Danger, tag = "moves-clear")
         }
         // the quantize for curves: a shape stamped every beat, half bar or bar
         Wrap(Modifier.padding(top = 8.dp).tagged("moves-shape-chips"), gap = 6.dp) {
             for ((sh, n) in listOf(0 to "Hold", 1 to "Ramp ↑", 2 to "Ramp ↓", 3 to "Triangle", 4 to "Sine", 5 to "Saw", 6 to "Square")) {
-                Btn(n, { shape = sh }, on = shape == sh, onColor = C.Yellow, small = true, tight = true, tag = "moves-shape-$sh")
+                Btn(n, { shape = sh }, on = shape == sh, small = true, tight = true, tag = "moves-shape-$sh")
             }
         }
         Row(Modifier.padding(top = 6.dp).tagged("moves-span-chips"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             T("EVERY", size = 11.sp, color = C.Dim, spacing = .1.em)
-            for ((sp, n) in listOf(4 to "Beat", 8 to "Half bar", 16 to "Bar")) Btn(n, { span = sp }, on = span == sp, onColor = C.Yellow, small = true, tight = true, tag = "moves-span-$sp")
+            for ((sp, n) in listOf(4 to "Beat", 8 to "Half bar", 16 to "Bar")) Btn(n, { span = sp }, on = span == sp, small = true, tight = true, tag = "moves-span-$sp")
         }
-        SliderRow("Strength", strength, 0f..1f, { "${(it * 100).toInt()}%" }, { strength = it }, { }, accent = C.Yellow)
+        SliderRow("Strength", strength, 0f..1f, { "${(it * 100).toInt()}%" }, { strength = it }, { })
         Btn("Stamp the shape", { state.stampLane(lane, shape, span, strength) }, small = true, tag = "moves-stamp")
     }
 }

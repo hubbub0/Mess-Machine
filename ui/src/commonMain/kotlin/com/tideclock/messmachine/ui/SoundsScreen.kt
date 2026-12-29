@@ -85,8 +85,8 @@ fun SoundsScreen(state: AppState, pickFor: Int?) {
         Wrap(Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), gap = 6.dp) {
             Btn("By type", { state.soundsMode = "type"; q = "" }, on = mode == "type", small = true, tag = "mode-type")
             Btn("By jar", { state.soundsMode = "jar"; q = "" }, on = mode == "jar", small = true, tag = "mode-jar")
-            Btn("★ Starred", { state.soundsMode = "fav"; q = "" }, on = mode == "fav", small = true, onColor = C.Pink, tag = "mode-fav")
-            Btn("Packs", { state.overlay = com.tideclock.messmachine.Overlay.Packs; if (state.packOffers == null) state.refreshPacks() }, small = true, onColor = C.Teal, tag = "open-packs")
+            Btn("★ Starred", { state.soundsMode = "fav"; q = "" }, on = mode == "fav", small = true, tag = "mode-fav")
+            Btn("Packs", { state.overlay = com.tideclock.messmachine.Overlay.Packs; if (state.packOffers == null) state.refreshPacks() }, small = true, tag = "open-packs")
         }
         when (mode) {
             "type" -> {
@@ -94,14 +94,14 @@ fun SoundsScreen(state: AppState, pickFor: Int?) {
                     Btn("All", { state.soundsType = "" }, on = state.soundsType.isEmpty(), small = true, tag = "type-all")
                     for (t in Library.TYPES) {
                         val n = state.lib.sounds.count { it.type == t[0] }
-                        Btn("${t[1]} $n", { state.soundsType = t[0] }, on = state.soundsType == t[0], small = true, onColor = C.Teal, icon = "Type ${t[0]}", tag = "type-${t[0]}")
+                        Btn("${t[1]} $n", { state.soundsType = t[0] }, on = state.soundsType == t[0], small = true, icon = "Type ${t[0]}", tag = "type-${t[0]}")
                     }
                 }
                 Row(Modifier.fadeScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 10.dp).tagged("mood-chips"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     T("FEEL", size = 11.sp, color = C.Dim, spacing = .1.em)
                     for (qq in Library.QUALITIES) {
                         val on = qq[0] in state.soundsTags
-                        Btn(qq[1], { state.soundsTags = if (on) state.soundsTags - qq[0] else state.soundsTags + qq[0] }, on = on, small = true, onColor = C.Pink, tag = "feel-${qq[0]}")
+                        Btn(qq[1], { state.soundsTags = if (on) state.soundsTags - qq[0] else state.soundsTags + qq[0] }, on = on, small = true, tag = "feel-${qq[0]}")
                     }
                 }
             }

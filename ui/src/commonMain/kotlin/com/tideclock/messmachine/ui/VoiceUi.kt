@@ -39,7 +39,7 @@ import com.tideclock.messmachine.Vocal
 fun SingKey(state: AppState, pad: Int) {
     val on = state.vocal.singPad == pad
     // MM-P151 (Dec 19): beside the octopus, the singing face with "Sing" under it
-    Btn(if (on) "Singing" else "Sing", { state.vocal.switchSing(pad) }, on = on, onColor = C.Pink, small = true, tight = true, icon = "Type voice", tag = "piano-sing-$pad")
+    Btn(if (on) "Singing" else "Sing", { state.vocal.switchSing(pad) }, on = on, small = true, tight = true, icon = "Type voice", tag = "piano-sing-$pad")
 }
 
 /** MM-P144: over the keys while singing: the note it hears and the note it plays, so a wrong guess shows from a wrong note. */
@@ -106,7 +106,7 @@ fun BeatboxCard(state: AppState) {
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Btn(if (v.beatOn) "Listening" else "Listen", { v.switchBeat() }, on = v.beatOn, onColor = C.Pink, enabled = v.trained, small = true, icon = "Mouth", tag = "beatbox-listen")
+                Btn(if (v.beatOn) "Listening" else "Listen", { v.switchBeat() }, on = v.beatOn, enabled = v.trained, small = true, icon = "Mouth", tag = "beatbox-listen")
                 // MM-P148: plain about the speaker
                 Note("Works on the speaker, but headphones are best. It ignores the app's own sound. Training is silent: the pad lights. Not sure plays nothing (its guess flashes on the Beatbox key).", modifier = Modifier.weight(1f).tagged("beatbox-note"))
             }
@@ -186,10 +186,10 @@ fun LivePlayPanel(state: AppState) {
             }
             // Fix list E5: the two keys wrap onto two lines when the row is too narrow (HEAR ME LIVE was cut to "..." at 344 dp)
             Wrap(gap = 8.dp) {
-                Btn(if (v.testing) "Testing..." else "Delay test", { v.startTest() }, on = v.testing, onColor = C.Yellow, small = true, icon = "Stopwatch", tag = "live-test")
+                Btn(if (v.testing) "Testing..." else "Delay test", { v.startTest() }, on = v.testing, small = true, icon = "Stopwatch", tag = "live-test")
                 // MM-P212 (Dec 23): the key shows the measured delay and always answers a tap: on, or a line saying why not
                 val ms = if (v.testMs >= 0f) " · ${v.testMs.toInt()} ms" else ""
-                Btn((if (v.liveOn) "Live on" else "Hear me live") + ms, { v.switchLive() }, on = v.liveOn, onColor = C.Pink, small = true, icon = "Headphones", tag = "live-switch")
+                Btn((if (v.liveOn) "Live on" else "Hear me live") + ms, { v.switchLive() }, on = v.liveOn, small = true, icon = "Headphones", tag = "live-switch")
             }
             val ms = v.testMs
             T(if (v.testing) "Listening for two seconds..." else if (ms < 0 && v.testVerdict.isEmpty()) "Plug in wired headphones, then run the delay test."
@@ -202,7 +202,7 @@ fun LivePlayPanel(state: AppState) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1f).tagged("live-mic-level")) {
                     SliderRow("Mic level", v.micDb, com.tideclock.messmachine.Vocal.MIC_DB_MIN..com.tideclock.messmachine.Vocal.MIC_DB_MAX,
-                        { (if (it > 0f) "+" else "") + com.tideclock.messmachine.platform.fmt(it.toDouble(), 1) + " dB" }, { v.setMicLevel(it) }, {}, accent = C.Pink)
+                        { (if (it > 0f) "+" else "") + com.tideclock.messmachine.platform.fmt(it.toDouble(), 1) + " dB" }, { v.setMicLevel(it) }, {})
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     InputLamp(v.liveOn && v.inClip, Modifier.size(16.dp).tagged("live-clip"))
@@ -212,7 +212,7 @@ fun LivePlayPanel(state: AppState) {
             // MM-P228 (Dec 23): Duck for the live chain: its reverb and echo tails sink while you play or sing
             Box(Modifier.fillMaxWidth().tagged("live-duck")) {
                 SliderRow("Duck", state.engineFx.liveDuck, 0f..1f, { if (it < .02f) "off" else "${(it * 100).toInt()}%" },
-                    { state.engineFx.moveLiveDuck(it, false) }, { state.engineFx.moveLiveDuck(state.engineFx.liveDuck, true) }, accent = C.Pink)
+                    { state.engineFx.moveLiveDuck(it, false) }, { state.engineFx.moveLiveDuck(state.engineFx.liveDuck, true) })
             }
             if (v.liveOn) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {

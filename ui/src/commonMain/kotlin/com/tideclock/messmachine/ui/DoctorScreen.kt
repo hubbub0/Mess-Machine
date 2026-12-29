@@ -105,7 +105,7 @@ fun DoctorScreen(state: AppState, key: String) {
             if (folded) Btn(if (looping) "■ Stop" else "Play", {
                 if (looping) { looping = false; state.engine.stopPreviews() } else { state.engine.stopPreviews(); state.preview(key) }
             }, small = true, tight = true, icon = "Play", tag = "folded-sample-play")
-            FoldTab(state, com.tideclock.messmachine.Folds.SAMPLE, "fold-sample", accent = C.Lime)
+            FoldTab(state, com.tideclock.messmachine.Folds.SAMPLE, "fold-sample")
         }
         if (!folded) {
         // a loop also says its tempo, and any sound its key when that could be measured for sure
@@ -202,12 +202,12 @@ fun DoctorScreen(state: AppState, key: String) {
             Btn("Loop", {
                 looping = !looping
                 if (looping) smp?.let { state.engine.preview(it, e, 0, true) } else state.engine.stopPreviews()
-            }, on = looping, onColor = C.Pink, small = true, tight = true, icon = "Snake", tag = "dk-loop")
+            }, on = looping, small = true, tight = true, icon = "Snake", tag = "dk-loop")
             Btn("Zoom", {
                 if (zoomed) { v0 = 0.0; v1 = 1.0 }
                 else { val pad = (e.en - e.st) * .08; v0 = (e.st - pad).coerceAtLeast(0.0); v1 = (e.en + pad).coerceAtMost(1.0) }
-            }, on = zoomed, onColor = C.Teal, small = true, tight = true, icon = "Magnifier", tag = "dk-zoom")
-            Btn("Snap", { snap = !snap }, on = snap, onColor = C.Teal, small = true, tight = true, icon = "Magnet", tag = "dk-snap")
+            }, on = zoomed, small = true, tight = true, icon = "Magnifier", tag = "dk-zoom")
+            Btn("Snap", { snap = !snap }, on = snap, small = true, tight = true, icon = "Magnet", tag = "dk-snap")
             Btn("Keep", { state.saveEditAsNew(key) }, small = true, tight = true, icon = "Bottle it", tag = "dk-keep")
             Btn("Share", { state.shareSoundWav(key) }, small = true, tight = true, icon = "Share", tag = "dk-share")
             // MM-P209: the one delete rule; tossing a Workbench sound cannot be undone (two taps), Reset can (one tap, Undo)
@@ -230,10 +230,10 @@ fun DoctorScreen(state: AppState, key: String) {
             if (chopMode == "equal") {
                 val ns = listOf(2, 4, 8, 16)
                 PickSlider(ns.map { "$it" to "Pizza $it" }, ns.indexOf(chopN).coerceAtLeast(0), { chopN = ns[it]; cuts = equalCuts(ns[it]) },
-                    Modifier.padding(top = 8.dp), tags = ns.map { "slices-$it" }, tag = "slice-chips", onColor = C.Teal)
+                    Modifier.padding(top = 8.dp), tags = ns.map { "slices-$it" }, tag = "slice-chips")
             }
-            if (chopMode == "auto") SliderRow("Sensitivity", sens, 0f..1f, { "${(it * 100).roundToInt()}" }, { sens = it }, { refreshCuts() }, accent = C.Teal, icon = "Threshold")
-            if (chopMode == "auto") SliderRow("Gap", gapMs, 20f..500f, { "${it.roundToInt()} ms" }, { gapMs = it }, { refreshCuts() }, accent = C.Teal, icon = "Chop gap")
+            if (chopMode == "auto") SliderRow("Sensitivity", sens, 0f..1f, { "${(it * 100).roundToInt()}" }, { sens = it }, { refreshCuts() }, icon = "Threshold")
+            if (chopMode == "auto") SliderRow("Gap", gapMs, 20f..500f, { "${it.roundToInt()} ms" }, { gapMs = it }, { refreshCuts() }, icon = "Chop gap")
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 T("${cuts.count { it > e.st && it < e.en } + 1} slices", size = 13.sp, color = C.Yellow, modifier = Modifier.weight(1f))
                 Btn("Clear", { cuts = emptyList() }, small = true, tight = true, tier = Tier.Danger, tag = "chop-clear")
@@ -268,18 +268,18 @@ fun DoctorScreen(state: AppState, key: String) {
             state.liveRoom.takes.flags(key)?.let { fl ->
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp).tagged("doc-take"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Btn("Clean", { state.liveRoom.takes.toggle(key, com.tideclock.messmachine.TakeKeep.CLEAN) { nk -> state.overlay = com.tideclock.messmachine.Overlay.Doctor(nk) } },
-                        on = fl and com.tideclock.messmachine.TakeKeep.CLEAN != 0, onColor = C.Teal, small = true, icon = "Ghost", tag = "doc-take-clean", modifier = Modifier.weight(1f))
+                        on = fl and com.tideclock.messmachine.TakeKeep.CLEAN != 0, small = true, icon = "Ghost", tag = "doc-take-clean", modifier = Modifier.weight(1f))
                     Btn("Dry room", { state.liveRoom.takes.toggle(key, com.tideclock.messmachine.TakeKeep.DRY) { nk -> state.overlay = com.tideclock.messmachine.Overlay.Doctor(nk) } },
-                        on = fl and com.tideclock.messmachine.TakeKeep.DRY != 0, onColor = C.Teal, small = true, icon = "Dry room", tag = "doc-take-dry", modifier = Modifier.weight(1f))
+                        on = fl and com.tideclock.messmachine.TakeKeep.DRY != 0, small = true, icon = "Dry room", tag = "doc-take-dry", modifier = Modifier.weight(1f))
                 }
             }
             // SE-1: Stretch or Grain
             val pitches = listOf("auto" to ("Auto" to "Auto"), "stretch" to ("Stretch" to "Taffy"), "grain" to ("Grain" to "Granular"))
             PickSlider(pitches.map { it.second }, pitches.indexOfFirst { it.first == e.pitch }.coerceAtLeast(0), { i -> upd(true) { pitch = pitches[i].first } },
-                Modifier.padding(top = 10.dp), tags = pitches.map { "pitch-${it.first}" }, tag = "pitch-chips", onColor = C.Teal)
+                Modifier.padding(top = 10.dp), tags = pitches.map { "pitch-${it.first}" }, tag = "pitch-chips")
             // SE-3: bake, for anything that is not plain Stretch
             if (e.pitch != "stretch") Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Btn(if (e.bake) "Baked" else "Bake it", { upd(true) { bake = !bake } }, on = e.bake, onColor = C.Teal, small = true, icon = "Bake", tag = "bake-it")
+                Btn(if (e.bake) "Baked" else "Bake it", { upd(true) { bake = !bake } }, on = e.bake, small = true, icon = "Bake", tag = "bake-it")
                 val bs = state.bakeState(key)
                 if (bs == "baking" || bs == "too long" || bs == "full") T(when (bs) { "baking" -> "Baking"; "too long" -> "Over 6 s: too long to bake"; else -> "Bake memory full" },
                     size = 12.sp, color = C.Dim, modifier = Modifier.padding(start = 10.dp))
@@ -289,7 +289,7 @@ fun DoctorScreen(state: AppState, key: String) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 val bars = listOf(.25 to "1 beat", .5 to "2 beats", 1.0 to "1 bar", 2.0 to "2 bars", 4.0 to "4 bars")
                 PickSlider(bars.map { it.second to (if (it.first < 1.0) "Fit beat" else "Fit bar") }, bars.indexOfFirst { it.first == fitBars }.coerceAtLeast(0), { fitBars = bars[it].first },
-                    Modifier.weight(1f), tag = "fit-chips", onColor = C.Teal)
+                    Modifier.weight(1f), tag = "fit-chips")
                 Btn("Fit", { state.fitToTempo(key, fitBars); e = state.project.edit(key).copy() }, small = true, tight = true, icon = "Coffin", tag = "fit-go")
             }
             // SE-5, SE-7: what Hold (and a finger, for Sustain) does with it
@@ -313,10 +313,10 @@ fun DoctorScreen(state: AppState, key: String) {
             SliderRow("Volume", e.vol.toFloat(), 0f..2f, { "${(it * 100).roundToInt()}%" }, { v -> upd(false) { vol = v.toDouble() } }, { upd(true) {} }, icon = "Shape volume")
             SliderRow("Tune", e.tune.toFloat(), -24f..24f, { "${if (it > 0) "+" else ""}${it.roundToInt()} st" }, { v -> upd(false) { tune = v.roundToInt().toDouble() } }, { upd(true) {} }, steps = 47, icon = "Shape pitch")
             SliderRow("Fine", e.fine.toFloat(), -100f..100f, { "${it.roundToInt()} ct" }, { v -> upd(false) { fine = v.roundToInt().toDouble() } }, { upd(true) {} }, icon = "Shape fine")
-            SliderRow("Pan", e.pan.toFloat(), -1f..1f, { if (abs(it) < .02f) "center" else if (it < 0) "${(-it * 100).roundToInt()}% left" else "${(it * 100).roundToInt()}% right" }, { v -> upd(false) { pan = v.toDouble() } }, { upd(true) {} }, accent = C.Teal, icon = "Shape pan")
-            SliderRow("Tone", e.tone.toFloat(), -1f..1f, { if (abs(it) < .02f) "open" else if (it < 0) "darker ${(-it * 100).roundToInt()}" else "thinner ${(it * 100).roundToInt()}" }, { v -> upd(false) { tone = v.toDouble() } }, { upd(true) {} }, accent = C.Teal, icon = "Shape tone")
-            SliderRow("Attack", e.att.toFloat(), 0f..1f, { "${(it * 1000).roundToInt()} ms" }, { v -> upd(false) { att = v.toDouble() } }, { upd(true) {} }, accent = C.Yellow, icon = "Shape attack")
-            SliderRow("Release", e.rel.toFloat(), 0f..1.5f, { "${(it * 1000).roundToInt()} ms" }, { v -> upd(false) { rel = v.toDouble() } }, { upd(true) {} }, accent = C.Yellow, icon = "Shape release")
+            SliderRow("Pan", e.pan.toFloat(), -1f..1f, { if (abs(it) < .02f) "center" else if (it < 0) "${(-it * 100).roundToInt()}% left" else "${(it * 100).roundToInt()}% right" }, { v -> upd(false) { pan = v.toDouble() } }, { upd(true) {} }, icon = "Shape pan")
+            SliderRow("Tone", e.tone.toFloat(), -1f..1f, { if (abs(it) < .02f) "open" else if (it < 0) "darker ${(-it * 100).roundToInt()}" else "thinner ${(it * 100).roundToInt()}" }, { v -> upd(false) { tone = v.toDouble() } }, { upd(true) {} }, icon = "Shape tone")
+            SliderRow("Attack", e.att.toFloat(), 0f..1f, { "${(it * 1000).roundToInt()} ms" }, { v -> upd(false) { att = v.toDouble() } }, { upd(true) {} }, icon = "Shape attack")
+            SliderRow("Release", e.rel.toFloat(), 0f..1.5f, { "${(it * 1000).roundToInt()} ms" }, { v -> upd(false) { rel = v.toDouble() } }, { upd(true) {} }, icon = "Shape release")
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Btn("Normalize", { upd(true) { norm = !norm } }, on = e.norm, small = true, icon = "Steamroller", tag = "doc-norm")
                 // Dec 16 (MM-P104): steady room noise out (hiss, hum, fan), learned from the take's quietest half second
@@ -378,7 +378,7 @@ private fun PullCard(
     Column(Modifier.fillMaxWidth().padding(top = 8.dp).tagged("pull-card")) {
         T("PARTS", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(bottom = 4.dp))
         Wrap(gap = 6.dp) {
-            for ((p, n) in parts) Btn(n, { setWays(if (p in ways) ways - p else ways + (p to AppState.PullWay.LOOP)) }, on = p in ways, onColor = C.Teal, small = true, tag = "pull-part-$p")
+            for ((p, n) in parts) Btn(n, { setWays(if (p in ways) ways - p else ways + (p to AppState.PullWay.LOOP)) }, on = p in ways, small = true, tag = "pull-part-$p")
         }
         Note("Guitar and keys stay inside Everything else: no model pulls them apart cleanly yet.", Modifier.padding(top = 6.dp))
         for ((p, n) in parts) {
@@ -386,11 +386,11 @@ private fun PullCard(
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 T(n, size = 13.sp, lines = 1, modifier = Modifier.widthIn(min = 64.dp, max = 120.dp))
                 PickSlider(wayNames.map { it.second to null }, wayNames.indexOfFirst { it.first == w }, { i -> setWays(ways + (p to wayNames[i].first)) },
-                    Modifier.weight(1f), tags = wayNames.map { "pull-way-$p-${it.first.name.lowercase()}" }, tag = "pull-way-$p", onColor = C.Teal, icons = false)
+                    Modifier.weight(1f), tags = wayNames.map { "pull-way-$p-${it.first.name.lowercase()}" }, tag = "pull-way-$p", icons = false)
             }
         }
         if (ways.size < parts.size) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Btn("The rest", { setRest(!rest) }, on = rest, onColor = C.Teal, small = true, tag = "pull-rest")
+            Btn("The rest", { setRest(!rest) }, on = rest, small = true, tag = "pull-rest")
             Note(if (ways.isEmpty()) "the whole sound, as one loop" else "everything not picked, as one loop", Modifier.weight(1f))
         }
         Btn("Go", { state.pullApart(key, ways, rest) { if (state.pullHits.isEmpty()) state.overlay = null } }, small = true, tag = "pull-go", modifier = Modifier.padding(top = 10.dp))
@@ -401,7 +401,7 @@ private fun PullCard(
             T("DRUM HITS TO KEEP", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
             for ((i, h) in hits.withIndex()) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Btn("Hear", { state.preview(h.first) }, small = true, tight = true, tag = "pull-hit-hear-$i")
-                Btn(h.second.replaceFirstChar { it.uppercase() }, { keep = if (h.first in keep) keep - h.first else keep + h.first }, on = h.first in keep, onColor = C.Teal, small = true, tag = "pull-hit-keep-$i")
+                Btn(h.second.replaceFirstChar { it.uppercase() }, { keep = if (h.first in keep) keep - h.first else keep + h.first }, on = h.first in keep, small = true, tag = "pull-hit-keep-$i")
             }
             Btn("Keep", { state.keepPullHits(keep.toList()); state.overlay = null }, small = true, tag = "pull-keep")
         }

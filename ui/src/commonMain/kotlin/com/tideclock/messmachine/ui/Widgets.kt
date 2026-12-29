@@ -195,7 +195,9 @@ fun Modifier.bakelite(on: Boolean, lamp: Color, pressed: Boolean, danger: Boolea
                       /** Fix list E6: stitches along the cap's top (off where an up mark sits: a bar on top means swipe up). */
                       stitches: Boolean = true,
                       /** Fix list E7: a tiny screw head in the cap's top right says "hold me for settings" (MM-P210's door). */
-                      doorMark: Boolean = false): Modifier = this.drawWithCache {
+                      doorMark: Boolean = false,
+                      /** MM-DS1 (Dec 28): the key's family as a stripe of colour down the cap's left edge (a dark cap, not a filled one). */
+                      stripe: Color? = null): Modifier = this.drawWithCache {
     // Nov 21 (lag): the brushes and scuffs are worked out once per size and state, not on every redraw of every key
     val r = CornerRadius(7.dp.toPx())
     val bez = 2.5.dp.toPx()
@@ -256,6 +258,13 @@ fun Modifier.bakelite(on: Boolean, lamp: Color, pressed: Boolean, danger: Boolea
         drawRoundRect(rim, cornerRadius = r)
         // the cap: bakelite, a soft dome of light from above, darker when pushed in; the lip below it stays metal
         drawRoundRect(cap, topLeft = Offset(bez, bez), size = Size(size.width - bez * 2, capH), cornerRadius = capR)
+        // MM-DS1: the family stripe, enamel set into the cap's left edge
+        if (stripe != null && capH > 12.dp.toPx()) {
+            val sx = bez + 3.2.dp.toPx(); val y0 = capTop + 5.dp.toPx(); val y1 = capBot - 5.dp.toPx()
+            drawLine(Color.Black.copy(alpha = .5f), Offset(sx + 1f, y0 + 1f), Offset(sx + 1f, y1 + 1f), 3.2.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(if (pressed) lerp(stripe, Color.Black, .25f) else stripe, Offset(sx, y0), Offset(sx, y1), 2.6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(Color.White.copy(alpha = .35f), Offset(sx - .6.dp.toPx(), y0 + 1.dp.toPx()), Offset(sx - .6.dp.toPx(), y0 + (y1 - y0) * .35f), .8.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        }
         // wear: a few pale scuffs on the cap, the same on every redraw for a given size
         for (sc in scuffs) drawLine(Color.White.copy(alpha = sc[4]), Offset(sc[0], sc[1]), Offset(sc[2], sc[3]), strokeWidth = 1f)
         if (stitches && lamped && size.width > 40.dp.toPx()) drawLine(Color.White.copy(alpha = if (fill) .32f else .16f), Offset(bez + 7.dp.toPx(), stitchY), Offset(size.width - bez - 7.dp.toPx(), stitchY), strokeWidth = 1.dp.toPx(), pathEffect = stitchFx)
@@ -509,6 +518,9 @@ fun gritBrush(): ShaderBrush {
 
 fun Modifier.grit(): Modifier = this.drawBehind { val g = C.skin.grit; if (g > 0f) drawRect(gritBrush(), alpha = g.coerceAtMost(1f)); if (g > 1f) drawRect(gritBrush(), topLeft = Offset(48f, 31f), alpha = g - 1f) }
 
+/** MM-DS2 (Dec 28): what every slider fills with (quicksilver in the slime tube). */
+val SLIDER_FILL = Color(0xFFCFC9BC)
+
 /** MM-P251 (Dec 28): the smallest words on screen, outside the pads and the step grid. */
 const val TEXT_FLOOR = 10f
 /** MM-P251: how far a word at the floor may be squashed sideways before it is cut. */
@@ -640,6 +652,8 @@ fun Btn(
         // the lamp: amber for on, red while recording (lampFor)
         val lamp = lampFor(tag, onColor, tier == Tier.Danger)
         val keyTile = fam?.color
+        // MM-DS1 (Dec 28): the cap is dark and the family is a stripe, unless Settings, Buttons says Filled
+        val filled = keyTile != null && UiLook.fill
         val dens = androidx.compose.ui.platform.LocalDensity.current
         // MM-P27: the key's own width, measured after it is placed (0 until then: a tight key starts stacked, others side by side)
         var keyW by remember { mutableFloatStateOf(0f) }
@@ -655,8 +669,8 @@ fun Btn(
                 .then(if (UiFlags.s2Shape) Modifier.onSizeChanged { keyW = it.width / dens.density } else Modifier)
                 .offset(0.dp, if (pressed && enabled) 2.dp else 0.dp)
                 .bakelite(on, lamp, pressed && enabled, danger = tier == Tier.Danger, brass = tier == Tier.Primary, lamped = lamped,
-                    tint = keyTile, fill = keyTile != null, deco = (tag ?: text).hashCode(), drip = marks.none { it == "up" || it == "down" },
-                    stitches = "up" !in marks, doorMark = door != null)
+                    tint = if (filled) keyTile else null, fill = filled, deco = (tag ?: text).hashCode(), drip = marks.none { it == "up" || it == "down" },
+                    stitches = "up" !in marks, doorMark = door != null, stripe = if (filled || tier == Tier.Danger) null else keyTile)
                 .alpha(if (enabled) 1f else .4f)
                 .then(touch)
                 .then(if (tag != null) Modifier.tagged(tag) else Modifier)
@@ -667,7 +681,7 @@ fun Btn(
             // with the icon showing, the little symbol in the words (✂, ☆, •) goes: the icon says it better
             // (in the panel Look the old symbols go anyway: the worn letters have no ● or ✂, and the lamp says on)
             val words = text.replace(Regex("^[^A-Za-z0-9\\s]+\\s+"), "").ifEmpty { text }
-            val wordColor = when { keyTile != null -> capInk(keyTile); tier == Tier.Quiet -> Hw.Engrave.copy(alpha = .6f); on -> lerp(Hw.Engrave, lamp, .35f); else -> Hw.Engrave }
+            val wordColor = when { filled && keyTile != null -> capInk(keyTile); tier == Tier.Quiet -> Hw.Engrave.copy(alpha = .6f); on -> lerp(Hw.Engrave, lamp, .35f); else -> Hw.Engrave }
             val inner = minH - UiLook.lip.value - padV.value * 2
             if (iconRes != null && !side) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // square: the icon on top, as big as the key's own height leaves room for over the word (never smaller
@@ -783,12 +797,14 @@ fun PanelHeading(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, show: (Float) -> String,
-              onChange: (Float) -> Unit, onDone: () -> Unit, steps: Int = 0, accent: Color = C.Pink, icon: String? = null) {
+              onChange: (Float) -> Unit, onDone: () -> Unit, steps: Int = 0, icon: String? = null) {
+    // MM-DS2 (Dec 28): every slider fills the same pale metal; colour says a key's family and nothing else
+    val accent = SLIDER_FILL
     // Dec 16 (MM-P93, Tyler: "the icons need to go to the left of sideways bars... to keep it dense"): an icon beside the bar
     val res = icon?.let { Icons.named(it) }
     if (res != null) Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         InlayIcon(res, 30.dp, true, label, Modifier.padding(end = 8.dp))
-        Box(Modifier.weight(1f)) { SliderRow(label, value, range, show, onChange, onDone, steps, accent, null) }
+        Box(Modifier.weight(1f)) { SliderRow(label, value, range, show, onChange, onDone, steps, null) }
     } else Column(Modifier.padding(vertical = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T(label.uppercase(), size = 12.sp, spacing = .08.em, modifier = Modifier.weight(1f))

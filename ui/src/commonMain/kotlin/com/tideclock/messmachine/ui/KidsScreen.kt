@@ -898,7 +898,7 @@ private fun BoxScope.GrownUps(state: AppState, onStay: () -> Unit) {
                 Btn("Stay in Kids mode", { onStay() }, small = true, tag = "kids-stay", modifier = Modifier.fillMaxWidth())
             } else {
                 T("GROWN-UPS", size = 12.sp, color = C.Yellow)
-                Btn("Back to Mess Machine", { state.switchKids(false) }, on = true, onColor = C.Lime, tag = "kids-leave", modifier = Modifier.fillMaxWidth())
+                Btn("Back to Mess Machine", { state.switchKids(false) }, on = true, tag = "kids-leave", modifier = Modifier.fillMaxWidth())
                 Btn("Leave and clear Kids mode", { state.clearKids() }, tier = Tier.Danger, tag = "kids-leave-clear", modifier = Modifier.fillMaxWidth())
                 // MM-P127: the four songs open Kids mode bit by bit; a grown-up can open it all at once
                 if (!state.kidsPlus.allOpen) Btn("Open everything in Kids mode", { state.kidsPlus.openEverything(); onStay() }, tag = "kids-open-all", modifier = Modifier.fillMaxWidth())

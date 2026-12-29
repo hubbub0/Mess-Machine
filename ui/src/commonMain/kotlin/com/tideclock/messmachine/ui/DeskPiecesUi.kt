@@ -44,7 +44,7 @@ internal fun DeskThrows(state: AppState, m: Module) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val narrow = maxWidth < 200.dp
             val title = @Composable { mod: Modifier -> T("THROWS", size = 13.sp, color = Hw.Brass, spacing = .12.em, family = Stencil, weight = FontWeight.Normal, lines = 1, modifier = mod.tagged("cthrows-title")) }
-            val setUp = @Composable { Btn("Set up", { state.throwEdit = !state.throwEdit; if (!state.throwEdit) state.fxEditing = null }, on = state.throwEdit, small = true, tight = true, icon = "Screwdriver", onColor = C.Yellow, tag = "cthrows-edit") }
+            val setUp = @Composable { Btn("Set up", { state.throwEdit = !state.throwEdit; if (!state.throwEdit) state.fxEditing = null }, on = state.throwEdit, small = true, tight = true, icon = "Screwdriver", tag = "cthrows-edit") }
             if (narrow) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { title(Modifier); setUp() }
             else Row(verticalAlignment = Alignment.CenterVertically) { title(Modifier.weight(1f)); setUp() }
         }
@@ -78,13 +78,13 @@ internal fun DeskPieceControls(state: AppState, i: Int, m: Module) {
     T("ACROSS", size = 10.sp, color = C.Dim, spacing = .08.em)
     Wrap(Modifier.padding(top = 4.dp, bottom = 8.dp), gap = 6.dp) {
         val now = m.across()
-        for (k in DeskWidth.values()) Btn(k.label, { state.setPieceWidth(i, k) }, on = now == k, small = true, onColor = C.Teal, tag = "mod-${k.name.lowercase()}-$i")
+        for (k in DeskWidth.values()) Btn(k.label, { state.setPieceWidth(i, k) }, on = now == k, small = true, tag = "mod-${k.name.lowercase()}-$i")
     }
     if (m.type == "mfx") {
         T("THROWS IT SHOWS", size = 10.sp, color = C.Dim, spacing = .08.em)
         val have = throwsOf(m.pad).map { it.first }.toSet()
         Wrap(Modifier.padding(top = 4.dp, bottom = 8.dp), gap = 6.dp) {
-            for ((id, label) in FX_NAMES) Btn(label, { state.switchPieceThrow(i, id) }, on = id in have, small = true, onColor = C.Lime, tag = "mod-throw-$i-$id")
+            for ((id, label) in FX_NAMES) Btn(label, { state.switchPieceThrow(i, id) }, on = id in have, small = true, tag = "mod-throw-$i-$id")
         }
     }
 }
@@ -100,8 +100,8 @@ internal fun ThrowSmashRow(state: AppState) {
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         T(if (s.picking) "TAP THROWS TO PICK" else if (s.picks.isEmpty()) "FOR MY DESK" else "${s.picks.size} PICKED",
             size = 10.sp, color = if (s.picking) C.Lime else Hw.Brass, spacing = .08.em, modifier = Modifier.weight(1f))
-        Btn("Pick throws", { s.switchPicking() }, on = s.picking, onColor = C.Lime, small = true, tight = true, tag = "throws-pick")
-        if (s.picks.isNotEmpty()) Btn("Smash to Desk", { s.smash() }, small = true, tight = true, onColor = C.Lime, tag = "throws-smash")
+        Btn("Pick throws", { s.switchPicking() }, on = s.picking, small = true, tight = true, tag = "throws-pick")
+        if (s.picks.isNotEmpty()) Btn("Smash to Desk", { s.smash() }, small = true, tight = true, tag = "throws-smash")
     }
 }
 

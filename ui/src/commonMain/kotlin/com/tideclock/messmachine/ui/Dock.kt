@@ -146,9 +146,9 @@ private fun PerformKey(state: AppState, t: String) {
     val pad = state.project.sel
     when (t) {
         "lock" -> Column(horizontalAlignment = Alignment.CenterHorizontally) { LockButton(state) }
-        "repeat" -> Btn("Repeat", { state.repeatKey.tap() }, small = true, tight = true, on = state.live.nr, onColor = C.Pink, tag = "dock-repeat", icon = "Repeat", modifier = Modifier.fillMaxWidth().repeatKeyGestures(state, "dock-repeat"))
-        "throws" -> Btn("Throws", { state.showFx = !state.showFx }, small = true, tight = true, on = state.showFx, onColor = C.Pink, tag = "dock-throws", icon = "FX", modifier = Modifier.fillMaxWidth())
-        "mouth" -> Btn(if (state.mouthOn && state.mouthHeard) "Wub" else "Mouth", { state.switchMouth() }, small = true, tight = true, on = state.mouthOn, onColor = C.Pink, tag = "dock-mouth", icon = "Mouth", modifier = Modifier.fillMaxWidth())
+        "repeat" -> Btn("Repeat", { state.repeatKey.tap() }, small = true, tight = true, on = state.live.nr, tag = "dock-repeat", icon = "Repeat", modifier = Modifier.fillMaxWidth().repeatKeyGestures(state, "dock-repeat"))
+        "throws" -> Btn("Throws", { state.showFx = !state.showFx }, small = true, tight = true, on = state.showFx, tag = "dock-throws", icon = "FX", modifier = Modifier.fillMaxWidth())
+        "mouth" -> Btn(if (state.mouthOn && state.mouthHeard) "Wub" else "Mouth", { state.switchMouth() }, small = true, tight = true, on = state.mouthOn, tag = "dock-mouth", icon = "Mouth", modifier = Modifier.fillMaxWidth())
         "xy" -> Btn(state.xyOf(pad).name.take(7), { if (state.project.kit[pad].isNotEmpty()) state.cycleXy(pad) }, small = true, tight = true, tag = "dock-xy", icon = "XY square", modifier = Modifier.fillMaxWidth())
         "desk" -> Btn(state.desks.getOrNull(state.deskIdx)?.name?.take(7) ?: "Desk", { state.nextDesk() }, small = true, tight = true, tag = "dock-desk", icon = "Desk", modifier = Modifier.fillMaxWidth())
         "stutter", "echo" -> FxButton(state, t, if (t == "echo") "ECHO" else "STUT", Modifier.fillMaxWidth().tagged("dock-$t"), if (t == "echo") C.Teal else C.Pink, height = 46.dp)
@@ -377,7 +377,7 @@ private fun DockItem(state: AppState, t: String) {
             // Repeat's one home: tap RPT to turn it on, tap the rate under it for 1/8, 1/16, 1/32 or an arp
             var rates by remember { mutableStateOf(false) }
             var pats by remember { mutableStateOf(false) }
-            DockBtn("RPT", { state.repeatKey.tap() }, tag = "dock-repeat", on = state.live.nr, onColor = C.Pink, modifier = Modifier.repeatKeyGestures(state, "dock-repeat"))
+            DockBtn("RPT", { state.repeatKey.tap() }, tag = "dock-repeat", on = state.live.nr, modifier = Modifier.repeatKeyGestures(state, "dock-repeat"))
             // two words under RPT: the rate (how fast) and the pattern (up, down, gallop...), each its own menu
             Box {
                 DockWord(rateName(state.live.nrRate) + styleShort(state.live.nrStyle), if (state.live.nr) C.Pink else C.Dim, "dock-rate") { rates = true }
@@ -392,20 +392,20 @@ private fun DockItem(state: AppState, t: String) {
         "beat" -> BeatLight(state, beatPulse(state))
         "stutter", "echo" -> FxButton(state, t, if (t == "echo") "ECHO" else "STUT", Modifier.fillMaxWidth().tagged("dock-$t"), if (t == "echo") C.Teal else C.Pink, height = 46.dp)
         "desk" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            DockBtn("DSK", { state.nextDesk() }, tag = "dock-desk", onColor = C.Teal)
+            DockBtn("DSK", { state.nextDesk() }, tag = "dock-desk")
             T(state.desks.getOrNull(state.deskIdx)?.name?.uppercase()?.take(6) ?: "", size = 9.sp, color = C.Teal, family = Mono, modifier = Modifier.padding(top = 3.dp))
         }
         "mouth" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
             // mouth control: tap to listen; the word under it opens its settings
-            Btn("Mouth", { state.switchMouth() }, modifier = Modifier.fillMaxWidth(), small = true, tight = true, on = state.mouthOn, onColor = C.Pink, icon = "Mouth", tag = "dock-mouth")
+            Btn("Mouth", { state.switchMouth() }, modifier = Modifier.fillMaxWidth(), small = true, tight = true, on = state.mouthOn, icon = "Mouth", tag = "dock-mouth")
             DockWord(if (state.mouthOn && state.mouthHeard) "WUB" else "SET", if (state.mouthOn) C.Pink else C.Dim, "dock-mouth-set") { state.overlay = com.tideclock.messmachine.Overlay.Mouth }
         }
         "pitch" -> PitchWheel(state)
         // build 107: the perform effects panel (stutter, echo throw, tape stop...) moved here from the bottom bar's FX
-        "throws" -> DockBtn("THROWS", { state.showFx = !state.showFx }, tag = "dock-throws", on = state.showFx, onColor = C.Pink)
+        "throws" -> DockBtn("THROWS", { state.showFx = !state.showFx }, tag = "dock-throws", on = state.showFx)
         "xy" -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val pad = state.project.sel
-            DockBtn("XY", { if (state.project.kit[pad].isNotEmpty()) state.cycleXy(pad) }, tag = "dock-xy", onColor = C.Pink)
+            DockBtn("XY", { if (state.project.kit[pad].isNotEmpty()) state.cycleXy(pad) }, tag = "dock-xy")
             T(state.xyOf(pad).name.uppercase().take(6), size = 9.sp, color = C.Yellow, family = Mono, modifier = Modifier.padding(top = 3.dp))
         }
     }
@@ -564,7 +564,7 @@ private fun RepeatMenu(state: AppState, open: Boolean, part: String = "rate", on
             T("PLAYS", size = 10.sp, color = C.Dim, spacing = .12.em, modifier = Modifier.padding(bottom = 4.dp))
             Wrap(Modifier.padding(bottom = 10.dp).testTag("arp-chips"), gap = 6.dp) {
                 for ((a, n) in listOf("rep" to "Repeat", "up" to "Up", "down" to "Down", "updown" to "Up-down", "rand" to "Random")) {
-                    Btn(n, { onClose(); if (a == "rep" || !state.huntLocked(com.tideclock.messmachine.engine.Hunt.Gate.ARP)) state.setLive { arp = a; if (a != "rep") nr = true } }, on = state.live.arp == a, onColor = C.Teal, small = true, tag = "rate-a$a")
+                    Btn(n, { onClose(); if (a == "rep" || !state.huntLocked(com.tideclock.messmachine.engine.Hunt.Gate.ARP)) state.setLive { arp = a; if (a != "rep") nr = true } }, on = state.live.arp == a, small = true, tag = "rate-a$a")
                 }
             }
             RepeatPatternPicker(state)
@@ -574,20 +574,20 @@ private fun RepeatMenu(state: AppState, open: Boolean, part: String = "rate", on
             Wrap(Modifier.padding(bottom = 10.dp).testTag("rate-chips"), gap = 6.dp) {
                 val (rb, rm) = repeatParts(state.live.nrRate)
                 for ((r, n, tag) in listOf(Triple(4.0, "1/4", "rate-r4"), Triple(2.0, "1/8", "rate-r2"), Triple(1.0, "1/16", "rate-r1"), Triple(.5, "1/32", "rate-r.5"))) {
-                    Btn(n, { onClose(); state.setLive { nrRate = r * rm } }, on = rb == r, onColor = C.Pink, small = true, tag = tag)
+                    Btn(n, { onClose(); state.setLive { nrRate = r * rm } }, on = rb == r, small = true, tag = tag)
                 }
             }
             // straight, triplet or dotted (note #18): the same note, a different feel
             Wrap(Modifier.padding(bottom = 10.dp).testTag("feel-chips"), gap = 6.dp) {
                 val (rb, rm) = repeatParts(state.live.nrRate)
                 for ((m, n, tag) in listOf(Triple(1.0, "Straight", "feel-straight"), Triple(2.0 / 3, "Triplet", "feel-trip"), Triple(1.5, "Dotted", "feel-dot"))) {
-                    Btn(n, { onClose(); state.setLive { nrRate = rb * m } }, on = kotlin.math.abs(rm - m) < 1e-6, onColor = C.Yellow, small = true, tag = tag)
+                    Btn(n, { onClose(); state.setLive { nrRate = rb * m } }, on = kotlin.math.abs(rm - m) < 1e-6, small = true, tag = tag)
                 }
             }
             T("EACH REPEAT", size = 10.sp, color = C.Dim, spacing = .12.em, modifier = Modifier.padding(bottom = 4.dp))
             Wrap(Modifier.padding(bottom = 6.dp).testTag("style-chips"), gap = 6.dp) {
                 for ((st, n) in listOf("cut" to "Cut", "ring" to "Ring", "flow" to "Flow")) {
-                    Btn(n, { onClose(); state.setLive { nrStyle = st } }, on = state.live.nrStyle == st, onColor = C.Yellow, small = true, tag = "rate-s$st")
+                    Btn(n, { onClose(); state.setLive { nrStyle = st } }, on = state.live.nrStyle == st, small = true, tag = "rate-s$st")
                 }
             }
           }
@@ -620,9 +620,9 @@ fun RepeatPatternPicker(state: AppState) {
     Wrap(Modifier.padding(bottom = 8.dp).testTag("pattern-chips"), gap = 6.dp) {
         for ((pt, n) in REPEAT_PATTERNS) {
             val code = pt.replace('.', 'o').ifEmpty { "all" }
-            Btn(n, { state.setRepeatPattern(pt) }, on = cur == pt, onColor = C.Teal, small = true, tag = "pat-$code")
+            Btn(n, { state.setRepeatPattern(pt) }, on = cur == pt, small = true, tag = "pat-$code")
         }
-        if (REPEAT_PATTERNS.none { it.first == state.ownPattern }) Btn("Mine", { state.setRepeatPattern(state.ownPattern) }, on = cur == state.ownPattern, onColor = C.Teal, small = true, tag = "pat-mine")
+        if (REPEAT_PATTERNS.none { it.first == state.ownPattern }) Btn("Mine", { state.setRepeatPattern(state.ownPattern) }, on = cur == state.ownPattern, small = true, tag = "pat-mine")
     }
     // the strip shows the pattern playing (or yours, when every repeat plays); tap a step to flip it
     val shown = cur.ifEmpty { state.ownPattern }
@@ -658,6 +658,6 @@ fun RepeatPatternPicker(state: AppState) {
 fun DockFilterTray(state: AppState) {
     Wrap(gap = 6.dp) {
         Btn(if (state.dockTarget < 0) "Filters the mix" else "Filters pad ${state.dockTarget + 1}", { state.cycleDockTarget() }, small = true, tag = "tray-dock-target")
-        Btn(if (state.dockStay) "Stay" else "Spring", { state.dockStay = !state.dockStay; if (!state.dockStay) state.dockFilter(false) }, on = state.dockStay, onColor = C.Teal, small = true, tag = "tray-dock-stay")
+        Btn(if (state.dockStay) "Stay" else "Spring", { state.dockStay = !state.dockStay; if (!state.dockStay) state.dockFilter(false) }, on = state.dockStay, small = true, tag = "tray-dock-stay")
     }
 }

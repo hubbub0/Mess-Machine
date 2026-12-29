@@ -224,7 +224,7 @@ fun ShortNameDialog(state: AppState) {
                 modifier = Modifier.fillMaxWidth().tagged("short-name"),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Btn("Keep it", { state.renameShort(key, text) }, small = true, onColor = C.Lime, tag = "short-keep", modifier = Modifier.weight(1f))
+                Btn("Keep it", { state.renameShort(key, text) }, small = true, tag = "short-keep", modifier = Modifier.weight(1f))
                 Btn("Reset", { state.renameShort(key, "") }, small = true, tier = Tier.Quiet, tag = "short-reset", modifier = Modifier.weight(1f))
             }
         }

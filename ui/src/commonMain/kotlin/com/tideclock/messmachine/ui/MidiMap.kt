@@ -64,8 +64,8 @@ fun MidiMapPanel(state: AppState, modifier: Modifier = Modifier) {
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 // note #19: Run moves on by itself after each key; One at a time waits for the next tap
                 // small keys, not a slider: a slider made the panel taller and it covered the first row of pads in Classic
-                Btn("Run", { state.switchMidiRun(true) }, on = state.midiRun, onColor = C.Teal, small = true, tight = true, tag = "midimap-run")
-                Btn("One by one", { state.switchMidiRun(false) }, on = !state.midiRun, onColor = C.Teal, small = true, tight = true, tag = "midimap-one")
+                Btn("Run", { state.switchMidiRun(true) }, on = state.midiRun, small = true, tight = true, tag = "midimap-run")
+                Btn("One by one", { state.switchMidiRun(false) }, on = !state.midiRun, small = true, tight = true, tag = "midimap-one")
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 Btn(if (list) "List ▴" else "List ▾", { list = !list }, on = list, small = true, tight = true, enabled = state.midiNotes.isNotEmpty() || state.midiKnobs.isNotEmpty(), tag = "midimap-list")
                 Btn("Clear", { state.midiClearAll() }, small = true, tight = true, tier = Tier.Danger, enabled = state.midiNotes.isNotEmpty() || state.midiKnobs.isNotEmpty(), tag = "midimap-clear")
