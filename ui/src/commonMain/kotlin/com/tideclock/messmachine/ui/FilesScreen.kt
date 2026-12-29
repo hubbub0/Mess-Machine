@@ -1,5 +1,10 @@
 package com.tideclock.messmachine.ui
 
+import com.tideclock.messmachine.ui.res.Res
+import com.tideclock.messmachine.ui.res.face_door
+import com.tideclock.messmachine.ui.res.face_root
+import com.tideclock.messmachine.ui.res.face_shed
+import com.tideclock.messmachine.ui.res.face_runny
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -477,8 +482,8 @@ fun TempoScreen(state: AppState) {
 
 /** MM-P246: the clip's drawing: the Face skin in use when it is one of Tyler's drawings, else the runny one. */
 private fun clipArt(state: AppState): org.jetbrains.compose.resources.DrawableResource = when (state.project.face.skin) {
-    "door" -> com.tideclock.messmachine.ui.res.Res.drawable.face_door
-    "root" -> com.tideclock.messmachine.ui.res.Res.drawable.face_root
-    "shed" -> com.tideclock.messmachine.ui.res.Res.drawable.face_shed
-    else -> com.tideclock.messmachine.ui.res.Res.drawable.face_runny
+    "door" -> Res.drawable.face_door
+    "root" -> Res.drawable.face_root
+    "shed" -> Res.drawable.face_shed
+    else -> Res.drawable.face_runny
 }
