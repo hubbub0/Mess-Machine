@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -35,7 +36,7 @@ import kotlinx.coroutines.delay
  */
 @Composable
 fun AudioCheckScreen(state: AppState) {
-    var live by remember { mutableStateOf("") }
+    var live by remember { mutableStateOf(listOf<Pair<String, String>>()) }
     var taps by remember { mutableIntStateOf(0) }
     var chain by remember { mutableStateOf("") }
     LaunchedEffect(Unit) {
@@ -43,15 +44,7 @@ fun AudioCheckScreen(state: AppState) {
             val a = state.audio
             // MM-P202: the whole chain line (what the notes carry), read here so the sheet shows the same words
             chain = (a as? com.tideclock.messmachine.platform.AudioChain)?.chainText() ?: ""
-            live = "Buffer: ${a.bufferFrames} frames, ${fmt(a.ms(a.bufferFrames), 1)} ms at ${state.rate} Hz\n" + // format-ok: numbers only
-                "Output (Android's clock): " + (if (a.outputMs >= 0) "${fmt(a.outputMs, 0)} ms" else "measuring") + "\n" +
-                "Sound engine: ${a.loadText()}\n" +
-                "Dropouts: ${a.underruns}, buffer grown ${a.grown}, given back ${a.shrunk}\n" +
-                "Steady CPU: ${a.cpuHint}\n" +
-                "Sound out through: ${a.path}\n" +
-                "Fast audio path: ${a.fastPath}\n" +
-                "Screen: ${state.uiPerf.ifEmpty { "measuring" }}\n" +
-                "Long blocks: ${a.longBlocksText(3)}"
+            live = rightNowRows(state)
             if (!UiFlags.testing) delay(500)
         } while (!UiFlags.testing)
     }
@@ -62,10 +55,16 @@ fun AudioCheckScreen(state: AppState) {
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp).tagged("check-live")) {
             Column {
                 PanelHeading("RIGHT NOW")
-                // MM-P57: the live numbers on an amber readout, like BPM and the loop
-                if (UiLook.panel) Box(Modifier.padding(top = 6.dp).fillMaxWidth().lcd().padding(10.dp)) {
-                    T(live, size = 13.sp, color = Hw.Amber, family = Lcd, weight = FontWeight.Normal)
-                } else T(live, size = 14.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
+                // MM-DS10 (Dec 29): in the panel look each line is a row in this well, the label in the plain face on the left
+                // and the value in amber LCD digits on the right (the outlined amber box is gone). Classic keeps its text.
+                if (UiLook.panel) Column(Modifier.padding(top = 6.dp).fillMaxWidth().testTag("check-live-rows")) {
+                    for ((k, v) in live) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).testTag("check-live-row"), verticalAlignment = Alignment.CenterVertically) {
+                        T(k.substringBefore(" ("), size = 13.sp, weight = FontWeight.Medium, lines = 1, modifier = Modifier.padding(end = 12.dp))
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                            T(v, size = 13.sp, color = Hw.Amber, family = Lcd, weight = FontWeight.Normal)
+                        }
+                    }
+                } else T(rightNowText(live), size = 14.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
             }
         }
         ChainCard(state, chain)
@@ -194,3 +193,24 @@ private fun TapAlongCard(state: AppState) {
         }
     }
 }
+
+/**
+ * MM-DS10 (Dec 29): Latency's Right now as (label, value) pairs, nine of them. [rightNowText] joins them back into the
+ * same nine "label: value" lines the box showed before, word for word.
+ */
+fun rightNowRows(state: AppState): List<Pair<String, String>> {
+    val a = state.audio
+    return listOf(
+        "Buffer" to "${a.bufferFrames} frames, ${fmt(a.ms(a.bufferFrames), 1)} ms at ${state.rate} Hz", // format-ok: numbers only
+        "Output (Android's clock)" to (if (a.outputMs >= 0) "${fmt(a.outputMs, 0)} ms" else "measuring"),
+        "Sound engine" to a.loadText(),
+        "Dropouts" to "${a.underruns}, buffer grown ${a.grown}, given back ${a.shrunk}",
+        "Steady CPU" to "${a.cpuHint}",
+        "Sound out through" to "${a.path}",
+        "Fast audio path" to "${a.fastPath}",
+        "Screen" to state.uiPerf.ifEmpty { "measuring" },
+        "Long blocks" to a.longBlocksText(3),
+    )
+}
+
+fun rightNowText(rows: List<Pair<String, String>>): String = rows.joinToString("\n") { (k, v) -> "$k: $v" }

@@ -1,6 +1,7 @@
 {
-  "title": "A picked Off keeps its lamp dark",
+  "title": "Latency's Right now reads as rows",
   "thisBuild": [
+    "Settings, Latency: Right now is nine rows now. The name sits on the left in plain letters (Buffer, Output, Sound engine and so on) and the number is in amber LCD digits on the right. The outlined amber box is gone; the rows sit in the same well as every other section.",
     "A picked Off, None or Nothing now has a pewter (grey metal) rim and a dark lamp. The cream rim and the amber lamp are only for a pick that is on. You see it most on a step's card (Filter shut, Reverb, Echo), the pad Doctor's Choke and Beat glow.",
     "Keys are dark caps now, with the family colour as a stripe down the left edge and in the drawing. Settings, Buttons has Panel (this), Filled (the colour caps as they were) and Classic.",
     "Since build 460: the stripe is slimmer and a small key's word starts clear of it (it sat over the first letter of Run, Save, Hear, Simple). A step's card and this guide lost their coloured boxes.",
@@ -14,6 +15,7 @@
     "Packs has the heap jar for company when it is empty. Mouth control has a pen mouth that opens as wide as you are loud."
   ],
   "watch": [
+    "Open Settings, Latency: can you read each Right now row at a glance, name left, number right? Does Long blocks still fit when it is long?",
     "Hold a step and look at Filter shut, Reverb and Echo: does Off read as picked but off? Then pick 30%: the lamp should light.",
     "Play screen first: do the dark keys with a stripe read better than the filled ones? Flip Settings, Buttons between Panel and Filled.",
     "Open the Menu and a preset list: is the bottom tray easy to reach, and does a tap outside close it?",

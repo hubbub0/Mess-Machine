@@ -812,6 +812,18 @@ class BigTest3Menus : BigTestBase() {
         assertTrue("the notes carry the lag line", state.noteDetails().contains("**Lag:**"))
         assertTrue("MM-P147: and the delay chain on the Audio line", state.noteDetails().contains("delay chain:"))
         shot("50-audio-check")
+        // MM-DS10 (Dec 29): Right now is nine rows (plain label left, amber LCD value right) in the panel look, no outlined box;
+        // joined back, the rows are the same nine "label: value" lines
+        val rows = com.tideclock.messmachine.ui.rightNowRows(state)
+        assertEquals(listOf("Buffer", "Output (Android's clock)", "Sound engine", "Dropouts", "Steady CPU", "Sound out through", "Fast audio path", "Screen", "Long blocks"), rows.map { it.first })
+        val lines = com.tideclock.messmachine.ui.rightNowText(rows).split("\n")
+        assertEquals(9, lines.size)
+        assertTrue("the lines read as before: ${lines[0]}", lines[0].startsWith("Buffer: ${state.audio.bufferFrames} frames, ") && lines[1].startsWith("Output (Android's clock): "))
+        if (com.tideclock.messmachine.ui.UiLook.panel) {
+            assertEquals("nine labelled rows", 9, rule.onAllNodesWithTag("check-live-row").fetchSemanticsNodes().size)
+            rule.onNodeWithText("Sound out through").assertExists()
+            rule.onNodeWithText("Long blocks").assertExists()
+        }
         // MM-P202: the sheet shows the chain line; MM-P201: what Rec goes by, the trim and the kept speaker tests
         rule.onNodeWithTag("check-chain").assertExists()
         assertTrue("MM-P201: the notes say what Rec goes by", state.noteDetails().contains("Rec goes by"))
@@ -836,6 +848,7 @@ class BigTest3Menus : BigTestBase() {
         settle()
         assertEquals(Overlay.Notes, state.overlay)
         assertEquals(before + 1, state.notes.notes.size)
+        assertTrue("MM-DS10: the note carries the same audio check text as before", state.notes.notes.any { it.text.contains("Audio check on build") })
         // MM-P201: Settings, Sound and speed: the Rec trim row steps and offers tap along
         state.latency.setTrim(0)
         state.overlay = Overlay.Settings; settle()
