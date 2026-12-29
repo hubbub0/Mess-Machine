@@ -52,7 +52,7 @@ fun ShareScreen(state: AppState, cid: String) {
     ScrollPane(hPad = 14.dp, vPad = 0.dp) {
         Card(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp)) {
             Column {
-                T("THIS MESS", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                SectionPlate("THIS MESS")
                 T(row?.name ?: "A mess", size = 16.sp, lines = 1, modifier = Modifier.padding(top = 4.dp))
                 T(if (mine) "You made it." else ((row?.owner_name ?: "").ifEmpty { "Someone else" } + " made it."), size = 12.sp, color = C.Dim, weight = FontWeight.Medium)
             }
@@ -62,7 +62,7 @@ fun ShareScreen(state: AppState, cid: String) {
             if (s.nameNeeded()) NameCard(state, s, asking = true)
             else Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
                 Column {
-                    T("MAKE IT TOGETHER", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                    SectionPlate("MAKE IT TOGETHER")
                     T("An invite link lets one person join and change this mess with you. It works once, for 7 days.", size = 13.sp, weight = FontWeight.Medium,
                         modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
                     Btn(if (state.shareBusy) "Making the link" else "Invite to edit", { state.inviteToEdit(cid) }, small = true, enabled = !state.shareBusy, tag = "share-invite")
@@ -83,7 +83,7 @@ fun ShareScreen(state: AppState, cid: String) {
         }
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp).tagged("share-members")) {
             Column {
-                T("WHO IS ON IT", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                SectionPlate("WHO IS ON IT")
                 if (state.shareMembers.isEmpty()) T("Looking.", size = 13.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
                 for (m in state.shareMembers) {
                     val uid = m.id.take(8)
@@ -143,7 +143,7 @@ private fun InviteCard(state: AppState, s: CloudStore) {
     val signedIn = s.state == CloudStore.IN
     Card(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp)) {
         Column {
-            T(if (info == null) "AN INVITE" else ("JOIN " + info.mess_name.ifEmpty { "this mess" } + "?").uppercase(), size = 12.sp, color = C.Yellow, spacing = .1.em)
+            SectionPlate(if (info == null) "AN INVITE" else ("JOIN " + info.mess_name.ifEmpty { "this mess" } + "?").uppercase())
             if (info != null) T(info.owner_name.ifEmpty { "Someone" } + " invited you to make this mess together. You can both change it, and you hear each other's changes at the next loop.",
                 size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
             else if (state.inviteNote.isEmpty()) T("Looking it up.", size = 13.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
@@ -162,7 +162,7 @@ private fun InviteCard(state: AppState, s: CloudStore) {
 fun AccountPeople(state: AppState) {
     Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         Column {
-            T("PEOPLE", size = 12.sp, color = C.Yellow, spacing = .1.em)
+            SectionPlate("PEOPLE")
             // Nov 28 (Tyler: "it forces you to have it in your clipboard"): type the code or paste the link into a box
             var typed by remember { mutableStateOf("") }
             PlateField(
@@ -204,7 +204,7 @@ private fun PersonExtras(state: AppState, cid: String, uid: String, name: String
 @Composable
 private fun ReportCard(state: AppState, cid: String, token: String, title: String, person: Boolean) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp).background(C.Black.copy(alpha = .35f)).padding(10.dp)) {
-        T(title.uppercase(), size = 12.sp, color = C.Yellow, spacing = .1.em)
+        SectionPlate(title.uppercase())
         T("What is wrong? We look at every report within 24 hours.", size = 12.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
         Wrap {
             for ((id, word) in state.reportReasons) Btn(word, { state.reportReason = id }, small = true, on = state.reportReason == id, tag = "report-r-$id")
@@ -224,7 +224,7 @@ private fun ShareExtras(state: AppState, cid: String, mine: Boolean) {
     var sureRestore by remember(cid) { mutableStateOf("") }
     if (mine) Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         Column {
-            T("A LINK TO LISTEN", size = 12.sp, color = C.Yellow, spacing = .1.em)
+            SectionPlate("A LINK TO LISTEN")
             val link = state.shareLink
             val mode = link?.share_mode ?: "off"
             T(when (mode) { "view" -> "Anyone with the link can listen. They cannot change it or copy it."; "copy" -> "Anyone with the link can listen and make their own copy."; else -> "Off. Nobody without an invite can open this mess." },
@@ -241,7 +241,7 @@ private fun ShareExtras(state: AppState, cid: String, mine: Boolean) {
     }
     Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         Column {
-            T("HISTORY", size = 12.sp, color = C.Yellow, spacing = .1.em)
+            SectionPlate("HISTORY")
             val list = state.versions
             Btn(if (list == null) "Show saved versions" else "Hide them", { state.toggleHistory(cid) }, small = true, on = list != null, tag = "hist-open", modifier = Modifier.padding(top = 6.dp))
             if (list != null) {
@@ -277,7 +277,7 @@ private fun SharedCard(state: AppState, s: CloudStore) {
     val m = state.sharedMess
     Card(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp)) {
         Column {
-            T(if (m == null) "A SHARED MESS" else m.name.ifEmpty { "A mess" }.uppercase(), size = 12.sp, color = C.Yellow, spacing = .1.em)
+            SectionPlate(if (m == null) "A SHARED MESS" else m.name.ifEmpty { "A mess" }.uppercase())
             if (m != null) T("By " + m.owner_name.ifEmpty { "someone" } + ". " + (if (m.mode == "copy") "You can listen and make your own copy." else "You can listen."),
                 size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
             else if (state.sharedNote.isEmpty()) T("Looking it up.", size = 13.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
@@ -347,7 +347,7 @@ fun VaultScreen(state: AppState, key: String) {
     ScrollPane(hPad = 14.dp, vPad = 0.dp) {
         Card(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp)) {
             Column {
-                T("GIVE IT TO THE VAULT", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                SectionPlate("GIVE IT TO THE VAULT")
                 T(state.lib.titleOf(key), size = 16.sp, lines = 1, modifier = Modifier.padding(top = 4.dp))
                 T("The Vault is the sounds everyone gets with Mess Machine. We listen to every sound before it goes in.", size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
                 if (line != null) T(line, size = 13.sp, color = C.Teal, modifier = Modifier.padding(top = 8.dp))
@@ -355,11 +355,11 @@ fun VaultScreen(state: AppState, key: String) {
         }
         if (line == null || line.startsWith("Vault: not") || line.startsWith("Vault: taken")) Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
             Column {
-                T("THE WORDS YOU AGREE TO", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                SectionPlate("THE WORDS YOU AGREE TO")
                 Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).background(C.Black.copy(alpha = .35f)).tagged("vault-grant").padding(10.dp)) {
                     T(g?.body ?: "Fetching the words.", size = 13.sp, weight = FontWeight.Medium)
                 }
-                T("CREDIT IT TO", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                SectionPlate("CREDIT IT TO")
                 PlateField(
                     value = credit, onValueChange = { credit = it.take(40) }, singleLine = true,
                     textStyle = androidx.compose.ui.text.TextStyle(color = C.Cream, fontFamily = Archivo, fontSize = 16.sp),

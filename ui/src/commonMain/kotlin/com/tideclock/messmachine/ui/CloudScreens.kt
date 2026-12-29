@@ -51,9 +51,6 @@ private const val TERMS_SHORT = "You must be 13 or older. Your messes and sounds
     "We act on every report within 24 hours. Breaking these rules can take your messes down and remove your account.\n\n" +
     "You can delete your account at any time. The messes on your phone stay yours whatever happens online."
 
-/** The text fields look like the mess name field on the Messes sheet. */
-@Composable
-
 private fun openPage(ctx: androidx.compose.ui.platform.UriHandler, state: AppState, path: String) {
     if (state.siteHost.isEmpty()) return
     try { ctx.openUri("https://${state.siteHost}/$path/") } catch (_: Exception) { state.say("No browser on this phone opened the page.") }
@@ -72,7 +69,7 @@ fun AccountRow(state: AppState) {
     }
     Card(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp).clickable { state.overlay = Overlay.Account }.tagged("acct-open")) {
         Column {
-            T("ACCOUNT", size = 12.sp, color = C.Yellow, spacing = .1.em)
+            SectionPlate("ACCOUNT")
             T(title, size = 16.sp, lines = 1, modifier = Modifier.padding(top = 4.dp))
             T(line, size = 12.sp, color = C.Dim, weight = FontWeight.Medium)
         }
@@ -231,7 +228,7 @@ private fun SignIn(state: AppState, s: CloudStore) {
     }
     Card(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp)) {
         Column {
-            T("SAVE YOUR MESSES ONLINE", size = 12.sp, color = C.Yellow, spacing = .1.em)
+            SectionPlate("SAVE YOUR MESSES ONLINE")
             T("Sign in with your email. We mail you a code. No password.", size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
             PlateField(
                 value = email, onValueChange = { email = it.trim().take(120); err = "" }, singleLine = true,
@@ -289,7 +286,7 @@ private fun Terms(state: AppState, s: CloudStore) {
     var busy by remember { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp)) {
         Column {
-            T("THE TERMS", size = 12.sp, color = C.Yellow, spacing = .1.em)
+            SectionPlate("THE TERMS")
             Box(Modifier.fillMaxWidth().padding(vertical = 8.dp).heightIn(max = 280.dp).background(C.Black.copy(alpha = .35f)).verticalScroll(rememberScrollState())
                 .tagged("terms-text").padding(10.dp)) {
                 T(TERMS_SHORT, size = 13.sp, weight = FontWeight.Medium)
@@ -317,7 +314,7 @@ fun NameCard(state: AppState, s: CloudStore, asking: Boolean) {
     if (asking) DisposableEffect(Unit) { onDispose { state.markNameAsked() } }
     Card(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp)) {
         Column {
-            T(if (asking) "WHAT SHOULD OTHERS CALL YOU?" else "YOUR NAME", size = 12.sp, color = C.Yellow, spacing = .1.em)
+            SectionPlate(if (asking) "WHAT SHOULD OTHERS CALL YOU?" else "YOUR NAME")
             if (asking) T("They see it when you share a mess. You can change it later here.", size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
             PlateField(
                 value = name, onValueChange = { name = it.take(24); err = "" }, singleLine = true,
@@ -340,7 +337,7 @@ private fun MoveAsk(state: AppState, n: Int) {
     DisposableEffect(Unit) { onDispose { state.markMoveAsked() } }
     Card(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp)) {
         Column {
-            T(if (n == 1) "PUT YOUR MESS ONLINE?" else "PUT YOUR $n MESSES ONLINE?", size = 12.sp, color = C.Yellow, spacing = .1.em)
+            SectionPlate(if (n == 1) "PUT YOUR MESS ONLINE?" else "PUT YOUR $n MESSES ONLINE?")
             T("Then they open on your other phones too. From now on, every mess you save goes online.", size = 13.sp, weight = FontWeight.Medium, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
             Wrap(Modifier) {
                 Btn("All", { state.cloudMoveAll() }, small = true, tag = "cloud-move-all")
@@ -356,7 +353,7 @@ private fun AccountPage(state: AppState, s: CloudStore) {
     val ctx = androidx.compose.ui.platform.LocalUriHandler.current
     Card(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp)) {
         Column {
-            T("SIGNED IN", size = 12.sp, color = C.Yellow, spacing = .1.em)
+            SectionPlate("SIGNED IN")
             T(s.email(), size = 16.sp, lines = 1, modifier = Modifier.padding(top = 4.dp))
             T(if (s.online) "Every mess you save goes online." else "Offline. Saved messes go up when the phone is back online.",
                 size = 12.sp, color = C.Dim, weight = FontWeight.Medium)
@@ -366,7 +363,7 @@ private fun AccountPage(state: AppState, s: CloudStore) {
     AccountPeople(state)
     Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
         Column {
-            T("SOUNDS", size = 12.sp, color = C.Yellow, spacing = .1.em)
+            SectionPlate("SOUNDS")
             Btn(if (state.cloudData) "Use mobile data for sounds: on" else "Use mobile data for sounds: off", { state.switchCloudData(!state.cloudData) },
                 on = state.cloudData, small = true, tag = "acct-data", modifier = Modifier.padding(top = 6.dp))
             T("Off: your own sounds go up and come down on Wi-Fi only.", size = 12.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 6.dp))

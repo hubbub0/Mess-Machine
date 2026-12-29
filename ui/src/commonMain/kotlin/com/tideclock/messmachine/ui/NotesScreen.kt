@@ -94,12 +94,15 @@ fun NotesScreen(state: AppState) {
                     Btn(if (state.notes.keyless) "Send to Tyler" else "Send to Claude", { state.saveNote(cat, topic, text, true); text = ""; topic = "" }, small = true)
                     Btn("Keep on phone", { state.saveNote(cat, topic, text, false); text = ""; topic = "" }, small = true)
                 }
-                T(
-                    if (state.notes.keyless) "Send goes straight to Tyler. It carries the build, your phone model, the audio buffer and your last few taps. Only Tyler and his helpers read it. Leave personal details out."
-                    else if (state.notes.hasKey) "Send posts the note straight to GitHub with your key. It carries the build, your phone, the audio buffer and your last few taps. The repo is public, so anyone can read these notes."
-                    else "Send posts the note to Hubbub, where Claude picks it up. It carries the build, your phone, the audio buffer and your last few taps. Paste a GitHub key below to read Claude's replies here.",
-                    size = 11.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp),
-                )
+                // MM-DS6 (Dec 28): what a note carries stays shut until asked for
+                DetailsDrawer("What a note carries", "notes-carries") {
+                    T(
+                        if (state.notes.keyless) "Send goes straight to Tyler. It carries the build, your phone model, the audio buffer and your last few taps. Only Tyler and his helpers read it. Leave personal details out."
+                        else if (state.notes.hasKey) "Send posts the note straight to GitHub with your key. It carries the build, your phone, the audio buffer and your last few taps. The repo is public, so anyone can read these notes."
+                        else "Send posts the note to Hubbub, where Claude picks it up. It carries the build, your phone, the audio buffer and your last few taps. Paste a GitHub key below to read Claude's replies here.",
+                        size = 11.sp, color = C.Dim, weight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
             }
         }
         if (!state.notes.keyless) NoteKeyCard(state)

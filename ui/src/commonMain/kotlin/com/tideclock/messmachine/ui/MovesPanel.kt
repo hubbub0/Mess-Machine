@@ -48,7 +48,7 @@ fun MovesPanel(state: AppState, onClose: () -> Unit = { state.movesOpen = false 
     var strength by remember { mutableFloatStateOf(1f) }
     Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).sticker(C.Ink, shadow = 3.dp, borderColor = C.Teal).padding(10.dp).tagged("moves")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            T("AUTO", size = 12.sp, color = C.Yellow, spacing = .1.em)
+            SectionPlate("AUTO")
             Select(if (lane.isEmpty()) "No lanes yet" else state.laneLabel(lane), lanes.map { it to state.laneLabel(it) }, { state.moveLane = it }, tag = "moves-lane", modifier = Modifier.weight(1f))
             // note (Nov 21): the lanes had no way out but the Auto button again
             CloseScrew(onClose, tag = "moves-close", label = "Close the lanes")

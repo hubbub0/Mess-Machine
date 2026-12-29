@@ -86,7 +86,7 @@ fun BoxScope.TutorOverlay(state: AppState) {
                 FaqGuy(t.id to state.tutStep, modifier = Modifier.padding(end = 10.dp), talkMs = talkMsFor(step.text))
                 // Dec 22 (Tyler: "hey, you're in game mode doing a level"): a kids level says which level of eight it is
                 val lv = if (t.id.startsWith("kids")) com.tideclock.messmachine.KidsSongs.number(t.id) else 0
-                T(if (lv > 0) "LEVEL $lv OF ${com.tideclock.messmachine.Kids.LEVELS}: ${t.title.uppercase()}" else t.title.uppercase(), size = 12.sp, color = C.Yellow, spacing = .1.em,
+                SectionPlate(if (lv > 0) "LEVEL $lv OF ${com.tideclock.messmachine.Kids.LEVELS}: ${t.title.uppercase()}" else t.title.uppercase(),
                     modifier = Modifier.weight(1f).tagged("tut-title"))
                 // Fix list D13: a kids level shows its steps as small dots, so "LEVEL n OF 8" is the only count in words
                 if (lv > 0) Canvas(Modifier.size(width = (t.steps.size * 10).dp, height = 8.dp).tagged("tut-dots")) {

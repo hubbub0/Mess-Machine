@@ -47,11 +47,13 @@ fun RecTrimRow(state: AppState) {
 @Composable
 fun ChainCard(state: AppState, chain: String) {
     Card(Modifier.fillMaxWidth().padding(bottom = 14.dp).tagged("check-chain")) {
-        Column {
-            PanelHeading("WHERE THE TIME GOES")
-            if (chain.isNotEmpty()) T(chain, size = 13.sp, weight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
-            // Fix list E4: one readout a line (the Nov 22 rule: no explanation sentences on a sheet)
-            for ((i, l) in state.latency.lines().withIndex()) T(l, size = 13.sp, color = C.Teal, weight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.padding(top = if (i == 0) 6.dp else 2.dp))
+        // MM-DS6 (Dec 28): the readouts stay shut until asked for (they read as a wall of debug text on the sheet)
+        DetailsDrawer("Where the time goes", "check-chain") {
+            Column {
+                if (chain.isNotEmpty()) T(chain, size = 13.sp, weight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.padding(top = 4.dp))
+                // Fix list E4: one readout a line (the Nov 22 rule: no explanation sentences on a sheet)
+                for ((i, l) in state.latency.lines().withIndex()) T(l, size = 13.sp, color = C.Cream, weight = androidx.compose.ui.text.font.FontWeight.Medium, modifier = Modifier.padding(top = if (i == 0) 6.dp else 2.dp))
+            }
         }
     }
 }

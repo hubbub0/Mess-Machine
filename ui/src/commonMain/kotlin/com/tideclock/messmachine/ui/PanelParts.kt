@@ -118,7 +118,16 @@ fun PlateField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
     @Suppress("UNUSED_PARAMETER") colors: Any? = null, @Suppress("UNUSED_PARAMETER") shape: Any? = null,
+    /** a line under the plate (a knob's range) */
+    supportingText: (@Composable () -> Unit)? = null,
 ) {
+    if (supportingText != null) {
+        Column(modifier) {
+            PlateField(value, onValueChange, Modifier.fillMaxWidth(), singleLine, placeholder, textStyle, keyboardOptions, visualTransformation)
+            Box(Modifier.padding(top = 4.dp, start = 4.dp)) { supportingText() }
+        }
+        return
+    }
     var focused by remember { mutableStateOf(false) }
     BasicTextField(
         value = value, onValueChange = onValueChange, singleLine = singleLine, textStyle = textStyle,

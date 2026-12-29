@@ -1,5 +1,8 @@
 package com.tideclock.messmachine.ui
 
+import com.tideclock.messmachine.ui.res.jar_heap
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.layout.size
 import com.tideclock.messmachine.platform.fmt
 
 import androidx.compose.foundation.layout.Arrangement
@@ -30,11 +33,18 @@ fun PacksScreen(state: AppState) {
         }
         val offers = state.packOffers.orEmpty()
         val installed = state.packs.installed
+        // MM-DS7 (Dec 28): with no packs the sheet was one key on an empty screen; the heap jar keeps it company
+        if (offers.isEmpty() && installed.isEmpty()) Column(Modifier.fillMaxWidth().padding(top = 28.dp).tagged("packs-empty"), horizontalAlignment = Alignment.CenterHorizontally) {
+            androidx.compose.foundation.Image(org.jetbrains.compose.resources.painterResource(com.tideclock.messmachine.ui.res.Res.drawable.jar_heap), null,
+                Modifier.size(150.dp).alpha(.9f), filterQuality = androidx.compose.ui.graphics.FilterQuality.None)
+            T("NO PACKS YET", size = 15.sp, color = if (UiLook.panel) Hw.Engrave else C.Cream, family = Stencil, weight = androidx.compose.ui.text.font.FontWeight.Normal, spacing = .06.em, modifier = Modifier.padding(top = 10.dp))
+            Note("Packs of sounds from the Vault land here, each as its own jar.", modifier = Modifier.padding(top = 4.dp))
+        }
         for (o in offers) {
             val have = installed[o.id]
             Card(Modifier.fillMaxWidth().padding(bottom = 10.dp).tagged("pack-${o.id}")) {
                 Column {
-                    T(o.name.uppercase(), size = 13.sp, color = C.Yellow, spacing = .08.em)
+                    SectionPlate(o.name.uppercase())
                     if (o.blurb.isNotEmpty()) T(o.blurb, size = 13.sp, color = C.Cream, modifier = Modifier.padding(top = 2.dp))
                     Note("${o.clips} sounds · ${fmt(o.bytes / 1e6, 1)} MB" + (if (have != null) " · installed" + (if (have < o.version) ", a newer version is here" else "") else ""), modifier = Modifier.padding(top = 4.dp, bottom = 8.dp)) // format-ok: number only
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -146,7 +146,7 @@ fun SoundsScreen(state: AppState, pickFor: Int?) {
             }
             items(rows, key = { it.second.key }) { (head, s) ->
                 Column(Modifier.padding(horizontal = 12.dp)) {
-                    if (head != null) T(head.uppercase() + (if (s.album.isNotEmpty() && q.isBlank() && mode == "jar") " · ${s.album}" else ""), size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
+                    if (head != null) SectionPlate(head.uppercase() + (if (s.album.isNotEmpty() && q.isBlank() && mode == "jar") " · ${s.album}" else ""), modifier = Modifier.padding(top = 14.dp, bottom = 4.dp))
                     SoundRow(state, s, target, pickFor != null)
                 }
             }

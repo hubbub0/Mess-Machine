@@ -503,7 +503,7 @@ private fun FaceSkinPicker(state: AppState, close: () -> Unit) {
         contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 420.dp).padding(12.dp).background(C.Ink).border(3.dp, C.Yellow).clickable(MutableInteractionSource(), indication = null) { }.padding(10.dp).tagged("face-skins")) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                T("SKINS", size = 14.sp, color = C.Yellow, spacing = .08.em, modifier = Modifier.weight(1f), lines = 1)
+                SectionPlate("SKINS", modifier = Modifier.weight(1f), lines = 1)
                 CloseScrew(close, tag = "face-skin-close")
             }
             Note("Each face keeps its own sounds: set one up in Edit, and switching faces switches the setup.", modifier = Modifier.padding(bottom = 8.dp), color = C.Cream)

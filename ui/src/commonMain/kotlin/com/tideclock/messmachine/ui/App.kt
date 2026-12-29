@@ -329,7 +329,10 @@ private fun SheetBody(state: AppState, title: String, family: Family, content: @
         }.tagged("sheet")) {
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 // MM-P216 (Dec 23): a long title shrinks to fit (PICK A SOUND FOR PAD 13 was cut at 344 dp)
-                T(title.uppercase(), size = 20.sp, color = family.color, lines = 1, family = Block, weight = FontWeight.Black, modifier = Modifier.weight(1f))
+                // MM-DS6, DS7 (Dec 28): one title on every sheet: its emblem (the drawing that opens it), ivory stencil letters,
+                // the close screw. The family keeps the rule along the sheet's top edge.
+                SHEET_EMBLEMS.entries.firstOrNull { title.startsWith(it.key) }?.let { Icons.named(it.value) }?.let { InlayIcon(it, 30.dp, true, "", Modifier.padding(end = 10.dp)) }
+                T(title.uppercase(), size = 21.sp, color = if (UiLook.panel) Hw.Engrave else C.Cream, lines = 1, family = Stencil, weight = FontWeight.Normal, spacing = .04.em, modifier = Modifier.weight(1f))
                 CloseScrew({ state.overlay = null }, tag = "done")
             }
             Box(Modifier.weight(1f).fillMaxWidth()) { content() }
@@ -503,6 +506,11 @@ fun TopMenu(state: AppState, modifier: Modifier = Modifier) {
 }
 
 /** MM-P75: the Menu sheet's icons, by item tag. */
+/** MM-DS7 (Dec 28): each sheet's emblem, by how its title starts: the same drawing as the key that opens it. */
+private val SHEET_EMBLEMS = mapOf("Sounds" to "Sounds", "Sample" to "Sample", "XY" to "XY square", "Messes" to "Messes", "Settings" to "Screwdriver",
+    "Welcome" to "What the FAQ", "Latency" to "Stopwatch", "Packs" to "Packs", "Learn" to "Learn", "Mouth" to "Mouth", "Account" to "Account",
+    "Share" to "Share", "Notes" to "Notes (bug)", "Tempo" to "Tempo", "The Vault" to "Bottle it", "MIDI" to "MIDI map", "aRPGio" to "Dice")
+
 private val MENU_ICONS = mapOf("menu-faq" to "What the FAQ", "pedals-open" to "Pedal station", "vox-open" to "Vox", "messes" to "Messes", "acct-open" to "Account", "settings" to "Screwdriver", "notes-open" to "Notes (bug)",
     "learn" to "Learn", "hunt-open" to "Star", "mouth" to "Mouth", "midimap-open" to "MIDI map", "redo" to "Redo")
 

@@ -64,7 +64,7 @@ fun FilesScreen(state: AppState) {
         if (state.store != null) AccountRow(state)
         Card(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 14.dp)) {
             Column {
-                T("THIS MESS", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                SectionPlate("THIS MESS")
                 // accounts: who else has this mess open right now (only in a mess edited together; never on the pads)
                 if (state.store != null) HereChips(state)
                 PlateField(
@@ -83,7 +83,7 @@ fun FilesScreen(state: AppState) {
         }
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
             Column {
-                T("POUR IT OUT", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                SectionPlate("POUR IT OUT")
                 // MM-P245 (Dec 28): a small M4A to share with people; MM-P253: keys say what they do; MM-P246: a clip
                 Wrap(Modifier.tagged("pour-chips")) {
                     val L = Project.LETTERS[P.cur]
@@ -115,7 +115,7 @@ fun FilesScreen(state: AppState) {
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
             Column {
                 // MM-ST1: with a station key the keys upload straight into the station; the heading says which
-                T(if (state.stationDirect) "SEND TO COMMAND CENTER (STRAIGHT IN)" else "SEND TO COMMAND CENTER", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                SectionPlate(if (state.stationDirect) "SEND TO COMMAND CENTER (STRAIGHT IN)" else "SEND TO COMMAND CENTER")
                 Wrap(Modifier.padding(top = 6.dp).tagged("station-chips")) {
                     val L = Project.LETTERS[P.cur]
                     Btn("This pad", { state.sendPack("sound") }, small = true, enabled = (P.kit.getOrNull(P.sel) ?: "").isNotEmpty(), tag = "station-sound")
@@ -124,7 +124,7 @@ fun FilesScreen(state: AppState) {
                     Btn("Loop $L in stems", { state.sendPack("stems") }, small = true, tag = "station-stems")
                     Btn("The song in stems", { state.sendPack("song") }, small = true, enabled = P.songLen() > 0, tag = "station-song")
                 }
-                T("FROM COMMAND CENTER", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 10.dp))
+                SectionPlate("FROM COMMAND CENTER", modifier = Modifier.padding(top = 10.dp))
                 // MM-ST1 (Dec 27): beside it, the key that lets the keys above send straight in (Android only); one row of
                 // chips, so the Messes sheet keeps its 12 controls
                 Wrap(Modifier.padding(top = 6.dp).tagged("station-from-chips")) {
@@ -139,7 +139,7 @@ fun FilesScreen(state: AppState) {
         }
         Card(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
             Column {
-                T("SITE AND PHONE", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                SectionPlate("SITE AND PHONE")
                 androidx.compose.foundation.layout.Spacer(Modifier.size(1.dp, 6.dp))
                 // MM-P244 (Dec 28): Share this mess carries its own sounds; MM-P255: Save everything and Open a backup
                 Wrap(Modifier.tagged("site-chips")) {
@@ -220,7 +220,7 @@ fun SettingsScreen(state: AppState) {
         // update from inside the app (Tyler, Nov 17), as one line
         Row(Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1f)) {
-                T("BUILD ${state.updater.current}", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                SectionPlate("BUILD ${state.updater.current}")
                 if (state.updater.status.isNotEmpty()) Note(state.updater.status)
             }
             // MM-P72A: the Google Play build is updated by Play, so there is nothing to check here
@@ -251,7 +251,7 @@ fun SettingsScreen(state: AppState) {
 fun SetGroup(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Card(modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         Column {
-            T(title, size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(bottom = 2.dp))
+            SectionPlate(title, Modifier.padding(bottom = 2.dp))
             content()
         }
     }
@@ -443,7 +443,7 @@ fun TempoDrop(state: AppState) {
                 .heightIn(max = 400.dp).trayFrame().pointerInput(Unit) { detectTapGestures { } }.tagged("sheet").padding(12.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                T("TEMPO + FEEL", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
+                SectionPlate("TEMPO + FEEL", modifier = Modifier.weight(1f))
                 // MM-P50: 8 + 12 dp of padding here; nudged out to sit 14 dp in from the edge like every sheet's X
                 CloseScrew({ state.overlay = null }, tag = "done", small = true, modifier = Modifier.offset(x = 6.dp))
             }
@@ -475,7 +475,7 @@ fun TempoScreen(state: AppState) {
         // the last build of the overhaul: the master bus, the last thing every sound goes through
         var squash by remember { mutableStateOf(P.squash.toFloat()) }
         var level by remember { mutableStateOf(P.level.toFloat()) }
-        T("THE MASTER BUS", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 4.dp).tagged("master-bus"))
+        SectionPlate("THE MASTER BUS", modifier = Modifier.padding(top = 4.dp).tagged("master-bus"))
         SliderRow("Squash", squash, 0f..1f, { v -> when { v < .05f -> "off"; v < .35f -> "light"; v < .65f -> "medium"; v < .85f -> "pressed"; else -> "flattened" } },
             { squash = it; state.setMaster(squash = it.toDouble(), commit = false) }, { state.setMaster(squash = squash.toDouble()) })
         SliderRow("Level", level, 0f..1.6f, { "${(it * 100).roundToInt()}%" },

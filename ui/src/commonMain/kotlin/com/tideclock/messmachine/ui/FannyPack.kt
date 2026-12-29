@@ -99,7 +99,7 @@ fun FxStrip(state: AppState, pad: Int, col: Color, underRow: Boolean = false) {
     if (UiLook.panel) { VialStrip(state, pad, underRow); return }
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).tagged("fxstrip-$pad")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 4.dp)) {
-            T("FX", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
+            SectionPlate("FX", modifier = Modifier.weight(1f))
             // which faders show (Nov 18): the strip keeps only the ones you play
             var pick by remember(pad) { mutableStateOf(false) }
             Box {
@@ -177,7 +177,7 @@ fun VialStrip(state: AppState, pad: Int, underRow: Boolean = false) {
     // icon is the plate you tap for the settings, and the vial's name shows in the word chip while a finger is on it
     val iconsOnly = UiLook.widthDp <= 560
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp).tagged("fxstrip-$pad")) {
-        T("FX · PAD ${pad + 1}", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(bottom = 6.dp))
+        SectionPlate("FX · PAD ${pad + 1}", modifier = Modifier.padding(bottom = 6.dp))
         if (all.size < every.size) Note(if (room == 0) "aRPGio: FX vials open at level 3, and a card grows its first socket at card level 2." else "aRPGio: this card has $room of ${every.size - 1} vials. Battle with it to grow more.",
             color = C.Purple, modifier = Modifier.padding(bottom = 6.dp).tagged("hunt-vials"))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
@@ -445,7 +445,7 @@ fun LfoStrip(state: AppState, pad: Int, col: Color) {
     // restart moved into the settings tray (Menu, then tap the strip, or the wave button here)
     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).sticker(C.Well, shadow = 0.dp, border = 2.dp, borderColor = col).padding(8.dp).tagged("lfostrip-$pad")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            T("LFO", size = 12.sp, color = C.Yellow, spacing = .1.em)
+            SectionPlate("LFO")
             Btn(if (o.lfoOn) "On" else "Off", { set { lfoOn = !lfoOn } }, on = o.lfoOn, small = true, tight = true, tag = "lfo-on-$pad", icon = "On / off")
             androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
             val wave = LFO_WAVES.firstOrNull { it.first == o.lfoWave }?.second ?: "Sine"

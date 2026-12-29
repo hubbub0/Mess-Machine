@@ -184,7 +184,7 @@ fun SynthScreen(state: AppState) {
                     if (ps.isEmpty()) continue
                     androidx.compose.foundation.layout.Box(Modifier.width(40.dp).height(76.dp).tagged("knobs-${g.lowercase().replace(' ', '-')}-chips"),
                         contentAlignment = Alignment.CenterStart) {
-                        T(g.uppercase(), size = 10.sp, color = C.Yellow, spacing = .08.em, lines = 3)
+                        SectionPlate(g.uppercase(), lines = 3)
                     }
                     for (pm in ps) KnobCell(state, pad, sp, pm)
                 }
@@ -262,7 +262,7 @@ private fun GrainAsk(state: AppState, close: () -> Unit) {
         .border(2.dp, C.Yellow, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(8.dp).tagged("grain-ask"),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            T("GRAIN WHICH SOUND?", size = 12.sp, color = C.Yellow, spacing = .08.em, lines = 1, modifier = Modifier.weight(1f))
+            SectionPlate("GRAIN WHICH SOUND?", lines = 1, modifier = Modifier.weight(1f))
             Btn("Cancel", close, small = true, tight = true, tier = Tier.Quiet, tag = "grain-ask-cancel")
         }
         if (choices.isEmpty()) Note("No sounds on pads and no takes yet. Put a sound on a pad or record one first.")

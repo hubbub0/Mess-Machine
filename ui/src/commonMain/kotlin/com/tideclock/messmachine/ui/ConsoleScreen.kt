@@ -271,7 +271,7 @@ private fun ModuleBody(state: AppState, m: Module) {
             else EmptyModule("Pad ${m.pad + 1} is empty. Edit to point this XY at another pad.")
         "xy" -> Column {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-                T(if (state.xyHP) "THIN" else "MUD", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
+                SectionPlate(if (state.xyHP) "THIN" else "MUD", modifier = Modifier.weight(1f))
                 Btn("LP", { state.switchXyHP(false) }, on = !state.xyHP, small = true)
                 Btn("HP", { state.switchXyHP(true) }, on = state.xyHP, small = true)
             }

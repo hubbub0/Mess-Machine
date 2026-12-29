@@ -1,5 +1,6 @@
 package com.tideclock.messmachine.ui
 
+import androidx.compose.ui.semantics.stateDescription
 import kotlin.jvm.JvmField
 
 import com.tideclock.messmachine.ui.res.*
@@ -575,7 +576,8 @@ fun Help(@Suppress("UNUSED_PARAMETER") text: String, @Suppress("UNUSED_PARAMETER
 
 @Composable
 fun Note(text: String, modifier: Modifier = Modifier, color: Color = C.Dim, size: TextUnit = 12.sp) {
-    T(text, modifier, color = color, size = size, weight = FontWeight.Normal, family = Mono)
+    // MM-DS6 (Dec 28): sentences are Archivo; the LCD face is for numbers and the stencil for stamps
+    T(text, modifier, color = color, size = size, weight = FontWeight.Medium, family = Archivo)
 }
 
 /** A heading in Block (MM-P96: one font per job) in yellow with a hard shadow. */
@@ -778,20 +780,63 @@ fun <V> Select(
     }
 }
 
+/** MM-DS6: a recessed part of a sheet: darker than the plate, a shadow under its top edge, a hair of light along its bottom. */
+fun Modifier.sectionWell(): Modifier = this.drawBehind {
+    val r = CornerRadius(6.dp.toPx())
+    drawRoundRect(Color.Black.copy(alpha = .28f), cornerRadius = r)
+    drawRoundRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .45f), Color.Transparent), endY = 10.dp.toPx()), cornerRadius = r)
+    drawLine(Color.White.copy(alpha = .08f), Offset(4.dp.toPx(), size.height - .5f), Offset(size.width - 4.dp.toPx(), size.height - .5f), 1f)
+}
+
 /** A panel: ink, cream outline, big pink shadow. */
 @Composable
 fun Card(modifier: Modifier = Modifier, color: Color = C.Ink, content: @Composable () -> Unit) {
     // MM-P57 (Dec 9, Tyler: the old screens "have that old-school feel... it's not right"): in the panel Look a card is a
     // dark plate with a brass rule, like the trays, instead of a cream-edged sticker
-    if (UiLook.panel && color == C.Ink) Box(modifier.padding(bottom = 8.dp).trayFrame().padding(12.dp)) { content() }
+    // MM-DS6 (Dec 28): no gold frame round every group: a part of the sheet is a well milled into the plate
+    if (UiLook.panel && color == C.Ink) Box(modifier.padding(bottom = 8.dp).sectionWell().padding(12.dp)) { content() }
     else Box(modifier.padding(end = 6.dp, bottom = 6.dp).sticker(color, shadow = 6.dp).padding(12.dp)) { content() }
 }
 
-/** MM-P57 (Dec 9): a section heading on a panel screen: worn stencil letters in amber (Classic keeps yellow caps). */
+/**
+ * MM-DS6 (Dec 28): the one section legend: gold stencil letters stamped on a small recessed plate (Classic keeps
+ * yellow caps). It replaces the yellow inline headings, the panel headings and the titles of the settings groups.
+ */
 @Composable
-fun PanelHeading(text: String, modifier: Modifier = Modifier) {
-    if (UiLook.panel) T(text.uppercase(), size = 15.sp, color = Hw.Amber, spacing = .06.em, family = Stencil, weight = FontWeight.Normal, modifier = modifier)
-    else T(text.uppercase(), size = 13.sp, color = C.Yellow, spacing = .1.em, modifier = modifier)
+fun SectionPlate(text: String, modifier: Modifier = Modifier, lines: Int = 1) {
+    if (!UiLook.panel) { T(text.uppercase(), size = 12.sp, color = C.Yellow, spacing = .1.em, lines = lines, modifier = modifier); return }
+    Box(modifier) {
+        Box(Modifier.drawBehind {
+            val r = CornerRadius(3.dp.toPx())
+            drawRoundRect(Color(0xFF14110F), cornerRadius = r)
+            drawRoundRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .55f), Color.Transparent), endY = 6.dp.toPx()), cornerRadius = r)
+            drawLine(Color.White.copy(alpha = .09f), Offset(2.dp.toPx(), size.height - .5f), Offset(size.width - 2.dp.toPx(), size.height - .5f), 1f)
+        }.padding(horizontal = 8.dp, vertical = 3.dp)) {
+            T(text.uppercase(), size = 12.sp, color = SECTION_GOLD, spacing = .08.em, family = Stencil, weight = FontWeight.Normal, lines = lines)
+        }
+    }
+}
+val SECTION_GOLD = Color(0xFFD9B766)
+
+/** MM-P57 (Dec 9): a section heading on a panel screen. MM-DS6: it is the one [SectionPlate] now. */
+@Composable
+fun PanelHeading(text: String, modifier: Modifier = Modifier) = SectionPlate(text, modifier)
+
+/**
+ * MM-DS6 (Dec 28): a part of a sheet that most days stays shut (readouts, what a note carries): its legend is a key
+ * that opens and shuts it.
+ */
+@Composable
+fun DetailsDrawer(title: String, tag: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    var open by remember(tag) { mutableStateOf(false) }
+    Column(modifier) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { open = !open }.tagged("$tag-open").semantics { stateDescription = if (open) "open" else "shut" },
+            verticalAlignment = Alignment.CenterVertically) {
+            SectionPlate(title, Modifier.weight(1f))
+            T(if (open) "▴" else "▾", size = 16.sp, color = if (UiLook.panel) SECTION_GOLD else C.Yellow, lines = 1, modifier = Modifier.padding(horizontal = 10.dp))
+        }
+        if (open) content()
+    }
 }
 
 @Composable
@@ -807,7 +852,8 @@ fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float
     } else Column(Modifier.padding(vertical = 2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             T(label.uppercase(), size = 12.sp, spacing = .08.em, modifier = Modifier.weight(1f))
-            Note(show(value), color = C.Yellow)
+            // MM-DS6: a value is a readout: LCD digits, amber on the panel
+            T(show(value), size = 13.sp, lines = 1, weight = FontWeight.Normal, family = if (UiLook.panel) Lcd else Mono, color = if (UiLook.panel) Hw.Amber else C.Yellow)
         }
         // MM-P47 (Dec 9, Claude's pick): in the panel Look a slider is a slime tube, filled in its colour to the value
         // MM-DS4 (Dec 28): a stepped slider is a slime tube too, landing on its steps (it was the stock slider)

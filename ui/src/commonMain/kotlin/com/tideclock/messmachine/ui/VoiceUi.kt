@@ -153,10 +153,10 @@ fun DrawScope.beatboxLit(state: AppState, pad: Int) {
 private fun BeatMouth(hit: String, at: Long, on: Boolean, modifier: Modifier) {
     val flash = remember(at) { Animatable(if (at == 0L) 0f else 1f) }
     LaunchedEffect(at) { if (at != 0L) flash.animateTo(0f, tween(260)) }
-    Canvas(modifier) { mouth(flash.value, hit.endsWith("?"), on) }
+    Canvas(modifier) { penMouth(flash.value, hit.endsWith("?"), on) }
 }
 
-private fun DrawScope.mouth(open: Float, unsure: Boolean, on: Boolean) {
+internal fun DrawScope.penMouth(open: Float, unsure: Boolean, on: Boolean) {
     val w = size.width; val h = size.height; val pen = 2.2f
     val cx = w / 2; val cy = h * .58f
     val gape = h * (.08f + .26f * open)

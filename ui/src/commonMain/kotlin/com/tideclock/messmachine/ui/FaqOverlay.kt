@@ -182,7 +182,7 @@ fun BoxScope.SpeedGuideOverlay(state: AppState) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FaqGuy(i, modifier = Modifier.padding(end = 10.dp), talkMs = talkMsFor(text))
-                T("SPEED GUIDE", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
+                SectionPlate("SPEED GUIDE", modifier = Modifier.weight(1f))
                 T("${i + 1} of ${SPEED_STOPS.size}", size = 12.sp, color = C.Dim, family = Mono)
             }
             T(text, size = 15.sp, color = C.Cream, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp).tagged("speed-text"))

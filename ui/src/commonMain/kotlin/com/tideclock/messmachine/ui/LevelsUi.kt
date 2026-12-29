@@ -69,7 +69,7 @@ fun LevelUpCard(state: AppState) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 FaqGuy(lv, size = 80.dp, talkMs = talkMsFor(l.line))
                 Column(Modifier.weight(1f)) {
-                    T("LEVEL $lv OF ${Levels.TOP}", size = 12.sp, color = C.Yellow, spacing = .1.em)
+                    SectionPlate("LEVEL $lv OF ${Levels.TOP}")
                     T(l.name.uppercase(), size = 26.sp, color = C.Lime, family = Stencil)
                 }
             }

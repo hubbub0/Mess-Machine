@@ -322,7 +322,7 @@ fun Dock(state: AppState) {
         Box {
             DockBtn("⋯", { pick = true }, tag = "dock-edit", enabled = !state.locked)
             PanelMenu(expanded = pick, onDismissRequest = { pick = false }, modifier = Modifier) {
-                T("ON THE DOCK", size = 11.sp, color = C.Yellow, spacing = .08.em, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+                SectionPlate("ON THE DOCK", modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
                 for ((id, name) in DOCK_TYPES) if (id !in sideSkip) {
                     PanelMenuItem(
                         text = { T((if (id in state.dockItems) "✓ " else "    ") + name, size = 14.sp, weight = FontWeight.Medium) },

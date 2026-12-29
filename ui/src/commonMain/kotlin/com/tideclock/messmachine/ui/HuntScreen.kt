@@ -92,20 +92,20 @@ fun HuntScreen(state: AppState) {
         }
         Note("Hunt: record a sound, see what it is made of, isolate the part you want, and keep it as a card.", modifier = Modifier.padding(top = 4.dp))
 
-        T("YOUR CARDS (${c.owned.size})", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
+        SectionPlate("YOUR CARDS (${c.owned.size})", modifier = Modifier.padding(top = 14.dp, bottom = 6.dp))
         for (row in c.owned.chunked(4)) Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (k in row) MiniCard(state, k, Modifier.weight(1f))
             repeat(4 - row.size) { Box(Modifier.weight(1f)) }
         }
 
         // Dec 14 (Tyler's utility cards): your level gives you tool cards; bring one into a battle
-        T("TOOL CARDS · BRING ONE TO A BATTLE", size = 12.sp, color = C.Yellow, spacing = .1.em, lines = 1, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+        SectionPlate("TOOL CARDS · BRING ONE TO A BATTLE", lines = 1, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             for (t in Hunt.Tool.entries) ToolCard(state, t, Modifier.weight(1f))
         }
         Note(state.battleTool()?.let { "${it.title}: ${it.does}" } ?: "No tool: each tap is one hit.", modifier = Modifier.padding(top = 4.dp).tagged("tool-does"))
 
-        T("KEEPERS", size = 12.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+        SectionPlate("KEEPERS", modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
         for ((i, k) in Hunt.KEEPERS.withIndex()) {
             val open = Hunt.keeperOpen(i, c.beaten)
             Row(Modifier.fillMaxWidth().padding(bottom = 6.dp).tagged("keeper-$i"), verticalAlignment = Alignment.CenterVertically) {

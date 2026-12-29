@@ -170,7 +170,7 @@ fun FxEditor(state: AppState) {
     val s = state.fxSet(id)
     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).sticker(C.Well, shadow = 0.dp, border = 2.dp, borderColor = C.Yellow).padding(10.dp).tagged("fx-editor")) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            T("EDIT ${name.uppercase()}", size = 12.sp, color = C.Yellow, spacing = .08.em, modifier = Modifier.weight(1f))
+            SectionPlate("EDIT ${name.uppercase()}", modifier = Modifier.weight(1f))
             CloseScrew({ state.fxEditing = null }, tag = "fx-editor-done")
         }
         SliderRow("Amount", s.amount, 0f..1f, { "${(it * 100).toInt()}%" }, { v -> state.changeFx(id, s.copy(amount = v)) }, {})
@@ -233,7 +233,7 @@ fun PadXy(state: AppState, pad: Int, modifier: Modifier = Modifier, tag: String 
     val zone = remember { HoldZone() }
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 4.dp)) {
-            T("XY ${pad + 1} · ${x.name.uppercase()}", size = 12.sp, color = C.Yellow, spacing = .1.em, lines = 1, modifier = Modifier.weight(1f))
+            SectionPlate("XY ${pad + 1} · ${x.name.uppercase()}", lines = 1, modifier = Modifier.weight(1f))
         }
         Box(Modifier.fillMaxWidth().widthIn(max = side * 1.6f)) {
         Canvas(
@@ -405,7 +405,7 @@ fun XyEditor(state: AppState, pad: Int) {
     ScrollPane(hPad = 14.dp, vPad = 0.dp, tag = "xy-editor") {
         Help("Pad ${pad + 1}'s XY. It belongs to the pad, so it stays when you swap sounds. Draw a circle on the pad or one of its Padiano notes to play it anywhere.",
             modifier = Modifier.padding(bottom = 10.dp))
-        T("PRESETS", size = 12.sp, color = C.Yellow, spacing = .1.em)
+        SectionPlate("PRESETS")
         Wrap(Modifier.padding(top = 6.dp, bottom = 12.dp), gap = 6.dp) {
             for (p in state.allXy()) Btn(p.name, { state.setXy(pad, p) }, on = x.name == p.name, small = true, tag = "xy-preset-${p.name}")
         }

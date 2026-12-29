@@ -78,7 +78,7 @@ fun FxPanel(state: AppState, xyHeight: Dp = 180.dp) {
             }
             DuckKnob(state)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)) {
-                T(if (state.xyHP) "THIN\nFILTER" else "MUD\nFILTER", size = 13.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
+                SectionPlate(if (state.xyHP) "THIN\nFILTER" else "MUD\nFILTER", modifier = Modifier.weight(1f), lines = 2)
                 Btn("Low pass", { state.switchXyHP(false) }, on = !state.xyHP, small = true)
                 Btn("High pass", { state.switchXyHP(true) }, on = state.xyHP, small = true)
             }

@@ -1,5 +1,6 @@
 package com.tideclock.messmachine.ui
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -52,6 +53,10 @@ fun MouthScreen(state: AppState) {
 @Composable
 fun MouthMeter(state: AppState) {
     val (vw, lv, on) = state.mouthNow
+    // MM-DS7 (Dec 28): the pen mouth (Beatbox's) is the level meter's face: it opens as wide as you are loud
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(bottom = 6.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        Canvas(Modifier.size(150.dp, 96.dp).tagged("mouth-face")) { penMouth(if (state.mouthOn && on) lv.coerceIn(0f, 1f) else 0f, false, state.mouthOn) }
+    }
     Canvas(Modifier.fillMaxWidth().height(120.dp).padding(end = 6.dp).sticker(C.Card2).tagged("mouth-meter")) {
         for (i in 1..3) drawLine(C.Ink, Offset(size.width * i / 4, 0f), Offset(size.width * i / 4, size.height), strokeWidth = 1.5f)
         if (!state.mouthOn) return@Canvas

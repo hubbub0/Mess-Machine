@@ -165,7 +165,7 @@ fun PadsScreen(state: AppState) {
 @Composable
 private fun RowScope.BarButtons(state: AppState) {
     val bars = state.project.pat().len / 16
-    T("BAR", size = 11.sp, color = C.Yellow, spacing = .1.em)
+    SectionPlate("BAR")
     for (b in 0 until maxOf(1, minOf(bars, 8))) {
         Btn("${b + 1}", modifier = Modifier.weight(1f), onClick = { state.page = b }, on = state.page == b, small = true, tag = "stepbar-$b")
     }
@@ -425,7 +425,7 @@ fun KeysPanel(state: AppState) {
     Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 4.dp).tagged("keys-panel")) {
         PullBar(state, "keys", "The key")
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            T("THE KEY", size = 11.sp, color = C.Yellow, spacing = .1.em, modifier = Modifier.weight(1f))
+            SectionPlate("THE KEY", modifier = Modifier.weight(1f))
             if (sheet == 0) {
                 // MM-P90: no arrow keys; drag the letter
                 RootDrag(state, "strip-root", small = true)

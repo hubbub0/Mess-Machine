@@ -215,7 +215,7 @@ fun ShortNameDialog(state: AppState) {
                 .clickable { }.padding(14.dp).tagged("short-card"),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            T("SHORT NAME", size = 13.sp, color = C.Yellow, spacing = .1.em, lines = 1)
+            SectionPlate("SHORT NAME", lines = 1)
             T(state.lib.titleOf(key), size = 12.sp, color = C.Dim, lines = 2)
             PlateField(
                 value = text, onValueChange = { text = it.take(24) }, singleLine = true,

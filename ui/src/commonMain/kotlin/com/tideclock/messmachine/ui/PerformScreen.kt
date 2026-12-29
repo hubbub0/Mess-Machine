@@ -63,7 +63,7 @@ private fun PerformPadSide(state: AppState, room: androidx.compose.ui.unit.Dp) {
     val k = P.kit.getOrNull(pad).orEmpty()
     val scratch = pad == com.tideclock.messmachine.engine.Project.SCRATCH
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp).tagged("perform-padname")) {
-        T(if (scratch) "SYNTH 65" else "PAD ${pad + 1}", size = 12.sp, color = C.Yellow, spacing = .1.em, lines = 1, modifier = Modifier.padding(end = 8.dp))
+        SectionPlate(if (scratch) "SYNTH 65" else "PAD ${pad + 1}", lines = 1, modifier = Modifier.padding(end = 8.dp))
         FitT(state.shortOf(k).uppercase().ifEmpty { "EMPTY" }, size = 16.sp, color = C.Cream, lines = 2, modifier = Modifier.weight(1f))
     }
     if (k.isEmpty()) { Note("This pad is empty. Hold a pad in the row below to bring it here."); return }
