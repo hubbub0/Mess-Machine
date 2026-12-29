@@ -881,7 +881,7 @@ fun TabSlot(state: AppState, modifier: Modifier) {
                 val capH = 40.rdp.value * UiLook.big  // Nov 22 sizing: one size in real dp, not grown with the screen
                 if (play) SwipeMarks.capHeight["tab-${t.label}"] = capH
                 Box(
-                    Modifier.fillMaxWidth().height(capH.dp).let { if (on) it.bakelite(true, C.Yellow, false, lamped = false, tint = Family.Places.color, fill = true).pickedOutline().padding(bottom = UiLook.lip) else it },
+                    Modifier.fillMaxWidth().height(capH.dp).let { if (on) it.bakelite(true, Hw.Amber, true, lamped = true).pickedOutline().padding(bottom = UiLook.lip) else it /* MM-P252: the one picked look */ },
                     contentAlignment = Alignment.Center,
                 ) {
                     if (res != null) Box(Modifier.alpha(if (on) 1f else .7f)) { InlayIcon(res, (capH - 6f).dp, true, word) }
