@@ -103,3 +103,25 @@ object IosFileStore : FileStore {
         (((fm.attributesOfItemAtPath(path, null)?.get(NSFileModificationDate) as NSDate?)?.timeIntervalSince1970 ?: 0.0) * 1000).toLong()
     override fun length(path: String): Long = (fm.attributesOfItemAtPath(path, null)?.get(NSFileSize) as NSNumber?)?.longLongValue ?: 0L
 }
+
+/**
+ * Dec 28 (the iPhone catch-up): whole-array copies for Swift, one call instead of one per element (a clip frame is
+ * 921,600 pixels; a part of an upload is 3.5 MB). [dst] and [src] are plain memory Swift owns.
+ */
+@OptIn(ExperimentalForeignApi::class)
+object IosCopy {
+    fun ints(src: IntArray, dst: kotlinx.cinterop.COpaquePointer?, n: Int) {
+        if (dst != null && n > 0 && n <= src.size) src.usePinned { memcpy(dst, it.addressOf(0), (n.toLong() * 4).toULong()) }
+    }
+    fun floats(src: FloatArray, dst: kotlinx.cinterop.COpaquePointer?, n: Int) {
+        if (dst != null && n > 0 && n <= src.size) src.usePinned { memcpy(dst, it.addressOf(0), (n.toLong() * 4).toULong()) }
+    }
+    fun bytes(src: ByteArray, dst: kotlinx.cinterop.COpaquePointer?, n: Int) {
+        if (dst != null && n > 0 && n <= src.size) src.usePinned { memcpy(dst, it.addressOf(0), n.toULong()) }
+    }
+    fun bytesFrom(src: kotlinx.cinterop.COpaquePointer?, n: Int): ByteArray {
+        val out = ByteArray(maxOf(0, n))
+        if (src != null && n > 0) out.usePinned { memcpy(it.addressOf(0), src, n.toULong()) }
+        return out
+    }
+}
