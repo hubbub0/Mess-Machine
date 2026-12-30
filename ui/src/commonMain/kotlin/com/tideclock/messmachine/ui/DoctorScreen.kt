@@ -99,7 +99,8 @@ fun DoctorScreen(state: AppState, key: String) {
     val inBench = state.bench.item(key) != null
     // MM-P164 (Dec 20): the Sample sheet folds to its name, Play and the waveform (the trim handles still drag)
     val folded = state.folds.folded(com.tideclock.messmachine.Folds.SAMPLE)
-    ScrollPane(hPad = 14.dp, vPad = 0.dp) {
+    // MM-DS9 (Dec 30): 11 dp sides (was 14) so the seven keys under the wave get 44 dp cells on one row at 369 dp
+    ScrollPane(hPad = 11.dp, vPad = 0.dp) {
         Row(Modifier.fillMaxWidth().tagged(if (folded) "folded-sample" else "sample-head"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             T(state.lib.titleOf(key), size = 18.sp, lines = if (folded) 1 else Int.MAX_VALUE, modifier = Modifier.weight(1f))
             if (folded) Btn(if (looping) "■ Stop" else "Play", {
@@ -197,22 +198,26 @@ fun DoctorScreen(state: AppState, key: String) {
         var sureToss by remember(key) { mutableStateOf(false) }
         var sureReset by remember(key) { mutableStateOf(false) }
         val zoomed = v0 > 0 || v1 < 1
-        Wrap(Modifier.padding(top = 8.dp, bottom = 10.dp).tagged("doc-keys"), gap = 6.dp) {
-            Btn("Hear", { looping = false; state.engine.stopPreviews(); state.preview(key) }, small = true, tight = true, icon = "Ear", tag = "dk-hear")
-            Btn("Loop", {
-                looping = !looping
-                if (looping) smp?.let { state.engine.preview(it, e, 0, true) } else state.engine.stopPreviews()
-            }, on = looping, small = true, tight = true, icon = "Snake", tag = "dk-loop")
-            Btn("Zoom", {
-                if (zoomed) { v0 = 0.0; v1 = 1.0 }
-                else { val pad = (e.en - e.st) * .08; v0 = (e.st - pad).coerceAtLeast(0.0); v1 = (e.en + pad).coerceAtMost(1.0) }
-            }, on = zoomed, small = true, tight = true, icon = "Magnifier", tag = "dk-zoom")
-            Btn("Snap", { snap = !snap }, on = snap, small = true, tight = true, icon = "Magnet", tag = "dk-snap")
-            Btn("Keep", { state.saveEditAsNew(key) }, small = true, tight = true, icon = "Bottle it", tag = "dk-keep")
-            Btn("Share", { state.shareSoundWav(key) }, small = true, tight = true, icon = "Share", tag = "dk-share")
-            // MM-P209: the one delete rule; tossing a Workbench sound cannot be undone (two taps), Reset can (one tap, Undo)
-            if (inBench) DangerKey("Toss", { state.overlay = null; state.removeFromBench(key) }, tight = true, icon = "Toss", tag = "dk-toss")
-            DangerKey("Reset", { val n = SoundEdit(); e = n; state.setEdit(key, n, true); state.preview(key) }, undoable = true, tight = true, icon = "Skull", tag = "dk-reset")
+        // MM-DS9 (Dec 30): one row of equal cells (KeyGrid), Reset no longer alone on a second row; under 44 dp a cell they wrap
+        val docKeys = listOfNotNull("hear", "loop", "zoom", "snap", "keep", "share", if (inBench) "toss" else null, "reset")
+        KeyGrid(docKeys.size, Modifier.padding(top = 8.dp, bottom = 10.dp), tag = "doc-keys") { i, m ->
+            when (docKeys[i]) {
+                "hear" -> Btn("Hear", { looping = false; state.engine.stopPreviews(); state.preview(key) }, m, grid = true, icon = "Ear", tag = "dk-hear")
+                "loop" -> Btn("Loop", {
+                    looping = !looping
+                    if (looping) smp?.let { state.engine.preview(it, e, 0, true) } else state.engine.stopPreviews()
+                }, m, on = looping, grid = true, icon = "Snake", tag = "dk-loop")
+                "zoom" -> Btn("Zoom", {
+                    if (zoomed) { v0 = 0.0; v1 = 1.0 }
+                    else { val pad = (e.en - e.st) * .08; v0 = (e.st - pad).coerceAtLeast(0.0); v1 = (e.en + pad).coerceAtMost(1.0) }
+                }, m, on = zoomed, grid = true, icon = "Magnifier", tag = "dk-zoom")
+                "snap" -> Btn("Snap", { snap = !snap }, m, on = snap, grid = true, icon = "Magnet", tag = "dk-snap")
+                "keep" -> Btn("Keep", { state.saveEditAsNew(key) }, m, grid = true, icon = "Bottle it", tag = "dk-keep")
+                "share" -> Btn("Share", { state.shareSoundWav(key) }, m, grid = true, icon = "Share", tag = "dk-share")
+                // MM-P209: the one delete rule; tossing a Workbench sound cannot be undone (two taps), Reset can (one tap, Undo)
+                "toss" -> DangerKey("Toss", { state.overlay = null; state.removeFromBench(key) }, m, grid = true, icon = "Toss", tag = "dk-toss")
+                else -> DangerKey("Reset", { val n = SoundEdit(); e = n; state.setEdit(key, n, true); state.preview(key) }, m, undoable = true, grid = true, icon = "Skull", tag = "dk-reset")
+            }
         }
         // three tabs (Nov 29): Play (how it plays), Chop, Shape. The FX are the pad's (its vial strip); Trim and Tools are gone,
         // their keys are under the wave or in these three

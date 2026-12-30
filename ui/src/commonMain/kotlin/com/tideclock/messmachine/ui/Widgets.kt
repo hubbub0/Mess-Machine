@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -633,6 +634,8 @@ fun Btn(
     icon: String? = null,
     /** MM-P15: the key's family, only where neither its tag nor its icon says it. */
     family: Family? = null,
+    /** MM-DS9 (Dec 30): a cell of a [KeyGrid]: 44 real dp tall with its lip, always the drawing over the word, sized to fit. */
+    grid: Boolean = false,
 ) {
     // on given (even false): a switch, with a lamp in the panel Look. Left out: a key that only does something, no lamp
     val lamped = on != null
@@ -649,8 +652,8 @@ fun Btn(
     if (UiLook.panel) {
         // the hardware panel: a bakelite key, engraved words, a lamp under it for on. At least 40 real dp tall at any view size.
         // Nov 22 sizing: one key size in real dp everywhere (it used to grow with the screen: huge on a tablet)
-        val minH = (if (small) 40f else 46f).rdp.value * UiLook.big + UiLook.lip.value
-        val minW = (if (tight) Floor.KEY else if (small) 56f else 64f).rdp.value * UiLook.big
+        val minH = if (grid) KEY_GRID_H.rdp.value * UiLook.big else (if (small) 40f else 46f).rdp.value * UiLook.big + UiLook.lip.value
+        val minW = (if (tight || grid) Floor.KEY else if (small) 56f else 64f).rdp.value * UiLook.big
         // the lamp: amber for on, red while recording (lampFor)
         val lamp = lampFor(tag, onColor, tier == Tier.Danger)
         val keyTile = fam?.color
@@ -663,9 +666,9 @@ fun Btn(
         // MM-DS3 (Dec 28): a key that names no drawing gets the one its tag has (Icons.byTag)
         val iconRes = if (icon != null) Icons.named(icon) else Icons.forTag(tag) ?: if (tight) null else Icons.forLabel(text)
         if (UiFlags.testing && iconRes == null && tag != null) UiFlags.noIcon.add(tag.replace(Regex("[0-9]+"), "#"))
-        val side = keyShapeSide(keyW, minH, tight)
+        val side = !grid && keyShapeSide(keyW, minH, tight)
         // a long key with an icon has no padding above and below: the icon fills the cap to its edges without making the key taller
-        val padV = if (iconRes != null) (if (side) 0.dp else 3.dp) else if (small) 5.dp else 7.dp
+        val padV = if (grid) 1.dp else if (iconRes != null) (if (side) 0.dp else 3.dp) else if (small) 5.dp else 7.dp
         Box(
             modifier
                 .heightIn(min = minH.dp)
@@ -680,7 +683,7 @@ fun Btn(
                 .then(if (tag != null) Modifier.tagged(tag) else Modifier)
                 .semantics { selected = on }
                 // MM-DS1: a tight key with a stripe moves its words clear of it (7 and 2 instead of 4 and 4: one dp wider)
-                .padding(start = if (tight) (if (striped) 7.dp else 4.dp) else 10.dp, end = if (tight) (if (striped) 2.dp else 4.dp) else 10.dp, top = padV, bottom = padV + UiLook.lip),
+                .padding(start = if (tight || grid) (if (striped) 7.dp else 4.dp) else 10.dp, end = if (tight || grid) (if (striped) 2.dp else 4.dp) else 10.dp, top = padV, bottom = padV + UiLook.lip),
             contentAlignment = Alignment.Center,
         ) {
             // with the icon showing, the little symbol in the words (✂, ☆, •) goes: the icon says it better
@@ -688,7 +691,13 @@ fun Btn(
             val words = text.replace(Regex("^[^A-Za-z0-9\\s]+\\s+"), "").ifEmpty { text }
             val wordColor = when { filled && keyTile != null -> capInk(keyTile); tier == Tier.Quiet -> Hw.Engrave.copy(alpha = .6f); on -> lerp(Hw.Engrave, lamp, .35f); else -> Hw.Engrave }
             val inner = minH - UiLook.lip.value - padV.value * 2
-            if (iconRes != null && !side) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (grid) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                // MM-DS9 (Dec 30): a key grid's cell is 44 dp tall, so the drawing takes what the word (10 sp) leaves
+                val wordSp = TEXT_FLOOR * UiLook.big
+                if (iconRes != null) InlayIcon(iconRes, (inner - wordSp * 1.25f - 1f).coerceAtLeast(12f).dp, true, text)
+                if (words.isNotBlank()) T(words.uppercase(), color = wordColor, size = wordSp.sp, lines = 1, spacing = 0.em,
+                    family = Block, weight = FontWeight.Black)
+            } else if (iconRes != null && !side) Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // square: the icon on top, as big as the key's own height leaves room for over the word (never smaller
                 // than the old 30), the word under it. The icon keeps whole pixels, so it only steps up when the key has
                 // room for the next whole size: a square key does not grow taller for it (the loop strip's loops stay
@@ -1324,9 +1333,44 @@ fun PickRow(stops: List<Triple<String, String, () -> Unit>>, picked: Int, modifi
  */
 @Composable
 fun DangerKey(text: String, onConfirm: () -> Unit, modifier: Modifier = Modifier, undoable: Boolean = false, tag: String? = null,
-              small: Boolean = true, tight: Boolean = false, icon: String? = null, enabled: Boolean = true) {
+              small: Boolean = true, tight: Boolean = false, icon: String? = null, enabled: Boolean = true, grid: Boolean = false) {
     var sure by remember(tag ?: text) { mutableStateOf(false) }
     if (sure) androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(3000); sure = false }
     Btn(if (sure) "Sure?" else text, { if (undoable || sure) { sure = false; onConfirm() } else sure = true }, modifier, small = small, tight = tight,
-        tier = Tier.Danger, tag = tag, icon = icon, enabled = enabled)
+        tier = Tier.Danger, tag = tag, icon = icon, enabled = enabled, grid = grid)
+}
+
+/** MM-DS9 (Dec 30): a [KeyGrid] cell's height in real dp, its lip included. */
+const val KEY_GRID_H = 44f
+/** MM-DS9: the gap between [KeyGrid] cells, both ways. */
+val KEY_GRID_GAP = 4.dp
+
+/**
+ * MM-DS9 (Dec 30): a row of keys in equal cells, the drawing over the word, 44 real dp tall, 4 dp apart (the Sample
+ * sheet's keys under the wave, the Edit tray's Mute, Solo and Route). Each key is drawn by [key] with the modifier its
+ * cell gives it (pass it to the key, and `grid = true`). A cell is never under the 44 dp key floor: when the row cannot
+ * give every key 44 dp the keys wrap into even rows (7 on a 344 dp phone: 4 and 3), the cells keeping one width.
+ */
+@Composable
+fun KeyGrid(count: Int, modifier: Modifier = Modifier, tag: String? = null, key: @Composable (Int, Modifier) -> Unit) {
+    if (count <= 0) return
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().then(if (tag != null) Modifier.tagged(tag) else Modifier)) {
+        val (rows, cols) = keyGridShape(count, maxWidth.value, (Floor.KEY * UiLook.big).rdp.value, KEY_GRID_GAP.value)
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(KEY_GRID_GAP)) {
+            for (r in 0 until rows) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KEY_GRID_GAP)) {
+                for (c in 0 until cols) {
+                    val i = r * cols + c
+                    val cell = Modifier.weight(1f).height((KEY_GRID_H * UiLook.big).rdp)
+                    if (i < count) key(i, cell) else Spacer(cell)
+                }
+            }
+        }
+    }
+}
+
+/** MM-DS9: rows and columns for [count] keys in [width] dp with cells of at least [floor] dp and [gap] dp between (even rows). */
+fun keyGridShape(count: Int, width: Float, floor: Float, gap: Float): Pair<Int, Int> {
+    val fits = ((width + gap + .01f) / (floor + gap)).toInt().coerceIn(1, maxOf(1, count))
+    val rows = (count + fits - 1) / fits
+    return rows to (count + rows - 1) / rows
 }

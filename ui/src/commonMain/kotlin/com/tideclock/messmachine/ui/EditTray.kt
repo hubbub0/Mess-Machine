@@ -128,18 +128,22 @@ fun EditTray(state: AppState, pad: Int) {
                 }
             }
             else -> {
-                Wrap(gap = 6.dp) {
-                    Btn(if (P.mutes.contains(k)) "Unmute" else "Mute", { state.toggleMute(k) }, on = P.mutes.contains(k), onColor = C.Riot, tag = "menu-mute-$pad")
-                    Btn(if (P.solos.contains(k)) "Unsolo" else "Solo", { state.toggleSolo(k) }, on = P.solos.contains(k), tag = "menu-solo-$pad")
-                    Btn("Route: " + (if (P.opt(pad).route == 0) "mix" else "bus ${P.opt(pad).route}"), { state.cycleRoute(pad) }, tag = "menu-route")
-                    if (!scratch) Btn("Move to another pad", { state.closeEdit(); state.armSwap(pad) }, tag = "menu-move")
+                // MM-DS9 (Dec 30): Mute, Solo and Route share one row (KeyGrid), and the two Clear keys come up under Move so
+                // they stay in view (they sat under the FannyPack strips, below the tray's edge)
+                KeyGrid(3, tag = "menu-keys") { i, m ->
+                    when (i) {
+                        0 -> Btn(if (P.mutes.contains(k)) "Unmute" else "Mute", { state.toggleMute(k) }, m, on = P.mutes.contains(k), onColor = C.Riot, grid = true, icon = "Mute", tag = "menu-mute-$pad")
+                        1 -> Btn(if (P.solos.contains(k)) "Unsolo" else "Solo", { state.toggleSolo(k) }, m, on = P.solos.contains(k), grid = true, icon = "Solo", tag = "menu-solo-$pad")
+                        else -> Btn("Route: " + (if (P.opt(pad).route == 0) "mix" else "bus ${P.opt(pad).route}"), { state.cycleRoute(pad) }, m, grid = true, icon = "Route", tag = "menu-route")
+                    }
                 }
-                if (!scratch) T("FANNYPACK STRIPS", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-                if (!scratch) PackTray(state, pad)
-                if (!scratch) Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (!scratch) Btn("Move to another pad", { state.closeEdit(); state.armSwap(pad) }, Modifier.padding(top = 6.dp), tag = "menu-move")
+                if (!scratch) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (P.pat().usedBy(k)) Btn("Clear from loop ${Project.LETTERS[P.cur]}", { state.clearSoundInLoop(pad) }, tier = Tier.Danger, tag = "menu-clearloop")
                     Btn("Clear pad", { state.closeEdit(); state.clearPad(pad) }, tier = Tier.Danger, tag = "menu-clear")
                 }
+                if (!scratch) T("FANNYPACK STRIPS", size = 11.sp, color = C.Dim, spacing = .1.em, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+                if (!scratch) PackTray(state, pad)
             }
         }
     }

@@ -1,26 +1,28 @@
 {
-  "title": "XY presets are one bank with drawings",
+  "title": "Sample keys on one row",
   "thisBuild": [
+    "Sample sheet: Hear, Loop, Zoom, Snap, Keep, Share and Reset sit on one row under the wave, seven keys of the same width, each with its drawing over its word. Reset no longer drops alone to a second row.",
+    "A pad's Edit tray, Pad settings: Mute, Solo and Route share one row now, and Clear from loop and Clear pad moved up under Move to another pad, so you see them without scrolling. The FannyPack strips come after them.",
+    "A pad's XY setup: Sweep, Dub, Bend, Lo-Fi and Scrub stay one row of five, as last build.",
     "A pad's XY setup: Sweep, Dub, Bend, Lo-Fi and Scrub are one milled selector now, the same as Two-way / Four-way under them. Each has a small drawing over its word, and the one in use gets the cream rim and the amber lamp.",
     "A preset you saved with Save as mine sits in the same bank with its name only, no drawing.",
     "Pitch: scale steps has a drawing too, a short staircase of notes.",
-    "The six drawings are first drafts: tell me which to redraw.",
-    "Settings, Latency: Right now is nine rows now. The name sits on the left in plain letters (Buffer, Output, Sound engine and so on) and the number is in amber LCD digits on the right. The outlined amber box is gone; the rows sit in the same well as every other section.",
-    "A picked Off, None or Nothing now has a pewter (grey metal) rim and a dark lamp. The cream rim and the amber lamp are only for a pick that is on. You see it most on a step's card (Filter shut, Reverb, Echo), the pad Doctor's Choke and Beat glow.",
-    "Keys are dark caps now, with the family colour as a stripe down the left edge and in the drawing. Settings, Buttons has Panel (this), Filled (the colour caps as they were) and Classic."
+    "The six drawings are first drafts: tell me which to redraw."
   ],
   "watch": [
+    "Open a sound's Sample sheet on the folded Fold: are the seven keys on one row, and can you hit each one without catching its neighbour?",
+    "Read the words on those keys: is any word squashed too thin to read (Share, Reset)?",
+    "Open a pad's Edit tray, Pad settings: Mute, Solo and Route on one row, and both Clear keys showing without a scroll?",
+    "Open a pad's XY setup: the five presets on one row?",
     "Open a pad's XY setup: do the five presets read as one bank, and does the picked one light up?",
-    "Change a direction by hand: no preset should stay lit. Save as mine: your preset shows up in the bank with its name.",
-    "Which of the six new drawings are wrong or ugly? Send a note per drawing.",
-    "Open Settings, Latency: can you read each Right now row at a glance, name left, number right? Does Long blocks still fit when it is long?",
-    "Hold a step and look at Filter shut, Reverb and Echo: does Off read as picked but off? Then pick 30%: the lamp should light."
+    "Change a direction by hand: no preset should stay lit. Save as mine: your preset shows up in the bank with its name."
   ],
   "limits": [
+    "Each key gets 44 dp, the smallest a thumb should aim at. Where seven don't fit (a narrower phone, or a bigger View size) they wrap into two even rows, 4 and 3.",
+    "A Workbench sound has an eighth key, Toss, so its Sample keys are two rows of 4 on the folded Fold.",
+    "The Sample sheet's side margins are 3 dp narrower to make room for the seventh key.",
     "With several of your own presets the bank wraps onto a second row, so it grows taller.",
     "An Off is found by its word. A pick that means off but says something else (Dry on the Live room) still lights its lamp: tell me which ones.",
-    "The bottom tray may sit close to the gesture bar on some phones.",
-    "Clips and M4A are Android and iPhone only; the web shares WAV.",
-    "Two MIDI map keys (Presets, Save) and a synth knob group's side label keep words only: there is no room for a drawing or a plate at the Fold's cover width."
+    "The bottom tray may sit close to the gesture bar on some phones."
   ]
 }

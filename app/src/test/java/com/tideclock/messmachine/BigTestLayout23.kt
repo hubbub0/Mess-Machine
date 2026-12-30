@@ -309,6 +309,57 @@ class BigTestLayout23 {
         shot("l23-13-key-readout")
     }
 
+    /** A control's box as laid out (not cut by a scrolling parent), in px. */
+    private fun laid(tag: String): androidx.compose.ui.geometry.Rect {
+        val n = rule.onNodeWithTag(tag).fetchSemanticsNode()
+        return androidx.compose.ui.geometry.Rect(n.positionInRoot, androidx.compose.ui.geometry.Size(n.size.width.toFloat(), n.size.height.toFloat()))
+    }
+
+    /** MM-DS9 (Dec 30): the keys share a row in equal cells, each at least 44 dp wide and 44 dp tall. */
+    private fun oneRow(what: String, tags: List<String>, tall: Float = 43.5f) {
+        val boxes = tags.map { laid(it) }
+        println("LAYOUT23 369 $what: " + boxes.joinToString { "${"%.1f".format(it.width / d)}x${"%.1f".format(it.height / d)}@${"%.0f".format(it.top / d)}" })
+        for ((t, b) in tags.zip(boxes)) {
+            assertTrue("$what: $t is on the first key's row (${b.top / d} vs ${boxes[0].top / d})", abs(b.top - boxes[0].top) <= 1.5f * d)
+            assertTrue("$what: $t is 44 dp wide or more (${b.width / d})", b.width / d >= 43.9f)
+            assertTrue("$what: $t is 44 dp tall or more (${b.height / d})", b.height / d >= tall)
+            assertTrue("$what: $t is as wide as the first (${b.width / d} vs ${boxes[0].width / d})", abs(b.width - boxes[0].width) <= 1.5f * d)
+        }
+    }
+
+    /** MM-DS9 (Dec 30): the Sample sheet's seven keys, the XY presets and Mute, Solo, Route each share one row at 369 dp. */
+    @Test fun keyGridRows369() {
+        // the grid's own arithmetic: 7 keys need 7 x 44 + 6 x 4 = 332 dp; at 344 dp the Sample sheet has 308, so 4 + 3
+        assertEquals(1 to 7, com.tideclock.messmachine.ui.keyGridShape(7, 333f, 44f, 4f))
+        assertEquals(2 to 4, com.tideclock.messmachine.ui.keyGridShape(7, 308f, 44f, 4f))
+        assertEquals(2 to 4, com.tideclock.messmachine.ui.keyGridShape(8, 333f, 44f, 4f))
+        assertEquals(1 to 3, com.tideclock.messmachine.ui.keyGridShape(3, 320f, 44f, 4f))
+        val k = state.project.kit[0]
+        rule.runOnUiThread { state.overlay = Overlay.Doctor(k) }; settle()
+        val dk = listOf("dk-hear", "dk-loop", "dk-zoom", "dk-snap", "dk-keep", "dk-share", "dk-reset")
+        oneRow("Sample keys", dk)
+        assertTrue("the Sample keys are 44 dp tall, not more (${laid("dk-hear").height / d})", laid("dk-hear").height / d <= 44.5f)
+        var (cut, _) = cutAndTiny()
+        assertTrue("no cut words on the Sample sheet at 369: $cut", cut.isEmpty())
+        shot("l23-15-sample-keys-one-row")
+        rule.runOnUiThread { state.overlay = Overlay.Xy(0) }; settle()
+        oneRow("XY presets", com.tideclock.messmachine.XySetup.PRESETS.map { "xy-preset-${it.name}" }, tall = 40f)
+        assertEquals("five presets", 5, com.tideclock.messmachine.XySetup.PRESETS.size)
+        shot("l23-16-xy-presets-one-row")
+        rule.runOnUiThread { state.overlay = null; state.pickEditTab("more"); state.openTray("edit:0") }; settle()
+        rule.mainClock.advanceTimeBy(700); settle()
+        oneRow("Pad settings", listOf("menu-mute-0", "menu-solo-0", "menu-route"))
+        val tray = box("tray")
+        val clear = laid("menu-clear")
+        println("LAYOUT23 369 Clear pad bottom ${clear.bottom / d} tray bottom ${tray.bottom / d}")
+        assertTrue("Clear pad shows in the tray without scrolling (${clear.bottom / d} vs ${tray.bottom / d})", clear.bottom <= tray.bottom + 1f)
+        if (has("menu-clearloop")) assertTrue("and Clear from loop too", laid("menu-clearloop").bottom <= tray.bottom + 1f)
+        cut = cutAndTiny().first
+        assertTrue("no cut words in Pad settings at 369: $cut", cut.isEmpty())
+        shot("l23-17-pad-settings-one-row")
+        rule.runOnUiThread { state.tray = null }; settle()
+    }
+
     /** MM-P230: pad names read at 4.5:1 on every starter pad (cream, ink, or cream over a shade). */
     @Test fun padNamesRead() {
         val skinPad = com.tideclock.messmachine.ui.C.skin.pad
