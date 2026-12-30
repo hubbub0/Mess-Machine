@@ -1,0 +1,18 @@
+--- host at 18:37:02: start
+ 18:37:02 up 1 min,  0 users,  load average: 2.03, 0.77, 0.29
+               total        used        free      shared  buff/cache   available
+Mem:           15983        4605        4376          47        7393       11377
+Swap:           3071           0        3071
+runner      2350  0.2  0.4 1569964 68340 ?       Sl   18:35   0:00 /home/runner/actions-runner/extracted/externals/node24/bin/node /home/runner/work/_actions/reactivecircus/android-emulator-runner/v2/lib/main.js
+runner      2785  230 20.4 4891792 3346844 ?     Sl   18:36   1:42 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headless -port 5554 -avd test -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+runner      2789  0.0  0.0 173076  4292 ?        Sl   18:36   0:00 /usr/local/lib/android/sdk/emulator/crashpad_handler --no-rate-limit --database=/tmp/android-runner/emu-crash-37.3.10.db --url=https://clients2.google.com/cr/report --annotation=prod=AndroidEmulator --annotation=ver=37.3.10-16970787 --initial-client-fd=4 --shared-client-connection
+runner      2855  0.7  0.1 1133012 25248 ?       Sl   18:36   0:00 /usr/local/lib/android/sdk/emulator/netsimd --host-dns=127.0.0.53
+--- host at 18:46:00: end
+ 18:46:00 up 10 min,  0 users,  load average: 6.88, 4.34, 2.20
+               total        used        free      shared  buff/cache   available
+Mem:           15983        4992        3356          48        8028       10990
+Swap:           3071           0        3071
+runner      2350  0.0  0.4 1569964 68348 ?       Sl   18:35   0:00 /home/runner/actions-runner/extracted/externals/node24/bin/node /home/runner/work/_actions/reactivecircus/android-emulator-runner/v2/lib/main.js
+runner      2785  248 25.4 5949488 4158224 ?     Sl   18:36  24:07 /usr/local/lib/android/sdk/emulator/qemu/linux-x86_64/qemu-system-x86_64-headless -port 5554 -avd test -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+runner      2789  0.0  0.0 173076  4292 ?        Sl   18:36   0:00 /usr/local/lib/android/sdk/emulator/crashpad_handler --no-rate-limit --database=/tmp/android-runner/emu-crash-37.3.10.db --url=https://clients2.google.com/cr/report --annotation=prod=AndroidEmulator --annotation=ver=37.3.10-16970787 --initial-client-fd=4 --shared-client-connection
+runner      2855  3.1  0.2 1133012 37748 ?       Sl   18:36   0:18 /usr/local/lib/android/sdk/emulator/netsimd --host-dns=127.0.0.53

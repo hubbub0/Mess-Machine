@@ -1,0 +1,40 @@
+screen 1080x2400
+first launch (fresh install, nothing compiled yet): TotalTime: 3763 ms
+first launch: running
+guide closed: in front
+cold start before the Baseline Profile is compiled: TotalTime: 4151 ms
+cold start after the Baseline Profile is compiled: TotalTime: 3269 ms
+relaunch: running
+relaunch: in front
+level 1: Play shows, the Synth tab waits
+Everything on: tapped
+Everything on: the Synth tab is out
+tab-Pads: in front
+loop-open: in front
+tab-Synth: in front
+tab-Steps: in front
+tab-Perform: in front
+tab-Sounds: in front
+loop-song: in front
+pad swipe right: nothing opened yet, swiping again over 100 ms
+pad swipe right: FX strip opened
+after pad menu: in front
+gestures: running
+skin classic: picked
+skin stage: picked
+skin specimen: picked
+edit tray: not on a default swipe since Dec 9 (FX strip opened)
+fx strip: the same swipe closed it
+after the edit tray: in front
+skins and edit tray: running
+gestures: in front
+sound while playing: underruns=55 buffer=9416 burst=1024 2% average, 160% peak out=75.2ms long=2 cpu=on path=aaudio ring=103.7ms devbuf=83.8ms phone=70.6ms mode=shared-slow opens=9
+frames while playing: Total frames rendered: 203;Janky frames: 203 (100.00%);Janky frames (legacy): 203 (100.00%);
+quick play and stop: running
+unfolded shape: 1856x2160
+fold and unfold: running
+after unfolding: in front
+random runs: 11 2026, 5000 events each
+monkey 11: clean
+monkey 2026: clean
+after everything: running
