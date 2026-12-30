@@ -84,10 +84,4 @@ undotap-change
 undotap-loop
 undotap-session
 xy-four
-xy-preset-Bend
-xy-preset-Dub
-xy-preset-Lo-fi
-xy-preset-Scrub
-xy-preset-Sweep
-xy-steps
 xy-two

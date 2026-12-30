@@ -1262,6 +1262,14 @@ class BigTest2Play : BigTestBase() {
         rule.onNodeWithTag("xy-preset-Bend").performScrollTo().performClick()
         settle()
         assertTrue(state.xyOf(7).four)
+        // MM-DS11 (Dec 30): the presets are one selector bank; each built-in one has a drawing, the pick is lit, and
+        // Pitch scale steps has its staircase
+        rule.onNodeWithTag("xy-presets").assertExists()
+        rule.onNodeWithTag("xy-preset-Bend").assertIsSelected()
+        rule.onNodeWithTag("xy-preset-Sweep").assertIsNotSelected()
+        for (p in XySetup.PRESETS) assertNotNull("${p.name} has a drawing", com.tideclock.messmachine.ui.xyPresetIcon(p.name))
+        assertNull("a preset saved by hand shows its name only", com.tideclock.messmachine.ui.xyPresetIcon("Mine 1"))
+        assertNotNull("Pitch scale steps has a drawing", com.tideclock.messmachine.ui.Icons.forTag("xy-steps"))
         shot("37-xy-editor")
         // the try-out pad: right bends the pitch up, and letting go springs it back
         val tryPad = rule.onNodeWithTag("xy-try", useUnmergedTree = true)

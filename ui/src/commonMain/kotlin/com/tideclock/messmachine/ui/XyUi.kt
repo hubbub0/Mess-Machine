@@ -392,6 +392,10 @@ private val XY_ICON = mapOf("Pitch" to "Shape pitch", "Volume" to "Shape volume"
 fun xyTargetIcon(target: Int): org.jetbrains.compose.resources.DrawableResource? =
     if (target < 0) null else xyTarget(target).name.let { Icons.named(XY_ICON[it] ?: it) }
 
+/** MM-DS11 (Dec 30): the drawing of a built-in XY preset by its name; null for one saved with Save as mine. */
+fun xyPresetIcon(name: String): String? =
+    if (XySetup.PRESETS.any { it.name == name }) "XY ${name.lowercase()}".takeIf { Icons.named(it) != null } else null
+
 fun xyLegend(x: XySetup): String {
     fun n(d: XyDir) = if (d.target < 0) "nothing" else xyTarget(d.target).name.lowercase()
     return if (x.four) "→ ${n(x.dirs[0])} · ↑ ${n(x.dirs[1])} · ← ${n(x.dirs[2])} · ↓ ${n(x.dirs[3])}"
@@ -406,9 +410,12 @@ fun XyEditor(state: AppState, pad: Int) {
         Help("Pad ${pad + 1}'s XY. It belongs to the pad, so it stays when you swap sounds. Draw a circle on the pad or one of its Padiano notes to play it anywhere.",
             modifier = Modifier.padding(bottom = 10.dp))
         SectionPlate("PRESETS")
-        Wrap(Modifier.padding(top = 6.dp, bottom = 12.dp), gap = 6.dp) {
-            for (p in state.allXy()) Btn(p.name, { state.setXy(pad, p) }, on = x.name == p.name, small = true, tag = "xy-preset-${p.name}")
-        }
+        // MM-DS11 (Dec 30): the presets are one recessed selector bank, like Two-way / Four-way under it. A built-in one
+        // has its drawing over its word; one saved with Save as mine shows its name only, in the same bank. A setup
+        // changed by hand ("Custom") lights none.
+        val presets = state.allXy()
+        PickRow(presets.map { p -> Triple(p.name, "xy-preset-${p.name}") { state.setXy(pad, p) } }, presets.indexOfFirst { it.name == x.name },
+            Modifier.padding(top = 6.dp, bottom = 12.dp), tag = "xy-presets", icons = presets.map { xyPresetIcon(it.name) })
         // MM-P209 (Dec 23): Two-way or Four-way, and the size, are pick-one sliders above the switches
         PickRow(listOf(Triple("Two-way", "xy-two") { state.setXy(pad, x.copy(four = false)) }, Triple("Four-way", "xy-four") { state.setXy(pad, x.copy(four = true, size = maxOf(1, x.size))) }),
             if (x.four) 1 else 0, Modifier.padding(bottom = 6.dp))

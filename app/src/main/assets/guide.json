@@ -1,27 +1,23 @@
 {
-  "title": "Latency's Right now reads as rows",
+  "title": "XY presets are one bank with drawings",
   "thisBuild": [
+    "A pad's XY setup: Sweep, Dub, Bend, Lo-Fi and Scrub are one milled selector now, the same as Two-way / Four-way under them. Each has a small drawing over its word, and the one in use gets the cream rim and the amber lamp.",
+    "A preset you saved with Save as mine sits in the same bank with its name only, no drawing.",
+    "Pitch: scale steps has a drawing too, a short staircase of notes.",
+    "The six drawings are first drafts: tell me which to redraw.",
     "Settings, Latency: Right now is nine rows now. The name sits on the left in plain letters (Buffer, Output, Sound engine and so on) and the number is in amber LCD digits on the right. The outlined amber box is gone; the rows sit in the same well as every other section.",
     "A picked Off, None or Nothing now has a pewter (grey metal) rim and a dark lamp. The cream rim and the amber lamp are only for a pick that is on. You see it most on a step's card (Filter shut, Reverb, Echo), the pad Doctor's Choke and Beat glow.",
-    "Keys are dark caps now, with the family colour as a stripe down the left edge and in the drawing. Settings, Buttons has Panel (this), Filled (the colour caps as they were) and Classic.",
-    "Since build 460: the stripe is slimmer and a small key's word starts clear of it (it sat over the first letter of Run, Save, Hear, Simple). A step's card and this guide lost their coloured boxes.",
-    "About 70 keys that only had words got a drawing: Save, Share, Pour, Stems, WAV, MIDI file, Pull apart, De-hiss, Route, Swap, Rename, Automation and more. First drafts: tell me which to redraw.",
-    "Lists you pick from come up as a tray of keys at the bottom of the screen, in thumb reach. The top menu too.",
-    "Switches in Settings are latch keys with a lamp. Text boxes are writing plates set into the panel.",
-    "Every slider fills the same pale metal. Colour now only says a key's family; the lamp says on.",
-    "Some pick-one rows became the milled selector: Beat glow, Sounds By type / By jar / Starred, an auto lane's Every, a throw's How it plays.",
-    "Every sheet has the same title now: its drawing, ivory stencil letters, the close screw. Section names are gold stamps on small plates; the gold boxes round every group are gone.",
-    "Sentences are in the plain face everywhere; LCD digits are for numbers. Latency's Where the time goes and what a note carries are drawers that stay shut until you open them.",
-    "Packs has the heap jar for company when it is empty. Mouth control has a pen mouth that opens as wide as you are loud."
+    "Keys are dark caps now, with the family colour as a stripe down the left edge and in the drawing. Settings, Buttons has Panel (this), Filled (the colour caps as they were) and Classic."
   ],
   "watch": [
+    "Open a pad's XY setup: do the five presets read as one bank, and does the picked one light up?",
+    "Change a direction by hand: no preset should stay lit. Save as mine: your preset shows up in the bank with its name.",
+    "Which of the six new drawings are wrong or ugly? Send a note per drawing.",
     "Open Settings, Latency: can you read each Right now row at a glance, name left, number right? Does Long blocks still fit when it is long?",
-    "Hold a step and look at Filter shut, Reverb and Echo: does Off read as picked but off? Then pick 30%: the lamp should light.",
-    "Play screen first: do the dark keys with a stripe read better than the filled ones? Flip Settings, Buttons between Panel and Filled.",
-    "Open the Menu and a preset list: is the bottom tray easy to reach, and does a tap outside close it?",
-    "Which new drawings are wrong or ugly? Send a note per key."
+    "Hold a step and look at Filter shut, Reverb and Echo: does Off read as picked but off? Then pick 30%: the lamp should light."
   ],
   "limits": [
+    "With several of your own presets the bank wraps onto a second row, so it grows taller.",
     "An Off is found by its word. A pick that means off but says something else (Dry on the Live room) still lights its lamp: tell me which ones.",
     "The bottom tray may sit close to the gesture bar on some phones.",
     "Clips and M4A are Android and iPhone only; the web shares WAV.",

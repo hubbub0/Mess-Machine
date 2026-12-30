@@ -49,6 +49,13 @@ object Icons {
         "Refresh" to (Res.drawable.ic_refresh to "tool"),
         "Rough" to (Res.drawable.ic_rough to "tool"),
         "Pick" to (Res.drawable.ic_pick to "play"),
+        // MM-DS11 (Dec 30): the five built-in XY presets and Pitch scale steps (tools/icons/icons_dec30.py); first drafts Tyler redraws
+        "XY sweep" to (Res.drawable.ic_xy_sweep to "shape"),
+        "XY dub" to (Res.drawable.ic_xy_dub to "shape"),
+        "XY bend" to (Res.drawable.ic_xy_bend to "shape"),
+        "XY lo-fi" to (Res.drawable.ic_xy_lo_fi to "shape"),
+        "XY scrub" to (Res.drawable.ic_xy_scrub to "shape"),
+        "Scale steps" to (Res.drawable.ic_scale_steps to "play"),
         "Smash" to (Res.drawable.ic_smash to "play"),
         "Undo" to (Res.drawable.ic_undo to "transport"),
         "Redo" to (Res.drawable.ic_redo to "transport"),
@@ -265,7 +272,7 @@ object Icons {
         "notekey-open" to "Key", "station-key-paste" to "Key", "station-paste" to "Paste",
         "station-kit" to "Send", "station-loop" to "Send", "station-song" to "Send", "station-sound" to "Send", "station-stems" to "Send",
         "open-packs" to "Packs", "packs-refresh" to "Refresh", "update-check" to "Update",
-        "rough" to "Rough", "throws-pick" to "Pick", "throws-smash" to "Smash", "xy-spring" to "Spring",
+        "rough" to "Rough", "throws-pick" to "Pick", "throws-smash" to "Smash", "xy-spring" to "Spring", "xy-steps" to "Scale steps",
     )
     private val tagDigits = Regex("[0-9]+")
     fun forTag(tag: String?): org.jetbrains.compose.resources.DrawableResource? {
