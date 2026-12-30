@@ -138,7 +138,8 @@ fun EditTray(state: AppState, pad: Int) {
                     }
                 }
                 if (!scratch) Btn("Move to another pad", { state.closeEdit(); state.armSwap(pad) }, Modifier.padding(top = 6.dp), tag = "menu-move")
-                if (!scratch) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                // a Wrap, so on a 344 dp phone Clear pad goes under Clear from loop instead of being cut
+                if (!scratch) Wrap(Modifier.padding(top = 6.dp), gap = 6.dp) {
                     if (P.pat().usedBy(k)) Btn("Clear from loop ${Project.LETTERS[P.cur]}", { state.clearSoundInLoop(pad) }, tier = Tier.Danger, tag = "menu-clearloop")
                     Btn("Clear pad", { state.closeEdit(); state.clearPad(pad) }, tier = Tier.Danger, tag = "menu-clear")
                 }
